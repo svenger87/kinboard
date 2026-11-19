@@ -179,6 +179,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   const showForecast = screensaverSettings.showForecast ?? false;
   const showLessons = screensaverSettings.showLessons ?? false;
   const showTrivia = screensaverSettings.showTrivia ?? false;
+  const hasNews = (screensaverSettings.showNews ?? true) && !!news && news.length > 0;
   const weatherEffects = screensaverSettings.weatherEffects ?? false;
   // Every dark panel in here shares one fill (.screensaver-panel); its
   // opacity is the family's Panel opacity setting, published to the
@@ -254,6 +255,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   // to 60vh and over a large clock on a short landscape panel, worse with the
   // line under the clock. Measured, since the blocks below change height.
   const newsListRef = useRef<HTMLDivElement>(null);
+  const triviaBlockRef = useRef<HTMLDivElement>(null);
   const clockBlockRef = useRef<HTMLDivElement>(null);
   const eventsBlockRef = useRef<HTMLDivElement>(null);
   // The news list shares the top of the screen with the weather column. Its
@@ -319,6 +321,14 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
         if (r.height === 0 || r.right <= box.left || r.left >= box.right) continue;
         floor = Math.min(floor, r.top);
       }
+      // The trivia card hangs under the list in the same column: the
+      // list stops above the clock and the events, so it must also
+      // leave the trivia's height (and its gap) below itself.
+      const trivia = triviaBlockRef.current;
+      if (trivia) {
+        const th = trivia.getBoundingClientRect().height;
+        if (th > 0) floor -= th + 20;
+      }
       const room = Math.max(0, Math.floor(floor - 24 - box.top));
       setNewsRoom(room);
       // Cut short: fade the last card out rather than slicing it.
@@ -326,13 +336,13 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
     };
     measure();
     const ro = new ResizeObserver(measure);
-    for (const el of [list, clockBlockRef.current, eventsBlockRef.current]) if (el) ro.observe(el);
+    for (const el of [list, clockBlockRef.current, eventsBlockRef.current, triviaBlockRef.current]) if (el) ro.observe(el);
     window.addEventListener("resize", measure);
     return () => {
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [news, screensaverSettings.showNews, soon, largeDetails, selectedNews]);
+  }, [news, screensaverSettings.showNews, soon, largeDetails, selectedNews, showTrivia]);
 
   /*
     How far up the events, birthdays and lessons may reach (#282). The block
@@ -517,14 +527,18 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
 
         {showBuiltIn && (
           <>
-        {/* News list - top left (always rendered for data-no-wake) */}
-        {(screensaverSettings.showNews ?? true) && news && news.length > 0 && (
+        {/* Top left column: the news list, with the trivia underneath it
+            when both are on; either one also stands here alone. (Always
+            rendered for data-no-wake.) */}
+        {(hasNews || showTrivia) && (
           <div
-            className={`absolute top-12 left-12 w-[min(25rem,55vw)] screensaver-slide-down ${selectedNews ? 'opacity-0 pointer-events-none' : ''}`}
+            className="absolute top-12 left-12 w-[min(25rem,55vw)] screensaver-slide-down"
             style={{ animationDelay: "0.8s", backgroundColor: "rgba(0,0,0,0.001)", ...newsStyle, ...burnInStyle }}
             data-no-wake
             data-saver-block="news"
           >
+            {(screensaverSettings.showNews ?? true) && news && news.length > 0 && (
+            <div className={selectedNews ? "opacity-0 pointer-events-none" : ""}>
             <SectionLabel icon={Newspaper} label={t("newsLabel")} scale="normal" className="mb-3" />
             <div
               ref={newsListRef}
@@ -538,6 +552,13 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
                 <NewsCard key={item.link} item={item} time={formatNewsTime(item.pubDate)} scale="normal" onSelect={setSelectedNews} />
               ))}
             </div>
+            </div>
+            )}
+            {showTrivia && (
+              <div ref={triviaBlockRef} className={hasNews ? "mt-5" : ""}>
+                <ScreensaverTrivia large={largeDetails} />
+              </div>
+            )}
           </div>
         )}
 
@@ -805,9 +826,6 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
 
           {/* The children's lessons and what to bring (#282). */}
           {showLessons && <ScreensaverLessons large={largeDetails} limit={plan.lessons} onRows={setLessonRows} moreLabel={moreLabel} />}
-
-          {/* A rotating "Did you know?" trivia question, same stack. */}
-          {showTrivia && <ScreensaverTrivia large={largeDetails} />}
 
         </div>
         </div>

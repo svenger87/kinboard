@@ -44,9 +44,9 @@ export interface ScreensaverSettings {
   // (#282); in the evening the next school day, from the schedule widget's
   // "next school day from" time.
   showLessons?: boolean;
-  // A rotating "Did you know?" trivia question in the stack with the
-  // events, its answer appearing a few seconds after the question
-  // (bank: the Open Trivia DB, baked into the app — no network needed).
+  // A rotating "Did you know?" trivia question under the news list,
+  // its answer appearing a few seconds after the question (bank: the
+  // Open Trivia DB, baked into the app — no network needed).
   showTrivia?: boolean;
   // Home's weather effects (snow, rain, frost...) over the photos too, with
   // the thresholds from Settings -> Weather; separate from Home's own switch.
