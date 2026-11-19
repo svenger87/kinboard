@@ -164,6 +164,7 @@ test.describe("the settings menu comes from the registry", () => {
         "/settings/energy",
         "/settings/vehicles",
         "/settings/stonks",
+        "/settings/games",
       ],
       data: ["/settings/recycle-bin", "/settings/task-log"],
       install: [],
