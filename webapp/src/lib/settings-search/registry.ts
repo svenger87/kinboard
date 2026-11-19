@@ -295,6 +295,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     { anchor: "panel-opacity", labelKey: "settings.screensaver.panelOpacityLabel", descriptionKey: "settings.screensaver.panelOpacityDescription" },
     { anchor: "panel-color", labelKey: "settings.screensaver.panelColorLabel", descriptionKey: "settings.screensaver.panelColorDescription" },
     { anchor: "panel-text-color", labelKey: "settings.screensaver.panelTextColorLabel", descriptionKey: "settings.screensaver.panelTextColorDescription" },
+    { anchor: "trivia", labelKey: "settings.screensaver.showTriviaLabel", descriptionKey: "settings.screensaver.showTriviaDescription" },
     { anchor: "weather-effects", labelKey: "settings.screensaver.weatherEffectsLabel" },
     { anchor: "night", labelKey: "settings.screensaver.nightLabel" },
     { anchor: "timeout", labelKey: "settings.screensaver.timeoutHeading" },
