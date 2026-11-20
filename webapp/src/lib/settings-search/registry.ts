@@ -353,6 +353,9 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     { anchor: "add-symbol", labelKey: "settings.stonks.addHeading" },
     { anchor: "watchlist", labelKey: "settings.stonks.watchlistHeading" },
   ]),
+  ...sectionsOf(games, [
+    { anchor: "library", labelKey: "settings.games.libraryHeading" },
+  ]),
   ...sectionsOf(pocketMoney, [
     { anchor: "currency", labelKey: "settings.pocketMoney.currencyLabel" },
   ]),

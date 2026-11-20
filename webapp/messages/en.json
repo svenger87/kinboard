@@ -1151,7 +1151,7 @@
     "itemStonksLabel": "Stocks & Watchlist",
     "itemStonksDescription": "Manage your investment watchlist",
     "itemGamesLabel": "Games",
-    "itemGamesDescription": "The games portal the Games button opens",
+    "itemGamesDescription": "The games built into Kinboard",
     "itemPocketMoneyLabel": "Pocket Money",
     "itemPocketMoneyDescription": "Manage kids' accounts, allowances, and interest",
     "itemCreaturesLabel": "Creatures & rewards",
@@ -3027,19 +3027,14 @@
         "pocket-money": "Per-kid virtual pocket-money accounts with configurable allowance, daily interest accrual, saving goals, and an avatar that evolves as the kid saves.",
         "photos": "Browse the photo library on the board itself, not only on the idle screen. Uses whichever source you have connected — Immich, a DLNA media server, or an iCloud Shared Album.",
         "media": "Control speakers and screens Home Assistant already knows about, right from the board.",
-        "games": "A games portal of your own, opened inside Kinboard — the board's navigation stays on screen."
+        "games": "Games built into Kinboard — jigsaw, minesweeper, sudoku, wordle and trivia, played right on the board."
       }
     },
     "games": {
       "title": "Games",
-      "description": "The games portal the Games button opens",
-      "intro": "The Games button in the navigation opens a games portal inside Kinboard — a page of your own, framed, so the board stays one tap away.",
-      "portalHeading": "Games portal",
-      "urlLabel": "Portal address",
-      "urlHint": "The page the Games button frames. The portal must allow being shown inside another page.",
-      "saveButton": "Save",
-      "saved": "Saved",
-      "saveFailed": "Couldn't save — please try again"
+      "description": "The games built into Kinboard",
+      "intro": "The Games button in the navigation opens the games shelf. Every game is built into Kinboard and runs right on this device — there's no portal to host and no address to set.",
+      "libraryHeading": "Built-in games"
     },
     "stonks": {
       "title": "Stocks & Watchlist",
@@ -3948,7 +3943,7 @@
       "energy": "energy, solar, PV, battery, grid, power, electricity",
       "cameras": "camera, cameras, doorbell, CCTV, security, RTSP, go2rtc, video",
       "stonks": "stocks, shares, watchlist, investments, ETF, portfolio",
-      "games": "games, play, portal, games portal",
+      "games": "games, play, jigsaw, minesweeper, sudoku, wordle, trivia",
       "pocket-money": "pocket money, allowance, kids, savings, interest, money, points, rewards, task points",
       "media-players": "media, music, speakers, Sonos, TV, players, cast",
       "google": "Google, Google Calendar, Gmail, sync, account",
@@ -4019,7 +4014,7 @@
       "integrations_tokens": "existing tokens, revoke, API keys, access",
       "stonks_add-symbol": "add symbol, ticker, stock, share, ETF, search",
       "stonks_watchlist": "watchlist, stocks, shares, remove, nickname",
-      "games_portal": "portal, address, url, link, games page",
+      "games_library": "games, library, built-in, jigsaw, minesweeper, sudoku, wordle, trivia",
       "pocket-money_currency": "currency, euro, dollar, pound, money",
       "google_auto-sync": "automatic sync, sync interval, Google sync, how often",
       "google_google-contacts": "birthdays, contacts, Google Contacts, contact label, address book, import birthdays",
@@ -6101,15 +6096,32 @@
     "startFailed": "Could not start that timer",
     "soundOff": "Sound is off until someone touches this screen",
     "soundOffShort": "Tap for sound"
-  },
-  "games": {
-    "title": "Games",
-    "frameTitle": "Games portal",
-    "loading": "Loading games…",
-    "openExternal": "Open in a new tab",
-    "mixedContent": "This portal can't be shown here: Kinboard is served over HTTPS but the portal address is HTTP, and browsers refuse to mix the two. Give the portal an HTTPS address instead.",
-    "settingsLink": "Games settings"
-  },
+  },"games": {
+      "title": "Games",
+      "intro": "Games that live right here on the board — pick one and play. No internet needed.",
+      "backToGames": "All games",
+      "play": "Play",
+      "jigsaw": {
+        "name": "Photo Jigsaw",
+        "tagline": "Family photos cut into real jigsaw pieces. Drag them home — the original stays beside the board to help."
+      },
+      "minesweeper": {
+        "name": "Minesweeper",
+        "tagline": "The classic mine hunt. Numbers tell you what's nearby — flag the mines and clear the field. First tap is always safe."
+      },
+      "sudoku": {
+        "name": "Sudoku",
+        "tagline": "Every row, column, and box gets 1–9 exactly once. Fresh puzzles at three difficulties, each with one solution."
+      },
+      "wordle": {
+        "name": "Wordle",
+        "tagline": "Guess the five-letter word in six tries, with the real Wordle word lists. A fresh word every game."
+      },
+      "trivia": {
+        "name": "Trivia",
+        "tagline": "Ten questions from a bank of thousands — pick a category and difficulty, build a streak, chase the best score."
+      }
+    },
   "media": {
     "title": "Media",
     "navLabel": "Media",
