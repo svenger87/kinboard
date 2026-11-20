@@ -170,7 +170,7 @@
       "lessonsTomorrow": "At school tomorrow",
       "lessonsOn": "At school on {day}",
       "lessonsBring": "Bring: {items}",
-      "triviaLabel": "Did you know?",
+      "triviaLabel": "Trivia",
       "holidayUntil": "until {date}",
       "energySolar": "Solar",
       "energyBattery": "Battery",
@@ -1563,7 +1563,7 @@
         "black": "Black"
       },
       "showTriviaLabel": "Trivia",
-      "showTriviaDescription": "A rotating “Did you know?” trivia question under the news; the answer appears after a few seconds",
+      "showTriviaDescription": "A rotating trivia question under the news with all its answers shown; the wrong ones are crossed out one by one until only the correct answer is left",
       "weatherEffectsLabel": "Weather effects",
       "weatherEffectsDescription": "Snow, rain, frost and more over the photos, as on Home. Which effects and when are set under <link>Weather</link>.",
       "birthdayCountLabel": "Number of birthdays",

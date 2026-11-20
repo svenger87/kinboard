@@ -170,6 +170,7 @@
       "lessonsTomorrow": "明天在学校",
       "lessonsOn": "{day} 在学校",
       "lessonsBring": "带：{items}",
+      "triviaLabel": "趣味问答",
       "holidayUntil": "至 {date}",
       "energySolar": "太阳能",
       "energyBattery": "电池",
@@ -1558,6 +1559,8 @@
         "white": "白色",
         "black": "黑色"
       },
+      "showTriviaLabel": "冷知识",
+      "showTriviaDescription": "在新闻下方轮换显示一道趣味问答并给出全部选项；错误选项会逐个划掉，直到只剩下正确答案",
       "weatherEffectsLabel": "天气效果",
       "weatherEffectsDescription": "像主页一样，在照片上叠加雪、雨、霜等效果。哪些效果、何时显示，在 <link>天气</link> 中设置。",
       "birthdayCountLabel": "生日数量",

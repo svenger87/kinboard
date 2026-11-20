@@ -170,7 +170,7 @@
       "lessonsTomorrow": "À l’école demain",
       "lessonsOn": "À l’école {day}",
       "lessonsBring": "À emporter : {items}",
-      "triviaLabel": "Le saviez-vous ?",
+      "triviaLabel": "Question quiz",
       "holidayUntil": "jusqu'au {date}",
       "energySolar": "Solaire",
       "energyBattery": "Batterie",
@@ -1563,7 +1563,7 @@
         "black": "Noir"
       },
       "showTriviaLabel": "Question quiz",
-      "showTriviaDescription": "Une question « Le saviez-vous ? » qui défile sous les actualités ; la réponse apparaît après quelques secondes",
+      "showTriviaDescription": "Une question quiz qui défile sous les actualités avec toutes ses réponses ; les mauvaises sont barrées une à une jusqu'à ce qu'il ne reste que la bonne",
       "weatherEffectsLabel": "Effets météo",
       "weatherEffectsDescription": "Neige, pluie, givre et plus sur les photos, comme sur l'accueil. Les effets et leurs seuils se règlent dans <link>Météo</link>.",
       "birthdayCountLabel": "Nombre d’anniversaires",

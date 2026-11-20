@@ -170,7 +170,7 @@
       "lessonsTomorrow": "Morgen in der Schule",
       "lessonsOn": "{day} in der Schule",
       "lessonsBring": "Mitnehmen: {items}",
-      "triviaLabel": "Wusstest du schon?",
+      "triviaLabel": "Quizfrage",
       "holidayUntil": "bis {date}",
       "energySolar": "Solar",
       "energyBattery": "Batterie",
@@ -1563,7 +1563,7 @@
         "black": "Schwarz"
       },
       "showTriviaLabel": "Quizfrage",
-      "showTriviaDescription": "Eine wechselnde „Wusstest du schon?“-Quizfrage unter den Nachrichten; die Antwort erscheint nach wenigen Sekunden",
+      "showTriviaDescription": "Eine wechselnde Quizfrage unter den Nachrichten mit allen Antworten; die falschen werden eine nach der anderen durchgestrichen, bis nur die richtige übrig ist",
       "weatherEffectsLabel": "Wettereffekte",
       "weatherEffectsDescription": "Schnee, Regen, Frost und mehr über den Fotos, wie auf dem Startbildschirm. Welche Effekte und ab wann, steht unter <link>Wetter</link>.",
       "birthdayCountLabel": "Anzahl der Geburtstage",
