@@ -106,7 +106,7 @@ Before tagging:
 - [ ] `[Unreleased]` section in `CHANGELOG.md` is accurate (compare against `git log` since the last release tag)
 - [ ] No uncommitted local changes; `git status` is clean
 - [ ] `npm run lint` passes locally
-- [ ] CI is green on `kinboard/main`
+- [ ] CI is green on `tiedenwerk/main`
 - [ ] If schema changed: a `migrations/NNN_topic.sql` file landed and is idempotent
 - [ ] No new env vars without `.env.example` entries
 - [ ] If a breaking change: it's flagged prominently in CHANGELOG and a migration note exists in the wiki
@@ -153,14 +153,16 @@ git add CHANGELOG.md webapp/package.json
 git commit -m "release: cut vX.Y.Z — promote [Unreleased] entries to dated section"
 ```
 
-### 4. Cherry-pick onto `kinboard` remote
+### 4. Cherry-pick onto `tiedenwerk` remote
 
-`kinboard/main` is squashed-history; commits land via cherry-pick. From local main:
+`tiedenwerk` is the remote for `github.com/svenger87/tiedenwerk` (a clone made before the rename
+has it as `kinboard`: `git remote rename kinboard tiedenwerk && git remote set-url tiedenwerk https://github.com/svenger87/tiedenwerk.git`).
+`tiedenwerk/main` is squashed-history; commits land via cherry-pick. From local main:
 
 ```bash
 SHA=$(git rev-parse HEAD)
-git fetch kinboard main
-git checkout -b release-vX.Y.Z kinboard/main
+git fetch tiedenwerk main
+git checkout -b release-vX.Y.Z tiedenwerk/main
 git cherry-pick "$SHA"
 ```
 
@@ -177,8 +179,8 @@ Annotated tag, not lightweight. The message becomes the default body when GitHub
 ### 6. Push commit + tag
 
 ```bash
-git push kinboard release-vX.Y.Z:main
-git push kinboard vX.Y.Z
+git push tiedenwerk release-vX.Y.Z:main
+git push tiedenwerk vX.Y.Z
 ```
 
 The tag push triggers `.github/workflows/docker.yml`, which builds amd64 + arm64 images on the Unraid runner and publishes to:
@@ -269,7 +271,7 @@ If `X.Y.Z` ships with a critical bug and you need to ship `X.Y.Z+1` immediately:
 1. Branch from the `vX.Y.Z` tag (not from current main): `git checkout -b hotfix/X.Y.Z+1 vX.Y.Z`
 2. Cherry-pick the fix commit(s) from main onto the hotfix branch
 3. Bump `webapp/package.json` to `X.Y.Z+1`, update CHANGELOG (add a new dated section before `[X.Y.Z]`)
-4. Cherry-pick onto `kinboard/main`, tag `vX.Y.Z+1`, push tag
+4. Cherry-pick onto `tiedenwerk/main`, tag `vX.Y.Z+1`, push tag
 5. Merge the hotfix back into local `main` so the fix isn't lost (`git checkout main && git cherry-pick <fix-shas>`)
 
 ## Yanking a release (last resort)
@@ -278,7 +280,7 @@ If a release ships with a regression bad enough to warrant pulling:
 
 1. **Don't delete the git tag.** That breaks anyone who already pulled.
 2. Edit the GitHub Release: mark as "pre-release" + prepend a `⚠️ Yanked: <reason> — please use vX.Y.Z+1` banner to the release notes.
-3. Optionally, delete the `:latest` and `:X` Docker tags (but keep `:X.Y.Z` so existing pinned deployments don't break): use `gh api -X DELETE /user/packages/container/kinboard/versions/<id>`.
+3. Optionally, delete the `:latest` and `:X` Docker tags (but keep `:X.Y.Z` so existing pinned deployments don't break): use `gh api -X DELETE /user/packages/container/<package>/versions/<id>`, **once per package**: `tiedenwerk`, and `kinboard` for as long as the old name is published (until 2.0). The old name carries the same tags; skipping it leaves `:latest` on the yanked release for every install still on the old name.
 4. Cut the next patch as a hotfix (above) ASAP.
 5. Note the yank in the CHANGELOG of the replacement version.
 
