@@ -1,4 +1,5 @@
 import { placeFromPhoton, type LocationResult, type PhotonFeature } from "@/lib/location-search";
+import { appUserAgent } from "@/lib/user-agent";
 
 /**
  * Kinboard's side of the Location field's place search: the request to Photon,
@@ -19,7 +20,7 @@ import { placeFromPhoton, type LocationResult, type PhotonFeature } from "@/lib/
  */
 
 export const DEFAULT_PHOTON_URL = "https://photon.komoot.io";
-const USER_AGENT = "Kinboard (+https://github.com/svenger87/tiedenwerk)";
+const USER_AGENT = appUserAgent();
 const TIMEOUT_MS = 5_000;
 
 /** Search answers change rarely; a day keeps a household's repeats local. */

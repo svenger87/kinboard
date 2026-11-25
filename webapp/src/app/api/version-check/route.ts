@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readCurrentVersion } from "@/lib/app-version";
 import { legacyImageKind } from "@/lib/image-name";
+import { appUserAgent } from "@/lib/user-agent";
 
 // Module-level cache: every container instance hits the GitHub API at
 // most once per 6h. Self-hoster's running stack does ~4 calls/day total,
@@ -34,7 +35,7 @@ async function fetchLatestRelease(): Promise<GithubRelease | null> {
       {
         headers: {
           Accept: "application/vnd.github+json",
-          "User-Agent": "kinboard-version-check",
+          "User-Agent": appUserAgent("version check"),
         },
         // Edge cache hint; module cache above is the real cache
         next: { revalidate: 6 * 3600 },

@@ -13,7 +13,7 @@ import {
 } from "../src/lib/school-sync/sync";
 import type { FetchedBreak, SyncFetch } from "../src/lib/school-sync/openholidays";
 import type { HolidayRegionSetting } from "../src/lib/holidays/region";
-import { liveSchoolSyncFetch } from "../src/lib/school-sync/live";
+import { liveSchoolSyncFetch, schoolSyncUserAgent } from "../src/lib/school-sync/live";
 import { liveSchoolSyncStore } from "../src/lib/school-sync/store";
 import { codeOnly } from "./source-helpers";
 import { COUNTRY_LANGUAGE, LANGUAGE_BATCH, familyContentLanguages, regionLanguage } from "../src/lib/family-language";
@@ -76,7 +76,7 @@ function deps(store: FakeStore, answer: () => Response | Promise<Response>, inst
   const logs: string[] = [];
   const fetch: SyncFetch = async (url) => { calls.push(url); return answer(); };
   const d: SchoolSyncDeps = {
-    fetch, store, now: () => now, installEnabled: installOn, userAgent: "Kinboard/test (+https://github.com/svenger87/tiedenwerk)",
+    fetch, store, now: () => now, installEnabled: installOn, userAgent: "Tiedenwerk/test (+https://tiedenwerk.com)",
     log: (m) => { logs.push(m); },
   };
   return { d, calls, logs };
@@ -177,9 +177,8 @@ test("the live sync goes through safeFetch, identifies itself, and writes throug
   const liveSource = readFileSync(join(process.cwd(), "src/lib/school-sync/live.ts"), "utf8");
   const live = codeOnly(liveSource);
   expect(live).toContain("safeFetch(url, init)");
-  // On the raw source: codeOnly is not string-aware, and the "//" in the
-  // URL would blank the rest of the line.
-  expect(liveSource).toMatch(/^[^/\n]*Kinboard\/\$\{[^}]+\} \(\+https:\/\/github\.com\/svenger87\/tiedenwerk\)/m);
+  expect(live).toContain("appUserAgent(undefined, version)");
+  expect(schoolSyncUserAgent("1.17.0")).toBe("Tiedenwerk/1.17.0 (+https://tiedenwerk.com)");
   const store = codeOnly(readFileSync(join(process.cwd(), "src/lib/school-sync/store.ts"), "utf8"));
   expect(store).toContain('rpc("apply_school_holiday_sync"');
   expect(store).not.toMatch(/from\("school_holidays"\)\s*\.(insert|update|upsert|delete)/);
@@ -348,7 +347,7 @@ test("the live fetch is safeFetch with the running version in the User-Agent and
   expect(seen[0].init.signal).toBeDefined();
   expect(seen[0].init.headers).toEqual({
     Accept: "application/json",
-    "User-Agent": `Kinboard/${version} (+https://github.com/svenger87/tiedenwerk)`,
+    "User-Agent": `Tiedenwerk/${version} (+https://tiedenwerk.com)`,
   });
 });
 

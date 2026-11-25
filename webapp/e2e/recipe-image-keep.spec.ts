@@ -145,7 +145,7 @@ test("when the thumbnail is not to be had, the original is; an address that may 
 });
 
 test("the server says who it is: an unnamed client is what Wikimedia answers 429", () => {
-  expect(KEEP_IMAGE_USER_AGENT).toMatch(/^Kinboard\/[0-9.]+ \(\+https:\/\/[^)]+\)$/);
+  expect(KEEP_IMAGE_USER_AGENT).toMatch(/^Tiedenwerk\/\S+ \(\+https:\/\/[^)]+\)$/);
   const route = readFileSync(join(__dirname, "..", "src", "app", "api", "recipes", "keep-image", "route.ts"), "utf8");
   expect(route).toContain('"User-Agent": KEEP_IMAGE_USER_AGENT');
 });

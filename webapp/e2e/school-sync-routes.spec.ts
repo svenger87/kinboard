@@ -128,7 +128,7 @@ test("options: Graubünden offers the Regions its rows use, and they are cached 
     const body = url.includes("/Subdivisions") ? subdivisions : url.includes("/Groups") ? groups : rows;
     return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   };
-  const deps = { fetch, userAgent: "Kinboard/test (+https://github.com/svenger87/tiedenwerk)", now: () => new Date("2026-10-02T10:00:00Z") };
+  const deps = { fetch, userAgent: "Tiedenwerk/test (+https://tiedenwerk.com)", now: () => new Date("2026-10-02T10:00:00Z") };
   const options = await schoolRegionOptions("CH", "CH-GR", "de", deps);
   expect(options.subdivisions.map((s) => s.code)).toEqual(["CH-GR", "CH-ZH"]);
   expect(options.children.map((c) => c.code)).toEqual(["CH-GR-ML", "CH-GR-MS"]);
@@ -232,7 +232,7 @@ function routeDeps(store: RouteStore, body: unknown): { deps: SchoolSyncDeps; ca
     calls,
     deps: {
       fetch, store, now: () => new Date("2026-10-02T10:00:00Z"), installEnabled: true,
-      userAgent: "Kinboard/test (+https://github.com/svenger87/tiedenwerk)", log: () => {},
+      userAgent: "Tiedenwerk/test (+https://tiedenwerk.com)", log: () => {},
     },
   };
 }

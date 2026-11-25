@@ -11,6 +11,7 @@ import { parseFeed } from "@/lib/rss-parser";
 import { validateExternalUrl } from "@/lib/validate-external-url";
 import { safeFetch } from "@/lib/safe-fetch";
 import { isDemoMode, getDemoNewsItems } from "@/lib/demo-news";
+import { appUserAgent } from "@/lib/user-agent";
 
 interface NewsItem {
   title: string;
@@ -75,7 +76,7 @@ async function fetchProvider(provider: NewsProvider): Promise<NewsItem[]> {
     // same call means a custom feed can never be the one that skips the
     // address check by accident.
     const response = await safeFetch(provider.url, {
-      headers: { "User-Agent": "Kinboard/1.0 (+https://tiedenwerk.com)" },
+      headers: { "User-Agent": appUserAgent("news") },
       // 10s connection budget — slow feeds shouldn't block the others
       signal: AbortSignal.timeout(10_000),
     });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { validateExternalUrl } from "@/lib/validate-external-url";
 import { safeFetch, BlockedAddressError } from "@/lib/safe-fetch";
 import { extractRecipeFromHtml, parseRecipeYield, type SchemaOrgRecipe } from "@/lib/recipe-json-ld";
+import { browserCompatibleUserAgent } from "@/lib/user-agent";
 
 // Parsed recipe result
 interface ParsedRecipe {
@@ -314,7 +315,7 @@ export async function POST(request: NextRequest) {
     try {
       response = await safeFetch(parsedUrl.toString(), {
         headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; Kinboard/1.0)",
+          "User-Agent": browserCompatibleUserAgent("recipe import"),
           Accept: "text/html,application/xhtml+xml",
           "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
         },
