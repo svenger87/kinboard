@@ -1,0 +1,33 @@
+# Allow-list for url-sweep.sh: old references that stay on purpose.
+# self-repo: tiedenwerk   (the repo this file lives in after the rename; --verify checks links into it)
+# One entry per line, TAB-separated:
+#   path-glob   categories   line-regex   reason
+# path-glob: repo-relative; * stays within a folder, ** crosses folders.
+# categories: comma list of email,domain,repo,ghcr,funding,title, or * for all.
+# line-regex: Perl regex the line must match; "." for any line; "@history" = CHANGELOG
+#   lines from the first released "## [x.y.z]" heading down, except the [Unreleased] link.
+# An entry exempts only its categories, so a line can keep an old image name and still
+# get its GitHub link rewritten.
+
+## History stays as it was
+CHANGELOG.md	*	@history	past release entries and their compare links are history; GitHub redirects them after the rename
+docs/rfc/**	*	.	RFCs are dated design records; their links keep working through the GitHub rename redirect and the kinboard.app 301
+brand/**/REBRANDING.md	*	.	records which repo the rebrand inspection was made against
+webapp/docker/migrations/**	*	.	applied migrations are immutable; the reference is a comment
+
+## The old image name, on purpose (promise: updated until 2.0)
+.github/workflows/docker.yml	ghcr	.	LEGACY_IMAGE_NAME dual publish; the comments name the old image to remove at 2.0
+CHANGELOG.md	ghcr	.	the Unreleased rebrand entry explains old -> new image name
+UPGRADING.md	ghcr	.	explains old -> new image name
+docs/release-notes/**	ghcr	.	release notes explain old -> new image name
+README.md	ghcr	too, until 2\.0	says the image is also published under the old name until 2.0
+RELEASE.md	ghcr	under the old name|imagetools inspect ghcr\.io/svenger87/kinboard	release check that the old name gets the same digest
+webapp/docker/docker-compose.yml	ghcr	until 2\.0	comment on the dual-published old name
+webapp/docker/kinboard-self-update.sh	ghcr	.	self-update recognises installs that still run the old image
+webapp/docker/start.sh	ghcr	.	recognises an old-name image already on the machine (issue #106 guard)
+webapp/docker/test-upgrade.sh	ghcr	.	upgrade test boots published releases, which exist only under the old name
+webapp/src/lib/image-name.ts	ghcr	.	LEGACY_IMAGE marker that drives the old-image notice
+
+## Files this sweep never touches
+webapp/docker/diun/diun.yml	*	.	skip-worktree file with real secrets in the main checkout; only the template is tracked
+webapp/docker/kong.yml	*	.	skip-worktree file with real secrets in the main checkout; only the template is tracked
