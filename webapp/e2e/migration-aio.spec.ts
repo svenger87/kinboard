@@ -73,6 +73,13 @@ let externalResource = 0;
 // reports "WebRTC error" until GO2RTC_URL points at one (KBMIG_NO_GO2RTC=1).
 const NO_GO2RTC = process.env.KBMIG_NO_GO2RTC === "1";
 let webrtcWithoutGo2rtc = 0;
+// Behind a rig's Traefik with its own self-signed certificate
+// (KBMIG_IGNORE_HTTPS_ERRORS=1): Chromium will not register a service worker
+// over a certificate it doesn't trust, whatever ignoreHTTPSErrors says. Only
+// that, counted apart; any other service-worker error still fails.
+const SELF_SIGNED = process.env.KBMIG_IGNORE_HTTPS_ERRORS === "1";
+const SW_CERT = /An SSL certificate error occurred when fetching the script/;
+let swOverSelfSigned = 0;
 /** A console message reduced to its kind: no ids, no query, no quoted text. */
 function redact(text: string): string {
   return text
@@ -93,6 +100,7 @@ function captureErrors(page: Page, out: Entry[] = []): Entry[] {
     if (EGRESS_BLOCKED && UPSTREAM.test(`${m.text()} ${loc.url ?? ""}`)) { upstreamBlocked++; return; }
     if (/^Failed to load resource/.test(m.text()) && loc.url && BASE_HOST && new URL(loc.url).host !== BASE_HOST) { externalResource++; return; }
     if (NO_GO2RTC && /^WebRTC error/.test(m.text())) { webrtcWithoutGo2rtc++; return; }
+    if (SELF_SIGNED && SW_CERT.test(m.text())) { swOverSelfSigned++; return; }
     out.push({ page: new URL(page.url()).pathname, text: `${m.text()}${loc.url ? ` (${loc.url})` : ""}` });
   });
   page.on("pageerror", (e) => {
@@ -117,6 +125,8 @@ async function newContext(browser: Browser, storageState?: string): Promise<Brow
     timezoneId: "Europe/Berlin",
     // KBMIG_BLOCK_SW=1: without Kinboard's service worker, to tell its doing from the app's.
     ...(process.env.KBMIG_BLOCK_SW === "1" ? { serviceWorkers: "block" as const } : {}),
+    // KBMIG_IGNORE_HTTPS_ERRORS=1: behind a rig's Traefik, which serves its own certificate (test-move-to-aio.sh).
+    ...(process.env.KBMIG_IGNORE_HTTPS_ERRORS === "1" ? { ignoreHTTPSErrors: true } : {}),
     ...(storageState ? { storageState } : {}),
   });
 }
@@ -432,7 +442,7 @@ test("smoke: every page, no console errors", async ({ browser, browserName }) =>
   writeFileSync(
     join(STATE, `smoke-${LABEL}-${browserName}.json`),
     JSON.stringify({
-      pages: PAGES.length, errors: errors.length, bad: bad.length, abortedPrefetches, networkChanged, upstreamBlocked, externalResource, webrtcWithoutGo2rtc,
+      pages: PAGES.length, errors: errors.length, bad: bad.length, abortedPrefetches, networkChanged, upstreamBlocked, externalResource, webrtcWithoutGo2rtc, swOverSelfSigned,
       // What kind, never what: the page, the request's path with ids and query taken out, and the status.
       kinds: [...new Set(errors.map((e) => `${e.page}: ${redact(e.text)}`))].sort(),
     }),

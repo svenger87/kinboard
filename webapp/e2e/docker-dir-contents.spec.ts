@@ -56,6 +56,9 @@ const ALLOWED: Record<string, string> = {
   "kinboard-self-update.sh": "run by the webhook from this checkout",
   "kinboard-updater.sh": "COPYed by Dockerfile.webhook as the kinboard-updater command (build context webapp/docker)",
   "kinboard-entry.sh": "called by start.sh and by older self-updates after a git pull",
+  "move-to-aio.sh":
+    "`./start.sh move-to-aio`, the guided move of this install to the all-in-one image: start.sh runs it from here, " +
+    "and it acts on this folder's stack (its compose files, .env's project, its state in .move-to-aio/)",
   "test-upgrade.sh": "a stub that tells whoever ran the old rig how to update instead; goes with the 1.18 release",
 };
 

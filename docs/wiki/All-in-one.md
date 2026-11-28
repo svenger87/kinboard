@@ -451,9 +451,9 @@ updater:
 one-file install (`compose.yml`) keep working and stay supported; nothing
 moves on its own. Move if you want one container instead of six or seven,
 updates by [kinboard-updater](#automatic-updates) or your NAS, and
-[scheduled backups](#backups) switched on in Settings. A guided command for
-git installs on a plain Docker host, `./start.sh move-to-aio`, is coming;
-until it is there, this section is the way.
+[scheduled backups](#backups) switched on in Settings. A git install on a
+plain Docker host can let one command do it all:
+[the guided way](#the-guided-way-startsh-move-to-aio).
 
 The move goes only by export and import, never by pointing one at the
 other's folders: the compose file's database is PostgreSQL 15 built for
@@ -493,6 +493,47 @@ for 44 seconds, and its tablets stayed signed in.
 `/srv/kinboard-aio`, go2rtc's folder `/srv/go2rtc`, the address the screens
 open `https://kinboard.example.com`, the old port `3001`, and `proxy`, the
 Docker network your reverse proxy watches.
+
+### The guided way: `./start.sh move-to-aio`
+
+For a git install on a plain Docker host, one command does the steps below,
+in the same order, with the same checks:
+
+```bash
+cd webapp/docker
+./start.sh move-to-aio            # checks, shows the plan, then offers the dry run
+./start.sh move-to-aio --dry-run  # straight to the dry run
+./start.sh move-to-aio            # once the dry run passed: the move
+```
+
+It checks first and changes nothing: the same build on both sides
+(1.18.0-rc.2 or newer, and it says how to get there), disk space, an empty
+folder for the new install (`--data`; without it, one next to the old data
+folder), no other container on the ports it takes over, a Traefik in front
+(from the webapp's labels) and go2rtc. Then it prints the plan and asks.
+**The dry run** exports your data, imports it into a throwaway all-in-one
+container with no network, checks it and removes it all, with no downtime.
+The move refuses without a dry run of the same build from the last 24 hours.
+
+**The move** keeps the screens without Kinboard for about a minute: a
+checked backup; the fence; the export; the old stack stopped, nothing
+removed; go2rtc started on its own; the import into the new container while
+it has no network and no port, checked against the archive and the old
+install's families; then the new container gets the old port, and Traefik's
+labels and network. If anything fails after the old stack stopped, it puts
+the old stack back by itself. No setting's value is ever printed.
+
+- `./start.sh move-to-aio --status` shows where things are.
+- `./start.sh move-to-aio --rollback` goes back to the old stack. What was
+  saved on the all-in-one container since the move is **not** carried back;
+  its folder is kept, so you can still [export it](#back-from-the-all-in-one-image-to-a-fresh-compose-install).
+- A move cut off halfway (a closed terminal, a power cut) is found by the
+  next run: `--resume` finishes it, `--rollback` goes back.
+- `./start.sh up` refuses to start the old stack while the new container runs.
+
+It does **not** do Unraid (its Docker page owns the containers), Synology's
+Container Manager, or a reverse proxy other than Traefik with labels: for
+those, follow the steps below by hand.
 
 ### Before you start
 
