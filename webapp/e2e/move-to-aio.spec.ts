@@ -42,8 +42,15 @@ type Scenario = {
   projectPs?: string[];
 };
 
-/** The stand-in: inspect templates answered by what they ask for, the rest by kind. */
-const STUB = String.raw`#!/usr/bin/env node
+/**
+ * The stand-in: inspect templates answered by what they ask for, the rest by
+ * kind. It runs on this test's own node (process.execPath), not `env node`:
+ * the scripts run with PATH cut down to the stand-in and /usr/bin:/bin, and a
+ * CI runner keeps node elsewhere (the tool cache, /usr/local/bin). With
+ * `env node` the stand-in itself failed there, and every test read
+ * "Docker does not answer here".
+ */
+const STUB = `#!${process.execPath}\n` + String.raw`
 const fs = require("fs");
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.STUB_LOG, "docker " + args.join(" ") + "\n");
