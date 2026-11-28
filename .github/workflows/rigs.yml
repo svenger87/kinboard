@@ -22,7 +22,7 @@ on:
         description: Which rig to run
         type: choice
         default: all
-        options: [all, fresh-install, upgrade, rollback, backup-restore, integration-api, one-file, stock-postgres, stock-postgres-arm64, store-listings, aio, aio-arm64, migration-aio, aio-autoupdate, aio-backups]
+        options: [all, fresh-install, upgrade, rollback, backup-restore, integration-api, one-file, stock-postgres, stock-postgres-arm64, store-listings, aio, aio-arm64, migration-aio, aio-autoupdate, aio-backups, move-to-aio]
       iterations:
         description: Iterations for the repeating rigs (fresh install, backup/restore)
         type: string
@@ -53,7 +53,7 @@ jobs:
         run: |
           want="${{ github.event.inputs.rig || 'all' }}"
           if [ "$want" = "all" ]; then
-            echo 'rigs=["fresh-install","upgrade","rollback","backup-restore","integration-api","one-file","stock-postgres","stock-postgres-arm64","store-listings","aio","aio-arm64","migration-aio","aio-autoupdate","aio-backups"]' >> "$GITHUB_OUTPUT"
+            echo 'rigs=["fresh-install","upgrade","rollback","backup-restore","integration-api","one-file","stock-postgres","stock-postgres-arm64","store-listings","aio","aio-arm64","migration-aio","aio-autoupdate","aio-backups","move-to-aio"]' >> "$GITHUB_OUTPUT"
           else
             echo "rigs=[\"$want\"]" >> "$GITHUB_OUTPUT"
           fi
@@ -97,13 +97,13 @@ jobs:
 
       # The stock PostgreSQL gates run Playwright specs against their stack.
       - uses: actions/setup-node@v4
-        if: startsWith(matrix.rig, 'stock-postgres') || matrix.rig == 'store-listings' || startsWith(matrix.rig, 'aio') || matrix.rig == 'migration-aio'
+        if: startsWith(matrix.rig, 'stock-postgres') || matrix.rig == 'store-listings' || startsWith(matrix.rig, 'aio') || matrix.rig == 'migration-aio' || matrix.rig == 'move-to-aio'
         with:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: webapp/package-lock.json
       - name: Install webapp deps
-        if: startsWith(matrix.rig, 'stock-postgres') || matrix.rig == 'store-listings' || startsWith(matrix.rig, 'aio') || matrix.rig == 'migration-aio'
+        if: startsWith(matrix.rig, 'stock-postgres') || matrix.rig == 'store-listings' || startsWith(matrix.rig, 'aio') || matrix.rig == 'migration-aio' || matrix.rig == 'move-to-aio'
         working-directory: webapp
         run: |
           corepack enable npm
@@ -118,6 +118,13 @@ jobs:
           bash webapp/scripts/ci-playwright-deps.sh chromium
           bash webapp/scripts/ci-playwright-deps.sh webkit
           cd webapp && npx playwright install chromium webkit
+      # ./start.sh move-to-aio's rig signs devices in with Chromium.
+      - name: Install Chromium
+        if: matrix.rig == 'move-to-aio'
+        timeout-minutes: 20
+        run: |
+          bash webapp/scripts/ci-playwright-deps.sh chromium
+          cd webapp && npx playwright install chromium
 
       - name: Run ${{ matrix.rig }}
         env:
@@ -175,6 +182,12 @@ jobs:
             # an update's dump waiting for a running backup, a full backup
             # disk, and a restore of one per the wiki into a fresh install.
             aio-backups)     scripts/rigs/test-aio-backups.sh ;;
+            # ./start.sh move-to-aio on real git installs, the published :next
+            # images on both sides: the dry run, the move (plain, behind
+            # Traefik with go2rtc, an install grown through the migrations),
+            # --rollback, a killed move resumed, refused imports, a failed
+            # import's automatic rollback; a decoy compose project untouched.
+            move-to-aio)     scripts/rigs/test-move-to-aio.sh ;;
           esac
 
       # A rig that fails has already printed why, but the stack's own logs are
@@ -217,6 +230,8 @@ jobs:
           docker rm -f kinboard-init kinboard-db kinboard-db-init kinboard-rest \
             kinboard-webapp kinboard-go2rtc >/dev/null 2>&1 || true
           docker volume rm kinboard-db kinboard-storage kinboard-config >/dev/null 2>&1 || true
+          # The move rig: everything it makes is kbmove-<run>-* (a runner is thrown away).
+          docker ps -a --format '{{.Names}}' | grep -E '^kbmove-' | xargs -r docker rm -f >/dev/null 2>&1 || true
           # The migration rig: everything it makes is kbmig-*.
           docker ps -a --format '{{.Names}}' | grep -E '^kbmig-' | xargs -r docker rm -f >/dev/null 2>&1 || true
           docker volume ls --format '{{.Name}}' | grep -E '^kbmig-' | xargs -r docker volume rm >/dev/null 2>&1 || true

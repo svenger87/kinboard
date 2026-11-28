@@ -9,6 +9,8 @@
 #   ./start.sh status    # show container state
 #   ./start.sh migrate   # apply migrations/NNN_*.sql (migrate.sh)
 #   ./start.sh seed-demo # load optional demo family + subjects
+#   ./start.sh move-to-aio [--dry-run|--status|--rollback|--help]
+#                        # move this install to the all-in-one image (move-to-aio.sh)
 #
 # Compose file selection: defaults to `docker-compose.yml`, which runs the
 # published image. Override the full set in .env or your shell, e.g.:
@@ -506,8 +508,54 @@ prepare_webhook() {
   fi
 }
 
+# After `./start.sh move-to-aio` the household runs in the all-in-one
+# container, on this stack's port, and this stack is stopped on purpose: it is
+# the way back, holding the data as it was at the move. Starting it again
+# would fail on the port at best, and at worst (the new container stopped for
+# a moment) bring back the old data under the household's address, with two
+# schedulers sending every reminder. So `up` and `restart` refuse while the
+# new container runs, and while a move is half done; move-to-aio.sh's
+# --rollback is the way back. The state file is its own
+# (.move-to-aio/state, key=value, no secrets).
+refuse_if_moved() {
+  local state="$SCRIPT_DIR/.move-to-aio/state" phase aio pid
+  [[ -f "$state" ]] || return 0
+  phase="$(sed -n 's/^phase=//p' "$state" | tail -n 1)"
+  aio="$(sed -n 's/^aio_name=//p' "$state" | tail -n 1)"
+  case "$phase" in
+    done)
+      if [[ -n "$aio" && "$(docker inspect -f '{{.State.Running}}' "$aio" 2>/dev/null)" == true ]]; then
+        cat >&2 <<MSG
+error: this install moved to the all-in-one container $aio
+       ($(sed -n 's/^moved_at=//p' "$state" | tail -n 1)), which runs on this stack's address now.
+       The old stack stays stopped on purpose: it holds the data as it was at the move.
+
+       To go back to it (what was saved on $aio since is not carried back):
+         ./start.sh move-to-aio --rollback
+       Where things are: ./start.sh move-to-aio --status
+MSG
+        exit 1
+      fi
+      echo "warning: this install moved to $aio, which is not running. Starting the old stack" >&2
+      echo "         brings back the data as it was at the move. ./start.sh move-to-aio --status" >&2
+      ;;
+    starting | prepared | backup | fenced | exported | stopped | go2rtc | aio | imported | final)
+      pid="$(cat "$SCRIPT_DIR/.move-to-aio/lock/pid" 2>/dev/null || true)"
+      if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+        echo "error: a move to the all-in-one image is running (process $pid); ./start.sh move-to-aio --status" >&2
+      else
+        echo "error: a move to the all-in-one image was interrupted ($phase). Finish it or go back first:" >&2
+        echo "         ./start.sh move-to-aio --resume     or     ./start.sh move-to-aio --rollback" >&2
+      fi
+      exit 1
+      ;;
+  esac
+  return 0
+}
+
 case "$cmd" in
   up)
+    refuse_if_moved
     check_data_dir_filesystem || exit 1
 
     # Say something when the stack is about to build the webapp from source
@@ -571,6 +619,7 @@ case "$cmd" in
     $COMPOSE $COMPOSE_FILES down
     ;;
   restart)
+    refuse_if_moved
     # Rebuilds only when the build overlay is loaded; otherwise pulls.
     if $COMPOSE $COMPOSE_FILES config 2>/dev/null | grep -q 'image: kinboard-webapp:local'; then
       $COMPOSE $COMPOSE_FILES build --no-cache webapp
@@ -590,6 +639,13 @@ case "$cmd" in
   migrate)
     run_migrations
     ;;
+  move-to-aio)
+    # A helper of its own (it is long); it gets what this script read from
+    # .env and nothing else, and refuses to run without it.
+    shift || true
+    KINBOARD_MOVE_FROM_START=1 COMPOSE="$COMPOSE" COMPOSE_FILES="$COMPOSE_FILES" PROJECT_NAME="$PROJECT_NAME" \
+      KINBOARD_TAG="${KINBOARD_TAG:-}" DATA_DIR="${DATA_DIR:-./data}" exec bash ./move-to-aio.sh "$@"
+    ;;
   seed-demo)
     # Apply the optional demo dataset (gated — explicit opt-in).
     if [[ ! -f seed-demo.sql ]]; then
@@ -602,7 +658,7 @@ case "$cmd" in
     ;;
   *)
     echo "unknown command: $cmd" >&2
-    sed -n '4,19p' "$0"
+    sed -n '4,21p' "$0"
     exit 2
     ;;
 esac

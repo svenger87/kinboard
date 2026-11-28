@@ -111,6 +111,7 @@ test("the rigs are where rigs.yml expects them, and none is left next to start.s
     "test-fresh-install.sh",
     "test-integration-api.sh",
     "test-migration-aio.sh",
+    "test-move-to-aio.sh",
     "test-one-file.sh",
     "test-stock-postgres.sh",
     "test-store-listings.sh",
@@ -163,7 +164,8 @@ for (const rig of RIG_SCRIPTS) {
   // install (below), or their own kbaio-* and kbaup-* names.
   // The migration rig's git install is a clone of its own, under kbmig-* names.
   // The backup rig runs only all-in-one containers, under kbsb-* names.
-  if (rig === "test-one-file.sh" || rig === "test-stock-postgres.sh" || rig === "test-store-listings.sh" || rig === "test-aio.sh" || rig === "test-migration-aio.sh" || rig === "test-aio-autoupdate.sh" || rig === "test-aio-backups.sh") continue;
+  // The move rig's git installs are clones of their own, under kbmove-<run>-* names.
+  if (rig === "test-move-to-aio.sh" || rig === "test-one-file.sh" || rig === "test-stock-postgres.sh" || rig === "test-store-listings.sh" || rig === "test-aio.sh" || rig === "test-migration-aio.sh" || rig === "test-aio-autoupdate.sh" || rig === "test-aio-backups.sh") continue;
   test(`${rig}, run on purpose, still will not rewrite an installed copy's .env`, () => {
     const sb = sandbox();
     try {

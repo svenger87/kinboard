@@ -108,3 +108,7 @@ webapp/docker/.env.entry-state
 
 # `next dev` uploads (FILES_DIR in webapp/.env.local)
 webapp/.files/
+
+# ./start.sh move-to-aio's own state (phase, names, the dry run's record;
+# no secrets), next to .env: webapp/docker/move-to-aio.sh.
+webapp/docker/.move-to-aio/
