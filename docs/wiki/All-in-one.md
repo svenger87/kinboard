@@ -894,7 +894,7 @@ The same steps, with the Docker page instead of `docker run`:
 ### After the move
 
 - **Backups.** Switch on the [scheduled backups](#backups) in Settings →
-  Data & backup, to a folder on another disk. Or keep your own script: dump
+  Data & safety, to a folder on another disk. Or keep your own script: dump
   through the all-in-one container and back up `/data/storage` and
   `/data/config` with it (the keys live there now, not in `.env`):
 
