@@ -8,6 +8,20 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+let unavailableNoted = false;
+
+/**
+ * Say once per page load that the app runs without a service worker, and why.
+ * Info, not an error: nothing is broken, the page just isn't installable or
+ * cached offline. Once, because the hook mounts again on client navigations.
+ */
+function noteServiceWorkerUnavailable(reason: unknown): void {
+  if (unavailableNoted) return;
+  unavailableNoted = true;
+  const why = reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason);
+  console.info(`[PWA] Running without a service worker (${why})`);
+}
+
 /**
  * Hook for PWA service worker registration
  */
@@ -17,15 +31,34 @@ export function useServiceWorker() {
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    if (typeof window === "undefined") return;
+    const container = "serviceWorker" in navigator ? navigator.serviceWorker : undefined;
+    if (!container || typeof container.register !== "function") {
+      noteServiceWorkerUnavailable("not supported by this browser");
       return;
     }
 
     const registerSW = async () => {
+      // No service worker is a normal way for this app to run: plain http on
+      // a LAN address, a self-signed certificate, a privacy mode, a test
+      // browser that blocks workers. register() then rejects, or (Playwright's
+      // block) resolves to nothing. Either way the app works without one, so
+      // it is noted once, not logged as an error on every page.
+      let reg: ServiceWorkerRegistration | undefined;
       try {
-        const reg = await navigator.serviceWorker.register("/sw.js", {
-          scope: "/",
-        });
+        reg = await container.register("/sw.js", { scope: "/" });
+      } catch (error) {
+        noteServiceWorkerUnavailable(error);
+        return;
+      }
+      if (!reg) {
+        noteServiceWorkerUnavailable("register() returned no registration");
+        return;
+      }
+
+      // From here a registration exists, so anything that goes wrong is a
+      // real fault and stays an error.
+      try {
         setRegistration(reg);
         setIsRegistered(true);
         console.log("[PWA] Service worker registered");
@@ -34,16 +67,17 @@ export function useServiceWorker() {
         // update was found during a previous visit and never applied.
         // `updatefound` won't fire again for it, so without this the
         // prompt never appears and the instance sits on the old build.
-        if (reg.waiting && navigator.serviceWorker.controller) {
+        if (reg.waiting && container.controller) {
           setIsUpdateAvailable(true);
         }
 
         // Check for updates
-        reg.addEventListener("updatefound", () => {
-          const newWorker = reg.installing;
+        const watched = reg;
+        watched.addEventListener("updatefound", () => {
+          const newWorker = watched.installing;
           if (newWorker) {
             newWorker.addEventListener("statechange", () => {
-              if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+              if (newWorker.state === "installed" && container.controller) {
                 setIsUpdateAvailable(true);
                 console.log("[PWA] New version available");
               }
@@ -51,11 +85,11 @@ export function useServiceWorker() {
           }
         });
       } catch (error) {
-        console.error("[PWA] Service worker registration failed:", error);
+        console.error("[PWA] Service worker setup failed:", error);
       }
     };
 
-    registerSW();
+    void registerSW();
   }, []);
 
   const updateServiceWorker = useCallback(() => {
