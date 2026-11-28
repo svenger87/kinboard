@@ -5,6 +5,7 @@
 - [[Quick-start]]
 - [[Compose UIs|Compose-UIs]]
 - [[All-in-one image|All-in-one]]
+  - [Moving to it](All-in-one#moving-between-the-compose-file-and-the-all-in-one-image)
 - [[Architecture]]
 
 **Operations**

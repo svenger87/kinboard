@@ -2,6 +2,8 @@
 
 This is the deeper deployment guide. If you just want to bring up the stack, see [Quick-start](Quick-start) first. To run Kinboard from a Compose UI (OpenMediaVault, Portainer, Unraid, Dockge) with the one-file install, from 1.18, see [Compose UIs](Compose-UIs).
 
+A git install stays supported; moving it to the all-in-one image (one container, for release candidates for now) is optional, and step by step in [All-in-one: Moving between the compose file and the all-in-one image](All-in-one#moving-between-the-compose-file-and-the-all-in-one-image).
+
 ## What URL should I use?
 
 **Whichever address reaches your server.** The browser talks to Kinboard's API at the address it opened Kinboard from, so there is nothing to get right in advance: the kitchen tablet can use `http://192.168.1.50:3001`, your phone `https://kinboard.example.com`, and both work against the same stack at the same time.

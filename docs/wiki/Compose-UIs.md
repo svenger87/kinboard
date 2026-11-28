@@ -589,6 +589,9 @@ and `setup.sh` keeps working exactly as before, 1.18 included. Move only if
 you want to manage Kinboard from a Compose UI. It needs Kinboard 1.18 or
 newer.
 
+To go to one container instead, from a git install or from this file, see
+[All-in-one: Moving between the compose file and the all-in-one image](All-in-one#moving-between-the-compose-file-and-the-all-in-one-image).
+
 **With the automatic update** (the Diun overlay): step 3 stops Diun and
 its webhook along with the rest. After the move, turn on this file's own
 [automatic updates](#automatic-updates) instead.
