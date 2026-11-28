@@ -114,6 +114,23 @@ The steps:
 Stay where you are if you use the Diun auto-update: it needs the git folder,
 and the automatic update doesn't run `compose.yml` yet.
 
+### Optional: move to the all-in-one image
+
+1.18 also brings a third shape for release candidates: the **all-in-one
+image**, `ghcr.io/svenger87/kinboard-aio`. It is for households that want
+one container instead of six or seven, updates by its own updater or by the
+NAS (Unraid's Docker page, Portainer), and scheduled backups switched on in
+Settings. Anyone happy with their git install or `compose.yml` stays where
+they are: both stay supported, and nothing moves on its own.
+
+The move is an export from your install and an import into a new all-in-one
+container, about a minute of downtime, with the screens staying signed in
+when they keep their address. **Both sides must run the same version, at
+least 1.18.0-rc.2**: earlier imports refused an install that had grown
+through years of updates. The guide, with a dry run on your real data before
+any downtime and a way back at every step:
+[All-in-one → Moving between the compose file and the all-in-one image](https://github.com/svenger87/kinboard/wiki/All-in-one#moving-between-the-compose-file-and-the-all-in-one-image).
+
 ---
 
 ## 1.15 — the presence sensor needs a token

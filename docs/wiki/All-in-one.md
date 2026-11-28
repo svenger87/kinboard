@@ -79,7 +79,8 @@ for Tailscale Serve and switched off. Switch it on for an
 
 go2rtc is not inside. Snapshot and MJPEG cameras work without it. For RTSP
 cameras, run go2rtc as its own container and set `GO2RTC_URL` to its address
-(for example `http://192.168.1.10:1984`).
+(for example `http://192.168.1.10:1984`, or `http://go2rtc:1984` on a Docker
+network they share, as in [the move](#5-cameras-go2rtc-as-its-own-container)).
 
 ## What is in /data
 
@@ -446,35 +447,18 @@ updater:
 
 ## Moving between the compose file and the all-in-one image
 
-Only by export and import, never by pointing one at the other's folders: the
-compose file's database is PostgreSQL 15 built for another C library, and a
-database folder from one is not safe under the other. Both images have the same
-two commands.
+**Optional.** A git install (`webapp/docker/docker-compose.yml`) and a
+one-file install (`compose.yml`) keep working and stay supported; nothing
+moves on its own. Move if you want one container instead of six or seven,
+updates by [kinboard-updater](#automatic-updates) or your NAS, and
+[scheduled backups](#backups) switched on in Settings. A guided command for
+git installs on a plain Docker host, `./start.sh move-to-aio`, is coming;
+until it is there, this section is the way.
 
-**Use the same Kinboard version on both sides**; the import refuses an archive
-from another version. `kinboard export` exists from 1.18 on (and in the `next`
-and `main` images before that): on 1.17 and older, `docker exec … kinboard`
-answers *executable file not found*. So first put the old install on the tag
-the all-in-one image runs, `next` here:
-
-- **git install** (`webapp/docker/docker-compose.yml`): in
-  `webapp/docker/.env`, set `KINBOARD_TAG=next`, then
-
-  ```bash
-  git pull
-  cd webapp/docker && ./start.sh up
-  ```
-
-  `git pull` and `./start.sh up` alone keep the tag `.env` names (`latest`
-  when it names none), so without the line above the webapp stays on the
-  version it had.
-- **one-file install** (`compose.yml`): set the variable `KINBOARD_TAG` to
-  `next` in your Compose UI (or `.env` beside the file), then Pull and Up.
-
-The webapp container is `kinboard-webapp` (a git install with another
-`PROJECT_NAME` in `.env` calls it `<PROJECT_NAME>-webapp`; `docker ps` lists it).
-
-From a compose install to the all-in-one image:
+The move goes only by export and import, never by pointing one at the
+other's folders: the compose file's database is PostgreSQL 15 built for
+another C library, and a database folder from one is not safe under the
+other. Both images have the same two commands:
 
 ```bash
 # on the compose install: one archive with the database, the files and the keys
@@ -488,36 +472,465 @@ The import goes into a fresh install only, before the first family is
 created. It checks every table's row count and checksum before it keeps
 anything, and on any difference keeps nothing. It brings the uploaded files
 and the keys that must travel (the login key, so screens stay signed in; the
-push keys, so notifications keep working), then restarts the app inside the
-container. Screens that were signed in stay signed in when they reach the new
-install under the same host name or IP address as before (the port may
-differ: a sign-in does not depend on it). A screen sent to another machine's
-address starts at the join screen: join it again with the family's code,
-which is the same as before.
+push keys, so notifications keep working; the calendar-feed and presence
+tokens other systems hold), then restarts the app inside the container.
+Screens that were signed in stay signed in when they reach the new install
+under the same host name or IP address as before (the port may differ: a
+sign-in does not depend on it). A screen sent to another machine's address
+starts at the join screen: join it again with the family's code, which is
+the same as before.
 
-**Until the import is done, keep the new install where the screens can't
-reach it.** A screen that loads a page from the new install while it is still
-empty finds no family, forgets its sign-in and shows the join screen; it signs
-itself in again only at its next page load after the import (a reload, not the
-family's code), and a kitchen screen nobody reloads sits on the join screen
-until someone does. So start the all-in-one image on another port than the old
-install's, and behind a reverse proxy without its proxy settings (Traefik:
-`traefik.enable=false`); import; stop the old install; then give the new one
-the old port and the proxy settings (on Unraid: edit the template, Apply). The
-import doesn't care about the port, and creating the container before you stop
-the old install keeps its first start out of the time the screens are down.
+That is the whole move. The steps below wrap it so that the screens are
+down for about a minute and nothing is lost: a [dry run](#the-dry-run) on
+your real data first, then [the move](#the-move) with a way back at every
+step. A household behind Traefik with RTSP cameras moved this way was down
+for 44 seconds, and its tablets stayed signed in.
 
-**Cameras** that stream through go2rtc (RTSP) need it after the move too:
-the all-in-one image has no go2rtc inside, so the camera page reports a
-WebRTC error until `GO2RTC_URL` points at a go2rtc container of its own (see
-[Cameras](#cameras) above). Snapshot and MJPEG cameras work as they did.
+**Names used below**; change them to yours: the old install's containers
+`kinboard-webapp` and `kinboard-cron` (a git install with another
+`PROJECT_NAME` in `.env` calls them `<PROJECT_NAME>-webapp` and so on;
+`docker ps` lists them), the all-in-one container `kinboard`, its folder
+`/srv/kinboard-aio`, go2rtc's folder `/srv/go2rtc`, the address the screens
+open `https://kinboard.example.com`, the old port `3001`, and `proxy`, the
+Docker network your reverse proxy watches.
 
-The export changes nothing on the old install: it keeps running, and is your
-way back until the new one works. Then **stop it** (`docker compose stop` in
-its folder, or Stop in your Compose UI): two installs with the same data both
-send every reminder and notification, and both sync the calendars.
+### Before you start
 
-Back, from the all-in-one image to a fresh compose install:
+**The same Kinboard version on both sides, 1.18.0-rc.2 or newer.** The
+import refuses an archive from another version, and before 1.18.0-rc.2 it
+also refused an install that had grown through years of updates (its tables'
+columns in another order than a new install's). `kinboard export` doesn't
+exist before 1.18: on 1.17 `docker exec … kinboard` answers *executable file
+not found*. So first put the old install on the tag the all-in-one image
+runs, `next` for now:
+
+- **git install**: in `webapp/docker/.env`, set `KINBOARD_TAG=next`, then
+
+  ```bash
+  git pull
+  cd webapp/docker && ./start.sh up
+  ```
+
+  `git pull` and `./start.sh up` alone keep the tag `.env` names (`latest`
+  when it names none), so without the line above the webapp stays on the
+  version it had.
+- **one-file install** (`compose.yml`): set the variable `KINBOARD_TAG` to
+  `next` in your Compose UI (or `.env` beside the file), then Pull and Up.
+
+Then check the version it runs:
+
+```bash
+curl -s -m 5 http://localhost:3001/api/health; echo
+```
+
+Expected: `"version":"1.18.0-rc.2"` or later, and `"db":true`.
+
+**Pull the images now**, so the download isn't part of the downtime (go2rtc
+only if you have RTSP cameras):
+
+```bash
+docker pull ghcr.io/svenger87/kinboard-aio:next
+docker pull alexxit/go2rtc:1.9.14
+```
+
+**Room.** The archive is about the size of your photos plus a little; the
+new folder needs the photos again and about three times the database. The
+import checks both first and refuses, changing nothing, when they don't fit
+(details in [Room it needs](#room-it-needs)). `df -h` on the disk that will
+hold `/srv/kinboard-aio` and on Docker's own disk.
+
+**Settings that travel by hand.** The archive brings the keys, not your
+settings. From a git install's `webapp/docker/.env`, copy the ones you set
+into a private file for the new container:
+
+```bash
+(umask 077; grep -E '^(TZ|SITE_URL|INSTANCE_ADMIN_FAMILY_ID|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|GOOGLE_REDIRECT_URI|OPENWEATHERMAP_API_KEY|VAPID_SUBJECT|PHOTON_URL|SCHOOL_HOLIDAY_SYNC|SESSION_RATE_LIMIT_PER_MINUTE)=' ~/kinboard/webapp/docker/.env > ~/kinboard-aio.env)
+cut -d= -f1 ~/kinboard-aio.env
+grep -c '="' ~/kinboard-aio.env
+```
+
+(`~/kinboard` is your clone.) The second line lists the names it found,
+without their values. Docker takes the values literally, quotes included:
+when the third line counts more than `0`, take the quotes off with
+`sed -i 's/^\([A-Z_]*\)="\(.*\)"$/\1=\2/' ~/kinboard-aio.env`. **Don't copy** `JWT_SECRET`,
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET` or
+`PRESENCE_SENSOR_TOKEN`: the import brings them, and a value in the
+container's environment would win over the imported one. Nor
+`POSTGRES_PASSWORD`, `ANON_KEY` or `SERVICE_ROLE_KEY`: each install keeps
+its own. The camera variables are go2rtc's ([step 5](#5-cameras-go2rtc-as-its-own-container)).
+A one-file install sets only `TZ`, `SITE_URL` and the like in its Compose UI;
+write those into the file by hand.
+
+**The Diun auto-update** (a git install with `docker-compose.diun.yml`):
+stop it for the move, or its next run can start the old webapp again behind
+your back:
+
+```bash
+docker stop kinboard-diun kinboard-webhook
+```
+
+Way back: `docker start kinboard-diun kinboard-webhook`.
+
+### The dry run
+
+Before any downtime, prove the import on your real data: export from the
+running install, import into a throwaway all-in-one container that has no
+network at all (`--network none`: it can't send a reminder, sync a calendar
+or reach a camera while it holds a copy of your family), check it, remove it.
+The old install keeps running and doesn't notice.
+
+```bash
+(umask 077; docker exec kinboard-webapp kinboard export - > kinboard-dryrun.tar.gz); echo "exit $?"
+docker run -d --name kinboard-dryrun --network none --stop-timeout 60 \
+  -v kinboard-dryrun:/data ghcr.io/svenger87/kinboard-aio:next
+timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" kinboard-dryrun)" = healthy ]; do sleep 2; done'; echo "exit $?"
+docker exec -i kinboard-dryrun kinboard import - < kinboard-dryrun.tar.gz; echo "exit $?"
+timeout 120 sh -c 'until docker exec kinboard-dryrun curl -sf -m 5 http://127.0.0.1:3000/api/health | grep -q "\"db\":true"; do sleep 2; done'; echo "exit $?"
+docker exec kinboard-dryrun curl -s -m 5 http://127.0.0.1:3000/api/setup/status; echo
+```
+
+Expected: `[kinboard] exported Kinboard 1.18.0-rc.2: N tables (M rows), F
+file(s), 5 secret(s).` and `exit 0`; the container healthy within about half
+a minute; `imported Kinboard 1.18.0-rc.2 (compose, PostgreSQL 15.…): N
+tables, M rows, every table's count and checksum verified; F file(s); 5
+secret(s).` and `exit 0`; the app back within about ten seconds; and
+`{"hasFamilies":true}`. Then remove all of it; the archive holds every login
+key:
+
+```bash
+docker rm -f kinboard-dryrun && docker volume rm kinboard-dryrun
+rm kinboard-dryrun.tar.gz
+```
+
+**If the import refuses**, it says why and has kept nothing. Don't move:
+your install stays as it is. The message (not the archive) is what an issue
+needs.
+
+### The move
+
+About a minute of downtime for the screens. Keep one in view. Run every step
+in one shell, with these shorthands:
+
+```bash
+K=~/kinboard/webapp/docker        # the old install's folder (one-file: the folder with compose.yml)
+CF=$(grep '^COMPOSE_FILES=' $K/.env 2>/dev/null | cut -d= -f2- | tr -d '"')
+H=https://kinboard.example.com    # the address the screens open
+```
+
+`CF` is the git install's list of compose files (empty is fine). **Every
+`curl` has `-m 5`**: once the old webapp is gone, a reverse proxy can hold a
+request open for minutes, and a step that waits on it waits with it (a real
+move sat ten minutes on one).
+
+#### 1. A backup you have checked
+
+A git install: [Self-hosting → Backups](Self-hosting#backups), the database
+and [the storage directory](Self-hosting#the-storage-directory), each
+checked as described there. A one-file install:
+[Compose UIs → Backups](Compose-UIs#backups). Don't go on without it.
+
+Way back: nothing has changed.
+
+#### 2. Fence: nothing writes after the export
+
+Take the old webapp off the reverse proxy and stop its scheduler, so that
+nothing a screen saves, and no job, lands after the export:
+
+```bash
+docker network disconnect proxy kinboard-webapp
+docker stop kinboard-cron
+curl -s -m 5 -o /dev/null -w '%{http_code}\n' $H/api/health
+```
+
+Expected: `404`, `502` or `504` from the proxy (or `000`, the time limit).
+The screens show that they are offline.
+
+- **No reverse proxy** (the screens open `http://<server>:3001`): there is
+  nothing to switch off. Skip the first line, and run steps 3 and 4 straight
+  after each other: anything saved in between is lost.
+- **One-file install**: it has no `kinboard-cron` (the webapp runs the jobs);
+  skip the second line.
+
+Way back: `docker network connect proxy kinboard-webapp; docker start kinboard-cron`.
+
+#### 3. Export
+
+```bash
+mkdir -p -m 700 ~/kinboard-move
+A=~/kinboard-move/kinboard-export.tar.gz
+(umask 077; docker exec kinboard-webapp kinboard export - > $A); echo "exit $?"; ls -l $A
+```
+
+Expected: `[kinboard] exported Kinboard 1.18.0-rc.2: N tables (M rows), F
+file(s), 5 secret(s).`, `exit 0`, and `-rw-------`. Under a second for a
+small install; count on seconds per few hundred MB of photos.
+
+Way back: as step 2.
+
+#### 4. Stop the old install, keep everything
+
+```bash
+cd $K && docker compose $CF stop
+docker compose $CF ps -a --format '{{.Name}} {{.State}}'
+```
+
+Expected: every container `exited`. Nothing is removed: the database, the
+files and `.env` stay as they were, and the stopped stack is your way back.
+Containers stopped by hand stay stopped after a reboot. (One-file install:
+Stop in your Compose UI does the same.)
+
+Way back: [the way back](#the-way-back), from here on.
+
+#### 5. Cameras: go2rtc as its own container
+
+Only with RTSP cameras; snapshot and MJPEG cameras work without go2rtc. The
+all-in-one image has no go2rtc inside: run it as its own container on the
+same network as Kinboard, which then reaches it as `http://go2rtc:1984`
+(`GO2RTC_URL`, step 6). A git install takes its `go2rtc.yaml` and the camera
+variables from `.env` along:
+
+```bash
+sudo install -d -o "$(id -u)" -g "$(id -g)" /srv/go2rtc
+cp $K/go2rtc.yaml /srv/go2rtc/go2rtc.yaml
+(umask 077; grep -E '^(CAMERA_USER|CAMERA_PASS|HIKVISION_HOST|AMCREST_HOST|WEBRTC_LAN_IP|WEBRTC_PUBLIC_HOST)=' $K/.env > /srv/go2rtc/camera.env)
+docker run -d --name go2rtc --restart unless-stopped --network proxy \
+  -p 127.0.0.1:1984:1984 -p 8555:8555/udp \
+  --env-file /srv/go2rtc/camera.env -v /srv/go2rtc:/config \
+  alexxit/go2rtc:1.9.14
+docker logs go2rtc 2>&1 | tail -5
+```
+
+Expected: `[api] listen addr=:1984`, `[rtsp] listen addr=:8554` and
+`[webrtc] listen … :8555`, no error. The file holds no passwords: go2rtc
+fills them in from the variables. A stream with `#hardware=vaapi` needs the
+GPU: add `--device /dev/dri/renderD128`. The port `1984` stays on the
+machine itself, as before: go2rtc's API has no password, and anything on the
+same Docker network can reach it, so keep that network to what needs it.
+
+A one-file install's go2rtc has no file (its cameras are added in
+Kinboard's settings); it needs only this machine's LAN address for WebRTC.
+Leave out `--env-file` and the volume, and add after the image name
+`go2rtc -config "{webrtc: {candidates: ['192.168.1.10:8555', 'stun:8555']}}"`
+with your address.
+
+Way back: `docker stop go2rtc`.
+
+#### 6. Start the all-in-one image out of reach, and import
+
+Out of reach means another port than the old install's and no reverse-proxy
+settings yet. A screen that loads a page from the new install while it is
+still empty finds no family, forgets its sign-in and shows the join screen;
+it signs itself in again only at its next page load after the import, and a
+kitchen screen nobody reloads sits there until someone does.
+
+```bash
+docker run -d --name kinboard --restart unless-stopped --stop-timeout 60 \
+  --network proxy -p 3002:3000 -v /srv/kinboard-aio:/data \
+  --env-file ~/kinboard-aio.env -e GO2RTC_URL=http://go2rtc:1984 \
+  ghcr.io/svenger87/kinboard-aio:next
+timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" kinboard)" = healthy ]; do sleep 2; done'; echo "exit $?"
+curl -s -m 5 http://localhost:3002/api/setup/status; echo
+```
+
+Expected: healthy after about half a minute, then `{"hasFamilies":false}`.
+**Do this before step 1** if you like: the household doesn't notice it, and
+its first start is then out of the downtime. Without RTSP cameras leave out
+`GO2RTC_URL`. Without a reverse proxy there is no `proxy` network: leave
+out `--network proxy`, or, with go2rtc, give the two a network of their own
+(`docker network create kinboard-net`, and that name in steps 5 to 7). Set `PUID` and `PGID` if the folder belongs to another user
+than 1000 ([Start it](#start-it)).
+
+Then the import:
+
+```bash
+docker exec -i kinboard kinboard import - < $A; echo "exit $?"
+timeout 120 sh -c 'until curl -sf -m 5 http://localhost:3002/api/health | grep -q "\"db\":true"; do sleep 2; done'; echo "exit $?"
+curl -s -m 5 http://localhost:3002/api/setup/status; echo
+```
+
+Expected: `imported Kinboard … every table's count and checksum verified; F
+file(s); 5 secret(s).`, `exit 0`, the app back within about ten seconds, and
+`{"hasFamilies":true}`.
+
+Way back: [the way back](#the-way-back). The import keeps all or nothing; a
+refused one changed nothing.
+
+#### 7. Give it the old address
+
+The new container with the old port and the reverse proxy's settings, on the
+same folder. A container's port and labels can't change while it exists, so
+it is replaced (Unraid: edit the template, Apply). With Traefik, the labels
+are the ones your old webapp had ([Reverse proxy](#reverse-proxy) below):
+
+```bash
+docker stop -t 60 kinboard && docker rm kinboard
+docker run -d --name kinboard --restart unless-stopped --stop-timeout 60 \
+  --network proxy -p 3001:3000 -v /srv/kinboard-aio:/data \
+  --env-file ~/kinboard-aio.env -e GO2RTC_URL=http://go2rtc:1984 \
+  -l traefik.enable=true \
+  -l 'traefik.http.routers.kinboard.rule=Host(`kinboard.example.com`)' \
+  -l traefik.http.routers.kinboard.entrypoints=websecure \
+  -l traefik.http.routers.kinboard.tls.certresolver=letsencrypt \
+  -l traefik.http.services.kinboard.loadbalancer.server.port=3000 \
+  ghcr.io/svenger87/kinboard-aio:next
+timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" kinboard)" = healthy ]; do sleep 2; done'; echo "exit $?"
+timeout 60 sh -c "until curl -s -m 5 $H/api/setup/status | grep -q hasFamilies; do sleep 1; done"; echo "exit $?"
+curl -s -m 5 $H/api/setup/status; echo
+curl -s -m 5 $H/api/health; echo
+curl -s -m 5 -o /dev/null -w 'port 3001: %{http_code}\n' http://localhost:3001/api/health
+```
+
+Expected: healthy after 5 to 20 seconds, then the proxy within a few seconds
+more (it takes a container on only once it is healthy, and answers `404 page
+not found` until then), `{"hasFamilies":true}`, `{"status":"ok",…,"db":true}`
+and `port 3001: 200`. The downtime ends here. In the first half minute the
+health may say `"status":"degraded"` with `"worker":false`: the scheduler
+hasn't run its first job yet; it turns `ok` and `true` on its own. Without a
+reverse proxy, leave out the `-l` lines and the three `$H` lines.
+
+Way back: [the way back](#the-way-back).
+
+#### 8. Check
+
+- **A screen**: no join screen. A screen left open stays where it was and
+  picks up the next change within seconds of reconnecting; one reloaded is
+  signed in. Add a shopping item on a phone and watch it arrive.
+- **The scheduled jobs**: within a minute,
+  `docker logs kinboard 2>&1 | grep 'Job "process-notifications"' | tail -1`
+  shows `failed: false`.
+- **Cameras**: the camera page, a snapshot and live video.
+- **Push**: send one test notification. Subscriptions keep working: the push
+  keys came along.
+- **Google Calendar and the weather**: Settings shows the calendar
+  connected; the weather loads.
+- `docker logs kinboard 2>&1 | grep -iE "error|refus" | grep -v 'error: none' | tail`
+  shows nothing (every finished job logs `error: none`, hence the second
+  `grep`).
+
+#### The way back
+
+From step 4 on, about 30 seconds:
+
+```bash
+docker stop kinboard-updater 2>/dev/null; docker stop -t 60 kinboard; docker stop go2rtc
+cd $K && docker compose $CF up -d
+docker network connect proxy kinboard-webapp
+timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" kinboard-webapp)" = healthy ]; do sleep 2; done'; echo "exit $?"
+curl -s -m 5 $H/api/health; echo
+```
+
+**The `network connect` line is not optional.** `docker compose up -d` does
+not put back a network you removed by hand in step 2: the webapp comes up
+healthy, and the proxy answers *Bad Gateway* for as long as nobody notices.
+(Or recreate it: `docker compose $CF up -d --force-recreate webapp`, a few
+seconds slower.) A git install with `docker-compose.image.yml` pulls the
+webapp image again on the way (its pull policy is *always*); offline, it
+starts the one it has. `"worker":false` in the first minute is the scheduler
+not having run yet. Start Diun and its webhook again if you stopped them.
+
+**To try the move again later**, the stopped containers still hold their
+names, and the new folder already has the family: step 5's and step 6's
+`docker run` would stop at *"The container name … is already in use"*, and
+the import would refuse (*"this install already has 1 family(ies)"*). So
+first remove them and put the folder aside, then start again at step 1:
+
+```bash
+docker rm kinboard go2rtc
+sudo mv /srv/kinboard-aio /srv/kinboard-aio.failed-$(date +%Y%m%d-%H%M)
+```
+ The
+way back loses everything saved on the new install since step 3; once it
+has run for a while, move back with an export of it instead
+([Back, from the all-in-one image](#back-from-the-all-in-one-image-to-a-fresh-compose-install)).
+
+### Reverse proxy
+
+The rule for any proxy: it must reach the all-in-one container's port
+**3000**, either over a Docker network they share (`http://kinboard:3000`)
+or at the port published on the machine (`http://<server>:3001`). Keep the
+**same host name** as before, and the screens stay signed in: a sign-in
+belongs to the host name it was made at.
+
+- **Traefik**: the labels go on the all-in-one container, as in step 7, and
+  both sit on the network Traefik watches (`proxy` here, `TRAEFIK_NETWORK` in
+  a git install's `.env`). Take the rule, entry point and certificate
+  resolver from your old webapp (`DOMAIN` and `TRAEFIK_CERT_RESOLVER` in
+  `.env`, or `docker inspect kinboard-webapp`). With the container on more
+  than one network, add `-l traefik.docker.network=proxy`.
+- **Nginx Proxy Manager** and **SWAG** forward to the server's address and a
+  port: give the all-in-one container the old port in step 7 and they need
+  no change ([HTTPS](HTTPS#swag-or-nginx-proxy-manager-on-unraid)).
+
+Other proxies: [HTTPS](HTTPS).
+
+### On Unraid
+
+The same steps, with the Docker page instead of `docker run`:
+
+- **Templates.** Kinboard and `kinboard-updater` come from
+  `svenger87/kinboard-unraid` ([Unraid](#unraid) above). go2rtc has none of
+  ours: Add Container with Repository `alexxit/go2rtc:1.9.14`, a Path
+  `/config` (your go2rtc folder), Ports `1984` (value `127.0.0.1:1984`) and
+  `8555` (udp), and a Variable for each camera variable. *Add another Path,
+  Port, Variable, Label or Device* offers **Label** (Traefik's labels: name
+  and value) and **Device** (`/dev/dri/renderD128` for the GPU).
+- **One network per template.** Put Kinboard, go2rtc and your reverse proxy
+  on the same custom network (Network Type: the proxy's, for example
+  `proxy`). **A network that doesn't exist silently becomes `none`** when you
+  Apply: the container starts, reachable by nobody. Create it first.
+- **Step 6** is Add Container with *Web UI* on another port (`3003`) and the
+  label `traefik.enable` set to `false`; **step 7** is Edit, the old port and
+  `traefik.enable` `true`, Apply. Data folder
+  `/mnt/user/appdata/kinboard-aio`, `PUID` 99, `PGID` 100.
+- **Apply sets no restart policy.** Only Unraid's **Autostart** starts a
+  container after a reboot or an array start: switch it on for go2rtc and
+  Kinboard (and the updater), with go2rtc above Kinboard.
+- **Apply pulls only a tag it doesn't have.** A Repository tag already on the
+  server, however old, runs as it is: `docker pull` it first (or *Force
+  update*).
+- [The way back](#the-way-back) is the same: the old install is a compose
+  project, not a template; Stop Kinboard and go2rtc on the Docker page.
+
+### After the move
+
+- **Backups.** Switch on the [scheduled backups](#backups) in Settings →
+  Data & backup, to a folder on another disk. Or keep your own script: dump
+  through the all-in-one container and back up `/data/storage` and
+  `/data/config` with it (the keys live there now, not in `.env`):
+
+  ```bash
+  (umask 077; docker exec kinboard pg_dump -U supabase_admin -F c postgres > kinboard-$(date +%F).pgdump)
+  docker exec -i kinboard pg_restore -l < kinboard-$(date +%F).pgdump | grep -c ' TABLE public families '
+  ```
+
+  Expected: `1`. The dump holds every family's data: `umask 077` keeps it
+  yours alone. An old script that checks a dump for the `auth` schema
+  refuses every dump of the all-in-one image, which has none: check for the
+  `families` table instead.
+- **Automatic updates**: [kinboard-updater](#automatic-updates) beside it.
+- **Delete the export archive** once all is well (`rm -r ~/kinboard-move`),
+  and `~/kinboard-aio.env` once the container has its settings: the archive
+  holds every login key.
+- **Keep the old install stopped**, not removed, for a week or so: it is the
+  way back. Then, in its folder, `docker compose $CF down`, **without `-v`**
+  (`-v` deletes a one-file install's volumes), and its folders once you are
+  sure.
+
+### What doesn't come over
+
+- **ofelia** (`kinboard-cron`): the all-in-one image runs the same jobs
+  inside, on the same schedule.
+- **Diun and the webhook**: [kinboard-updater](#automatic-updates) replaces
+  them.
+- **Your old backup script's checks**: see above.
+- **Settings in `.env`** and the camera variables: by hand, as above.
+- **The database password**: each install keeps its own.
+
+Two installs with the same data both send every reminder and notification,
+and both sync the calendars: never run the old one again next to the new
+one. Stop the old install for good once the new one works.
+
+### Back, from the all-in-one image to a fresh compose install
 
 ```bash
 (umask 077; docker exec kinboard kinboard export - > kinboard-export.tar.gz)
@@ -541,17 +954,20 @@ The archive holds every family's data and the keys that sign their logins:
 keep it private, and delete it once it is imported. The database password is
 not in it; each install keeps its own.
 
-**Room it needs.** The import unpacks the archive in the container's own
-temporary folder (on Docker's disk), then needs room in `/data` for the
-uploaded files and about three times the database's data. It checks both
-first and refuses, changing nothing, with how much it needs and how much is
-free.
+### Room it needs
 
-**If an import is cut off** (the container stopped or killed, the power
-gone) before it finished, nothing of it is kept: the all-in-one image takes
-out the files and keys it had put in place at its next start, before the app
-runs, and says so in its log. Run the import again. On a compose install,
-the next `kinboard import` does the same.
+The import unpacks the archive in the container's own temporary folder (on
+Docker's disk), then needs room in `/data` for the uploaded files and about
+three times the database's data. It checks both first and refuses, changing
+nothing, with how much it needs and how much is free.
+
+### If an import is cut off
+
+If the container is stopped or killed, or the power goes, before the import
+finished, nothing of it is kept: the all-in-one image takes out the files
+and keys it had put in place at its next start, before the app runs, and
+says so in its log. Run the import again. On a compose install, the next
+`kinboard import` does the same.
 
 ## When it refuses to start
 
