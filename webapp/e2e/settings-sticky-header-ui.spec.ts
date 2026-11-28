@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { establishSession } from "./session";
+import { categoryForPath } from "../src/lib/settings-search/registry";
 
 /**
  * A settings sub-page keeps its header (back button and name) in view while
@@ -36,7 +37,8 @@ test("a long settings page keeps its back button in view while it scrolls", asyn
   const box = (await header.boundingBox())!;
   expect(Math.abs(box.y)).toBeLessThanOrEqual(1);
   await expect(heading).toBeInViewport();
-  const back = header.locator('a[href="/settings"]');
+  // The back button returns to the screensaver's category on the settings page.
+  const back = header.locator(`a[href="/settings#${categoryForPath("/settings/screensaver")}"]`);
   await expect(back).toBeInViewport();
 
   // Back at the top, it is plain again.

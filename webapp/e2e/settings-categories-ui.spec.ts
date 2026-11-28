@@ -263,6 +263,8 @@ test("the page's own back arrow returns to the category the page is in", async (
 
 test("rows are buttons with aria-expanded and aria-controls, and a keyboard can drive them", async ({ page }) => {
   await openSettings(page);
+  // The install's row arrives with the operator check; count once it is there.
+  await expect(row(page, "install")).toBeVisible();
   const rows = page.locator("[data-category-row]");
   const count = await rows.count();
   expect(count).toBe(SETTINGS_CATEGORIES.length);

@@ -177,7 +177,7 @@ export function SettingsCategories({
                   </span>
                 )}
                 <ChevronDown
-                  className={`size-5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}
+                  className={`size-5 shrink-0 text-muted-foreground transition-transform reduce-motion:transition-none ${isOpen ? "rotate-180" : ""}`}
                   aria-hidden="true"
                 />
               </button>
