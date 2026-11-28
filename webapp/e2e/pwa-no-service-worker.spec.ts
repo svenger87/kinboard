@@ -23,6 +23,11 @@ import { establishSession } from "./session";
  * visited too.
  */
 const FAMILY_CODE = process.env.FAMILY_CODE ?? "";
+
+// Needs a running Kinboard. CI's stack-free job has none, and its browser
+// projects skip anything without FAMILY_CODE; the boot-stack jobs set it and
+// run this file in desktop and webkit (e2e.yml).
+test.skip(!FAMILY_CODE, "needs a running Kinboard (set FAMILY_CODE)");
 const DEVICE = "pwa-no-sw";
 const SIGNED_IN_PAGES = ["/", "/todos", "/calendar"];
 
