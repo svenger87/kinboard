@@ -56,7 +56,14 @@ test.beforeAll(() => {
     INSERT INTO people (id, family_id, name, is_child, color) VALUES
       ('${KID}', '${FAMILY}', 'claude-Mia', true, '#56B6E8'), ('${KID2}', '${FAMILY}', 'claude-Ben', true, '#E85656');
     INSERT INTO creatures (person_id, family_id, species, style, enabled, shop_enabled) VALUES
-      ('${KID}', '${FAMILY}', 'dragon', 'gumdrop', true, true), ('${KID2}', '${FAMILY}', 'princess', 'sticker', true, true);`);
+      ('${KID}', '${FAMILY}', 'dragon', 'gumdrop', true, true), ('${KID2}', '${FAMILY}', 'princess', 'sticker', true, true);
+    INSERT INTO settings (family_id, key, value) VALUES ('${FAMILY}', 'festivals', '{"enabled": false, "chosen": null}'::jsonb);`);
+  // Festivals off: this is the shop, not RFC-020. During a festival its outfit
+  // is drawn in the head slot instead of the child's own hat (RFC-020 §2.3), so
+  // from the first Sunday of Advent to 6 January the worn pirate hat is not on
+  // the creature. festivals.spec.ts ("the outfit is worn instead of the child's
+  // own") and creature-look.spec.ts cover that rule.
+  expect(psql(`SELECT value->>'enabled' FROM settings WHERE family_id = '${FAMILY}' AND key = 'festivals'`)).toBe("false");
 });
 
 test.afterAll(() => {

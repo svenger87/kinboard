@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createThrowawayFamily, deleteThrowawayFamily, gotoAfterJoin } from "./throwaway-family";
-import { DRAWN_FESTIVALS, FESTIVAL_KITS } from "../src/lib/festivals/kits";
+import { BUILT_FESTIVALS, DRAWN_FESTIVALS, FESTIVAL_KITS } from "../src/lib/festivals/kits";
+import { activeFestival } from "../src/lib/festivals";
 
 /**
  * Festivals (RFC-020) end to end on a running stack, in a family of its own:
@@ -13,6 +14,15 @@ import { DRAWN_FESTIVALS, FESTIVAL_KITS } from "../src/lib/festivals/kits";
  */
 
 const FAMILY_CODE = process.env.FAMILY_CODE ?? "";
+
+/**
+ * A day no festival is on, whatever the family ticks: midday on a June
+ * Wednesday. The preview test checks that a preview ends and leaves no
+ * festival behind, which the real date cannot promise -- from the first
+ * Sunday of Advent to 6 January Christmas is the family's own festival, and
+ * the test went red on 29 November 2026. The browser's clock is pinned to it.
+ */
+const NO_FESTIVAL_DAY = new Date("2026-06-17T12:00:00Z");
 
 const visitor = (page: Page) => page.getByTestId("festival-visitor");
 const tap = (page: Page) => page.getByTestId("festival-visitor-tap");
@@ -102,6 +112,12 @@ test.describe("festivals on Home", () => {
     await page.goto("/join", { waitUntil: "domcontentloaded" });
     const familyId = await createThrowawayFamily(page, familyName);
     try {
+      // The premise: on the pinned day not one festival is on, in any zone a stack runs in.
+      for (const zone of ["Pacific/Kiritimati", "UTC", "Europe/Berlin", "Pacific/Pago_Pago"]) {
+        expect(activeFestival(NO_FESTIVAL_DAY, BUILT_FESTIVALS, zone), zone).toBeNull();
+      }
+      // After the join, as schedule-page-holidays-ui does: only Date is fixed, the timers and the visitor run.
+      await page.clock.setFixedTime(NO_FESTIVAL_DAY);
       // On by default, with the country's festivals: no region yet, so Christmas.
       await gotoAfterJoin(page, "/settings/theme");
       await expect(page.locator("#festivals-enabled")).toHaveAttribute("aria-checked", "true", { timeout: 60_000 });
