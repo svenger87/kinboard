@@ -507,7 +507,11 @@ test("birthdays: add with replay and 409, refuse this year, delete and restore",
   await json(await integ("POST", "/birthdays", { ...body, name: `${P}Opa` }, key), 409);
   expect(one(`SELECT count(*) FROM birthdays WHERE family_id = '${famA}'`)).toBe("1");
 
-  const thisYear = new Date().getUTCFullYear();
+  // The family's year, as the server reads it: not the runner's UTC one, which on
+  // New Year's Eve after 23:00 UTC is still last year in Berlin.
+  const { today } = await json(await integ("GET", "/birthdays"), 200);
+  const thisYear = Number(String(today).slice(0, 4));
+  expect(thisYear).toBeGreaterThan(2000);
   const refused = await json(await integ("POST", "/birthdays", { name: `${P}Baby`, date: `${thisYear}-01-02` }), 400);
   expect(refused.error).toContain("--01-02");
   await json(await integ("POST", "/birthdays", { name: `${P}Future`, date: `${thisYear + 1}-01-02` }), 400);
