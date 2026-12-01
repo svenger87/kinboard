@@ -80,7 +80,7 @@ test("weather: no service is a server matter, a failed load points at the locati
   for (const locale of ["de", "en", "fr"]) {
     const layouts = JSON.parse(read(`messages/${locale}.json`)).components.layouts;
     expect(layouts.weatherFailed, locale).toBeTruthy();
-    expect(layouts.notSetUp.weatherNow, locale).toMatch(/Kinboard/);
+    expect(layouts.notSetUp.weatherNow, locale).toMatch(/Tiedenwerk/);
   }
 });
 

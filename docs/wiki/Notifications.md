@@ -1,12 +1,12 @@
 # Notifications
 
-Kinboard supports **web push notifications** — every device that opts in gets push messages for shopping-list changes, todo deadlines, calendar reminders, and birthday reminders.
+Tiedenwerk supports **web push notifications** — every device that opts in gets push messages for shopping-list changes, todo deadlines, calendar reminders, and birthday reminders.
 
 ## Requirements (read this first)
 
 Web push has hard browser-level requirements. If any of these aren't met, the Settings → Notifications toggle won't work and you'll usually get *no* error in the UI — just silence.
 
-- **HTTPS or `http://localhost`.** The Service Worker API and Push API only work in a [secure context](https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts). On a plain-HTTP LAN deployment (`http://192.168.x.x:3001`), browsers refuse to register the service worker that delivers push messages, and the PWA install prompt also won't fire. The exception `http://localhost` is a developer convenience — only the *same machine* qualifies, not phones on the LAN. To enable push on a self-host, put an `https://` address in front of Kinboard: [HTTPS](HTTPS) has the ways, shortest first (Tailscale on Unraid is one switch).
+- **HTTPS or `http://localhost`.** The Service Worker API and Push API only work in a [secure context](https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts). On a plain-HTTP LAN deployment (`http://192.168.x.x:3001`), browsers refuse to register the service worker that delivers push messages, and the PWA install prompt also won't fire. The exception `http://localhost` is a developer convenience — only the *same machine* qualifies, not phones on the LAN. To enable push on a self-host, put an `https://` address in front of Tiedenwerk: [HTTPS](HTTPS) has the ways, shortest first (Tailscale on Unraid is one switch).
 - **A modern browser.** Push API + Service Workers: Chrome 50+, Edge 17+, Firefox 44+, Safari 16.4+ (iOS 16.4+, macOS 13+ Ventura). Older Safari simply has no Push API surface — the toggle will be greyed out.
 - **iOS additionally requires the PWA to be installed via Add-to-Home-Screen.** Apple delivers web push *only* to home-screen-installed PWAs, not to plain Safari tabs. Subscribing from regular Safari appears to succeed but the subscription is silently dropped — you'll never receive a push. The install flow is in the [iOS section below](#ios-safari).
 - **VAPID keys must be set on the server.** Generated automatically by `setup.sh` (which runs `npx web-push generate-vapid-keys`) and written to `webapp/docker/.env` as `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`. If Node.js wasn't on PATH when you ran `setup.sh`, the keys are empty and push stays disabled — install Node.js, then run `./setup.sh` again (not `--force`, which would make new passwords too).
@@ -15,8 +15,8 @@ The Notifications settings page in the app **detects the first three at runtime*
 
 ## TL;DR — getting notifications working on a phone
 
-1. **Install Kinboard as a PWA** (Add-to-Home-Screen). On iOS this is **mandatory** — Apple won't deliver web push to plain Safari, only to installed PWAs. On Android it's recommended for reliability.
-2. **Open Kinboard via the home-screen icon** (not the browser bookmark).
+1. **Install Tiedenwerk as a PWA** (Add-to-Home-Screen). On iOS this is **mandatory** — Apple won't deliver web push to plain Safari, only to installed PWAs. On Android it's recommended for reliability.
+2. **Open Tiedenwerk via the home-screen icon** (not the browser bookmark).
 3. Go to **Settings → Notifications**.
 4. Tap **Subscribe**. Allow the permission prompt the first time.
 5. Pick which event types you want pushed (shopping items, task assignments, daily todo digest).
@@ -25,7 +25,7 @@ The Notifications settings page in the app **detects the first three at runtime*
 
 If step 4 doesn't show the prompt, see [Troubleshooting](#troubleshooting) below.
 
-> **Two PWAs available.** Kinboard ships *two* installable PWAs that share the same backend: the **main Kinboard PWA** (full app) and a **shopping-only PWA** scoped to the shopping list. Push subscriptions are per-origin, so both PWAs share the same notification permission and can receive any notification type. Pick whichever install fits your phone usage. See [Shopping-only PWA](#shopping-only-pwa-separate-install) below.
+> **Two PWAs available.** Tiedenwerk ships *two* installable PWAs that share the same backend: the **main Tiedenwerk PWA** (full app) and a **shopping-only PWA** scoped to the shopping list. Push subscriptions are per-origin, so both PWAs share the same notification permission and can receive any notification type. Pick whichever install fits your phone usage. See [Shopping-only PWA](#shopping-only-pwa-separate-install) below.
 
 <img src="images/settings-notifications.png" alt="Settings — notifications: subscription toggle, per-event preferences and quiet hours" width="420"/>
 
@@ -45,24 +45,24 @@ Plus **Quiet hours** — a daily window during which no push is delivered (you s
 
 ## Birthday reminders
 
-Per-device toggle in **Settings → Notifications**. When enabled, Kinboard sends a push notification ahead of each tracked birthday, timed by a **per-birthday lead time** (the "notify N days before" field on the birthday entry itself, not a single global setting) — so you can get a week's notice for a birthday that needs gift shopping and a same-day nudge for one that doesn't. Respects quiet hours like every other push type. See [Birthdays → Reminders](Birthdays#reminders).
+Per-device toggle in **Settings → Notifications**. When enabled, Tiedenwerk sends a push notification ahead of each tracked birthday, timed by a **per-birthday lead time** (the "notify N days before" field on the birthday entry itself, not a single global setting) — so you can get a week's notice for a birthday that needs gift shopping and a same-day nudge for one that doesn't. Respects quiet hours like every other push type. See [Birthdays → Reminders](Birthdays#reminders).
 
 ## Installing as a PWA
 
-The **PWA install** is what makes Kinboard feel like a native app on phones — and it's required for push to work on iOS. Per platform:
+The **PWA install** is what makes Tiedenwerk feel like a native app on phones — and it's required for push to work on iOS. Per platform:
 
 ### iOS (Safari)
 
-1. Open Kinboard in Safari (not Chrome — iOS Chrome is just a Safari skin and won't install)
+1. Open Tiedenwerk in Safari (not Chrome — iOS Chrome is just a Safari skin and won't install)
 2. Tap the **Share** button (square with up-arrow)
 3. Scroll down, tap **Add to Home Screen**
 4. Confirm — an icon now lives on your home screen
-5. Open Kinboard from that icon (not from Safari) — it launches in standalone mode without the URL bar
+5. Open Tiedenwerk from that icon (not from Safari) — it launches in standalone mode without the URL bar
 6. Push subscriptions made in this standalone mode work; subscriptions made in plain Safari are silently dropped by iOS
 
 ### Android (Chrome / Edge / Firefox)
 
-1. Open Kinboard in the browser
+1. Open Tiedenwerk in the browser
 2. Browser usually offers an **Install app** prompt automatically — tap it
 3. Or go to the browser menu → **Install app** / **Add to Home screen**
 4. Confirm — icon lands on home screen
@@ -79,7 +79,7 @@ The kiosk install on the [Mele 4C](Kiosk-Windows-11-Mele-4C) is also a Chrome PW
 
 ### Shopping-only PWA (separate install)
 
-Kinboard also ships a **dedicated shopping-only PWA**, installed separately from the main app and scoped to just the shopping list — the two coexist on the same device. For what it gives you, the install steps (iOS/Android), and the full comparison table, see [Shopping → Standalone shopping-list PWA](Shopping#standalone-shopping-list-pwa).
+Tiedenwerk also ships a **dedicated shopping-only PWA**, installed separately from the main app and scoped to just the shopping list — the two coexist on the same device. For what it gives you, the install steps (iOS/Android), and the full comparison table, see [Shopping → Standalone shopping-list PWA](Shopping#standalone-shopping-list-pwa).
 
 **Notifications inside the shopping PWA:** because both PWAs share the same origin, push permission is per-origin — toggle Settings → Notifications inside *either* PWA and the subscription works for both. If you have only the shopping PWA installed and the main PWA isn't installed at all, push still works fine via the shopping PWA's service worker.
 
@@ -89,10 +89,10 @@ Web Push uses the [VAPID](https://datatracker.ietf.org/doc/html/rfc8292) protoco
 
 - The browser registers with the push service (Apple / Google / Mozilla)
 - It returns an opaque endpoint URL the server can POST to
-- Kinboard signs each push payload with the VAPID private key; the push service verifies and delivers
+- Tiedenwerk signs each push payload with the VAPID private key; the push service verifies and delivers
 - The browser's service worker shows the notification, with sound, vibration, badge, etc.
 
-VAPID keys are generated once per Kinboard instance via `setup.sh`:
+VAPID keys are generated once per Tiedenwerk instance via `setup.sh`:
 
 ```
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=<generated>
@@ -129,13 +129,13 @@ Full step-by-step in [Installing as a PWA → iOS (Safari)](#ios-safari) above.
 
 ## Quiet hours
 
-Per-device quiet window. Quiet-hours-mode suppresses push delivery during the window — there's no queue-and-summarize-afterward behavior; you just don't get a digest at the end. Anything that happened during quiet hours is still visible in-app as normal (badges, lists) the next time you open Kinboard.
+Per-device quiet window. Quiet-hours-mode suppresses push delivery during the window — there's no queue-and-summarize-afterward behavior; you just don't get a digest at the end. Anything that happened during quiet hours is still visible in-app as normal (badges, lists) the next time you open Tiedenwerk.
 
 ## Testing
 
 In `Settings → Notifications`, click **Send test** when subscribed. The webapp posts a test message via `/api/notifications/test` and you should get a "Test notification" pop on the device within ~5 seconds.
 
-There's also a stand-alone Tkinter GUI in `tools/notification-tester.py` for end-to-end debugging. It connects to your Kinboard URL, lists subscribed devices, lets you fire arbitrary push payloads. Useful when developing new notification types.
+There's also a stand-alone Tkinter GUI in `tools/notification-tester.py` for end-to-end debugging. It connects to your Tiedenwerk URL, lists subscribed devices, lets you fire arbitrary push payloads. Useful when developing new notification types.
 
 ## Disabling notifications globally
 
@@ -149,8 +149,8 @@ For per-family disable: each user toggles their own subscription off. There's no
 |---|---|
 | **"Not supported"** banner | Browser doesn't support Web Push (older Safari without PWA, some lockdown browsers). Try Chrome / Edge / Firefox. |
 | **"Notifications blocked"** | User denied the browser permission prompt. Reset via browser site settings. |
-| **Test notification doesn't arrive** | VAPID subject doesn't match the URL Kinboard runs on, OR endpoints are unreachable from the host. Check webapp logs. |
-| **Notifications work in browser but not in iOS PWA** | iOS requires the **standalone display mode** to be in `manifest.json`. Kinboard's manifest is correct; verify the PWA was actually installed via Add-to-Home-Screen and not just bookmarked. |
+| **Test notification doesn't arrive** | VAPID subject doesn't match the URL Tiedenwerk runs on, OR endpoints are unreachable from the host. Check webapp logs. |
+| **Notifications work in browser but not in iOS PWA** | iOS requires the **standalone display mode** to be in `manifest.json`. Tiedenwerk's manifest is correct; verify the PWA was actually installed via Add-to-Home-Screen and not just bookmarked. |
 | **Daily reminder fires twice** | The `cron` container restarted while a job was running. Idempotency is best-effort; fix is to investigate why cron restarted. |
 
 ## Related

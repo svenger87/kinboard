@@ -967,6 +967,19 @@ edit, and every store shows the same thing.
 | `env` | the optional variables of RFC-023 §4.6, with labels and which are advanced. `PUID`/`PGID` with per-store defaults | CA `Config`, TrueNAS `questions.yaml`, Portainer `env` |
 | `images` | the image names, the one source `docker.yml` also reads (§4.5), and at release time each image's index digest | Umbrel and TrueNAS pins; the workflow's image names |
 
+> **Rename note (2026-11-29, owner's decisions 1 and 4).** The listings
+> follow the product's new name: slug `tiedenwerk`, id `app.tiedenwerk`
+> (nothing was submitted, so no store knows the old id), container and volume
+> names `tiedenwerk-*` from `compose.yml`, the Unraid templates
+> `templates/tiedenwerk.xml` and `templates/tiedenwerk-updater.xml` in
+> `svenger87/tiedenwerk-unraid`, the updater container `tiedenwerk-updater`
+> in `/mnt/user/appdata/tiedenwerk-updater`. Every all-in-one listing sets
+> `TIEDENWERK_IMAGE=tiedenwerk` on the container (the image itself never
+> does). Portainer's stack, whose named volumes are `compose.yml`'s, keeps
+> the old `kinboard-*` volumes with the one-time move (the metadata's
+> `legacy_volumes`); the folder-based listings start new. The paths below are
+> the pre-rename names.
+
 **Generated, never edited by hand:**
 
 - `dist/unraid/kinboard.xml` and `ca_profile.xml`;

@@ -25,20 +25,71 @@
 
 set -e
 
+# The renamed settings: every TIEDENWERK_<X> that is set is copied over
+# KINBOARD_<X>, so this script, the one-shot steps and the server read the
+# KINBOARD_ names and get the new name's value (webapp/docker/env-names.sh,
+# the same file a git install's scripts source). Before anything else, so
+# kinboard-init and `tiedenwerk import` see it too.
+if [ -f /usr/local/lib/env-names.sh ]; then
+  # shellcheck source=/dev/null
+  . /usr/local/lib/env-names.sh
+  tw_env_alias
+  tw_env_note_legacy
+fi
+
 # The one-shot steps of a one-file install (RFC-023 §4.1, §4.2), run from this
 # image as `command: ["kinboard-init"]` and `command: ["kinboard-db-init"]`.
 # They run before any secret exists and start no server, so they go first.
 # Without a command (every existing install), nothing here applies.
 #
 # `kinboard export` / `kinboard import` (RFC-024 §4.4) the same way, for a
-# one-off container (`docker compose run … webapp kinboard import -`).
+# one-off container (`docker compose run … webapp kinboard import -`), and
+# under the new name, `tiedenwerk export` / `tiedenwerk import`.
+#
+# kinboard-init first moves the config out of the kinboard-config volume of a
+# one-file install from before the rename (compose.yml mounts it at
+# /kinboard-legacy/config; nothing to do without it), after checking that no
+# PostgreSQL still runs on the old database, and puts the move
+# script into the config volume, where the database container, whose image
+# isn't ours, runs it before PostgreSQL starts (compose.yml's `db`).
+VOLUME_MOVE="${KINBOARD_BIN_DIR:-/usr/local/bin}/tiedenwerk-volume-move"
+LEGACY_ROOT="${KINBOARD_LEGACY_ROOT:-/kinboard-legacy}"
 case "${1:-}" in
-  kinboard-init | kinboard-db-init | kinboard)
+  kinboard-init)
+    # First whether a PostgreSQL still runs on the old database (another
+    # stack): then nothing moves, the config included.
+    if [ -d "$LEGACY_ROOT/db" ]; then
+      TIEDENWERK_MOVE_CHECK_RECORD="${KINBOARD_CONFIG_ROOT:-/kinboard}/bin/.db-checked" \
+        sh "$VOLUME_MOVE" db-precheck "${KINBOARD_DB_MOUNT:-/kinboard-db}" "$LEGACY_ROOT/db" || exit 1
+    fi
+    if [ -d "$LEGACY_ROOT/config" ]; then
+      sh "$VOLUME_MOVE" config "${KINBOARD_CONFIG_ROOT:-/kinboard}" "$LEGACY_ROOT/config" || exit 1
+    fi
+    if [ -d "$LEGACY_ROOT" ]; then
+      bin_dir="${KINBOARD_CONFIG_ROOT:-/kinboard}/bin"
+      mkdir -p "$bin_dir"
+      cp "$VOLUME_MOVE" "$bin_dir/.tiedenwerk-volume-move.tmp"
+      chmod 0755 "$bin_dir/.tiedenwerk-volume-move.tmp"
+      mv -f "$bin_dir/.tiedenwerk-volume-move.tmp" "$bin_dir/tiedenwerk-volume-move"
+    fi
+    ;;
+esac
+case "${1:-}" in
+  kinboard-init | kinboard-db-init | kinboard | tiedenwerk)
     cmd="$1"
     shift
     exec "${KINBOARD_BIN_DIR:-/usr/local/bin}/$cmd" "$@"
     ;;
 esac
+
+# The uploaded files of a one-file install from before the rename: moved out
+# of the kinboard-storage volume (compose.yml mounts it at
+# /kinboard-legacy/storage) once, before anything here touches the files and
+# before the server starts. Compose has stopped the old webapp by now, so
+# nothing writes there.
+if [ -d "$LEGACY_ROOT/storage" ]; then
+  sh "$VOLUME_MOVE" storage /var/lib/storage "$LEGACY_ROOT/storage" || exit 1
+fi
 
 # Root for the steps below that own files (moving uploads out of the old
 # storage-api layout); the server itself never runs as root. An image run with
@@ -70,7 +121,19 @@ if [ -n "${PUID:-}" ] || [ -n "${PGID:-}" ]; then
   fi
 fi
 
+# The desktop app finds this server on the home network (announce.mjs). In
+# the background next to the server; it answers until the container stops.
+start_announcer() {
+  [ -f /app/announce.mjs ] || return 0
+  if [ "$(id -u)" = "0" ]; then
+    su-exec "$RUN_AS" node /app/announce.mjs &
+  else
+    node /app/announce.mjs &
+  fi
+}
+
 start_server() {
+  start_announcer
   if [ "$(id -u)" = "0" ]; then
     # Next's cache (fetches with `revalidate`, such as the version check's
     # GitHub call, and revalidated pages) goes into /app/.next/cache, which

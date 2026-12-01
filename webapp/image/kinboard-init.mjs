@@ -9,6 +9,9 @@
  *   /kinboard      the config volume, read-write. Secrets go to /kinboard/secrets.
  *   /kinboard-db   the database volume, read-only. Only looked at: whether a
  *                  cluster exists (PG_VERSION), and what filesystem it is on.
+ *   /kinboard-legacy/db  the kinboard-db volume of an install from before the
+ *                  rename (compose.yml), read-only, when mounted: a cluster
+ *                  there counts as an existing one until `db` has moved it.
  *
  * In order:
  *   1. Refuse a data location PostgreSQL cannot use (FAT, SMB, 9p, drvfs,
@@ -453,6 +456,7 @@ function readSecret(path) {
  *   env?: Record<string, string | undefined>,
  *   configDir?: string,
  *   dbDir?: string,
+ *   legacyDbDir?: string | null,
  *   mountinfo?: string | null,
  *   now?: Date,
  *   asRoot?: boolean,
@@ -465,6 +469,7 @@ export function runInit({
   env = process.env,
   configDir = "/kinboard",
   dbDir = "/kinboard-db",
+  legacyDbDir = null,
   mountinfo = null,
   now = new Date(),
   asRoot = typeof process.getuid === "function" && process.getuid() === 0,
@@ -490,6 +495,10 @@ export function runInit({
   try {
     if (!statSync(dbDir).isDirectory()) return fail([`${dbDir} is not a directory; mount the database volume there (read-only).`]);
     cluster = readIfPresent(join(dbDir, "PG_VERSION")) !== null;
+    // compose.yml from the rename on: the database may still be in the
+    // kinboard-db volume, moved only once `db` starts. A cluster there is an
+    // existing install's just the same (its password must not be replaced).
+    if (!cluster && legacyDbDir) cluster = readIfPresent(join(legacyDbDir, "PG_VERSION")) !== null;
   } catch (err) {
     if (err && err.code === "ENOENT") {
       return fail([`The database volume is not mounted at ${dbDir}. kinboard-init needs it (read-only) to tell a new install from an existing one.`]);
@@ -583,6 +592,7 @@ function main() {
     result = runInit({
       configDir: process.env.KINBOARD_CONFIG_ROOT || "/kinboard",
       dbDir: process.env.KINBOARD_DB_MOUNT || "/kinboard-db",
+      legacyDbDir: process.env.KINBOARD_LEGACY_DB_MOUNT || "/kinboard-legacy/db",
       modes: process.env.KINBOARD_SECRETS_PRIVATE === "1" ? PRIVATE_MODES : SHARED_MODES,
     });
   } catch (err) {

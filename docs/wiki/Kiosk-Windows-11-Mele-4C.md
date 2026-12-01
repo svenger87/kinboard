@@ -1,11 +1,17 @@
 # Kiosk on Windows 11 (Mele 4C reference setup)
 
 > **This page is about the panel on the wall, not the server.** It covers the
-> Windows machine that *displays* Kinboard. The server can run anywhere on your
+> Windows machine that *displays* Tiedenwerk. The server can run anywhere on your
 > network — and in this build it does not run on this machine. If you want the
 > server on Windows too, see [Windows (WSL) as a host](Windows-WSL-Host).
 
-This is the **maintainer's actual fielded configuration** — captured from the live device, registry keys and scheduled-task definitions included. Use it as a copy-paste recipe or as an example to adapt for your hardware.
+> **The [desktop app](Desktop-App) replaces this setup.** It does what the
+> Edge launcher, the presence script and the display tasks below do, set up
+> from the dashboard instead of the registry: see [Wall screen](Wall-Screen),
+> and *Moving from a hand-built kiosk* there. This page stays for a browser
+> kiosk without the app.
+
+This was the **maintainer's fielded configuration** before the app — captured from the live device, registry keys and scheduled-task definitions included. Use it as a copy-paste recipe or as an example to adapt for your hardware.
 
 ## Why Windows 11
 
@@ -64,7 +70,7 @@ Boot → AutoLogon as Calendar
   │       ├─ Forces tablet-mode + touch-keyboard auto-invoke registry
   │       ├─ Launches TabTip.exe (Windows touch keyboard)
   │       ├─ 2s delay
-  │       └─ Launches Edge in --kiosk mode pointing at your Kinboard URL
+  │       └─ Launches Edge in --kiosk mode pointing at your Tiedenwerk URL
   │
   └─ Scheduled Task "PresenceSensor" (at logon, Highest, Interactive)
       └─ wscript.exe C:\run-presence-hidden.vbs
@@ -116,11 +122,11 @@ echo [%date% %time%] TabTip started >> %LOGFILE%
 timeout /t 2 /nobreak > nul
 
 :: Launch Edge in kiosk mode (--kiosk preserves cache; --edge-kiosk-type=fullscreen does not)
-start "" "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk https://<your-kinboard-url>/ --no-first-run --lang=de
+start "" "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk https://<your-tiedenwerk-url>/ --no-first-run --lang=de
 echo [%date% %time%] Edge kiosk started >> %LOGFILE%
 ```
 
-Replace `https://<your-kinboard-url>/` and `--lang=de` to taste.
+Replace `https://<your-tiedenwerk-url>/` and `--lang=de` to taste.
 
 The `EnableDesktopModeAutoInvoke=1` registry key is **load-bearing**. It's the setting that makes Windows pop the on-screen keyboard when a text field gets focus, even outside tablet mode.
 
@@ -135,21 +141,21 @@ Set WshShell = CreateObject("WScript.Shell")
 WshShell.Run """C:\Program Files\Python312\python.exe"" C:\presence-sensor.py <YOUR_DEVICE_ID>", 0, False
 ```
 
-Replace `<YOUR_DEVICE_ID>` with the device's UUID from Kinboard (Settings → Devices → enable "Presence sensor" toggle on this device → copy the displayed ID).
+Replace `<YOUR_DEVICE_ID>` with the device's UUID from Tiedenwerk (Settings → Devices → enable "Presence sensor" toggle on this device → copy the displayed ID).
 
 The `Run …, 0, False` arguments mean: window-style 0 = hidden, wait = no-wait. So it launches Python detached and the user never sees a console.
 
 ### 5. Drop the presence-sensor script
 
-Copy `presence-sensor.py` from the [Kinboard repo](https://github.com/svenger87/kinboard/blob/main/hardware/presence-sensor.py) to `C:\presence-sensor.py`.
+Copy `presence-sensor.py` from the [Tiedenwerk repo](https://github.com/svenger87/kinboard/blob/main/hardware/presence-sensor.py) to `C:\presence-sensor.py`.
 
 Edit the URL constant:
 
 ```python
-API_URL = os.environ.get("KINBOARD_URL", "http://localhost:3001").rstrip("/") + "/api/presence"
+API_URL = env_var("URL", "http://localhost:3001").rstrip("/") + "/api/presence"
 ```
 
-Or set `KINBOARD_URL` in the user environment so the same script works across redeployments. See [Presence-Sensor](Presence-Sensor) for full setup details.
+Or set `TIEDENWERK_URL` (the old `KINBOARD_URL` works until 2.0) in the user environment so the same script works across redeployments. See [Presence-Sensor](Presence-Sensor) for full setup details.
 
 ### 6. Drop the display sleep / wake helpers
 
@@ -239,13 +245,13 @@ The DisplaySleep / DisplayWake scheduled tasks override `monitor-timeout-ac` dai
 shutdown /r /t 0
 ```
 
-The Mele auto-logs in as `Calendar`, KioskLauncher fires, Edge opens in kiosk mode pointed at Kinboard. PresenceSensor starts in the background.
+The Mele auto-logs in as `Calendar`, KioskLauncher fires, Edge opens in kiosk mode pointed at Tiedenwerk. PresenceSensor starts in the background.
 
 ## Updating
 
 ### Webapp updates
 
-The Mele just runs a browser pointing at your Kinboard host. When you update the host (`./start.sh up`, or the auto-update), the kiosk picks up the new code on the next page reload (or after a momentary 502 during the webapp container restart).
+The Mele just runs a browser pointing at your Tiedenwerk host. When you update the host (`./start.sh up`, or the auto-update), the kiosk picks up the new code on the next page reload (or after a momentary 502 during the webapp container restart).
 
 ### Updating the presence script
 
@@ -326,4 +332,4 @@ The script also lists present keyboard-class devices, including HID and virtual 
 - [Reference-Build](Reference-Build) — full BOM, frame construction, photos, cabling
 - [Presence-Sensor](Presence-Sensor) — full LD2410 setup
 - [Kiosk-Linux-Guidance](Kiosk-Linux-Guidance) — if you want to run on Linux instead
-- [Self-hosting](Self-hosting) — the Kinboard host the kiosk points at
+- [Self-hosting](Self-hosting) — the Tiedenwerk host the kiosk points at

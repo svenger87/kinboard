@@ -44,6 +44,7 @@
 #   BASE_IMAGE=<aio image>      what the household starts on
 #                               (default ghcr.io/svenger87/kinboard-aio:main)
 #   RIG_PHASES="update migrate broken newer-schema kill pg18 compose"   a subset
+#   UPD_FROM=<updater image>    a published updater instead of this checkout's
 #   KEEP_FAILED=1               leave everything up after a failure
 set -uo pipefail
 
@@ -186,9 +187,18 @@ journal() { docker run --rm -v kbaup-updater-state:/k alpine:3 cat /k/updater/sw
 # -------------------------------------------------------------------- images
 
 say "Images"
-docker pull -q "$APP_IMAGE" >/dev/null && docker pull -q "$BASE_IMAGE" >/dev/null || { red "cannot pull $APP_IMAGE / $BASE_IMAGE"; exit 1; }
+# A local build (APP_IMAGE=local/…) is used as it is; a published one is pulled.
+have_or_pull() { docker image inspect "$1" >/dev/null 2>&1 || docker pull -q "$1" >/dev/null; }
+have_or_pull "$APP_IMAGE" && have_or_pull "$BASE_IMAGE" || { red "cannot pull $APP_IMAGE / $BASE_IMAGE"; exit 1; }
 step "webapp $APP_IMAGE ($(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$APP_IMAGE" | cut -c1-7)), household on $BASE_IMAGE"
-"${SLOT[@]}" docker build -q -f "$REPO_ROOT/webapp/docker/Dockerfile.webhook" -t "$UPD_IMAGE" "$REPO_ROOT/webapp/docker" >/dev/null || { red "updater build failed"; exit 1; }
+if [ -n "${UPD_FROM:-}" ]; then
+  # A published updater instead of this checkout's: what a household that
+  # has not updated its updater runs (UPD_FROM=ghcr.io/svenger87/kinboard-updater:<version>).
+  have_or_pull "$UPD_FROM" && docker tag "$UPD_FROM" "$UPD_IMAGE" || { red "cannot pull $UPD_FROM"; exit 1; }
+  step "updater: $UPD_FROM (published), not this checkout's"
+else
+  "${SLOT[@]}" docker build -q -f "$REPO_ROOT/webapp/docker/Dockerfile.webhook" -t "$UPD_IMAGE" "$REPO_ROOT/webapp/docker" >/dev/null || { red "updater build failed"; exit 1; }
+fi
 aio_build() {  # aio_build <tag> [build args...]
   local tag="$1"; shift
   "${SLOT[@]}" docker build -q --build-arg APP_IMAGE="$APP_IMAGE" --build-arg BUILD_REVISION="$rev" "$@" \

@@ -52,6 +52,10 @@ import { DeviceLayoutPicker } from "@/components/layouts/device-layout-picker";
 import { PresenceTokenCard } from "@/components/settings/install-key-cards";
 import { useApiKeys } from "@/hooks/use-api-keys";
 import { useLayoutDefaults, useLayouts } from "@/hooks/use-layouts";
+import { useScreensaverSettings } from "@/hooks/use-screensaver-settings";
+import { useCreatureBedtime } from "@/hooks/use-creature-mood";
+import { DeviceDisplayPolicy } from "@/components/settings/device-display-policy";
+import { DesktopAppControls } from "@/components/settings/desktop-app-controls";
 
 function getDeviceType(userAgent: string | null): string {
   if (!userAgent) return "display";
@@ -96,6 +100,8 @@ export default function DevicesSettingsPage() {
   const { data: people = [] } = usePeople();
   const { data: layouts } = useLayouts();
   const { data: layoutDefaults } = useLayoutDefaults();
+  const { settings: screensaverSettings } = useScreensaverSettings();
+  const bedtime = useCreatureBedtime();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -185,6 +191,9 @@ export default function DevicesSettingsPage() {
           subtitle={isLoading ? t("subtitleLoading") : t("subtitleCount", { online: onlineCount, total: totalCount })}
           className="mb-8"
         />
+
+        {/* Exit app / Leave fullscreen: only inside the desktop app (RFC-025 §5.4). */}
+        <DesktopAppControls />
 
         {/* Devices List */}
         <motion.div
@@ -492,6 +501,13 @@ export default function DevicesSettingsPage() {
                     {!isEditing && layouts && layouts.length > 0 && layoutDefaults && (
                       <div className="sm:basis-full sm:pl-[3.75rem]">
                         <DeviceLayoutPicker device={device} layouts={layouts} defaults={layoutDefaults} />
+                      </div>
+                    )}
+
+                    {/* A wall screen's display at night and by day (RFC-025 §7.2), for the desktop app on it. */}
+                    {!isEditing && device.is_kiosk && (
+                      <div className="sm:basis-full sm:pl-[3.75rem]">
+                        <DeviceDisplayPolicy device={device} screensaverNight={screensaverSettings.night} bedtime={bedtime} />
                       </div>
                     )}
                   </motion.div>

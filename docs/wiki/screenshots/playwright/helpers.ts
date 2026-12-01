@@ -2,16 +2,21 @@ import { Page, expect } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
+// @ts-expect-error plain ESM module shared with the node scripts
+import { captureMoment } from "../scripts/capture-date.mjs";
 
 // ESM doesn't expose __dirname; reconstruct from import.meta.url.
 // Playwright transpiles via tsx which honors import.meta.
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+/** The demo database container (demo.env's PROJECT_NAME + "-db"). */
+export const DB_CONTAINER = process.env.KINBOARD_DB_CONTAINER || "kinboard-demo-db";
+
 /** Resolved at module-load — read the demo family's join code from postgres. */
 export function getDemoJoinCode(): string {
   const out = execSync(
-    `docker exec kinboard-demo-db psql -U postgres -d postgres -tAc "SELECT join_code FROM public.families LIMIT 1"`,
+    `docker exec ${DB_CONTAINER} psql -U postgres -d postgres -tAc "SELECT join_code FROM public.families LIMIT 1"`,
     { encoding: "utf8" },
   ).trim();
   if (!out) throw new Error("Could not read demo join code from postgres");
@@ -58,22 +63,12 @@ export const SCREENSHOT_THEME =
   (process.env.SCREENSHOT_THEME ?? "dark") as "light" | "dark";
 
 /**
- * Pin the page's clock to a Monday at 10:30 AM local time so the demo
- * dashboard shows mid-school-day schedule (instead of "school is out"),
- * "Good morning" greeting, and a believable mid-day timestamp.
- *
- * We pick "next Monday at 10:30" relative to real now — that way the
- * dates seeded for "today" + meal plans still align with the visible
- * day. If today is already a Monday, this is today; otherwise it shifts
- * forward to the next Monday.
+ * Pin the page's clock to the capture moment (scripts/capture-date.mjs): a
+ * Monday at 10:30 in mid-September, so the dashboard shows a school day, a
+ * "Good morning" and nothing seasonal. The seed uses the same day as today.
  */
 export async function pinClockToSchoolDay(page: Page) {
-  const now = new Date();
-  const target = new Date(now);
-  // Walk forward to next Monday (or stay if already Monday)
-  while (target.getDay() !== 1) target.setDate(target.getDate() + 1);
-  target.setHours(10, 30, 0, 0);
-  await page.clock.install({ time: target });
+  await page.clock.install({ time: captureMoment() });
   await page.clock.resume();
 }
 
@@ -100,11 +95,73 @@ export function themedName(name: string): string {
  * Wait for the page to be visually settled — DOM ready + network idle +
  * any in-flight image loads. Catches most "page rendered halfway" cases.
  */
-export async function waitForReady(page: Page) {
+export async function waitForReady(page: Page, minText = 60) {
   await page.waitForLoadState("domcontentloaded");
-  await page.waitForLoadState("networkidle").catch(() => {});
+  // A live-update stream keeps the network busy: never wait for idle unbounded.
+  await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  // The auth guard's shell and the widgets' loading cards say aria-busy, the
+  // pages' skeletons shimmer; wait for both to go (a first visit also
+  // compiles the route). On a loaded machine a request can time out and the
+  // guard shows "can't reach the server": reload and try again, three times.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const settled = await page
+      .waitForFunction((minText) => {
+        // Before hydration the page is a bare shell with no busy markers at
+        // all: require the page's own content to be there too.
+        // More than a page header, and actually visible: settings pages show
+        // their title long before their cards, and cards can sit in the DOM
+        // at opacity 0 until their entrance runs. Count only text the viewer
+        // would see (opacity and visibility up the tree, inside the viewport).
+        const main = document.querySelector("main");
+        let visible = 0;
+        if (main) {
+          const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n && visible <= minText; n = walker.nextNode()) {
+            const el = n.parentElement;
+            const t = n.textContent?.trim() ?? "";
+            if (!el || !t) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.bottom < 0 || r.top > innerHeight) continue;
+            if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+            visible += t.length;
+          }
+        }
+        const rendered = visible > minText;
+        return rendered && document.querySelectorAll('[aria-busy="true"], .skeleton-shimmer').length === 0;
+      }, minText, { timeout: 45_000 })
+      .then(() => true, () => false);
+    const unreachable = await page.getByRole("button", { name: /try again|erneut versuchen/i }).first()
+      .isVisible().catch(() => false)
+      && await page.getByText(/can't reach|nicht erreichbar/i).first().isVisible().catch(() => false);
+    if (settled && !unreachable) break;
+    console.log(`  (attempt ${attempt}: ${unreachable ? "server unreachable" : "still loading"} — ${attempt < 3 ? "reloading" : "capturing anyway"})`);
+    if (attempt < 3) {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+    }
+  }
+  // Then wait for the page to stop changing: lists fetched after hydration
+  // and layout animations (cards sliding into place) settle. Stable means the
+  // same text and element positions three readings in a row, 500 ms apart.
+  let last = "";
+  let same = 0;
+  const until = Date.now() + 25_000;
+  while (Date.now() < until && same < 3) {
+    await page.waitForTimeout(500);
+    const sig = await page.evaluate(() => {
+      const els = Array.from(document.querySelectorAll("body *")).slice(0, 400);
+      let sum = 0;
+      for (const el of els) { const r = el.getBoundingClientRect(); sum += Math.round(r.top) * 3 + Math.round(r.left) + Math.round(r.height); }
+      return `${document.body.innerText.length}:${els.length}:${sum}`;
+    }).catch(() => "");
+    same = sig === last ? same + 1 : 0;
+    last = sig;
+  }
+  // Lazy images (thumbnails) only load once scrolled to; force them.
+  await page.evaluate(() => document.querySelectorAll('img[loading="lazy"]').forEach((i) => ((i as HTMLImageElement).loading = "eager"))).catch(() => {});
   await page
-    .evaluate(() =>
+    .evaluate(() => Promise.race([
+      new Promise((res) => setTimeout(res, 15_000)),
       Promise.all(
         Array.from(document.images)
           .filter((img) => !img.complete)
@@ -116,10 +173,9 @@ export async function waitForReady(page: Page) {
               }),
           ),
       ),
-    )
+    ]))
     .catch(() => {});
-  // small extra to let framer-motion settle its first paint
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(500);
 }
 
 /**
@@ -154,5 +210,55 @@ export async function expectAuthed(page: Page) {
     throw new Error(
       `Route redirected to /join — storageState.json missing or stale. Re-run 00-bootstrap.spec.ts.`,
     );
+  }
+}
+
+/**
+ * What every capture page needs besides theme and clock: no dev-server
+ * indicator, settings unlocked, and a believable news feed (the real one
+ * would put today's press photos into the wiki).
+ */
+export async function prepare(page: Page) {
+  await page.addInitScript(() => {
+    try { sessionStorage.setItem("kinboard_settings_unlock", "unlocked"); } catch { /* ignore */ }
+    const hide = () => {
+      const el = document.createElement("style");
+      el.textContent = "nextjs-portal{display:none!important}";
+      document.head.appendChild(el);
+    };
+    if (document.head) hide();
+    else document.addEventListener("DOMContentLoaded", hide);
+  });
+  // Relative to the pinned clock, not the real one ("40 min ago", not "in 2 months").
+  const now = captureMoment().getTime();
+  const news = [
+    ["New cycle lanes downtown due to be finished by spring", "Local"],
+    ["City library extends its Saturday opening hours", "Culture"],
+    ["Bakery on the market square turns fifty", "Local"],
+    ["Forecasters expect a mild weekend", "Weather"],
+    ["Park swimming pool reopens after renovation", "Local"],
+    ["Farmers' market moves to the town hall square", "Local"],
+    ["Youth orchestra plays a free concert on Sunday", "Culture"],
+  ].map(([title, category], i) => ({
+    title, link: `https://example.org/news/${i}`, pubDate: new Date(now - (i + 1) * 40 * 60e3).toUTCString(),
+    description: title, category, source: "demo", sourceName: "City Herald",
+  }));
+  await page.route(/\/api\/news(\?|$)/, (r) => r.fulfill({ json: { news } }));
+}
+
+/**
+ * page.goto, retried: `next dev` restarts itself when it nears its memory
+ * threshold, and a navigation that lands in the restart fails outright.
+ */
+export async function gotoRetry(page: Page, path: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await page.goto(path, { waitUntil: "domcontentloaded", timeout: 60_000 });
+      return;
+    } catch (e) {
+      if (attempt >= 4) throw e;
+      console.log(`  (goto ${path} failed, attempt ${attempt}: ${String(e).split("\n")[0]} — retrying)`);
+      await page.waitForTimeout(5000);
+    }
   }
 }

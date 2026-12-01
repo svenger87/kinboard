@@ -170,18 +170,18 @@ test.describe("an existing install: every secret in the environment, no file", (
   };
 
   test("nothing is read, nothing is derived; the service key is passed on under its new name, unchanged", async () => {
-    // RFC-024 §4.6: the server reads KINBOARD_SERVICE_ROLE_KEY. The legacy
+    // RFC-024 §4.6: the server reads TIEDENWERK_SERVICE_ROLE_KEY. The legacy
     // compose file passes SUPABASE_SERVICE_ROLE_KEY; the same value goes on
     // under the new name, and nothing else is exported.
     const { resolveSecrets } = await store;
     const reads: string[] = [];
     const r = resolveSecrets(FULL, { read: (p: string) => (reads.push(p), null) });
     expect(reads).toEqual([]);
-    expect(r.exports).toEqual({ KINBOARD_SERVICE_ROLE_KEY: "service-from-env" });
+    expect(r.exports).toEqual({ TIEDENWERK_SERVICE_ROLE_KEY: "service-from-env" });
     expect(r.errors).toEqual([]);
     const { SUPABASE_SERVICE_ROLE_KEY: _old, ...rest } = FULL;
-    expect(r.values).toEqual({ ...rest, KINBOARD_SERVICE_ROLE_KEY: "service-from-env" });
-    expect(r.log).toContain("KINBOARD_SERVICE_ROLE_KEY: from SUPABASE_SERVICE_ROLE_KEY in the environment");
+    expect(r.values).toEqual({ ...rest, TIEDENWERK_SERVICE_ROLE_KEY: "service-from-env" });
+    expect(r.log).toContain("TIEDENWERK_SERVICE_ROLE_KEY: from SUPABASE_SERVICE_ROLE_KEY in the environment");
   });
 
   test("an install without push keys or a presence token still starts, as today", async () => {
@@ -192,15 +192,15 @@ test.describe("an existing install: every secret in the environment, no file", (
       { read: () => null },
     );
     expect(r.errors).toEqual([]);
-    expect(Object.keys(r.exports)).toEqual(["KINBOARD_SERVICE_ROLE_KEY"]);
+    expect(Object.keys(r.exports)).toEqual(["TIEDENWERK_SERVICE_ROLE_KEY"]);
   });
 });
 
 test.describe("the anon and service-role keys", () => {
   const cases: [string, string[], string][] = [
     ["NEXT_PUBLIC_SUPABASE_ANON_KEY", ["ANON_KEY"], "anon"],
-    // RFC-024 §4.6: the new name, then the legacy compose file's, then .env's.
-    ["KINBOARD_SERVICE_ROLE_KEY", ["SUPABASE_SERVICE_ROLE_KEY", "SERVICE_ROLE_KEY"], "service_role"],
+    // RFC-024 §4.6: the new name, the name before the rename, then the legacy compose file's, then .env's.
+    ["TIEDENWERK_SERVICE_ROLE_KEY", ["KINBOARD_SERVICE_ROLE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SERVICE_ROLE_KEY"], "service_role"],
   ];
   test("the module derives exactly these two, under these names", async () => {
     const mod = (await store) as unknown as { DERIVED: { env: string; older: string[]; role: string }[] };
@@ -253,7 +253,7 @@ test.describe("the anon and service-role keys", () => {
     const r = resolveSecrets({ POSTGRES_PASSWORD: "pg" }, { read: () => null });
     expect(r.errors).toEqual([`JWT_SECRET is not set. Set it in the environment (webapp/docker/.env) or put it in ${DIR}/jwt_secret.`]);
     expect(r.exports.NEXT_PUBLIC_SUPABASE_ANON_KEY).toBeUndefined();
-    expect(r.exports.KINBOARD_SERVICE_ROLE_KEY).toBeUndefined();
+    expect(r.exports.TIEDENWERK_SERVICE_ROLE_KEY).toBeUndefined();
   });
 
   test("a derived key: HS256 over the RFC's fixed payload, no iat, no exp, the same on every start", async () => {
@@ -350,11 +350,21 @@ test.describe("as the entrypoint runs it", () => {
   test("no store directory at all and a full environment: exports nothing", () => {
     const env: Record<string, string> = {
       PATH: process.env.PATH ?? "", KINBOARD_SECRETS_DIR: join(dir, "absent"), POSTGRES_PASSWORD: "pg", JWT_SECRET: "j",
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: "a", KINBOARD_SERVICE_ROLE_KEY: "s",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "a", TIEDENWERK_SERVICE_ROLE_KEY: "s",
     };
     const r = spawnSync("node", [SCRIPT], { env: env as NodeJS.ProcessEnv, encoding: "utf8" });
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toBe("");
+  });
+
+  test("the key under its name from before the rename is handed on under the new one", () => {
+    const env: Record<string, string> = {
+      PATH: process.env.PATH ?? "", KINBOARD_SECRETS_DIR: join(dir, "absent"), POSTGRES_PASSWORD: "pg", JWT_SECRET: "j",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "a", KINBOARD_SERVICE_ROLE_KEY: "s",
+    };
+    const r = spawnSync("node", [SCRIPT], { env: env as NodeJS.ProcessEnv, encoding: "utf8" });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toBe("export TIEDENWERK_SERVICE_ROLE_KEY='s'\n");
   });
 });
 
@@ -620,7 +630,7 @@ test.describe("the real webapp-entrypoint.sh", () => {
       expect(env.POSTGRES_PASSWORD).toBe("pw-from-file");
       expect(env.JWT_SECRET).toBe("jwt-from-file");
       expect(env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.split(".")).toHaveLength(3);
-      expect(env.KINBOARD_SERVICE_ROLE_KEY?.split(".")).toHaveLength(3);
+      expect(env.TIEDENWERK_SERVICE_ROLE_KEY?.split(".")).toHaveLength(3);
       expect(env.secrets_env, "the reader's raw output leaks into the server's environment").toBeUndefined();
       expect(env.PGPASSWORD, "the migration password outlives the migrations").toBeUndefined();
     } finally {

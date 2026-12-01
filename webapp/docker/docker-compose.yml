@@ -1,4 +1,4 @@
-# Kinboard - Full Stack Docker Compose
+# Tiedenwerk - Full Stack Docker Compose
 #
 #   db       Postgres (the supabase/postgres image: its roles and extensions
 #            are what the schema and the row-level-security policies use)
@@ -164,10 +164,14 @@ services:
   # ===================
   webapp:
     logging: *default-logging
-    # The published image. KINBOARD_TAG picks the channel or version (`next`
-    # is the RC channel, `latest` the stable one, or a version like 1.15.0).
+    # The published image. TIEDENWERK_TAG picks the channel or version (`next`
+    # is the RC channel, `latest` the stable one, or a version like 1.15.0);
+    # the old name KINBOARD_TAG still works until 2.0 when the new one is
+    # unset. Nested defaults need Compose 2.2 or newer.
+    # The same image is published as ghcr.io/svenger87/kinboard until 2.0; a
+    # compose file of your own that still names it keeps updating till then.
     # To build from this source tree instead: -f docker-compose.build.yml.
-    image: ghcr.io/svenger87/kinboard:${KINBOARD_TAG:-latest}
+    image: ghcr.io/svenger87/tiedenwerk:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}
     ports:
       - "${WEBAPP_PORT:-3001}:3000"
     volumes:
@@ -340,8 +344,12 @@ services:
       VAPID_SUBJECT: ${VAPID_SUBJECT}
       # Demo mode: when set, /join shows a banner with this family code so
       # public-demo visitors can load the seeded household. Self-hosters
-      # leave it unset.
-      KINBOARD_DEMO_FAMILY_CODE: ${KINBOARD_DEMO_FAMILY_CODE:-}
+      # leave it unset. (KINBOARD_DEMO_FAMILY_CODE: the old name, until 2.0.)
+      TIEDENWERK_DEMO_FAMILY_CODE: ${TIEDENWERK_DEMO_FAMILY_CODE:-${KINBOARD_DEMO_FAMILY_CODE:-}}
+      # Tells the app this container was started from a compose file that
+      # names the new image. Without it, Settings shows a one-time note on
+      # how to switch the image name (src/lib/image-name.ts).
+      TIEDENWERK_IMAGE: tiedenwerk
       # The family that sees the auto-updater's status and "Try again" in
       # Settings on an install with several families (RFC-023 §4.11.4). A
       # household install with one family needs nothing here.
@@ -371,7 +379,7 @@ services:
     # filtered to the webapp container of THIS deployment.
     #
     # The filter is the important half. Label mode on its own would still find
-    # every labelled Kinboard webapp on the host, so a rig's scheduler would
+    # every labelled Tiedenwerk webapp on the host, so a rig's scheduler would
     # drive production's container — which is precisely the bug being replaced
     # here. PROJECT_NAME is the same variable container_name uses, so the
     # scheduler and its target cannot drift apart.

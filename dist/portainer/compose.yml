@@ -3,12 +3,12 @@
 # updater starts only with COMPOSE_PROFILES=autoupdate (the template's "Automatic updates"); only then does any container get the Docker socket.
 services:
   init:
-    image: ${KINBOARD_IMAGE:-ghcr.io/svenger87/kinboard}:${KINBOARD_TAG:-latest}
-    container_name: kinboard-init
+    image: ${TIEDENWERK_IMAGE:-${KINBOARD_IMAGE:-ghcr.io/svenger87/tiedenwerk}}:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}
+    container_name: tiedenwerk-init
     entrypoint:
       - /bin/sh
       - "-c"
-      - if [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi; echo "This Kinboard image is older than 1.18 and can't run the one-file setup. Set KINBOARD_TAG to 1.18 or newer (or leave it unset)." >&2; exit 1
+      - "if [ -x /usr/local/bin/tiedenwerk-volume-move ] && [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi; echo \"This Tiedenwerk image is older than 1.50 and can't run this compose.yml: it would start on empty volumes. Set TIEDENWERK_TAG to 1.50 or newer (or leave it unset), or keep the compose.yml that came with your version.\" >&2; exit 1"
     restart: "no"
     logging:
       driver: json-file
@@ -18,29 +18,42 @@ services:
     healthcheck:
       disable: true
     environment:
-      POSTGRES_PASSWORD: ${KINBOARD_POSTGRES_PASSWORD:-}
-      JWT_SECRET: ${KINBOARD_JWT_SECRET:-}
-      CRON_SECRET: ${KINBOARD_CRON_SECRET:-}
-      PRESENCE_SENSOR_TOKEN: ${KINBOARD_PRESENCE_SENSOR_TOKEN:-}
-      VAPID_PUBLIC_KEY: ${KINBOARD_VAPID_PUBLIC_KEY:-}
-      VAPID_PRIVATE_KEY: ${KINBOARD_VAPID_PRIVATE_KEY:-}
+      POSTGRES_PASSWORD: ${TIEDENWERK_POSTGRES_PASSWORD:-}
+      JWT_SECRET: ${TIEDENWERK_JWT_SECRET:-}
+      CRON_SECRET: ${TIEDENWERK_CRON_SECRET:-}
+      PRESENCE_SENSOR_TOKEN: ${TIEDENWERK_PRESENCE_SENSOR_TOKEN:-}
+      VAPID_PUBLIC_KEY: ${TIEDENWERK_VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${TIEDENWERK_VAPID_PRIVATE_KEY:-}
     volumes:
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard
-      - ${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-db:ro
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard
+      - ${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/kinboard-db:ro
+      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard-legacy/config
+      - ${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-legacy/db
     networks:
-      - kinboard
+      - tiedenwerk
   db:
-    image: ${KINBOARD_POSTGRES_IMAGE:-ghcr.io/svenger87/kinboard-postgres}:${KINBOARD_POSTGRES_TAG:-17}
-    container_name: kinboard-db
+    image: ${TIEDENWERK_POSTGRES_IMAGE:-${KINBOARD_POSTGRES_IMAGE:-ghcr.io/svenger87/tiedenwerk-postgres}}:${TIEDENWERK_POSTGRES_TAG:-${KINBOARD_POSTGRES_TAG:-17}}
+    container_name: tiedenwerk-db
     restart: unless-stopped
     logging:
       driver: json-file
       options:
         max-size: 10m
         max-file: "3"
+    stop_grace_period: 60s
     depends_on:
       init:
         condition: service_completed_successfully
+    entrypoint:
+      - sh
+      - /kinboard/bin/tiedenwerk-volume-move
+      - db
+      - /var/lib/postgresql/data
+      - /kinboard-legacy/db
+      - "--"
+      - kinboard-postgres-guard.sh
+    command:
+      - postgres
     healthcheck:
       test:
         - CMD
@@ -50,6 +63,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 20m
     environment:
       POSTGRES_PASSWORD_FILE: /kinboard/secrets/postgres_password
       POSTGRES_HOST: /var/run/postgresql
@@ -58,13 +72,14 @@ services:
       PGDATABASE: postgres
       POSTGRES_DB: postgres
     volumes:
-      - ${KINBOARD_DB_DIR:-kinboard-db}:/var/lib/postgresql/data
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard:ro
+      - ${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/var/lib/postgresql/data
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
+      - ${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-legacy/db
     networks:
-      - kinboard
+      - tiedenwerk
   db-init:
-    image: ${KINBOARD_IMAGE:-ghcr.io/svenger87/kinboard}:${KINBOARD_TAG:-latest}
-    container_name: kinboard-db-init
+    image: ${TIEDENWERK_IMAGE:-${KINBOARD_IMAGE:-ghcr.io/svenger87/tiedenwerk}}:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}
+    container_name: tiedenwerk-db-init
     command:
       - kinboard-db-init
     restart: "no"
@@ -79,12 +94,12 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard:ro
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
     networks:
-      - kinboard
+      - tiedenwerk
   rest:
     image: postgrest/postgrest:v14.16
-    container_name: kinboard-rest
+    container_name: tiedenwerk-rest
     restart: unless-stopped
     logging:
       driver: json-file
@@ -103,12 +118,12 @@ services:
       PGRST_DB_ANON_ROLE: anon
     command: postgrest
     volumes:
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard:ro
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
     networks:
-      - kinboard
+      - tiedenwerk
   webapp:
-    image: ${KINBOARD_IMAGE:-ghcr.io/svenger87/kinboard}:${KINBOARD_TAG:-latest}
-    container_name: kinboard-webapp
+    image: ${TIEDENWERK_IMAGE:-${KINBOARD_IMAGE:-ghcr.io/svenger87/tiedenwerk}}:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}
+    container_name: tiedenwerk-webapp
     restart: unless-stopped
     logging:
       driver: json-file
@@ -139,6 +154,7 @@ services:
       SITE_URL: ${SITE_URL:-}
       KINBOARD_SCHEDULER: internal
       KINBOARD_COMPOSE_REVISION: "1"
+      TIEDENWERK_IMAGE: tiedenwerk
       POSTGREST_URL: http://rest:3000
       FILES_DIR: /var/lib/storage/files
       GO2RTC_URL: http://go2rtc:1984
@@ -146,19 +162,20 @@ services:
       POSTGRES_PORT: "5432"
       POSTGRES_USER: postgres
       POSTGRES_DB: postgres
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${KINBOARD_ANON_KEY:-}
-      KINBOARD_SERVICE_ROLE_KEY: ${KINBOARD_SERVICE_ROLE_KEY:-}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${TIEDENWERK_ANON_KEY:-}
+      TIEDENWERK_SERVICE_ROLE_KEY: ${TIEDENWERK_SERVICE_ROLE_KEY:-}
       PUID: ${PUID:-}
       PGID: ${PGID:-}
       INSTANCE_ADMIN_FAMILY_ID: ${INSTANCE_ADMIN_FAMILY_ID:-}
     volumes:
-      - ${KINBOARD_STORAGE_DIR:-kinboard-storage}:/var/lib/storage
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard:ro
+      - ${TIEDENWERK_STORAGE_DIR:-${KINBOARD_STORAGE_DIR:-tiedenwerk-storage}}:/var/lib/storage
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
+      - ${KINBOARD_STORAGE_DIR:-kinboard-storage}:/kinboard-legacy/storage
     networks:
-      - kinboard
+      - tiedenwerk
   go2rtc:
     image: alexxit/go2rtc:1.9.14
-    container_name: kinboard-go2rtc
+    container_name: tiedenwerk-go2rtc
     restart: unless-stopped
     logging:
       driver: json-file
@@ -175,10 +192,10 @@ services:
       TZ: ${TZ:-Europe/Berlin}
       WEBRTC_LAN_IP: ${WEBRTC_LAN_IP:-}
     networks:
-      - kinboard
+      - tiedenwerk
   updater:
-    image: ${KINBOARD_UPDATER_IMAGE:-ghcr.io/svenger87/kinboard-updater}:${KINBOARD_TAG:-latest}
-    container_name: kinboard-updater
+    image: ${TIEDENWERK_UPDATER_IMAGE:-${KINBOARD_UPDATER_IMAGE:-ghcr.io/svenger87/tiedenwerk-updater}}:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}
+    container_name: tiedenwerk-updater
     profiles:
       - autoupdate
     restart: unless-stopped
@@ -187,6 +204,9 @@ services:
       options:
         max-size: 10m
         max-file: "3"
+    depends_on:
+      init:
+        condition: service_completed_successfully
     entrypoint:
       - kinboard-updater
     environment:
@@ -194,12 +214,18 @@ services:
       KINBOARD_UPDATER: "1"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard
     networks:
-      - kinboard
+      - tiedenwerk
 networks:
-  kinboard: {}
+  tiedenwerk: {}
 volumes:
+  tiedenwerk-db:
+    name: tiedenwerk-db
+  tiedenwerk-storage:
+    name: tiedenwerk-storage
+  tiedenwerk-config:
+    name: tiedenwerk-config
   kinboard-db:
     name: kinboard-db
   kinboard-storage:

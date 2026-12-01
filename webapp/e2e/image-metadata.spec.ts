@@ -42,8 +42,8 @@ const metadata = Object.fromEntries(
 const cleanEnv = (vars: Record<string, string>): NodeJS.ProcessEnv => ({ NODE_ENV: "test", ...vars });
 const metaSteps = (job: string) => workflow.jobs[job].steps.filter((s) => s.uses?.startsWith("docker/metadata-action@"));
 
-/** A metadata step's `images:`: the image's name, then its new name beside it (RENAMED_*). */
-const BOTH_NAMES = (nameVar: string) => `\${{ env.REGISTRY }}/\${{ env.${nameVar} }}\n\${{ env.REGISTRY }}/\${{ env.RENAMED_${nameVar} }}\n`;
+/** A metadata step's `images:`, every name the image is published under: the new one, then the old one (until 2.0). */
+const BOTH_NAMES = (nameVar: string) => `\${{ env.REGISTRY }}/\${{ env.${nameVar} }}\n\${{ env.REGISTRY }}/\${{ env.LEGACY_${nameVar} }}\n`;
 
 test.describe("OCI labels and annotations, from one place", () => {
   test("the metadata block names title, url, documentation and vendor", () => {
@@ -58,8 +58,8 @@ test.describe("OCI labels and annotations, from one place", () => {
     expect(code).not.toContain("PolyForm");
     expect(code).not.toContain("NOASSERTION");
     // package.json states LICENSE's SPDX id (e2e/licence-files.spec.ts pins it too).
-    expect(JSON.parse(read("webapp/package.json")).license).toBe("PolyForm-Noncommercial-1.0.0");
-    expect(read("LICENSE")).toContain("# PolyForm Noncommercial License 1.0.0");
+    expect(JSON.parse(read("webapp/package.json")).license).toBe("AGPL-3.0-only");
+    expect(read("LICENSE")).toContain("GNU AFFERO GENERAL PUBLIC LICENSE");
   });
 
   test("each job's metadata step emits IMAGE_METADATA plus package.json's licence", () => {
@@ -78,7 +78,7 @@ test.describe("OCI labels and annotations, from one place", () => {
           env: cleanEnv({ PATH: process.env.PATH ?? "", GITHUB_OUTPUT: out, IMAGE_METADATA: "a=1\nb=2\n" }),
         });
         expect(readFileSync(out, "utf8"), job).toBe(
-          "metadata<<OCI_METADATA_EOF\na=1\nb=2\norg.opencontainers.image.licenses=PolyForm-Noncommercial-1.0.0\nOCI_METADATA_EOF\n",
+          "metadata<<OCI_METADATA_EOF\na=1\nb=2\norg.opencontainers.image.licenses=AGPL-3.0-only\nOCI_METADATA_EOF\n",
         );
       } finally {
         rmSync(dir, { recursive: true, force: true });
@@ -101,16 +101,25 @@ test.describe("OCI labels and annotations, from one place", () => {
 
   test("the image name is set once, and the updater's and the webhook's", () => {
     const text = read(".github/workflows/docker.yml");
-    expect(workflow.env.IMAGE_NAME).toBe("${{ github.repository_owner }}/kinboard");
-    expect(workflow.env.UPDATER_IMAGE_NAME).toBe("${{ github.repository_owner }}/kinboard-updater");
-    expect(workflow.env.WEBHOOK_IMAGE_NAME).toBe("${{ github.repository_owner }}/kinboard-webhook");
+    expect(workflow.env.IMAGE_NAME).toBe("${{ github.repository_owner }}/tiedenwerk");
+    expect(workflow.env.UPDATER_IMAGE_NAME).toBe("${{ github.repository_owner }}/tiedenwerk-updater");
+    expect(workflow.env.WEBHOOK_IMAGE_NAME).toBe("${{ github.repository_owner }}/tiedenwerk-webhook");
+    // And each under its old name, until 2.0.
+    expect(workflow.env.LEGACY_IMAGE_NAME).toBe("${{ github.repository_owner }}/kinboard");
+    expect(workflow.env.LEGACY_UPDATER_IMAGE_NAME).toBe("${{ github.repository_owner }}/kinboard-updater");
+    expect(workflow.env.LEGACY_WEBHOOK_IMAGE_NAME).toBe("${{ github.repository_owner }}/kinboard-webhook");
     expect(text.match(/^\s*IMAGE_NAME:/gm)).toHaveLength(1);
     expect(text.match(/^\s*UPDATER_IMAGE_NAME:/gm)).toHaveLength(1);
     expect(text.match(/^\s*WEBHOOK_IMAGE_NAME:/gm)).toHaveLength(1);
     // Every other mention goes through the variable: no step spells it out.
     const code = text.split("\n").filter((l) => !l.trim().startsWith("#"));
-    // (UPDATER_, WEBHOOK_, POSTGRES_ and AIO_IMAGE_NAME are the other images' one places, beside it.)
-    expect(code.filter((l) => /\/kinboard\b(?![./])/.test(l) && !/^\s*(UPDATER_|WEBHOOK_|POSTGRES_|AIO_)?IMAGE_NAME:/.test(l))).toEqual([]);
+    // (UPDATER_, WEBHOOK_, POSTGRES_ and AIO_IMAGE_NAME are the other images' one places, beside it,
+    // and LEGACY_* each one's old name.)
+    const place = /^\s*(LEGACY_)?(UPDATER_|WEBHOOK_|POSTGRES_|AIO_)?IMAGE_NAME:/;
+    expect(code.filter((l) => /\/(kinboard|tiedenwerk)\b(?![./])/.test(l) && !place.test(l))).toEqual([]);
+    for (const v of ["IMAGE_NAME", "UPDATER_IMAGE_NAME", "WEBHOOK_IMAGE_NAME", "POSTGRES_IMAGE_NAME", "AIO_IMAGE_NAME"]) {
+      expect(text.match(new RegExp(`^\\s*LEGACY_${v}:`, "gm")), `LEGACY_${v}`).toHaveLength(1);
+    }
   });
 
   test("the platform images get labels and annotations, the list gets annotations", () => {
@@ -155,7 +164,7 @@ test.describe("kinboard-updater, published beside the webapp (RFC-023 §4.11.3)"
     const um = Object.fromEntries(
       workflow.env.UPDATER_METADATA.trim().split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
     );
-    expect(um["org.opencontainers.image.title"]).toBe("Kinboard updater");
+    expect(um["org.opencontainers.image.title"]).toBe("Tiedenwerk updater");
     expect(um["org.opencontainers.image.description"]).toBeTruthy();
     expect(um["org.opencontainers.image.licenses"]).toBeUndefined();
     const oci = job.steps.find((s) => s.id === "oci");
@@ -219,7 +228,7 @@ test.describe("kinboard-webhook, published for the Diun overlay (#539)", () => {
     const wm = Object.fromEntries(
       workflow.env.WEBHOOK_METADATA.trim().split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
     );
-    expect(wm["org.opencontainers.image.title"]).toBe("Kinboard webhook");
+    expect(wm["org.opencontainers.image.title"]).toBe("Tiedenwerk webhook");
     expect(wm["org.opencontainers.image.description"]).toBeTruthy();
     for (const key of ["url", "documentation", "vendor"]) expect(wm[`org.opencontainers.image.${key}`], key).toBeTruthy();
     expect(wm["org.opencontainers.image.licenses"]).toBeUndefined();
@@ -235,7 +244,7 @@ test.describe("kinboard-webhook, published for the Diun overlay (#539)", () => {
         env: cleanEnv({ PATH: process.env.PATH ?? "", GITHUB_OUTPUT: out, WEBHOOK_METADATA: "a=1\nb=2\n" }),
       });
       expect(readFileSync(out, "utf8")).toBe(
-        "metadata<<OCI_METADATA_EOF\na=1\nb=2\norg.opencontainers.image.licenses=PolyForm-Noncommercial-1.0.0\nOCI_METADATA_EOF\n",
+        "metadata<<OCI_METADATA_EOF\na=1\nb=2\norg.opencontainers.image.licenses=AGPL-3.0-only\nOCI_METADATA_EOF\n",
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -287,21 +296,21 @@ test.describe("kinboard-webhook, published for the Diun overlay (#539)", () => {
   test("the overlay pulls it under the webapp's tag, and builds nothing", () => {
     const diun = yaml.load(read("webapp/docker/docker-compose.diun.yml")) as { services: Record<string, Record<string, unknown>> };
     const hook = diun.services.webhook;
-    expect(hook.image).toBe("${KINBOARD_WEBHOOK_IMAGE:-ghcr.io/svenger87/kinboard-webhook}:${KINBOARD_WEBHOOK_TAG:-${KINBOARD_TAG:-latest}}");
+    expect(hook.image).toBe("${TIEDENWERK_WEBHOOK_IMAGE:-${KINBOARD_WEBHOOK_IMAGE:-ghcr.io/svenger87/tiedenwerk-webhook}}:${TIEDENWERK_WEBHOOK_TAG:-${KINBOARD_WEBHOOK_TAG:-${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}}}");
     // With a build section Compose builds whenever the pull fails: there must be none.
     expect(hook.build).toBeUndefined();
     // Unset: `missing` makes `docker compose pull` skip an image already on the machine, so the
     // webhook would never get a newer one; `always` stops an `up` at boot without network.
     expect(hook.pull_policy).toBeUndefined();
     // The webapp's own reference, for the tag it follows.
-    expect(read("webapp/docker/docker-compose.yml")).toContain("image: ghcr.io/svenger87/kinboard:${KINBOARD_TAG:-latest}");
+    expect(read("webapp/docker/docker-compose.yml")).toContain("image: ghcr.io/svenger87/tiedenwerk:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}");
     // The name the overlay pulls is the name docker.yml publishes.
-    expect(String(hook.image)).toContain(`ghcr.io/svenger87/${workflow.env.WEBHOOK_IMAGE_NAME.split("/")[1]}}:`);
+    expect(String(hook.image)).toContain(`ghcr.io/svenger87/${workflow.env.WEBHOOK_IMAGE_NAME.split("/")[1]}}}:`);
     // Building it here is a separate overlay, on purpose.
     const build = yaml.load(read("webapp/docker/docker-compose.webhook-build.yml")) as { services: Record<string, Record<string, unknown>> };
     expect(build.services.webhook.image).toBe("kinboard-webhook:local");
     expect(build.services.webhook.pull_policy).toBe("build");
-    expect(build.services.webhook.build).toEqual({ context: "${KINBOARD_PROJECT_DIR}/webapp/docker", dockerfile: "Dockerfile.webhook" });
+    expect(build.services.webhook.build).toEqual({ context: "${TIEDENWERK_PROJECT_DIR:-${KINBOARD_PROJECT_DIR}}/webapp/docker", dockerfile: "Dockerfile.webhook" });
   });
 });
 
@@ -534,7 +543,7 @@ echo "unexpected gh $*" >&2; exit 9
 
   test("stable with docs/release-notes/vX.Y.Z.md: published with that file, not a draft", () => {
     const log = publish("v1.18.0", { handwritten: "## Upgrading\n\nRun it.\n" });
-    expect(log).toContain("ARGS release create v1.18.0 --repo owner/repo --verify-tag --title Kinboard v1.18.0 --notes-file ");
+    expect(log).toContain("ARGS release create v1.18.0 --repo owner/repo --verify-tag --title Tiedenwerk v1.18.0 --notes-file ");
     expect(log).not.toContain("--draft");
     expect(log).not.toContain("--prerelease");
     expect(log).toContain("NOTES\n## Upgrading\n\nRun it.\n");
@@ -558,11 +567,11 @@ echo "unexpected gh $*" >&2; exit 9
     const compose = readFileSync(join(REPO, "compose.yml"), "utf8");
     const stable = publish("v1.18.0", { handwritten: "x", compose });
     expect(stable).toMatch(/^ARGS release create v1\.18\.0 .* \S*\/compose\.yml$/m);
-    expect(stable).toContain("ASSET compose.yml\n# compose.yml from Kinboard v1.18.0, revision ");
-    expect(stable, "the updater's name from docker.yml").toContain("${KINBOARD_UPDATER_IMAGE:-ghcr.io/owner/kinboard-updater}:${KINBOARD_TAG:-latest}");
-    expect(stable).toContain("x-kinboard-image: &kinboard-image ${KINBOARD_IMAGE:-ghcr.io/owner/kinboard}:${KINBOARD_TAG:-latest}");
+    expect(stable).toContain("ASSET compose.yml\n# compose.yml from Tiedenwerk v1.18.0, revision ");
+    expect(stable, "the updater's name from docker.yml").toContain("${TIEDENWERK_UPDATER_IMAGE:-${KINBOARD_UPDATER_IMAGE:-ghcr.io/owner/kinboard-updater}}:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}");
+    expect(stable).toContain("x-tiedenwerk-image: &tiedenwerk-image ${TIEDENWERK_IMAGE:-${KINBOARD_IMAGE:-ghcr.io/owner/kinboard}}:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}");
     const rc = publish("v1.18.1-rc.1", { compose });
-    expect(rc).toContain("${KINBOARD_IMAGE:-ghcr.io/owner/kinboard}:${KINBOARD_TAG:-next}");
+    expect(rc).toContain("${TIEDENWERK_IMAGE:-${KINBOARD_IMAGE:-ghcr.io/owner/kinboard}}:${TIEDENWERK_TAG:-${KINBOARD_TAG:-next}}");
     expect(rc).toContain("https://github.com/owner/repo/releases/latest/download/compose.yml");
   });
 
@@ -574,7 +583,7 @@ echo "unexpected gh $*" >&2; exit 9
       err = e as Error & { stderr?: string };
     }
     expect(err, "the script failed").not.toBeNull();
-    expect(String(err?.stderr), "for the asset, not something else").toContain("release-compose: compose.yml must name the Kinboard image");
+    expect(String(err?.stderr), "for the asset, not something else").toContain("release-compose: compose.yml must name the Tiedenwerk image");
     expect(String(err?.stderr)).not.toContain("unexpected gh");
   });
 
@@ -733,7 +742,8 @@ test.describe("kinboard-aio, the all-in-one image (RFC-024 §4.5, phase 5)", () 
   const step = (job: Job, uses: string) => job.steps.find((s) => s.uses?.startsWith(uses));
 
   test("its name is set once, beside the others", () => {
-    expect(workflow.env.AIO_IMAGE_NAME).toBe("${{ github.repository_owner }}/kinboard-aio");
+    expect(workflow.env.AIO_IMAGE_NAME).toBe("${{ github.repository_owner }}/tiedenwerk-aio");
+    expect(workflow.env.LEGACY_AIO_IMAGE_NAME).toBe("${{ github.repository_owner }}/kinboard-aio");
     expect(text.match(/^\s*AIO_IMAGE_NAME:/gm)).toHaveLength(1);
     const code = text.split("\n").filter((l) => !/^\s*#/.test(l) && !/^\s*name:/.test(l)).join("\n");
     expect(code.match(/kinboard-aio/g)).toHaveLength(1);
@@ -889,13 +899,13 @@ function tagProblems(wf: Workflow): string[] {
   const seen = new Set<string>();
   for (const [jobName, job] of Object.entries(wf.jobs)) {
     for (const step of job.steps.filter((s) => s.uses?.startsWith("docker/metadata-action@"))) {
-      // Every image under its name and the new one beside it (RENAMED_*).
+      // The new name first, then its old one: every tag under both (the rename, until 2.0).
       const lines = (step.with?.images ?? "").trim().split("\n").map((l) => l.trim());
       const nameVar = /\$\{\{ env\.([A-Z_]+) \}\}$/.exec(lines[0] ?? "")?.[1] ?? "";
       const image = IMAGE_OF[nameVar];
       if (!image) { p.push(`${jobName}: metadata step for an unknown image ${step.with?.images}`); continue; }
-      if (lines.length !== 2 || lines[1] !== `\${{ env.REGISTRY }}/\${{ env.RENAMED_${nameVar} }}`) {
-        p.push(`${jobName}: ${image} is not published under its new name too (RENAMED_${nameVar})`);
+      if (lines.length !== 2 || lines[1] !== `\${{ env.REGISTRY }}/\${{ env.LEGACY_${nameVar} }}`) {
+        p.push(`${jobName}: ${image} is not published under its old name too (LEGACY_${nameVar})`);
       }
       seen.add(image);
       const listVar = /^\$\{\{ env\.([A-Z_]+) \}\}$/.exec(step.with?.tags ?? "")?.[1] ?? "";

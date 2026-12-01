@@ -201,7 +201,9 @@ test.describe("what stays as it is", () => {
     const compose = read(join(ROOT, "compose.yml"));
     const db = compose.slice(compose.indexOf("\n  db:\n"), compose.indexOf("\n  db-init:\n"));
     expect(db).toContain("image: supabase/postgres:15.14.1.159");
-    expect(compose).not.toContain("kinboard-postgres");
+    // Never the stock image as a service's image (the db launcher may name its
+    // guard script, to start that image correctly when a household picks it).
+    expect(compose).not.toMatch(/^\s+image:\s*\S*(kinboard|tiedenwerk)-postgres/m);
   });
 });
 
@@ -210,12 +212,11 @@ test.describe("wiring", () => {
   const ciYml = read(join(ROOT, ".github", "workflows", "ci.yml"));
 
   test("docker.yml names the image once and builds it like the webapp: labels, provenance, SBOM, the metadata check", () => {
-    expect(dockerYml).toMatch(/^ {2}POSTGRES_IMAGE_NAME: \$\{\{ github\.repository_owner \}\}\/kinboard-postgres$/m);
+    expect(dockerYml).toMatch(/^ {2}POSTGRES_IMAGE_NAME: \$\{\{ github\.repository_owner \}\}\/tiedenwerk-postgres$/m);
     // The name itself, outside comments and job titles, appears once.
     const code = dockerYml.split("\n").filter((l) => !/^\s*#/.test(l) && !/^\s*name:/.test(l)).join("\n");
     expect(code.match(/kinboard-postgres/g)).toHaveLength(1);
-    // Published under its new name too, from the same manifest (the launch of the new name).
-    expect(code).toContain("images: |\n            ${{ env.REGISTRY }}/${{ env.POSTGRES_IMAGE_NAME }}\n            ${{ env.REGISTRY }}/${{ env.RENAMED_POSTGRES_IMAGE_NAME }}\n");
+    expect(code).toContain("images: |\n            ${{ env.REGISTRY }}/${{ env.POSTGRES_IMAGE_NAME }}\n            ${{ env.REGISTRY }}/${{ env.LEGACY_POSTGRES_IMAGE_NAME }}\n");
     const jobs = dockerYml.slice(dockerYml.indexOf("\n  postgres-build:"), dockerYml.indexOf("\n  postgres-merge:"));
     expect(jobs).toContain("file: webapp/image/postgres/Dockerfile");
     expect(jobs).toContain("provenance: mode=max");

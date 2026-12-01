@@ -5,29 +5,39 @@ name: Docker image
 # self-hosters on Raspberry Pi-class hardware can `docker pull` instead
 # of building locally.
 #
-# Image: ghcr.io/svenger87/kinboard
-#
-# Launch of the new name: every one of the five images is published under a
-# second name as well, from one manifest list, with the same digest
-# (RENAMED_* below): kinboard -> tiedenwerk, kinboard-updater ->
-# tiedenwerk-updater, kinboard-webhook -> tiedenwerk-webhook,
-# kinboard-postgres -> tiedenwerk-postgres, kinboard-aio -> tiedenwerk-aio.
-# Run this workflow by hand with `copy_existing_tags` once, to give every
-# existing tag of each old name to its new one, before anything names the new
-# images. The change that switches the compose files to the new names makes
-# them the primary ones and keeps these as the old names until 2.0.
-# Also: ghcr.io/svenger87/kinboard-updater (the `updater` job), compose.yml's
+# Image: ghcr.io/svenger87/tiedenwerk
+# Also: ghcr.io/svenger87/tiedenwerk-updater (the `updater` job), compose.yml's
 # automatic updater (RFC-023 §4.11.3), with the same tags.
-# And: ghcr.io/svenger87/kinboard-webhook (the `webhook` job), the Diun
+# And: ghcr.io/svenger87/tiedenwerk-webhook (the `webhook` job), the Diun
 # overlay's webhook on a git install (docker-compose.diun.yml), from the same
 # Dockerfile, with the same tags. Households pull it; none builds it.
-# And: ghcr.io/svenger87/kinboard-postgres (the `postgres-*` jobs), stock
+# And: ghcr.io/svenger87/tiedenwerk-postgres (the `postgres-*` jobs), stock
 # PostgreSQL 17 plus pg-safeupdate, the database of new installs on stock
 # PostgreSQL (RFC-024 §4.2.1), built from webapp/image/postgres/.
-# And: ghcr.io/svenger87/kinboard-aio (the `aio-*` jobs), the all-in-one
+# And: ghcr.io/svenger87/tiedenwerk-aio (the `aio-*` jobs), the all-in-one
 # image (RFC-024 §4.2, phase 5): built FROM each platform's webapp image by
 # digest, so both shapes are one build, plus PostgreSQL, PostgREST and s6.
 # Not on `latest` yet (AIO_IMAGE_TAGS).
+#
+# Every one of the five is published under its old name too, until 2.0:
+# ghcr.io/svenger87/kinboard, kinboard-updater, kinboard-webhook,
+# kinboard-postgres and kinboard-aio (the LEGACY_* names below).
+#
+# Both names get every tag, from one manifest: a per-platform build pushes
+# its images by digest to the new name, and the merge job writes the
+# multi-arch manifest list under every tag of both names in one
+# `imagetools create` (the updater and the webhook, built in one job, push
+# their tags to both names at once). The manifest is the same bytes in both
+# repositories, so `kinboard:1.18.0` and `tiedenwerk:1.18.0` have the same
+# digest, and every job checks that. An install whose compose file, Unraid
+# template or store listing still names an old image (and Diun, Watchtower or
+# kinboard-updater watching it) keeps updating; one that runs our compose
+# file switched with its `git pull`.
+#
+# Releases from before the rename exist only under the old names. Run this
+# workflow by hand with `copy_existing_tags` once, before the first release
+# that names the new images reaches anyone, so a pinned TIEDENWERK_TAG=1.15.0
+# (or `latest` before the next stable) resolves under the new names too.
 #
 # Every name the image is published under and every label and annotation it
 # carries come from the `env` block below, read by both jobs (RFC-024 §4.5,
@@ -67,31 +77,36 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository_owner }}/kinboard
-  # The new name, published beside it (the launch of the new name).
-  RENAMED_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk
-  # kinboard-updater (RFC-023 §4.11.3): webapp/docker/Dockerfile.webhook,
+  IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk
+  # Its old name, until 2.0: remove this line and the `images:` entries
+  # naming it in the 2.0 release.
+  LEGACY_IMAGE_NAME: ${{ github.repository_owner }}/kinboard
+  # tiedenwerk-updater (RFC-023 §4.11.3): webapp/docker/Dockerfile.webhook,
   # published for compose.yml's `autoupdate` profile. Named here and nowhere
   # else, like IMAGE_NAME; the release's compose.yml takes it from here.
-  UPDATER_IMAGE_NAME: ${{ github.repository_owner }}/kinboard-updater
-  # The new name, published beside it (the launch of the new name).
-  RENAMED_UPDATER_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk-updater
-  # kinboard-webhook: the same Dockerfile.webhook, published for the Diun
+  UPDATER_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk-updater
+  # Its old name, until 2.0: remove this line and the `images:` entries
+  # naming it in the 2.0 release.
+  LEGACY_UPDATER_IMAGE_NAME: ${{ github.repository_owner }}/kinboard-updater
+  # tiedenwerk-webhook: the same Dockerfile.webhook, published for the Diun
   # overlay's webhook service (docker-compose.diun.yml), which households used
   # to build on their own machine. Named here and nowhere else.
-  WEBHOOK_IMAGE_NAME: ${{ github.repository_owner }}/kinboard-webhook
-  # The new name, published beside it (the launch of the new name).
-  RENAMED_WEBHOOK_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk-webhook
+  WEBHOOK_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk-webhook
+  # Its old name, until 2.0: remove this line and the `images:` entries
+  # naming it in the 2.0 release.
+  LEGACY_WEBHOOK_IMAGE_NAME: ${{ github.repository_owner }}/kinboard-webhook
   # The database image of new installs on stock PostgreSQL (RFC-024 §4.2.1).
   # Named here and nowhere else; the store listings take it from here (§4.5).
-  POSTGRES_IMAGE_NAME: ${{ github.repository_owner }}/kinboard-postgres
-  # The new name, published beside it (the launch of the new name).
-  RENAMED_POSTGRES_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk-postgres
+  POSTGRES_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk-postgres
+  # Its old name, until 2.0: remove this line and the `images:` entries
+  # naming it in the 2.0 release.
+  LEGACY_POSTGRES_IMAGE_NAME: ${{ github.repository_owner }}/kinboard-postgres
   # The all-in-one image (RFC-024 §4.2, §11.3). Named here and nowhere else;
   # the Unraid template takes it from here (§4.5, §7).
-  AIO_IMAGE_NAME: ${{ github.repository_owner }}/kinboard-aio
-  # The new name, published beside it (the launch of the new name).
-  RENAMED_AIO_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk-aio
+  AIO_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk-aio
+  # Its old name, until 2.0: remove this line and the `images:` entries
+  # naming it in the 2.0 release.
+  LEGACY_AIO_IMAGE_NAME: ${{ github.repository_owner }}/kinboard-aio
   # OCI labels on each platform image and annotations on the image and on the
   # manifest list. metadata-action adds description (the repository's),
   # source, version, revision and created itself; these override or add.
@@ -100,21 +115,21 @@ env:
   # GitHub reports the repository's license as "other", which metadata-action
   # would otherwise turn into NOASSERTION.
   IMAGE_METADATA: |
-    org.opencontainers.image.title=Kinboard
+    org.opencontainers.image.title=Tiedenwerk
     org.opencontainers.image.url=https://kinboard.app
     org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}/wiki
     org.opencontainers.image.vendor=${{ github.repository_owner }}
-  # The same for kinboard-updater, with its own title and description.
+  # The same for tiedenwerk-updater, with its own title and description.
   UPDATER_METADATA: |
-    org.opencontainers.image.title=Kinboard updater
-    org.opencontainers.image.description=Automatic updates for a Kinboard install that runs compose.yml (the autoupdate profile)
+    org.opencontainers.image.title=Tiedenwerk updater
+    org.opencontainers.image.description=Automatic updates for a Tiedenwerk install that runs compose.yml (the autoupdate profile)
     org.opencontainers.image.url=https://kinboard.app
     org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}/wiki/Compose-UIs
     org.opencontainers.image.vendor=${{ github.repository_owner }}
-  # The same for kinboard-webhook.
+  # The same for tiedenwerk-webhook.
   WEBHOOK_METADATA: |
-    org.opencontainers.image.title=Kinboard webhook
-    org.opencontainers.image.description=Automatic updates for a Kinboard git install: receives Diun's call and runs the checkout's kinboard-self-update.sh (docker-compose.diun.yml)
+    org.opencontainers.image.title=Tiedenwerk webhook
+    org.opencontainers.image.description=Automatic updates for a Tiedenwerk git install: receives Diun's call and runs the checkout's kinboard-self-update.sh (docker-compose.diun.yml)
     org.opencontainers.image.url=https://kinboard.app
     org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}/wiki/Self-hosting
     org.opencontainers.image.vendor=${{ github.repository_owner }}
@@ -129,7 +144,7 @@ env:
   #
   # `next` is the pre-release channel: any semver tag carrying a prerelease
   # identifier (v1.6.0-rc.1, v1.6.0-beta.2) also publishes it, so testers pin
-  # KINBOARD_TAG=next once and keep receiving release candidates.
+  # TIEDENWERK_TAG=next once and keep receiving release candidates.
   IMAGE_TAGS: |
     type=ref,event=branch
     type=semver,pattern={{version}}
@@ -139,10 +154,10 @@ env:
     type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
     type=raw,value=next,enable=${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') }}
 
-  # kinboard-postgres: its own title and description; the rest as above.
+  # tiedenwerk-postgres: its own title and description; the rest as above.
   POSTGRES_IMAGE_METADATA: |
-    org.opencontainers.image.title=Kinboard PostgreSQL
-    org.opencontainers.image.description=PostgreSQL 17 (postgres:17-alpine) with pg-safeupdate, for new Kinboard installs on stock PostgreSQL
+    org.opencontainers.image.title=Tiedenwerk PostgreSQL
+    org.opencontainers.image.description=PostgreSQL 17 (postgres:17-alpine) with pg-safeupdate, for new Tiedenwerk installs on stock PostgreSQL
     org.opencontainers.image.url=https://kinboard.app
     org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}/wiki
     org.opencontainers.image.vendor=${{ github.repository_owner }}
@@ -157,10 +172,10 @@ env:
     type=raw,value=17,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
     type=raw,value=17-next,enable=${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') }}
 
-  # kinboard-aio: its own title and description; the rest as above.
+  # tiedenwerk-aio: its own title and description; the rest as above.
   AIO_IMAGE_METADATA: |
-    org.opencontainers.image.title=Kinboard (all-in-one)
-    org.opencontainers.image.description=Kinboard in one container with one /data volume: the webapp, PostgreSQL 17 with pg-safeupdate, PostgREST and the scheduler, supervised by s6-overlay
+    org.opencontainers.image.title=Tiedenwerk (all-in-one)
+    org.opencontainers.image.description=Tiedenwerk in one container with one /data volume: the webapp, PostgreSQL 17 with pg-safeupdate, PostgREST and the scheduler, supervised by s6-overlay
     org.opencontainers.image.url=https://kinboard.app
     org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}/wiki/All-in-one
     org.opencontainers.image.vendor=${{ github.repository_owner }}
@@ -289,7 +304,7 @@ jobs:
           # Every name the image is published under; each gets every tag.
           images: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-            ${{ env.REGISTRY }}/${{ env.RENAMED_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.LEGACY_IMAGE_NAME }}
           tags: ${{ env.IMAGE_TAGS }}
           # Tags come from the list above and nowhere else: metadata-action's
           # default (latest=auto) would add `latest` to every stable semver tag by
@@ -389,7 +404,7 @@ jobs:
           # Every name the image is published under; each gets every tag.
           images: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-            ${{ env.REGISTRY }}/${{ env.RENAMED_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.LEGACY_IMAGE_NAME }}
           tags: ${{ env.IMAGE_TAGS }}
           # Tags come from the list above and nowhere else: metadata-action's
           # default (latest=auto) would add `latest` to every stable semver tag by
@@ -439,13 +454,13 @@ jobs:
             <<< "$IMAGE_METADATA"
         # It reads the expected licence from webapp/package.json itself.
 
-  # kinboard-updater (RFC-023 §4.11.3): a small Alpine image, so one job
+  # tiedenwerk-updater (RFC-023 §4.11.3): a small Alpine image, so one job
   # builds both platforms (arm64 under QEMU: apk and curl only, no Node
   # build). The same tags, labels, provenance, SBOM and metadata check as the
-  # webapp. The same Dockerfile is published once more as kinboard-webhook by
+  # webapp. The same Dockerfile is published once more as tiedenwerk-webhook by
   # the `webhook` job below, for git installs.
   updater:
-    name: Build + push kinboard-updater
+    name: Build + push tiedenwerk-updater
     needs: changes
     if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
@@ -487,7 +502,7 @@ jobs:
           # Every name the image is published under; each gets every tag.
           images: |
             ${{ env.REGISTRY }}/${{ env.UPDATER_IMAGE_NAME }}
-            ${{ env.REGISTRY }}/${{ env.RENAMED_UPDATER_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.LEGACY_UPDATER_IMAGE_NAME }}
           tags: ${{ env.IMAGE_TAGS }}
           # Tags come from the list above and nowhere else: metadata-action's
           # default (latest=auto) would add `latest` to every stable semver tag by
@@ -532,20 +547,20 @@ jobs:
             "${{ env.REGISTRY }}/${{ env.UPDATER_IMAGE_NAME }}:${{ steps.meta.outputs.version }}" \
             <<< "$UPDATER_METADATA"
 
-  # kinboard-webhook: the Diun overlay's webhook on a git install
+  # tiedenwerk-webhook: the Diun overlay's webhook on a git install
   # (docker-compose.diun.yml). The same Dockerfile.webhook as the updater, so
   # the same job shape, under its own name, title and description. Every git
   # install with the overlay used to build it on its own machine
   # (kinboard-webhook:local), which needs network access to Alpine's mirrors
   # and a Docker that can build; on one OpenMediaVault host dockerd crashed in
   # the build's network hook and the automatic updates never started (#539).
-  # The overlay pulls it under the webapp's tag (KINBOARD_TAG), so it gets
+  # The overlay pulls it under the webapp's tag (TIEDENWERK_TAG, or the old KINBOARD_TAG), so it gets
   # exactly the webapp's tags, and the webapp's `merge` waits for it, so a
   # tag never exists for the webapp before it does for the webhook. The
   # webhook runs the checkout's kinboard-self-update.sh, never the copy
   # inside the image.
   webhook:
-    name: Build + push kinboard-webhook
+    name: Build + push tiedenwerk-webhook
     needs: changes
     if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
@@ -587,7 +602,7 @@ jobs:
           # Every name the image is published under; each gets every tag.
           images: |
             ${{ env.REGISTRY }}/${{ env.WEBHOOK_IMAGE_NAME }}
-            ${{ env.REGISTRY }}/${{ env.RENAMED_WEBHOOK_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.LEGACY_WEBHOOK_IMAGE_NAME }}
           tags: ${{ env.IMAGE_TAGS }}
           # Tags come from the list above and nowhere else: metadata-action's
           # default (latest=auto) would add `latest` to every stable semver tag by
@@ -632,12 +647,12 @@ jobs:
             "${{ env.REGISTRY }}/${{ env.WEBHOOK_IMAGE_NAME }}:${{ steps.meta.outputs.version }}" \
             <<< "$WEBHOOK_METADATA"
 
-  # kinboard-postgres, the same way as the webapp: one native build per
+  # tiedenwerk-postgres, the same way as the webapp: one native build per
   # platform pushed by digest, then one manifest list with the annotations,
   # provenance (max) and SBOM checked by the same script. Small: one C file
   # compiled against the pinned postgres:17-alpine.
   postgres-build:
-    name: kinboard-postgres (${{ matrix.platform }})
+    name: tiedenwerk-postgres (${{ matrix.platform }})
     needs: changes
     if: needs.changes.outputs.build == 'true'
     runs-on: ${{ matrix.runs-on }}
@@ -668,7 +683,7 @@ jobs:
           platform=${{ matrix.platform }}
           echo "pair=${platform//\//-}" >> "$GITHUB_OUTPUT"
 
-      # PostgreSQL's licence and pg-safeupdate's, then Kinboard's for the two
+      # PostgreSQL's licence and pg-safeupdate's, then Tiedenwerk's for the two
       # scripts of its own the image carries.
       - name: Image metadata
         id: oci
@@ -690,7 +705,7 @@ jobs:
           # Every name the image is published under; each gets every tag.
           images: |
             ${{ env.REGISTRY }}/${{ env.POSTGRES_IMAGE_NAME }}
-            ${{ env.REGISTRY }}/${{ env.RENAMED_POSTGRES_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.LEGACY_POSTGRES_IMAGE_NAME }}
           tags: ${{ env.POSTGRES_IMAGE_TAGS }}
           # Tags come from the list above and nowhere else: metadata-action's
           # default (latest=auto) would add `latest` to every stable semver tag by
@@ -728,7 +743,7 @@ jobs:
           retention-days: 1
 
   postgres-merge:
-    name: Merge kinboard-postgres manifest
+    name: Merge tiedenwerk-postgres manifest
     runs-on: ubuntu-latest
     needs: [changes, postgres-build]
     if: needs.changes.outputs.build == 'true'
@@ -772,7 +787,7 @@ jobs:
           # Every name the image is published under; each gets every tag.
           images: |
             ${{ env.REGISTRY }}/${{ env.POSTGRES_IMAGE_NAME }}
-            ${{ env.REGISTRY }}/${{ env.RENAMED_POSTGRES_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.LEGACY_POSTGRES_IMAGE_NAME }}
           tags: ${{ env.POSTGRES_IMAGE_TAGS }}
           # Tags come from the list above and nowhere else: metadata-action's
           # default (latest=auto) would add `latest` to every stable semver tag by
@@ -815,12 +830,12 @@ jobs:
             "${{ env.REGISTRY }}/${{ env.POSTGRES_IMAGE_NAME }}:${{ steps.meta.outputs.version }}" \
             <<< "$POSTGRES_IMAGE_METADATA"
 
-  # kinboard-aio, per platform: FROM that platform's webapp image, by the
+  # tiedenwerk-aio, per platform: FROM that platform's webapp image, by the
   # digest the build job pushed, so the all-in-one image carries exactly the
   # webapp just built (RFC-024 §2, §4.5). Then one manifest list, annotated,
   # with provenance (max) and an SBOM, checked by the same script.
   aio-build:
-    name: kinboard-aio (${{ matrix.platform }})
+    name: tiedenwerk-aio (${{ matrix.platform }})
     needs: [changes, build]
     if: needs.changes.outputs.build == 'true'
     runs-on: ${{ matrix.runs-on }}
@@ -887,7 +902,7 @@ jobs:
           # Every name the image is published under; each gets every tag.
           images: |
             ${{ env.REGISTRY }}/${{ env.AIO_IMAGE_NAME }}
-            ${{ env.REGISTRY }}/${{ env.RENAMED_AIO_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.LEGACY_AIO_IMAGE_NAME }}
           tags: ${{ env.AIO_IMAGE_TAGS }}
           # metadata-action's default (latest=auto) adds `latest` to every
           # stable semver tag by itself, whatever AIO_IMAGE_TAGS says: off
@@ -928,7 +943,7 @@ jobs:
           retention-days: 1
 
   aio-merge:
-    name: Merge kinboard-aio manifest
+    name: Merge tiedenwerk-aio manifest
     runs-on: ubuntu-latest
     needs: [changes, aio-build]
     if: needs.changes.outputs.build == 'true'
@@ -972,7 +987,7 @@ jobs:
           # Every name the image is published under; each gets every tag.
           images: |
             ${{ env.REGISTRY }}/${{ env.AIO_IMAGE_NAME }}
-            ${{ env.REGISTRY }}/${{ env.RENAMED_AIO_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.LEGACY_AIO_IMAGE_NAME }}
           tags: ${{ env.AIO_IMAGE_TAGS }}
           # metadata-action's default (latest=auto) adds `latest` to every
           # stable semver tag by itself, whatever AIO_IMAGE_TAGS says: off
@@ -1034,11 +1049,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { old: IMAGE_NAME, new: RENAMED_IMAGE_NAME }
-          - { old: UPDATER_IMAGE_NAME, new: RENAMED_UPDATER_IMAGE_NAME }
-          - { old: WEBHOOK_IMAGE_NAME, new: RENAMED_WEBHOOK_IMAGE_NAME }
-          - { old: POSTGRES_IMAGE_NAME, new: RENAMED_POSTGRES_IMAGE_NAME }
-          - { old: AIO_IMAGE_NAME, new: RENAMED_AIO_IMAGE_NAME }
+          - { old: LEGACY_IMAGE_NAME, new: IMAGE_NAME }
+          - { old: LEGACY_UPDATER_IMAGE_NAME, new: UPDATER_IMAGE_NAME }
+          - { old: LEGACY_WEBHOOK_IMAGE_NAME, new: WEBHOOK_IMAGE_NAME }
+          - { old: LEGACY_POSTGRES_IMAGE_NAME, new: POSTGRES_IMAGE_NAME }
+          - { old: LEGACY_AIO_IMAGE_NAME, new: AIO_IMAGE_NAME }
     steps:
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
@@ -1104,3 +1119,18 @@ jobs:
 
       - name: Create release from tag
         run: scripts/publish-release.sh "${{ github.ref_name }}"
+
+  # The desktop app's packages for the same tag, attached to the release the
+  # job above made (desktop.yml). After it, so the release exists; a failed
+  # app build leaves the server's release as it is.
+  desktop:
+    name: Desktop app
+    needs: [release]
+    uses: ./.github/workflows/desktop.yml
+    with:
+      tag: ${{ github.ref_name }}
+    permissions:
+      contents: write
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}

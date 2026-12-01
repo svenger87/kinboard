@@ -8,6 +8,7 @@ import {
   deriveServiceRoleKey,
   env,
   envFrom,
+  expandEnvNames,
   forgetEnvNotices,
   SERVICE_ROLE_KEY_NAMES,
   serviceRoleKey,
@@ -106,7 +107,7 @@ test.describe("serviceRoleKey(): KINBOARD_, then SUPABASE_, then SERVICE_ROLE_KE
         infos(() => {
           if (set.length) expect(serviceRoleKey(source)).toBe(`key:${set[0]}`);
           else if (withSecret) expect(serviceRoleKey(source)).toBe(deriveServiceRoleKey(J));
-          else expect(() => serviceRoleKey(source)).toThrow(/KINBOARD_SERVICE_ROLE_KEY is not set/);
+          else expect(() => serviceRoleKey(source)).toThrow(/TIEDENWERK_SERVICE_ROLE_KEY \(or the old KINBOARD_SERVICE_ROLE_KEY\) is not set/);
         });
       });
     }
@@ -143,7 +144,11 @@ test.describe("the app and the entrypoint agree", () => {
     const { DERIVED } = await store;
     const service = DERIVED.find((d) => d.role === "service_role");
     expect([...SERVICE_ROLE_KEY_NAMES]).toEqual(RFC_NAMES);
-    expect(service && [service.env, ...service.older]).toEqual(RFC_NAMES);
+    // The store names both prefixes itself (it is plain Node, without
+    // lib/env.ts's pairing), the new one first so the image hands the key
+    // over under the name the app reads without an old-name notice.
+    expect(service && [service.env, ...service.older]).toEqual(expandEnvNames(RFC_NAMES));
+    expect(service?.env).toBe("TIEDENWERK_SERVICE_ROLE_KEY");
     expect([...KEY_NAMES]).toEqual(RFC_NAMES);
   });
 
@@ -204,7 +209,7 @@ test.describe("createAdminClient sends the key serviceRoleKey picks", () => {
   }
 
   test("no key and no secret: the factory refuses before anything is sent", () => {
-    expect(() => createAdminClient()).toThrow(/KINBOARD_SERVICE_ROLE_KEY is not set/);
+    expect(() => createAdminClient()).toThrow(/TIEDENWERK_SERVICE_ROLE_KEY \(or the old KINBOARD_SERVICE_ROLE_KEY\) is not set/);
     expect(bearers).toEqual([]);
   });
 });

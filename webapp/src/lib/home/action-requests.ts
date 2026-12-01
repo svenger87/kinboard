@@ -1300,7 +1300,7 @@ export function trustedAnswer(row: ActionRequestRow): { status: number; body: Re
   return {
     status: 502,
     body: {
-      error: "It ran without confirmation, but Kinboard could not confirm that it happened. It may or may not have happened; check before trying again.",
+      error: "It ran without confirmation, but Tiedenwerk could not confirm that it happened. It may or may not have happened; check before trying again.",
       code: "upstream_unavailable", status: "failed", reason: reason ?? null, ...base,
     },
   };

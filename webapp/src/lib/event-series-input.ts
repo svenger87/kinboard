@@ -64,7 +64,7 @@ export function parseSeriesTiming(body: Record<string, unknown>): Parsed<SeriesT
 
 function parseRule(value: unknown, start: Date, timeZone: string): Parsed<RepeatRule> {
   const rule = parseRepeatRule(typeof value === "string" ? value : null);
-  if (!rule) return fail("rule must be a repeat Kinboard knows (daily, weekly, monthly or yearly)");
+  if (!rule) return fail("rule must be a repeat Tiedenwerk knows (daily, weekly, monthly or yearly)");
   if (rule.until) {
     const until = dayFromKey(rule.until);
     if (until === null || until < wallParts(start, timeZone).day) return fail("the repeat ends before it starts");

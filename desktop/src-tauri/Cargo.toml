@@ -1,0 +1,40 @@
+[package]
+name = "tiedenwerk-desktop"
+version = "0.1.3"
+edition = "2021"
+license = "AGPL-3.0-only"
+build = "build.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2.13", features = ["dynamic-acl", "unstable"] }
+auto-launch = "0.6"
+base64 = "0.22"
+ed25519-dalek = "2"
+argon2 = { version = "0.5", features = ["std"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+chrono-tz = "0.10"
+# No libudev: the port list comes from /sys on Linux.
+serialport = { version = "4", default-features = false }
+getrandom = "0.2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "=2.14.1"
+tokio = { version = "1", features = ["time", "sync"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The version already in the tree; the watchdog's parent-death signal.
+libc = "0.2"
+# The same version wry uses, for the file-chooser hook (files.rs).
+webkit2gtk = "=3.0.0"
+
+[target.'cfg(windows)'.dependencies]
+# The version Tauri already uses; the execution state (awake.rs).
+windows-sys = { version = "0.61", features = ["Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }

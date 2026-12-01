@@ -1,10 +1,10 @@
 # AI assistants: self-hosting notes
 
 Part of the [AI assistants](AI-Assistants) guide. This page is for whoever
-runs the Kinboard server. Households connecting an assistant want
+runs the Tiedenwerk server. Households connecting an assistant want
 [Connecting an assistant](AI-Assistants-Connecting).
 
-Kinboard is its own OAuth 2.1 authorization server and MCP server. There is
+Tiedenwerk is its own OAuth 2.1 authorization server and MCP server. There is
 no separate container, gateway or identity provider to run: the webapp
 container serves everything below. What you do need is for the right paths
 to be reachable from the right places.
@@ -13,7 +13,7 @@ to be reachable from the right places.
 
 ChatGPT and Claude (web, desktop and mobile) call MCP servers **from their
 own clouds**. The consent page, on the other hand, opens in a family
-member's browser. So Kinboard must be reachable over HTTPS on a public
+member's browser. So Tiedenwerk must be reachable over HTTPS on a public
 hostname, and some paths are called by the assistant's servers rather than by
 a person.
 
@@ -31,16 +31,16 @@ Tailscale](HTTPS#ai-assistants-and-tailscale).
 | `/.well-known/oauth-authorization-server` | the assistant's servers | The authorization server's endpoints |
 | `/api/oauth/register` | the assistant's servers | Registration for clients that don't identify themselves with a metadata document |
 | `/api/oauth/token` | the assistant's servers | Exchanges the approval for tokens, and renews them |
-| `/icons/icon-512.png`, `/icons/icon-192.png` | the assistant's servers | Kinboard's logo, shown next to the connector |
+| `/icons/icon-512.png`, `/icons/icon-192.png` | the assistant's servers | Tiedenwerk's logo, shown next to the connector |
 | `/api/oauth/authorize` | a family member's browser | Checks the request and sends the browser to the consent page |
-| `/oauth/consent/…`, `/api/oauth/consent` and the rest of the app | a family member's browser | The consent page. It is a normal Kinboard page, so the whole app (including the database API behind it) has to work in that browser at the public address |
+| `/oauth/consent/…`, `/api/oauth/consent` and the rest of the app | a family member's browser | The consent page. It is a normal Tiedenwerk page, so the whole app (including the database API behind it) has to work in that browser at the public address |
 
-The two `/.well-known/` paths are rewritten by Kinboard itself onto
+The two `/.well-known/` paths are rewritten by Tiedenwerk itself onto
 `/api/oauth/metadata/…`; the proxy only has to pass them through.
 
-Kinboard also makes **outbound** HTTPS requests: an assistant that
+Tiedenwerk also makes **outbound** HTTPS requests: an assistant that
 identifies itself with a client metadata document (both Claude and ChatGPT
-prefer to) gives an HTTPS URL, and Kinboard fetches that document. Requests
+prefer to) gives an HTTPS URL, and Tiedenwerk fetches that document. Requests
 to private and loopback addresses are blocked, with a 5-second timeout and a
 16 KiB cap.
 
@@ -49,9 +49,9 @@ assistants**: until then they all answer `404`. On a server with several
 families, they exist as soon as one family has switched it on, but a family
 that has it off can neither approve an assistant nor use `/api/mcp`.
 
-### A login page in front of Kinboard
+### A login page in front of Tiedenwerk
 
-If Kinboard sits behind Cloudflare Access, Authelia, Authentik or a similar
+If Tiedenwerk sits behind Cloudflare Access, Authelia, Authentik or a similar
 login layer (as [Security and threat model](Security-and-Threat-Model)
 recommends for public exposure), the assistant's servers can't get through
 it. Exempt the paths in the table that the assistant's servers call:
@@ -79,19 +79,19 @@ one bucket.
 
 - **Send everything to the webapp.** Since 1.15 it serves every path,
   `/api/oauth/…` and `/.well-known/…` included. The Traefik overlay that ships
-  with Kinboard already does this with a single route. See
+  with Tiedenwerk already does this with a single route. See
   [Self-hosting](Self-hosting#behind-traefik).
 - **Don't let the proxy answer `/.well-known/` itself.** Some proxies and
   NAS front ends serve that whole prefix for certificate challenges. Only
   `/.well-known/acme-challenge/` needs to be theirs; the two `oauth-` paths
-  must reach Kinboard.
+  must reach Tiedenwerk.
 - **Forward the original host and scheme.** Pass the `Host` header through
   unchanged (or set `X-Forwarded-Host`), and set `X-Forwarded-Proto: https`
   when the proxy terminates TLS. See the next section for why.
 
-## The address Kinboard advertises
+## The address Tiedenwerk advertises
 
-Kinboard advertises itself under **the address each request arrived on**,
+Tiedenwerk advertises itself under **the address each request arrived on**,
 not a fixed setting. It reads `X-Forwarded-Host` (or `Host`) and
 `X-Forwarded-Proto`. That way an install reachable at a LAN address and at a
 public name gives each caller the name that caller used, and the issuer in
@@ -101,14 +101,14 @@ Consequences worth knowing:
 
 - **A connection is tied to the address it was made through.** Each token is
   bound to `<address>/api/mcp` as it was when the connection was approved.
-  A connection made through `https://kinboard.example.com` doesn't work if
+  A connection made through `https://tiedenwerk.example.com` doesn't work if
   the assistant later calls the LAN address, and the other way round. A token
   created by hand is not bound to an address.
 - **A proxy that hides HTTPS breaks approval.** If the proxy terminates TLS
   but doesn't send `X-Forwarded-Proto`, the request looks like plain HTTP.
-  Kinboard would advertise `http://` addresses, and the consent page, which
+  Tiedenwerk would advertise `http://` addresses, and the consent page, which
   the browser loads over `https://`, would have every approval refused,
-  because the page's origin no longer matches. Kinboard corrects this one
+  because the page's origin no longer matches. Tiedenwerk corrects this one
   case itself when `SITE_URL` is an `https://` address **with the same
   host** the request arrived on: for that host it assumes HTTPS. It only ever
   upgrades to HTTPS, never downgrades, and leaves other hosts (the LAN
@@ -122,20 +122,20 @@ Consequences worth knowing:
 Run these from a machine outside your network (a cloud VM, or a phone
 hotspot), with **Allow AI assistants** switched on for at least one family:
 
-    curl -s https://kinboard.example.com/.well-known/oauth-protected-resource/api/mcp
+    curl -s https://tiedenwerk.example.com/.well-known/oauth-protected-resource/api/mcp
 
 should print JSON whose `resource` is exactly
-`https://kinboard.example.com/api/mcp` and whose `authorization_servers` is
-`["https://kinboard.example.com"]`. An `http://` address or an internal host
+`https://tiedenwerk.example.com/api/mcp` and whose `authorization_servers` is
+`["https://tiedenwerk.example.com"]`. An `http://` address or an internal host
 name there means the proxy isn't forwarding the host or the scheme.
 
-    curl -s https://kinboard.example.com/.well-known/oauth-authorization-server
+    curl -s https://tiedenwerk.example.com/.well-known/oauth-authorization-server
 
-should print the endpoints, all under `https://kinboard.example.com`.
+should print the endpoints, all under `https://tiedenwerk.example.com`.
 
-    curl -si https://kinboard.example.com/api/mcp | head -n 20
+    curl -si https://tiedenwerk.example.com/api/mcp | head -n 20
 
-should answer `401` with a `www-authenticate: Bearer resource_metadata="https://kinboard.example.com/.well-known/oauth-protected-resource/api/mcp", …`
+should answer `401` with a `www-authenticate: Bearer resource_metadata="https://tiedenwerk.example.com/.well-known/oauth-protected-resource/api/mcp", …`
 header.
 
 A `404` from all three means the switch is off for every family. An HTML
@@ -188,14 +188,14 @@ How Home Assistant uses the same API and tokens: [Home Assistant](Home-Assistant
 
 ## Logs
 
-A tool that fails unexpectedly answers the assistant with only *"Kinboard
+A tool that fails unexpectedly answers the assistant with only *"Tiedenwerk
 request failed"*, so no internal detail leaves the server. The detail goes
 to the webapp container's log, prefixed `[mcp] tool failed` and the tool's
 name:
 
-    docker logs kinboard-webapp 2>&1 | grep '\[mcp\]'
+    docker logs tiedenwerk-webapp 2>&1 | grep '\[mcp\]'
 
-(The container is `kinboard-webapp` unless you changed `PROJECT_NAME`.)
+(The container is `tiedenwerk-webapp` unless you changed `PROJECT_NAME`; an install from before the rename has `kinboard-webapp`.)
 
 ## Design background
 
@@ -205,4 +205,4 @@ The decisions behind all this, with the threat notes, are in the RFCs:
 [RFC-011](https://github.com/svenger87/kinboard/blob/main/docs/rfc/011-assistant-actions.md)
 (editing and home control) and
 [RFC-012](https://github.com/svenger87/kinboard/blob/main/docs/rfc/012-assistant-coverage.md)
-(the rest of Kinboard).
+(the rest of Tiedenwerk).

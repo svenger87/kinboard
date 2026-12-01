@@ -523,10 +523,10 @@ test.describe("the entrypoint's start guarantees (RFC-024 §4.7), off for compos
   });
 
   test("`kinboard` passes through the entrypoint like the one-shot steps", () => {
-    expect(entry).toMatch(/kinboard-init \| kinboard-db-init \| kinboard\)/);
+    expect(entry).toMatch(/kinboard-init \| kinboard-db-init \| kinboard \| tiedenwerk\)/);
     const df = read(join(IMAGE, "Dockerfile"));
     expect(df).toContain("exec node /app/kinboard-transfer.mjs");
-    expect(df).toContain("COPY image/kinboard-transfer.mjs image/kinboard-backup.sh image/storage-api-move.sh image/kinboard-scheduled-backup.mjs ./");
+    expect(df).toContain("COPY image/kinboard-transfer.mjs image/kinboard-backup.sh image/storage-api-move.sh image/kinboard-scheduled-backup.mjs image/announce.mjs ./");
   });
 });
 
@@ -648,7 +648,7 @@ test.describe("kinboard export / import (RFC-024 §4.4)", () => {
   test("red: a manifest that is not ours, or whose paths and values could escape", async () => {
     const t = await transferMod;
     const m = manifest();
-    expect(t.manifestProblems({ ...m, format: "x" }).join()).toContain("not a Kinboard export");
+    expect(t.manifestProblems({ ...m, format: "x" }).join()).toContain("not a Tiedenwerk export");
     expect(t.manifestProblems({ ...m, tables: [{ ...m.tables[0], file: "../etc/passwd" }] }).join()).toContain("is not data/NNNN.copy");
     expect(t.manifestProblems({ ...m, tables: [{ ...m.tables[0], checksum: "x'; DROP TABLE families; --" }] }).join()).toContain("no checksum");
     expect(t.manifestProblems({ ...m, tables: [{ ...m.tables[0], rows: -1 }] }).join()).toContain("no row count");
@@ -1076,7 +1076,7 @@ test.describe("init-db and recover_switch: never a new cluster beside the real o
         f.cluster(other, "17");
         const r = f.initDb();
         expect(r.status, other).toBe(1);
-        expect(r.stderr).toContain("Kinboard does not create a new database beside it");
+        expect(r.stderr).toContain("Tiedenwerk does not create a new database beside it");
         expect(readdirSync(join(f.data, "db"))).toEqual([]);
       } finally { f.done(); }
     }

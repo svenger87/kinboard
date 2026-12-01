@@ -1,0 +1,47 @@
+import type { DisplayPolicy } from "@/lib/desktop-display-policy";
+
+/** A layout's design size, which the app zooms to fit (RFC-025 §5.2). */
+export interface LayoutSize {
+  width: number;
+  height: number;
+}
+
+/**
+ * The narrow native API injected by the Tiedenwerk desktop app (RFC-025 §4).
+ *
+ * The optional methods came later (the wall-screen chain, §7.2, §5.2, §5.4):
+ * an older app build lacks them, so a caller checks
+ * `typeof bridge.displayPolicy === "function"` before calling one.
+ */
+export interface DesktopBridge {
+  hello(): Promise<{ version: string; capabilities: string[]; kiosk_supported: boolean }>;
+  /** Rejects with `kiosk-needs-cage` (Linux outside Cage) or `kiosk-unsupported`. */
+  setMode(mode: "kiosk" | "window"): Promise<void>;
+  setZoom(factor: number): Promise<void>;
+  reload(): Promise<void>;
+  /** The device's display rules; the app keeps the last one for while the page is away. */
+  displayPolicy?(policy: DisplayPolicy): Promise<void>;
+  /** The running layout's design size, or null (zoom 1): the app zooms so it fits whole. */
+  matchLayout?(size: LayoutSize | null): Promise<void>;
+  /** The app asks for the Settings PIN itself, and quits after a right one. */
+  exitApp?(): Promise<"asked">;
+  /** The same, then the wall screen becomes a window until the next start. */
+  leaveFullscreen?(): Promise<"asked">;
+}
+
+declare global {
+  interface Window {
+    __TIEDENWERK_DESKTOP__?: DesktopBridge;
+  }
+}
+
+export function desktopBridge(): DesktopBridge | null {
+  if (typeof window === "undefined") return null;
+  return window.__TIEDENWERK_DESKTOP__ ?? null;
+}
+
+/** The design size of the layout a screen runs, or null when it runs the built-in one. */
+export function layoutSizeToMatch(layout: { width: number; height: number } | null | undefined): LayoutSize | null {
+  if (!layout || !(layout.width > 0) || !(layout.height > 0)) return null;
+  return { width: Math.round(layout.width), height: Math.round(layout.height) };
+}

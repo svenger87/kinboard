@@ -16,7 +16,7 @@ import { MOTION_PREFERENCES } from "@/lib/motion";
 import { useTheme } from "next-themes";
 import { PageHeader } from "@/components/page-header";
 import { FestivalSettingsCard } from "@/components/settings/festival-settings";
-import { ALL_PALETTE_CLASSES, type Palette as ThemePalette } from "@/hooks/use-theme-settings";
+import { ALL_PALETTE_CLASSES, PALETTE_CLASSES, paletteOf, type Palette as ThemePalette } from "@/lib/palette";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import {
   FONT_STYLES,
@@ -81,6 +81,13 @@ const PALETTES: { id: Palette; light: Swatch; dark: Swatch }[] = [
     light: { bg: "0 0% 94%", card: "0 0% 99%", border: "0 0% 85%", text: "0 0% 9%" },
     dark: { bg: "0 0% 5%", card: "0 0% 9%", border: "0 0% 18%", text: "0 0% 93%" },
   },
+  // The brand palette. It also sets the accent, which the others leave to
+  // the month (globals.css, .palette-tiedenwerk).
+  {
+    id: "tiedenwerk",
+    light: { bg: "45 33.3% 95.3%", card: "0 0% 100%", border: "107 8.7% 79.8%", text: "165 4.4% 17.6%" },
+    dark: { bg: "162 21.3% 12%", card: "158 18.6% 16.9%", border: "147 11.8% 36.5%", text: "45 33.3% 95.3%" },
+  },
 ];
 
 // Per-device text scale (localStorage, not the Supabase theme blob above —
@@ -93,14 +100,14 @@ const TEXT_SCALES: { value: TextScale; labelKey: string }[] = [
 
 interface ThemeSettings {
   themeOverride: number | null;
-  palette: Palette;
+  /** Absent until the family picks one (lib/palette.ts gives the default). */
+  palette?: Palette;
   use24Hour: boolean;
   showSeconds: boolean;
 }
 
 const DEFAULT_SETTINGS: ThemeSettings = {
   themeOverride: null,
-  palette: "sand",
   use24Hour: true,
   showSeconds: false,
 };
@@ -145,7 +152,7 @@ export default function ThemeSettingsPage() {
   const [motionPreference, setMotionPreference] = useMotionPreference();
 
   const themeOverride = settings?.themeOverride ?? null;
-  const palette: Palette = settings?.palette ?? "sand";
+  const palette: Palette = paletteOf(settings?.palette);
   const use24Hour = settings?.use24Hour ?? true;
   const showSeconds = settings?.showSeconds ?? false;
 
@@ -169,12 +176,16 @@ export default function ThemeSettingsPage() {
     // The hook's list, not a copy: a palette missing here would stay on the
     // page after switching away from it, until the next reload.
     html.classList.remove(...ALL_PALETTE_CLASSES);
-    if (palette !== "sand") html.classList.add(`palette-${palette}`);
+    const cls = PALETTE_CLASSES[palette];
+    if (cls) html.classList.add(cls);
   }, [palette, isLoading]);
 
   const currentSettings: ThemeSettings = {
     themeOverride: settings?.themeOverride ?? null,
-    palette: settings?.palette ?? "sand",
+    // Only a palette the family picked is written back. Saving another
+    // setting here must not turn "no choice" into a stored one, or the
+    // family would stop following the default (lib/palette.ts).
+    ...(settings?.palette ? { palette: settings.palette } : {}),
     use24Hour: settings?.use24Hour ?? true,
     showSeconds: settings?.showSeconds ?? false,
   };
@@ -312,7 +323,7 @@ export default function ThemeSettingsPage() {
               </h2>
               <Card className="p-4">
                 <p className="text-sm text-muted-foreground mb-4">{t("paletteIntro")}</p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   {PALETTES.map(({ id, light, dark }) => ({ id, ...(isDarkMode ? dark : light) })).map((p) => (
                     <button
                       key={p.id}

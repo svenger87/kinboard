@@ -26,5 +26,5 @@ test("a refused backup shows the server's reason", async ({ page, baseURL }) => 
 
   const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Restore failed" });
   await expect(toast).toBeVisible();
-  await expect(toast).toContainText("Not a Kinboard export");
+  await expect(toast).toContainText("Not a Tiedenwerk export");
 });

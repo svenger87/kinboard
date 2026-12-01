@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, dirname } from "node:path";
 
 /**
  * Discussion #539: on OpenMediaVault, a self-hoster added the Diun overlay the
@@ -74,11 +74,16 @@ function startSh(content: string, cmd = "status", files: Record<string, string> 
     const docker = join(sb.dir, "webapp/docker");
     mkdirSync(docker, { recursive: true });
     copyFileSync(START, join(docker, "start.sh"));
+    // The renamed settings' helper, which start.sh sources from its own folder.
+    copyFileSync(join(dirname(START), "env-names.sh"), join(docker, "env-names.sh"));
     writeFileSync(join(docker, ".env"), content);
     for (const [name, body] of Object.entries(files)) writeFileSync(join(docker, name), body);
     const r = spawnSync("bash", [join(docker, "start.sh"), cmd], { encoding: "utf8", cwd: docker, env: childEnv(sb.bin), timeout: 20_000 });
     // start.sh prefers a standalone docker-compose when there is one; both are stubbed, and the same call.
-    const calls = readFileSync(sb.log, "utf8").split("\n").filter(Boolean).map((c) => c.replace(/^docker-compose /, "docker compose "));
+    // Without the probes start.sh makes first: which Compose there is, and
+    // whether it is new enough for the renamed settings' nested defaults.
+    const calls = readFileSync(sb.log, "utf8").split("\n").filter(Boolean).map((c) => c.replace(/^docker-compose /, "docker compose "))
+      .filter((c) => !/^docker compose version( --short)?$/.test(c));
     return { code: r.status, out: (r.stdout ?? "") + (r.stderr ?? ""), calls };
   } finally {
     rmSync(sb.dir, { recursive: true, force: true });

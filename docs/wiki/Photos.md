@@ -1,6 +1,6 @@
 # Photos
 
-Kinboard shows your photos in three places: the **Photos page**, where you
+Tiedenwerk shows your photos in three places: the **Photos page**, where you
 browse them on purpose; the **dashboard widget**, one picture at a time while
 the board is in use; and the **[screensaver](Screensaver)**, when the display
 goes idle. All three read the same source, so you connect a library once.
@@ -34,11 +34,11 @@ the navigation until a real library is connected.
 ## DLNA media server
 
 If a NAS in the house already shares photos — MiniDLNA, Jellyfin, Plex, a
-Synology or QNAP media server — Kinboard can read it. No account, no API key,
+Synology or QNAP media server — Tiedenwerk can read it. No account, no API key,
 nothing to install.
 
-**Kinboard cannot find the server by itself.** Discovery works by shouting on a
-multicast address, and Kinboard runs in a container that never receives that
+**Tiedenwerk cannot find the server by itself.** Discovery works by shouting on a
+multicast address, and Tiedenwerk runs in a container that never receives that
 traffic. So you paste the server's *device description URL*:
 
 | Server | Usual address |
@@ -51,26 +51,26 @@ Then pick a folder. DLNA has no notion of an album — it publishes whatever
 folder tree the server was configured with — so the picker walks it one level
 at a time and shows how many photos are in the folder you are looking at.
 
-Images are fetched through Kinboard rather than linked directly. A DLNA server
+Images are fetched through Tiedenwerk rather than linked directly. A DLNA server
 speaks plain HTTP, and a wall display served over HTTPS will silently refuse to
-load an HTTP image. Kinboard asks your server where each photo lives by the
+load an HTTP image. Tiedenwerk asks your server where each photo lives by the
 identifier the server itself gave it, so no address from outside is ever
 fetched — see [Security and threat model](Security-and-Threat-Model).
 
 ## iCloud Shared Album
 
 On an iPhone or iPad: open the album in Photos, tap the people icon, and turn
-on **Public Website**. Copy the link it shows and paste it into Kinboard.
+on **Public Website**. Copy the link it shows and paste it into Tiedenwerk.
 
 That is the whole setup. No Apple ID, no password, no two-factor prompt, and
 nothing installed on the phone. Photos added to the album later appear in
-Kinboard on their own.
+Tiedenwerk on their own.
 
 If the album stops working, the usual cause is the Public Website switch having
 been turned off — from outside, that looks the same as a wrong link, so
-Kinboard says which it thinks it is.
+Tiedenwerk says which it thinks it is.
 
-Apple's image links expire after about an hour. Kinboard fetches fresh ones as
+Apple's image links expire after about an hour. Tiedenwerk fetches fresh ones as
 it goes; nothing is cached and nothing is copied off iCloud.
 
 ## The Photos page
@@ -102,7 +102,7 @@ moves to the next one rather than leaving a broken image on the wall.
 
 **"Could not reach that server"** when connecting DLNA — check the address in a
 browser on the same network. If the browser cannot load it either, the URL or
-the port is wrong. If it loads for you but not for Kinboard, the container
+the port is wrong. If it loads for you but not for Tiedenwerk, the container
 cannot route to that address; a server bound to a Docker-internal address is
 the usual cause.
 
@@ -110,7 +110,7 @@ the usual cause.
 uses the source selected in Settings → Photos. Selecting a source and
 connecting one are two different steps.
 
-**A DLNA folder shows fewer photos than expected** — Kinboard reads only images
+**A DLNA folder shows fewer photos than expected** — Tiedenwerk reads only images
 from the folder you picked, not from folders inside it. Pick the inner folder,
 or point the server at a flatter directory.
 

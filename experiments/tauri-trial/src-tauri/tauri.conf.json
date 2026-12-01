@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Tiedenwerk Tauri Trial",
+  "version": "0.1.0",
+  "identifier": "de.tiedenwerk.desktop.trial",
+  "build": {
+    "frontendDist": "../bootstrap"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "capabilities": []
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}

@@ -299,7 +299,7 @@ test.describe("what an all-in-one install and a plain http address are told (the
     for (const l of ["en", "de", "fr", "zh"]) {
       const m = JSON.parse(raw(`messages/${l}.json`));
       expect(m.setup.install.dataBodyAio, l).toContain("<code>/data</code>");
-      expect(m.setup.install.dataBodyAio, l).toContain("/mnt/user/appdata/kinboard-aio");
+      expect(m.setup.install.dataBodyAio, l).toContain("/mnt/user/appdata/tiedenwerk-aio");
       expect(m.setup.install.dataBodyAio, l).not.toContain("DATA_DIR");
       expect(m.setup.install.dataBody, l).toContain("DATA_DIR");
     }

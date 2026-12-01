@@ -1745,7 +1745,7 @@ test.describe("Home Assistant's own dashboards as tabs", () => {
         { id: "probe-nav-tab", title: "Probe tab only", path: "lovelace", hide_sidebar: true, hide_header: true },
       ]);
       await page.goto("/ha/probe-nav-energy", { waitUntil: "domcontentloaded" });
-      await expect(page.getByText("This dashboard isn't in Kinboard any more.", { exact: false })).toBeVisible({
+      await expect(page.getByText("This dashboard isn't in Tiedenwerk any more.", { exact: false })).toBeVisible({
         timeout: 20_000,
       });
       await expect(page.locator("iframe")).toHaveCount(0);

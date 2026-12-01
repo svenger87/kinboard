@@ -1,4 +1,4 @@
-### Kinboard wiki
+### Tiedenwerk wiki
 
 **Getting started**
 - [[Home]]
@@ -31,11 +31,13 @@
 - [[Troubleshooting|AI-Assistants-Troubleshooting]]
 - [[Self-hosting notes|AI-Assistants-Self-Hosting]]
 
-**Kiosk hardware**
+**Desktop app and wall screens**
+- [[Desktop app|Desktop-App]]
+- [[Wall screen|Wall-Screen]]
 - [[Reference build (BOM + frame)|Reference-Build]]
-- [[Windows 11 (Mele 4C)|Kiosk-Windows-11-Mele-4C]]
-- [[Linux guidance|Kiosk-Linux-Guidance]]
 - [[LD2410 presence sensor|Presence-Sensor]]
+- [[Hand-built kiosk: Windows 11|Kiosk-Windows-11-Mele-4C]]
+- [[Hand-built kiosk: Linux|Kiosk-Linux-Guidance]]
 
 **Built-in features**
 - [[Dashboard]]
@@ -56,6 +58,7 @@
 - [[People & devices|People-and-Devices]]
 - [[Recycle bin|Recycle-Bin]]
 - [[Creatures & rewards|Creatures-and-Rewards]]
+- [[Festivals & seasons|Festivals-and-Seasons]]
 - [[Notifications]]
 - [[Themes]]
 

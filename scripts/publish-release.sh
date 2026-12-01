@@ -53,7 +53,7 @@ if [[ "$tag" == *-* ]]; then
   fi
   echo "publishing pre-release $tag"
 else
-  args=(--title "Kinboard $tag")
+  args=(--title "Tiedenwerk $tag")
   handwritten="$root/docs/release-notes/$tag.md"
   if [ -s "$handwritten" ]; then
     args+=(--notes-file "$handwritten")

@@ -55,6 +55,10 @@ const ALLOWED: Record<string, string> = {
     "machine only by docker-compose.webhook-build.yml, and by an older install's own copy of the Diun overlay",
   "kinboard-self-update.sh": "run by the webhook from this checkout",
   "kinboard-updater.sh": "COPYed by Dockerfile.webhook as the kinboard-updater command (build context webapp/docker)",
+  "migrate-env.sh": "`./start.sh migrate-env`, which renames .env's old KINBOARD_* keys on request (start.sh itself never writes .env)",
+  "env-names.sh":
+    "the renamed settings (TIEDENWERK_* first, KINBOARD_* until 2.0): sourced by start.sh, the self-update, move-to-aio.sh " +
+    "and kinboard-updater.sh from here, and COPYed into the webapp image and by Dockerfile.webhook for their entrypoints",
   "kinboard-entry.sh": "called by start.sh and by older self-updates after a git pull",
   "move-to-aio.sh":
     "`./start.sh move-to-aio`, the guided move of this install to the all-in-one image: start.sh runs it from here, " +
@@ -151,11 +155,13 @@ test.describe("nothing an install runs, mounts or builds from has left webapp/do
       }
     }
     // The build-from-source overlay: context relative to webapp/docker, dockerfile relative to the context.
-    // The webhook's build overlay: context from KINBOARD_PROJECT_DIR, the checkout's root.
+    // The webhook's build overlay: context from TIEDENWERK_PROJECT_DIR (or KINBOARD_PROJECT_DIR), the checkout's root.
     for (const f of ["docker-compose.build.yml", "docker-compose.webhook-build.yml"]) {
       const src = code(read(f));
       for (const b of src.matchAll(/^\s+build:\n\s+(?:#.*\n\s+)*context: (\S+)\n\s+dockerfile: (\S+)$/gm)) {
-        const ctx = b[1].startsWith("${KINBOARD_PROJECT_DIR}/") ? join(REPO, b[1].slice("${KINBOARD_PROJECT_DIR}/".length)) : resolve(DOCKER, b[1]);
+        // TIEDENWERK_PROJECT_DIR, with the old KINBOARD_PROJECT_DIR as fallback (the rename).
+        const root = ["${TIEDENWERK_PROJECT_DIR:-${KINBOARD_PROJECT_DIR}}/", "${KINBOARD_PROJECT_DIR}/"].find((r) => b[1].startsWith(r));
+        const ctx = root ? join(REPO, b[1].slice(root.length)) : resolve(DOCKER, b[1]);
         if (!existsSync(ctx)) missing.push(`${f}: context ${b[1]}`);
         if (!existsSync(join(ctx, b[2]))) missing.push(`${f}: dockerfile ${b[2]}`);
       }
@@ -182,7 +188,9 @@ test.describe("nothing an install runs, mounts or builds from has left webapp/do
     const fromDocker = [...code(readFileSync(join(IMAGE_DIR, "Dockerfile"), "utf8")).matchAll(/^COPY (?!--from)(?:--\S+ )*(.+) \S+$/gm)]
       .flatMap((m) => m[1].split(/\s+/))
       .filter((p) => p.startsWith("docker/"));
-    expect(fromDocker.sort()).toEqual(["docker/init.sql", "docker/migrate.sh", "docker/migrations/"]);
+    // env-names.sh too: the one copy of the renamed-settings rule, which a git
+    // install's scripts source from here and the image's entrypoint from its own copy.
+    expect(fromDocker.sort()).toEqual(["docker/env-names.sh", "docker/init.sql", "docker/migrate.sh", "docker/migrations/"]);
   });
 
   test("the files the self-update, its hook and start.sh name", () => {

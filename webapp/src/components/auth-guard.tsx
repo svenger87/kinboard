@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Loader2, ServerOff } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BrandLogo } from "@/components/brand-logo";
 
 // The dev fixtures (src/app/dev) are public outside production; the pages 404 in production.
 const PUBLIC_PATHS = process.env.NODE_ENV === "production" ? ["/join"] : ["/join", "/dev/"];
@@ -279,6 +280,13 @@ export function AuthGuard({ children }: AuthGuardProps) {
         <div className="page-gradient pointer-events-none fixed inset-0 z-0" />
         <div className="relative z-10 flex min-h-screen flex-col p-4 md:p-6 lg:p-8">
           <span className="sr-only">{t("loading")}</span>
+
+          {/* The brand mark while loading. Out of the flow, top left, so the
+              skeleton below keeps the dashboard's exact shape and nothing
+              moves when the real page replaces it. */}
+          <div className="pointer-events-none absolute left-4 top-4 md:left-6 md:top-6 lg:left-8 lg:top-8" aria-hidden="true">
+            <BrandLogo variant="mark" alt="" className="size-10" />
+          </div>
 
           {/* Clock block — the hero the dashboard opens on */}
           <section className="flex flex-1 flex-col items-center justify-center">

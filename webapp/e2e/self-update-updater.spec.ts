@@ -287,7 +287,7 @@ test.describe("kinboard-updater: rollback and holds", () => {
       expect(res.calls.some((c) => c.includes("pg_dumpall")), "no backup").toBe(false);
       expect(res.tags).toEqual([`sha256:web1 ${NEXT}`]);
       expect(r.imageOnDisk(NEXT), "a hand-run `up` starts what runs, not the held release").toBe("sha256:web1");
-      expect(res.log).toContain("held: Kinboard 1.18.1 (sha256:web2) is not applied: it needs compose file revision 2; this file declares 1");
+      expect(res.log).toContain("held: Tiedenwerk 1.18.1 (sha256:web2) is not applied: it needs compose file revision 2; this file declares 1");
       expect(res.log).toContain("=== tick: held for a newer compose file; nothing was changed ===");
       expect(res.record).toMatchObject({ status: "held_compose", from: "1.18.0", to: "1.18.1", file_revision: "1", needed_revision: "2" });
       expect(res.recordKey, "its own key: a rollback notice still showing stays").toBe("update_hold");

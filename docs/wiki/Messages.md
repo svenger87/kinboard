@@ -1,6 +1,6 @@
 # Messages
 
-Messages let somebody on one Kinboard device say something to the rest of the
+Messages let somebody on one Tiedenwerk device say something to the rest of the
 house: “Back by 6”, “Dinner is ready”, or any other short note that should be
 seen rather than left in a list.
 
@@ -35,10 +35,10 @@ also gives a one-device household a way to clear its own message.
 
 Subscribed devices receive the message immediately, except for the device that
 sent it. Tapping the notification opens that exact message. If somebody else
-already acknowledged it, Kinboard explains that it has already been seen.
+already acknowledged it, Tiedenwerk explains that it has already been seen.
 
 Messages are sent even during configured quiet hours because they are written
-by a person at that moment rather than scheduled by Kinboard. A push failure
+by a person at that moment rather than scheduled by Tiedenwerk. A push failure
 does not discard the message: connected screens still receive it over the live-update feed.
 
 ## Settings and troubleshooting

@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "overlay",
+  "description": "The bundled overlay over the dashboard (menu, reconnect notice, link sheet bar).",
+  "webviews": ["overlay"],
+  "local": true,
+  "permissions": ["core:default", "allow-overlay-action"]
+}

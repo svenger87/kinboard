@@ -1,14 +1,14 @@
 # Quick start
 
-There are two ways to install Kinboard. From 1.18 the simplest is one file,
+There are two ways to install Tiedenwerk. From 1.18 the simplest is one file,
 `compose.yml`. Until 1.18 is out, use the git install below.
 
 ## The one-file install (from 1.18)
 
-> **Needs Kinboard 1.18 or newer.** Until 1.18 is released, the download
+> **Needs Tiedenwerk 1.18 or newer.** Until 1.18 is released, the download
 > below answers "Not Found", and an older image stops at its first step with
-> *"This Kinboard image is older than 1.18 and can't run the one-file
-> setup"*. Use [the git install](#the-git-install) until then.
+> *"This Tiedenwerk image is older than 1.50 and can't run this
+> compose.yml"*. Use [the git install](#the-git-install) until then.
 
 You need Docker with Compose v2, nothing else: no git, no Node.js, no
 `setup.sh`. The passwords and keys create themselves on the first start.
@@ -20,12 +20,12 @@ the steps for each, where your data lives, and how to update and back up.
 **In a terminal:**
 
 ```bash
-mkdir kinboard && cd kinboard
+mkdir tiedenwerk && cd tiedenwerk
 curl -fsSLO https://github.com/svenger87/kinboard/releases/latest/download/compose.yml
 docker compose up -d
 ```
 
-Or let the installer do the same, and wait until Kinboard answers:
+Or let the installer do the same, and wait until Tiedenwerk answers:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/svenger87/kinboard/main/install.sh | bash -s -- --one-file
@@ -33,8 +33,8 @@ curl -fsSL https://raw.githubusercontent.com/svenger87/kinboard/main/install.sh 
 
 It asks two things, the port (3001) and whether the data goes into Docker
 volumes (the default) or a folder, writes them into a `.env` next to
-`compose.yml` in `./kinboard`, and prints the address. `--port 3001`,
-`--data-dir /srv/kinboard-data` and `--version 1.18.0` answer up front. Until
+`compose.yml` in `./tiedenwerk`, and prints the address. `--port 3001`,
+`--data-dir /srv/tiedenwerk-data` and `--version 1.18.0` answer up front. Until
 1.18 `--one-file` has to be asked for; without it, the installer does the git
 install.
 
@@ -42,13 +42,13 @@ Then open `http://<your server>:3001` and go on with
 [3. Open the app](#3-open-the-app). Updating is
 `docker compose pull && docker compose up -d` in that folder.
 
-The data lives in three Docker volumes, `kinboard-db`, `kinboard-storage` and
-`kinboard-config`, unless you chose a folder; back up all three
+The data lives in three Docker volumes, `tiedenwerk-db`, `tiedenwerk-storage` and
+`tiedenwerk-config`, unless you chose a folder; back up all three
 ([Compose UIs → Backups](Compose-UIs#backups)).
 
 ## The git install
 
-The way Kinboard has been installed so far, and the default of `install.sh`
+The way Tiedenwerk has been installed so far, and the default of `install.sh`
 until 1.18. The README's one-line installer does all of this for you.
 
 You'll need:
@@ -61,14 +61,14 @@ You'll need:
 
 > **On Windows?** Install into your WSL filesystem, not `/mnt/c/` — PostgreSQL
 > cannot create its data directory on a Windows drive, and the failure looks
-> like an unrelated "container kinboard-db is unhealthy". See
+> like an unrelated "container tiedenwerk-db is unhealthy". See
 > [Windows (WSL) as a host](Windows-WSL-Host) first.
 
 ## 1. Clone and bootstrap
 
 ```bash
-git clone https://github.com/svenger87/kinboard.git
-cd kinboard
+git clone https://github.com/svenger87/kinboard.git tiedenwerk
+cd tiedenwerk
 
 # Generates webapp/docker/.env with random secrets, VAPID keys, and
 # the API keys. No questions about addresses.
@@ -77,9 +77,9 @@ cd kinboard
 
 ### No address to get right
 
-Open Kinboard at whatever address reaches your server: `http://localhost:3001` on the same machine, `http://<your-server-LAN-IP>:3001` from phones and tablets at home (find the IP with `hostname -I`), your domain if you put it behind [Traefik](Self-hosting#behind-traefik) or a [Cloudflare Tunnel](Self-hosting#reverse-proxied-via-cloudflare-tunnel). Every device talks to Kinboard at the address it opened it from, so they can all differ.
+Open Tiedenwerk at whatever address reaches your server: `http://localhost:3001` on the same machine, `http://<your-server-LAN-IP>:3001` from phones and tablets at home (find the IP with `hostname -I`), your domain if you put it behind [Traefik](Self-hosting#behind-traefik) or a [Cloudflare Tunnel](Self-hosting#reverse-proxied-via-cloudflare-tunnel). Every device talks to Tiedenwerk at the address it opened it from, so they can all differ.
 
-`setup.sh` prints the address it expects (this machine's LAN address at home, its public address on a cloud server, `localhost` under WSL — see [Windows (WSL) as a host](Windows-WSL-Host)) and stores it as `SITE_URL`, which is only used for links Kinboard hands to other apps, like the calendar feed. Change it with `./setup.sh --url <address>`. More in [Self-hosting → What URL should I use?](Self-hosting#what-url-should-i-use).
+`setup.sh` prints the address it expects (this machine's LAN address at home, its public address on a cloud server, `localhost` under WSL — see [Windows (WSL) as a host](Windows-WSL-Host)) and stores it as `SITE_URL`, which is only used for links Tiedenwerk hands to other apps, like the calendar feed. Change it with `./setup.sh --url <address>`. More in [Self-hosting → What URL should I use?](Self-hosting#what-url-should-i-use).
 
 It's idempotent — re-running won't overwrite anything you've set manually. It:
 
@@ -94,7 +94,7 @@ You have two paths. Pick one:
 
 ### Path A — Pull the pre-built image (recommended, fastest)
 
-Skip the local build entirely. Pulls the multi-arch image (amd64 + arm64) from `ghcr.io/svenger87/kinboard:latest`. Bring-up takes **~30 sec**, runtime needs only **~512 MB RAM**, no compiler needed.
+Skip the local build entirely. Pulls the multi-arch image (amd64 + arm64) from `ghcr.io/svenger87/tiedenwerk:latest`. Bring-up takes **~30 sec**, runtime needs only **~512 MB RAM**, no compiler needed.
 
 ```bash
 cd webapp/docker
@@ -107,7 +107,7 @@ cd webapp/docker
 COMPOSE_FILES="-f docker-compose.yml -f docker-compose.traefik.yml" ./start.sh up
 ```
 
-Pin a version with `KINBOARD_TAG=1.15.0` in `.env` (defaults to `:latest`).
+Pin a version with `TIEDENWERK_TAG=1.15.0` in `.env` (defaults to `:latest`). An older `.env` with `KINBOARD_TAG` keeps working until 2.0.
 
 > **`start.sh up` or plain `docker compose up -d` both work.** The one-shot `db-init` service aligns PostgREST's login role (`authenticator`) with `POSTGRES_PASSWORD` inside the stack before `rest` starts, so nothing has to be fixed up from the host. `start.sh up` adds a few checks on top (the data directory, retired containers from older versions, waiting for the migrations) and prints the container status at the end.
 
@@ -134,7 +134,7 @@ The webapp container applies any new database migrations every time it starts, a
 ./start.sh migrate  # apply pending migrations by hand (rarely needed; the webapp does it on start)
 ```
 
-> **No address is baked into the image.** The browser always talks to Kinboard at the address the page came from, and the anon key is read from `webapp/docker/.env` at container start, so the same image works for any URL — no rebuild needed when you change `SITE_URL` later.
+> **No address is baked into the image.** The browser always talks to Tiedenwerk at the address the page came from, and the anon key is read from `webapp/docker/.env` at container start, so the same image works for any URL — no rebuild needed when you change `SITE_URL` later.
 
 ## 3. Open the app
 
@@ -146,7 +146,7 @@ You'll land on `/join` with a "Welcome — let's set things up" card because the
 
 A short setup follows. Every step can be skipped, and everything in it is in Settings later:
 
-1. **Set up this install** (only for the first family on a new install): the address Kinboard puts in links it hands out, such as the calendar feed, proposed from the address you opened it at, and where your data lives. `SITE_URL` in `.env` still wins when it is set.
+1. **Set up this install** (only for the first family on a new install): the address Tiedenwerk puts in links it hands out, such as the calendar feed, proposed from the address you opened it at, and where your data lives. `SITE_URL` in `.env` still wins when it is set.
 2. **Notifications** (the same): push works already; optionally an email address that push services may write to. `VAPID_SUBJECT` in `.env` still wins when it is set.
 3. **Language, time zone and where you live** (for holidays).
 4. **Your family members**, **a calendar** (with the Google Calendar client's fields when the server has none), **Home Assistant** and **the weather** (with the OpenWeatherMap key's field when the server has none).
@@ -169,18 +169,24 @@ Open the menu → **Settings** and walk through the integrations you care about.
 
 | Container | Port | What |
 |---|---|---|
-| `kinboard-webapp` | 3001 | Next.js dashboard — and everything the browser talks to: the database API at `/rest/v1`, uploaded files at `/storage/v1/…`, and live updates |
-| `kinboard-db` | 5432 | PostgreSQL 15 (the `supabase/postgres` image) |
-| `kinboard-db-init` | — | One-shot: aligns PostgREST's login password, then exits |
-| `kinboard-rest` | (internal) | PostgREST, reached through the webapp |
-| `kinboard-go2rtc` | 1984 (localhost only), 8555/udp | Camera RTSP-to-WebRTC bridge |
-| `kinboard-cron` | (internal) | Ofelia scheduler for `/api/cron/*` |
+| `tiedenwerk-webapp` | 3001 | Next.js dashboard — and everything the browser talks to: the database API at `/rest/v1`, uploaded files at `/storage/v1/…`, and live updates |
+| `tiedenwerk-db` | 5432 | PostgreSQL 15 (the `supabase/postgres` image) |
+| `tiedenwerk-db-init` | — | One-shot: aligns PostgREST's login password, then exits |
+| `tiedenwerk-rest` | (internal) | PostgREST, reached through the webapp |
+| `tiedenwerk-go2rtc` | 1984 (localhost only), 8555/udp | Camera RTSP-to-WebRTC bridge |
+| `tiedenwerk-cron` | (internal) | Ofelia scheduler for `/api/cron/*` |
+
+> **If your install is older:** an install from before the rename to
+> Tiedenwerk keeps its `kinboard-*` containers (`kinboard-db`,
+> `kinboard-webapp`, …), and that's fine — nothing needs renaming, now or on
+> any update. Wherever this wiki says `tiedenwerk-…`, use `kinboard-…`.
+> `docker ps` shows which you have.
 
 One address, one port: the family only ever needs `WEBAPP_PORT` (3001).
 
 In a git install, bind paths default to `./data/` (relative to `webapp/docker/`): `db/` for Postgres, `storage/` for uploaded files. Override with `DATA_DIR=/some/abs/path` in `.env` for NAS or external storage.
 
-A one-file install (from 1.18) runs the same containers with three differences: there is no `kinboard-cron`, because the webapp runs the scheduled jobs itself; a second one-shot, `kinboard-init`, creates the secrets and then exits; and only 3001 and 8555/udp are published, not the database's 5432 or go2rtc's 1984. Its data is in the volumes `kinboard-db`, `kinboard-storage` and `kinboard-config`, or the folders you named.
+A one-file install (from 1.18) runs the same containers with three differences: there is no `kinboard-cron`, because the webapp runs the scheduled jobs itself; a second one-shot, `tiedenwerk-init`, creates the secrets and then exits; and only 3001 and 8555/udp are published, not the database's 5432 or go2rtc's 1984. Its data is in the volumes `tiedenwerk-db`, `tiedenwerk-storage` and `tiedenwerk-config`, or the folders you named. A one-file install from before the rename has `kinboard-*` volumes and containers; the current file moves them to the new names on its first start ([Compose UIs](Compose-UIs#where-is-my-data)).
 
 ## Adding more devices
 
@@ -199,7 +205,7 @@ If the device you're leaving is the last one in the family, the family's data st
 To wipe a fresh-install state entirely during development:
 
 ```bash
-docker exec -i kinboard-db psql -U postgres -d postgres <<'EOF'
+docker exec -i tiedenwerk-db psql -U postgres -d postgres <<'EOF'
 TRUNCATE families CASCADE;
 EOF
 ```
@@ -210,8 +216,8 @@ EOF
 
 When you're ready to mount a touchscreen, see:
 
-- **[Kiosk-Windows-11-Mele-4C](Kiosk-Windows-11-Mele-4C)** for a Windows-11 setup (the maintainer's actual config)
-- **[Kiosk-Linux-Guidance](Kiosk-Linux-Guidance)** for Linux guidance
+- **[Wall-Screen](Wall-Screen)**: install the [desktop app](Desktop-App) on the wall PC (Windows or Linux), connect, switch on kiosk mode
+- without the app, in a browser: [Windows 11](Kiosk-Windows-11-Mele-4C), [Linux](Kiosk-Linux-Guidance)
 
 ## Next
 

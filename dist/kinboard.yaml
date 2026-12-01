@@ -15,12 +15,25 @@
 
 schema: 1
 
-name: Kinboard
+name: Tiedenwerk
 # Lowercase, kebab-case: Umbrel's and TrueNAS's app id, the folder data lives
-# in, and the prefix of compose.yml's container and volume names.
-slug: kinboard
+# in, the Unraid templates' file names, and the prefix of compose.yml's
+# container and volume names. Renamed with the product before any listing was
+# submitted, so no store knows an app under the old id.
+slug: tiedenwerk
 # Reverse-domain id (CasaOS/ZimaOS requires one).
-id: app.kinboard
+id: app.tiedenwerk
+# The volumes compose.yml had before the rename (until 2.0): <prefix>-db,
+# -storage, -config, mounted under mount_root, which compose.yml's containers
+# move into the new ones once. Only a listing a household may already run
+# with them keeps them, with that move: Portainer's stack, whose named volumes
+# are compose.yml's. The others keep their data in folders named after the
+# slug and were never offered under the old one: a new install, nothing to
+# move, so the old mounts and the database's move step are left out there.
+legacy_volumes:
+  prefix: kinboard
+  mount_root: /kinboard-legacy/
+  stores: [portainer]
 # owner/name on GitHub. The images' owner and every GitHub link derive from it.
 repository: svenger87/kinboard
 
@@ -36,7 +49,7 @@ description:
     weather, photos, smart home, energy and daily life in one screen.
   long:
     en: >-
-      Kinboard is a self-hosted family dashboard, built for a touchscreen on the
+      Tiedenwerk is a self-hosted family dashboard, built for a touchscreen on the
       kitchen wall and every phone in the house. Calendars (Google, CalDAV and
       iCal), meals and recipes, shopping lists, tasks, chores and rewards, a
       photo screensaver, weather, and your smart home through Home Assistant,
@@ -47,7 +60,7 @@ description:
       no cloud service in between: the first device creates the family, and
       every other device joins it with the family's code.
     de: >-
-      Kinboard ist ein selbst gehostetes Familien-Dashboard, gemacht für einen
+      Tiedenwerk ist ein selbst gehostetes Familien-Dashboard, gemacht für einen
       Touchscreen an der Küchenwand und für jedes Handy im Haus. Kalender
       (Google, CalDAV und iCal), Essensplan und Rezepte, Einkaufslisten,
       Aufgaben, Haushaltspflichten und Belohnungen, ein Foto-Bildschirmschoner, das Wetter
@@ -106,7 +119,7 @@ links:
   security: blob/main/SECURITY.md
 
 # SPDX, the same as webapp/package.json's "license" (a check holds them equal).
-license: PolyForm-Noncommercial-1.0.0
+license: AGPL-3.0-only
 
 # A GitHub account, never a personal email address.
 maintainer:
@@ -196,7 +209,7 @@ opt_in:
       and goes back to the previous version if the new one doesn't come up
       healthy. A pinned version never moves. It is the only container that gets
       the Docker socket, and only when this is on. Switched off later, the
-      running updater stays until you remove kinboard-updater under Containers.
+      running updater stays until you remove tiedenwerk-updater under Containers.
     off: "Off"
     on: On, with the Docker socket in the updater container
 
@@ -212,10 +225,16 @@ aio:
   stop_timeout: 60
   # Variables of `env` above that mean nothing in the all-in-one image.
   env_exclude: [WEBRTC_LAN_IP]
+  # Set on the container by every all-in-one listing, never by the image
+  # (published under both names): it says the listing names the image by its
+  # new name, so Settings shows no "the image has a new name" note (the
+  # marker compose.yml's webapp sets too). Fixed, hidden from the household.
+  marker_env:
+    TIEDENWERK_IMAGE: tiedenwerk
   # Variables only the all-in-one image reads.
   env:
     PUID:
-      label: User that runs Kinboard and owns its data folder
+      label: User that runs Tiedenwerk and owns its data folder
       default: "1000"
     PGID:
       label: Group that owns the data folder
@@ -227,15 +246,15 @@ aio:
     # Settings → Data & safety, off until switched on there. Set, the
     # server's value wins and Settings shows it as set by the server, so the
     # template's default stays empty (a default of "off" would lock Settings).
-    KINBOARD_BACKUP_SCHEDULE:
+    TIEDENWERK_BACKUP_SCHEDULE:
       label: "Automatic backups: off, daily or weekly. Leave empty to choose in Settings, Data & safety"
-    KINBOARD_BACKUP_TIME:
+    TIEDENWERK_BACKUP_TIME:
       label: Time of the automatic backup, HH:MM in the time zone above (empty is 03:00)
       advanced: true
-    KINBOARD_BACKUP_DAY:
+    TIEDENWERK_BACKUP_DAY:
       label: Day of a weekly backup, mon to sun (empty is sun)
       advanced: true
-    KINBOARD_BACKUP_KEEP:
+    TIEDENWERK_BACKUP_KEEP:
       label: How many automatic backups to keep (empty is 7)
       advanced: true
   # The optional second folder: where the scheduled backups go when mapped
@@ -246,7 +265,7 @@ aio:
     label: Backups (optional)
     description: >-
       A folder on another disk for the automatic backups, for example
-      /mnt/user/backups/kinboard on a share that is not on the data folder's
+      /mnt/user/backups/tiedenwerk on a share that is not on the data folder's
       disk. Empty keeps them in the data folder, which a failing disk takes
       with it. Each backup holds every family's data and keys: keep the
       folder private.
@@ -274,7 +293,9 @@ aio:
   # lives in its own repository, which holds only the generated files under
   # dist/unraid/ (ca_profile.xml at its root, the template in templates/).
   unraid:
-    repository: svenger87/kinboard-unraid
+    # The repository's name (owner's decision, 2026-11-29); the TemplateURL in
+    # the generated templates follows it.
+    repository: svenger87/tiedenwerk-unraid
     # CA's "Category:Subcategory" list, space-separated (the starter template
     # names the Application Categorizer plugin as the source of valid values;
     # to confirm there before any submission).
@@ -282,7 +303,9 @@ aio:
     # Not /mnt/user/appdata/{slug}: that is where Self-hosting puts a git
     # install, and the image refuses a folder holding another install's
     # database. A household with both keeps them apart.
-    data_path: /mnt/user/appdata/{slug}-aio
+    # tiedenwerk-aio for a new install (an existing one keeps the path saved in
+    # its own copy of the template).
+    data_path: /mnt/user/appdata/tiedenwerk-aio
     puid: "99"
     pgid: "100"
     min_version: "6.12"
@@ -293,8 +316,8 @@ aio:
     # reads them: the container it looks after, and the switch that pauses it.
     updater:
       category: "Tools:"
-      container_env: KINBOARD_AIO_CONTAINER
-      switch_env: KINBOARD_UPDATE_TICK
+      container_env: TIEDENWERK_AIO_CONTAINER
+      switch_env: TIEDENWERK_UPDATE_TICK
     # Unraid 7's per-container "Use Tailscale" (the Docker page's hook,
     # /usr/local/share/docker/tailscale_container_hook): preset so the switch
     # alone gives an https://<hostname>.<tailnet>.ts.net address, and off
@@ -304,7 +327,7 @@ aio:
     # /dev/net/tun and no NET_ADMIN. The state lives under aio.data, so it is
     # kept, and backed up, with everything else.
     tailscale:
-      hostname: "{slug}"
+      hostname: tiedenwerk
       serve: serve
       serve_target: http://127.0.0.1
       serve_protocol: https
@@ -328,12 +351,19 @@ aio:
 # bootstrap (1.18), this is a build of main, so the listings can be validated
 # and rehearsed against images that exist; it is replaced before any
 # submission (RFC-024 §9, phase 6).
+#
+# The rename: the two first keys below name the images by their new names
+# with the digests of the old ones' sha-45e1152 build, which was published
+# under the old names only (docker.yml's copy of the old tags leaves sha-*
+# out). They resolve under the new names only once pin-release.mjs has been
+# run against the first release published under both names: a launch-day
+# step, before any listing is rehearsed or submitted.
 release:
   version: 1.18.0-main.45e1152
   app_tag: sha-45e1152
   postgres_tag: 17-sha-45e1152
   digests:
-    ghcr.io/svenger87/kinboard:sha-45e1152: sha256:5f3c9e309e1dd65bd6f0b7fd8b6de4e0ec4e3c4084e194c6c7235b424ad1bfb2
-    ghcr.io/svenger87/kinboard-postgres:17-sha-45e1152: sha256:78c77ef99ec25b7ef049cc3739f9a1e02b6c5a1c24d222f6a9a97ff607b1e377
+    ghcr.io/svenger87/tiedenwerk:sha-45e1152: sha256:5f3c9e309e1dd65bd6f0b7fd8b6de4e0ec4e3c4084e194c6c7235b424ad1bfb2
+    ghcr.io/svenger87/tiedenwerk-postgres:17-sha-45e1152: sha256:78c77ef99ec25b7ef049cc3739f9a1e02b6c5a1c24d222f6a9a97ff607b1e377
     postgrest/postgrest:v14.16: sha256:bea1c76a856fa39d1e542d25911cf95d02fe2bf971992d033044ff209f1504b8
     alexxit/go2rtc:1.9.14: sha256:675c318b23c06fd862a61d262240c9a63436b4050d177ffc68a32710d9e05bae

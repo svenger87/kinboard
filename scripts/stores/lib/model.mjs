@@ -20,7 +20,14 @@
  *      gone when that default is empty (the secrets an existing install would
  *      carry across; a store install is always new);
  *   4. volumes and ports become logical ({volume: "db", target, readOnly},
- *      {port: "web"}), for each store to place.
+ *      {port: "web"}), for each store to place;
+ *   5. the volumes from before the rename (the metadata's `legacy_volumes`,
+ *      mounted under its mount_root) stay only for the stores it names, as
+ *      {volume, target, readOnly, legacy: true}; elsewhere they are left out,
+ *      and so is the database's move step in front of its entrypoint
+ *      (compose.yml's `entrypoint: [<move>, …, "--", <image's own>]`), which
+ *      for those stores becomes the stock database image's own entrypoint and
+ *      command again (`postgresImage`, from its Dockerfile).
  */
 
 /** The one host path a listing may mount, in an opt-in service only. */
@@ -87,6 +94,8 @@ function splitVolume(entry) {
 export function serviceModel(src, store) {
   const { meta, compose } = src;
   const slug = meta.slug;
+  const legacy = meta.legacy_volumes;
+  const keepsLegacy = !!legacy?.stores?.includes(store.name);
   if (!store.name) throw new Error("serviceModel: which store?");
   const omitted = (service) => meta.omit_services?.[service]?.[store.name] !== undefined;
   const appImage = compose[`x-${slug}-image`];
@@ -95,12 +104,12 @@ export function serviceModel(src, store) {
   const volumeNames = Object.fromEntries(
     Object.entries(compose.volumes ?? {}).map(([key, v]) => [key, v?.name ?? key]),
   );
-  const logicalVolume = (source) => {
+  const logicalVolume = (source, prefix = slug) => {
     // `${<SLUG>_DB_DIR:-<slug>-db}` → its default names the volume.
     const m = /^\$\{[A-Za-z0-9_]+:-([^}]+)\}$/.exec(source) ?? [null, source];
     const name = volumeNames[m[1]] ?? m[1];
-    if (!name.startsWith(`${slug}-`)) return null;
-    const id = name.slice(slug.length + 1);
+    if (!name.startsWith(`${prefix}-`)) return null;
+    const id = name.slice(prefix.length + 1);
     return meta.volumes[id] ? id : null;
   };
   const offered = new Set(Object.keys(meta.env));
@@ -135,16 +144,35 @@ export function serviceModel(src, store) {
       if (value === "" && reads.length > 0 && reads.every((r) => !offered.has(r))) continue;
       environment[k] = value;
     }
-    const volumes = (svc.volumes ?? []).map((entry) => {
+    const volumes = (svc.volumes ?? []).flatMap((entry) => {
       const { source, target, readOnly } = splitVolume(entry);
       if (source === DOCKER_SOCKET) {
         if (!profiles.length) throw new Error(`compose.yml service ${name} mounts the Docker socket without a profile: every install would hand it out`);
-        return { socket: true, target, readOnly };
+        return [{ socket: true, target, readOnly }];
+      }
+      if (legacy && target.startsWith(legacy.mount_root)) {
+        const volume = logicalVolume(source, legacy.prefix);
+        if (!volume) throw new Error(`compose.yml service ${name}: ${entry} is mounted under ${legacy.mount_root} but is not one of the old ${legacy.prefix}-* volumes`);
+        return keepsLegacy ? [{ volume, target, readOnly, legacy: true }] : [];
       }
       const volume = logicalVolume(source);
       if (!volume) throw new Error(`compose.yml service ${name}: volume ${entry} is not one of the metadata's volumes`);
-      return { volume, target, readOnly };
+      return [{ volume, target, readOnly }];
     });
+    let { entrypoint, command } = svc;
+    if (kind === "postgres" && Array.isArray(entrypoint) && entrypoint.includes("--")) {
+      // compose.yml's database: the move step, then supabase/postgres's own
+      // entrypoint and command. A listing runs the stock image instead.
+      const pg = src.postgresImage;
+      if (!pg) throw new Error("serviceModel: the stock database image's entrypoint is unknown (postgresImage)");
+      if (keepsLegacy) {
+        entrypoint = [...entrypoint.slice(0, entrypoint.indexOf("--") + 1), ...pg.entrypoint];
+        command = pg.cmd;
+      } else {
+        entrypoint = undefined;
+        command = undefined;
+      }
+    }
     const ports = (svc.ports ?? []).map((entry) => {
       const m = /:(\d+)(?:\/(tcp|udp))?$/.exec(String(entry));
       if (!m) throw new Error(`compose.yml service ${name}: port ${entry} not understood`);
@@ -160,8 +188,8 @@ export function serviceModel(src, store) {
     out[name] = {
       kind,
       image,
-      entrypoint: svc.entrypoint,
-      command: svc.command,
+      entrypoint,
+      command,
       restart: svc.restart,
       healthcheck: svc.healthcheck,
       logging: svc.logging,

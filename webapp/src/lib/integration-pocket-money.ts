@@ -225,13 +225,13 @@ export async function requestPocketMoneyBooking(
   try {
     hasPin = await deps.familyHasPin(input.familyId);
   } catch {
-    return fail(503, "unavailable", "Kinboard could not check whether this booking can be confirmed, so nothing was done");
+    return fail(503, "unavailable", "Tiedenwerk could not check whether this booking can be confirmed, so nothing was done");
   }
   if (!hasPin) {
     return fail(
       403,
       "forbidden",
-      "A pocket money booking needs a family member to allow it with the settings PIN, and this family has none. Set a settings PIN in Kinboard to allow this. Nothing was done.",
+      "A pocket money booking needs a family member to allow it with the settings PIN, and this family has none. Set a settings PIN in Tiedenwerk to allow this. Nothing was done.",
       { reason: "pin_required" },
     );
   }
@@ -240,7 +240,7 @@ export async function requestPocketMoneyBooking(
   try {
     budget = await deps.confirmationBudget(input.familyId, input.tokenId);
   } catch {
-    return fail(503, "unavailable", "Kinboard could not check this assistant's pending requests, so nothing was done");
+    return fail(503, "unavailable", "Tiedenwerk could not check this assistant's pending requests, so nothing was done");
   }
   if (!budget.ok) {
     return {

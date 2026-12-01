@@ -284,7 +284,7 @@ test.describe("in the gate's test mode", () => {
       await expect(page.getByTestId("designed-home")).toBeVisible({ timeout: 45_000 });
       await page.waitForTimeout(4000);
       const strip = page.getByTestId("home-notices-strip");
-      await expect(strip.getByText("Finish setting up Kinboard")).toHaveCount(0);
+      await expect(strip.getByText("Finish setting up Tiedenwerk")).toHaveCount(0);
       await expect(page.getByText(/install shopping app/i)).toHaveCount(0);
       await ctx.close();
     } finally {

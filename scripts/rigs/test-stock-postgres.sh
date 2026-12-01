@@ -61,7 +61,7 @@
 # Isolation: its own containers (kbspg-*), network (kbspg-net, Docker's choice
 # of subnet), loopback ports 3053 (webapp) and 3054 (PostgREST). The stack and
 # legacy phases run compose.yml, whose container and volume names are fixed
-# (kinboard-*), so like test-one-file.sh it refuses to start while any of
+# (tiedenwerk-*, and kinboard-* for the old volumes), so like test-one-file.sh it refuses to start while any of
 # them exists. It touches nothing in the checkout.
 
 set -uo pipefail
@@ -79,13 +79,22 @@ RIG_PHASES="${RIG_PHASES:-compare filterless stack red specs legacy guard move}"
 RIG_DB_SPECS="${RIG_DB_SPECS:-1}"
 KEEP_FAILED="${KEEP_FAILED:-0}"
 FROM_IMAGE="${FROM_IMAGE:-ghcr.io/svenger87/kinboard:main}"
+# The compose.yml that FROM_IMAGE was released with: an image from before the
+# rename has no volume move, and the current file refuses it (init: "older than
+# 1.50"). Default: the public main branch's file, when this checkout has it.
+FROM_COMPOSE="${FROM_COMPOSE:-}"
+# Which stack's containers wait_healthy and stack_diag look at: the old file's
+# kinboard-* during the legacy phase's first half, else the current names.
+STACK_PREFIX=tiedenwerk
 NET="kbspg-net"
 PROJECT="kbspg"
 WEBAPP_PORT=3053
 REST_PORT=3054
 BASE_URL="http://localhost:${WEBAPP_PORT}"
-CONTAINERS=(kinboard-init kinboard-db kinboard-db-init kinboard-rest kinboard-webapp kinboard-go2rtc)
-VOLUMES=(kinboard-db kinboard-storage kinboard-config)
+CONTAINERS=(tiedenwerk-init tiedenwerk-db tiedenwerk-db-init tiedenwerk-rest tiedenwerk-webapp tiedenwerk-go2rtc)
+# compose.yml's volumes, and the old ones it declares for the move from a file
+# before the rename (created empty on a new install).
+VOLUMES=(tiedenwerk-db tiedenwerk-storage tiedenwerk-config kinboard-db kinboard-storage kinboard-config)
 
 # The images compose.yml pins, read from it rather than repeated here.
 SUPABASE_IMAGE="$(sed -n 's/^    image: \(supabase\/postgres:[^ ]*\)$/\1/p' "$REPO_ROOT/compose.yml")"
@@ -110,9 +119,9 @@ COMPOSE_TIMEOUT="${RIG_COMPOSE_TIMEOUT:-600}"
 SPECS_TIMEOUT="${RIG_SPECS_TIMEOUT:-900}"
 stack_diag() {
   echo "     --- containers"
-  docker ps -a --filter name=kinboard- --filter name=kbspg- --format '     {{.Names}}\t{{.Status}}\t{{.Image}}'
+  docker ps -a --filter name=tiedenwerk- --filter name=kinboard- --filter name=kbspg- --format '     {{.Names}}\t{{.Status}}\t{{.Image}}'
   local c
-  for c in kinboard-db kinboard-db-init kinboard-rest kinboard-webapp; do
+  for c in "$STACK_PREFIX-db" "$STACK_PREFIX-db-init" "$STACK_PREFIX-rest" "$STACK_PREFIX-webapp"; do
     docker container inspect "$c" >/dev/null 2>&1 || continue
     echo "     --- $c ($(docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$c"))"
     docker logs --tail 80 "$c" 2>&1 | sed 's/^/       /'
@@ -136,6 +145,10 @@ PULLED=()
 GIT_BEFORE=""
 STACK_UP=0
 STACK_OK=0   # the stock stack came up healthy: red and specs need it
+# Set once the preflight has passed. Before that, whatever holds the fixed
+# names (kbspg-*, tiedenwerk-*: another run, a one-file rig, a real one-file
+# install) is not ours, and the exit must not remove it.
+ARMED=0
 
 remove_compare() {
   docker ps -a --format '{{.Names}}' | grep -E '^kbspg-' | xargs -r docker rm -f >/dev/null 2>&1 || true
@@ -143,8 +156,8 @@ remove_compare() {
   docker volume ls --format '{{.Name}}' | grep -E '^kbspg-' | xargs -r docker volume rm >/dev/null 2>&1 || true
 }
 remove_stack() {
-  docker rm -f "${CONTAINERS[@]}" >/dev/null 2>&1 || true
-  docker network rm "${PROJECT}_kinboard" >/dev/null 2>&1 || true
+  docker rm -f "${CONTAINERS[@]}" "${CONTAINERS[@]/#tiedenwerk-/kinboard-}" >/dev/null 2>&1 || true
+  docker network rm "${PROJECT}_kinboard" "${PROJECT}_tiedenwerk" >/dev/null 2>&1 || true
   docker volume rm "${VOLUMES[@]}" >/dev/null 2>&1 || true
   STACK_UP=0
 }
@@ -153,9 +166,9 @@ on_exit() {
   local rc=$?
   trap - EXIT INT TERM
   if [ "$KEEP_FAILED" = "1" ] && [ ${#FAILURES[@]} -gt 0 ]; then
-    red "KEEP_FAILED=1: containers kbspg-* and kinboard-* are left up, logs in $WORK"
+    red "KEEP_FAILED=1: containers kbspg-* and tiedenwerk-* are left up, logs in $WORK"
     WORK=""
-  else
+  elif [ "$ARMED" = "1" ]; then
     remove_compare
     remove_stack
     local i; for i in "${BUILT[@]}" "${PULLED[@]}"; do docker image rm "$i" >/dev/null 2>&1 || true; done
@@ -190,6 +203,7 @@ if want stack || want legacy || want guard || want red; then
   ss -lnu 2>/dev/null | awk '{print $4}' | grep -qE "[:.]8555\$" && { red "udp 8555 (go2rtc, fixed in compose.yml) is in use"; exit 1; }
 fi
 
+ARMED=1
 GIT_BEFORE="$(git -C "$REPO_ROOT" status --porcelain=v1 2>/dev/null)" || GIT_BEFORE=""
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/kinboard-stock-pg.XXXXXX")"
 rev="$(git -C "$REPO_ROOT" rev-parse --short=7 HEAD)"
@@ -429,14 +443,14 @@ dc() { ( cd "$WORK/install" && env -i PATH="$PATH" HOME="$HOME" ${DOCKER_HOST:+D
   timeout --kill-after=30 "$COMPOSE_TIMEOUT" docker compose -p "$PROJECT" "$@" ); local rc=$?
   if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then red "   TIMED OUT after ${COMPOSE_TIMEOUT}s: docker compose $*"; stack_diag; fi
   return "$rc"; }
-secret() { docker run --rm -v kinboard-config:/c:ro alpine:3 cat "/c/secrets/$1"; }
+secret() { docker run --rm -v tiedenwerk-config:/c:ro alpine:3 cat "/c/secrets/$1"; }
 wait_healthy() {
   local i state
   for ((i = 0; i < 300; i += 5)); do
-    state="$(docker inspect -f '{{.State.Health.Status}}' kinboard-webapp 2>/dev/null || true)"
+    state="$(docker inspect -f '{{.State.Health.Status}}' "$STACK_PREFIX-webapp" 2>/dev/null || true)"
     if [ "$state" = healthy ] && curl -sf -o /dev/null --max-time 3 "$BASE_URL/api/health"; then step "$1: webapp healthy after ${i}s"; return 0; fi
     # Nothing after a failed db-init ever starts: say so now, not in 5 minutes.
-    if [ "$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' kinboard-db-init 2>/dev/null | grep -cE '^exited [1-9]')" = 1 ]; then
+    if [ "$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$STACK_PREFIX-db-init" 2>/dev/null | grep -cE '^exited [1-9]')" = 1 ]; then
       fail "$1: kinboard-db-init failed, so the webapp will never start"; stack_diag; return 1
     fi
     sleep 5
@@ -465,7 +479,7 @@ run_specs() {  # run_specs <log> <playwright args...>; exit status of playwright
   anon="$(jwt "{\"role\":\"anon\",\"iss\":\"supabase\",\"iat\":$now,\"exp\":$((now + 7200))}" "$jwt_secret")"
   ( cd "$REPO_ROOT/webapp" || exit 1
     export RLS_MATRIX_BASE_URL="$BASE_URL" RLS_MATRIX_POSTGREST_URL="http://127.0.0.1:$REST_PORT" \
-      RLS_MATRIX_JWT_SECRET="$jwt_secret" KINBOARD_DB_CONTAINER=kinboard-db \
+      RLS_MATRIX_JWT_SECRET="$jwt_secret" KINBOARD_DB_CONTAINER=tiedenwerk-db \
       PLAYWRIGHT_BASE_URL="$BASE_URL" FAMILY_CODE="${SPEC_FAMILY_CODE:-$(cat "$WORK/stack.code" 2>/dev/null)}" \
       SUPABASE_URL="$BASE_URL" NEXT_PUBLIC_SUPABASE_URL="$BASE_URL" POSTGREST_URL="http://127.0.0.1:$REST_PORT" \
       KINBOARD_SERVICE_ROLE_KEY="$service" NEXT_PUBLIC_SUPABASE_ANON_KEY="$anon" JWT_SECRET="$jwt_secret" PGRST_JWT_SECRET="$jwt_secret" \
@@ -493,6 +507,8 @@ if want stack || want red || want specs; then
 services:
   db:
     image: $KINBOARD_POSTGRES_IMAGE
+    # Only the image line, as Self-hosting's move to PostgreSQL 17 tells a
+    # household: compose.yml's db start picks the image's own way.
   rest:
     ports:
       - "127.0.0.1:$REST_PORT:3000"
@@ -508,17 +524,17 @@ YML
   # A failed up has said why; waiting five more minutes on it would not.
   if [ "$up_ok" = 1 ] && wait_healthy stack; then
     STACK_OK=1
-    for s in kinboard-init kinboard-db-init; do
+    for s in tiedenwerk-init tiedenwerk-db-init; do
       [ "$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$s")" = "exited 0" ] && pass "stack: $s exited 0" || fail "stack: $s did not exit 0"
     done
-    [ "$(docker inspect -f '{{.Config.Image}}' kinboard-db)" = "$KINBOARD_POSTGRES_IMAGE" ] && pass "stack: kinboard-db runs $KINBOARD_POSTGRES_IMAGE" || fail "stack: wrong db image"
-    docker logs kinboard-db-init 2>&1 | grep -c "roles created" >/dev/null && pass "stack: db-init ran the role bootstrap" || fail "stack: no bootstrap in db-init's log"
-    docker exec kinboard-db test -f /var/lib/postgresql/data/KINBOARD_POSTGRES && pass "stack: the data folder carries kinboard-postgres's marker" || fail "stack: no marker in the data folder"
+    [ "$(docker inspect -f '{{.Config.Image}}' tiedenwerk-db)" = "$KINBOARD_POSTGRES_IMAGE" ] && pass "stack: tiedenwerk-db runs $KINBOARD_POSTGRES_IMAGE" || fail "stack: wrong db image"
+    docker logs tiedenwerk-db-init 2>&1 | grep -c "roles created" >/dev/null && pass "stack: db-init ran the role bootstrap" || fail "stack: no bootstrap in db-init's log"
+    docker exec tiedenwerk-db test -f /var/lib/postgresql/data/KINBOARD_POSTGRES && pass "stack: the data folder carries kinboard-postgres's marker" || fail "stack: no marker in the data folder"
     body="$(curl -s "$BASE_URL/api/health")"
     jq -e '.db == true' >/dev/null 2>&1 <<<"$body" && pass "stack: /api/health db: true" || fail "stack: /api/health: $(head -c 200 <<<"$body")"
     family_and_join stack
     if [ -s "$WORK/pg17.dump" ]; then
-      dump_db kinboard-db >"$WORK/stack.dump"
+      dump_db tiedenwerk-db >"$WORK/stack.dump"
       if diff <(grep -v '^migrations-recorded' "$WORK/pg17.dump") <(grep -v '^migrations-recorded' "$WORK/stack.dump") >"$WORK/stack.diff"; then
         pass "stack: security dump identical to the compare phase's postgres:17 ($(wc -l <"$WORK/stack.dump") lines)"
       else
@@ -526,7 +542,7 @@ YML
       fi
     fi
     # db-init runs again on every up; a second run is a no-op.
-    docker start -a kinboard-db-init >"$WORK/db-init.2.log" 2>&1 && grep -q "roles checked" "$WORK/db-init.2.log" \
+    docker start -a tiedenwerk-db-init >"$WORK/db-init.2.log" 2>&1 && grep -q "roles checked" "$WORK/db-init.2.log" \
       && ! grep -q "roles created" "$WORK/db-init.2.log" && pass "stack: db-init's second run checks the roles and creates nothing" \
       || { fail "stack: db-init's second run"; tail -5 "$WORK/db-init.2.log" | sed 's/^/     /'; }
 
@@ -543,8 +559,8 @@ fi
 # sabotage <label> <sql> <fix sql> <restart rest?> <test title that must fail> <db-init message or "">
 sabotage() {
   local label="$1" break_sql="$2" fix_sql="$3" restart="$4" title="$5" refusal="$6"
-  su_psql kinboard-db -c "$break_sql" >/dev/null
-  [ "$restart" = 1 ] && { docker restart kinboard-rest >/dev/null; sleep 3; }
+  su_psql tiedenwerk-db -c "$break_sql" >/dev/null
+  [ "$restart" = 1 ] && { docker restart tiedenwerk-rest >/dev/null; sleep 3; }
   if matrix "$WORK/red.log"; then
     fail "red: $label: the matrix spec still passed"
   elif failed_titles "$WORK/red.log" | grep -cF -- "$title" >/dev/null; then
@@ -553,18 +569,18 @@ sabotage() {
     fail "red: $label: the matrix failed, but not on \"$title\""; failed_titles "$WORK/red.log" | head -5 | sed 's/^/     /'
   fi
   if [ -n "$refusal" ]; then
-    if docker start -a kinboard-db-init >"$WORK/red-db-init.log" 2>&1; then fail "red: $label: db-init accepted it"
+    if docker start -a tiedenwerk-db-init >"$WORK/red-db-init.log" 2>&1; then fail "red: $label: db-init accepted it"
     elif grep -qF -- "$refusal" "$WORK/red-db-init.log"; then pass "red: $label: db-init refuses to start: \"$refusal\""
     else fail "red: $label: db-init failed, not with \"$refusal\""; tail -4 "$WORK/red-db-init.log" | sed 's/^/     /'; fi
   fi
-  su_psql kinboard-db -c "$fix_sql" >/dev/null
-  [ "$restart" = 1 ] && { docker restart kinboard-rest >/dev/null; sleep 3; }
+  su_psql tiedenwerk-db -c "$fix_sql" >/dev/null
+  [ "$restart" = 1 ] && { docker restart tiedenwerk-rest >/dev/null; sleep 3; }
 }
 
 if want red && [ "$STACK_OK" = 1 ]; then
   say "red: each protection removed on the live stack"
-  POLICY="$(su_psql kinboard-db -tA -c "SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = 'todos' AND cmd = 'ALL' LIMIT 1")"
-  RECREATE="$(su_psql kinboard-db -tA -c "SELECT format('CREATE POLICY %I ON public.todos AS %s FOR %s TO %s USING (%s)%s', policyname, permissive, cmd, array_to_string(roles, ', '), qual, coalesce(' WITH CHECK (' || with_check || ')', '')) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'todos' AND policyname = '$POLICY'")"
+  POLICY="$(su_psql tiedenwerk-db -tA -c "SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = 'todos' AND cmd = 'ALL' LIMIT 1")"
+  RECREATE="$(su_psql tiedenwerk-db -tA -c "SELECT format('CREATE POLICY %I ON public.todos AS %s FOR %s TO %s USING (%s)%s', policyname, permissive, cmd, array_to_string(roles, ', '), qual, coalesce(' WITH CHECK (' || with_check || ')', '')) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'todos' AND policyname = '$POLICY'")"
   sabotage "authenticated with BYPASSRLS" "ALTER ROLE authenticated BYPASSRLS" "ALTER ROLE authenticated NOBYPASSRLS" 0 \
     "family A reads none of family B's rows" "authenticated bypasses row-level security"
   sabotage "SELECT on todos revoked from authenticated" "REVOKE SELECT ON public.todos FROM authenticated" "GRANT SELECT ON public.todos TO authenticated" 0 \
@@ -577,11 +593,11 @@ if want red && [ "$STACK_OK" = 1 ]; then
   # Grant and membership questions, not row questions: db-init's own check.
   # dbinit_red <label> <break sql> <fix sql> <the refusal it must give>
   dbinit_red() {
-    su_psql kinboard-db -c "$2" >/dev/null
-    if docker start -a kinboard-db-init >"$WORK/red-db-init.log" 2>&1; then fail "red: $1: db-init accepted it"
+    su_psql tiedenwerk-db -c "$2" >/dev/null
+    if docker start -a tiedenwerk-db-init >"$WORK/red-db-init.log" 2>&1; then fail "red: $1: db-init accepted it"
     elif grep -qF -- "$4" "$WORK/red-db-init.log"; then pass "red: $1: db-init refuses to start: \"$4\""
     else fail "red: $1: db-init failed differently"; tail -4 "$WORK/red-db-init.log" | sed 's/^/     /'; fi
-    su_psql kinboard-db -c "$3" >/dev/null
+    su_psql tiedenwerk-db -c "$3" >/dev/null
   }
   dbinit_red "uuid-ossp in public" 'ALTER EXTENSION "uuid-ossp" SET SCHEMA public' 'ALTER EXTENSION "uuid-ossp" SET SCHEMA extensions' \
     "uuid-ossp is not in the extensions schema"
@@ -598,11 +614,11 @@ if want red && [ "$STACK_OK" = 1 ]; then
 
   say "red: everything put back"
   if [ -s "$WORK/stack.dump" ]; then
-    dump_db kinboard-db >"$WORK/stack.after.dump"
+    dump_db tiedenwerk-db >"$WORK/stack.after.dump"
     diff <(grep -v '^migrations-recorded' "$WORK/stack.dump") <(grep -v '^migrations-recorded' "$WORK/stack.after.dump") >/dev/null \
       && pass "the security dump is as before the red runs" || fail "the security dump changed during the red runs"
   fi
-  docker start -a kinboard-db-init >"$WORK/db-init.3.log" 2>&1 && pass "db-init accepts it again" || fail "db-init still refuses"
+  docker start -a tiedenwerk-db-init >"$WORK/db-init.3.log" 2>&1 && pass "db-init accepts it again" || fail "db-init still refuses"
   if matrix "$WORK/matrix.2.log"; then pass "rls-matrix green again: $(summary "$WORK/matrix.2.log")"
   else fail "rls-matrix after the red runs: $(summary "$WORK/matrix.2.log")"; fi
 fi
@@ -621,7 +637,7 @@ db_spec_files() {
     | grep -oE '^  \[unit\] › [a-z0-9-]+\.spec\.ts' | sed 's/.* › /e2e\//' | sort -u)
 }
 db_specs() {  # db_specs <log>
-  docker exec -i kinboard-db psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 <"$DOCKER_DIR/seed-demo.sql" >/dev/null \
+  docker exec -i tiedenwerk-db psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 <"$DOCKER_DIR/seed-demo.sql" >/dev/null \
     || { fail "could not seed the demo family"; return 1; }
   local files; mapfile -t files < <(db_spec_files)
   [ "${#files[@]}" -ge 15 ] || { fail "only ${#files[@]} database specs found in the unit project"; return 1; }
@@ -632,7 +648,7 @@ if { want red || want specs; } && [ "$STACK_UP" = 1 ] && [ "$STACK_OK" = 0 ]; th
   red "   red and specs skipped: the stack never came up (see above)"
 fi
 if want specs && [ "$STACK_OK" = 1 ] && [ "$RIG_DB_SPECS" = 1 ]; then
-  say "specs: the $(db_spec_files | wc -l) database specs (unit project) on stock PostgreSQL 17, KINBOARD_DB_CONTAINER=kinboard-db"
+  say "specs: the $(db_spec_files | wc -l) database specs (unit project) on stock PostgreSQL 17, KINBOARD_DB_CONTAINER=tiedenwerk-db"
   started=$(date +%s)
   if db_specs "$WORK/db-specs.log"; then
     pass "database specs on stock 17: $(summary "$WORK/db-specs.log")in $(( $(date +%s) - started ))s"
@@ -651,7 +667,13 @@ if { want stack || want red || want specs; } && ! { [ "$KEEP_FAILED" = 1 ] && [ 
 if want legacy || want guard || want move; then
   say "legacy: compose.yml unchanged (supabase/postgres), $FROM_IMAGE then this build"
   rm -rf "$WORK/install"; mkdir -p "$WORK/install"
-  cp "$REPO_ROOT/compose.yml" "$WORK/install/compose.yml"
+  # The household's way: the old release's own file with its image, then this
+  # file with this build (which moves the data to the tiedenwerk-* volumes).
+  if [ -n "$FROM_COMPOSE" ]; then cp "$FROM_COMPOSE" "$WORK/install/compose.yml"
+  else git -C "$REPO_ROOT" show public/main:compose.yml >"$WORK/install/compose.yml" 2>/dev/null \
+    || { red "legacy: set FROM_COMPOSE to the compose.yml released with $FROM_IMAGE"; exit 1; }; fi
+  OLD_PREFIX="$(sed -n 's/^    container_name: \(.*\)-webapp$/\1/p' "$WORK/install/compose.yml" | head -n1)"
+  STACK_PREFIX="${OLD_PREFIX:-kinboard}"
   # PostgREST on loopback for the specs' service-role checks; the database
   # image stays compose.yml's own.
   cat >"$WORK/install/compose.override.yml" <<YML
@@ -668,24 +690,31 @@ YML
   dc up -d >"$WORK/up.log" 2>&1 || { fail "legacy: compose up with $FROM_IMAGE failed"; tail -n 20 "$WORK/up.log" | sed 's/^/     /'; stack_diag; }
   if wait_healthy "legacy ($FROM_IMAGE)"; then
     family_and_join legacy
-    dump_db kinboard-db >"$WORK/legacy.before.dump"
-    STACK_IMAGE="$RIG_IMAGE"
+    dump_db "$STACK_PREFIX-db" >"$WORK/legacy.before.dump"
+    STACK_IMAGE="$RIG_IMAGE"; STACK_PREFIX=tiedenwerk
+    cp "$REPO_ROOT/compose.yml" "$WORK/install/compose.yml"
     dc up -d >"$WORK/up.log" 2>&1 || { fail "legacy: compose up with this build failed"; tail -n 20 "$WORK/up.log" | sed 's/^/     /'; stack_diag; }
     sleep 5
     if wait_healthy "legacy (this build)"; then
-      docker logs kinboard-db-init 2>&1 | grep -c "stock PostgreSQL" >/dev/null && fail "legacy: db-init took supabase/postgres for stock" \
+      docker logs tiedenwerk-db-init 2>&1 | grep -c "stock PostgreSQL" >/dev/null && fail "legacy: db-init took supabase/postgres for stock" \
         || pass "legacy: db-init on supabase/postgres ran no bootstrap"
-      [ "$(docker inspect -f '{{.State.ExitCode}}' kinboard-db-init)" = 0 ] && pass "legacy: db-init exited 0" || fail "legacy: db-init failed"
-      dump_db kinboard-db >"$WORK/legacy.after.dump"
-      if diff "$WORK/legacy.before.dump" "$WORK/legacy.after.dump" >"$WORK/legacy.diff"; then
-        pass "legacy: the security dump is the same before and after the update ($(wc -l <"$WORK/legacy.after.dump") lines)"
+      [ "$(docker inspect -f '{{.State.ExitCode}}' tiedenwerk-db-init)" = 0 ] && pass "legacy: db-init exited 0" || fail "legacy: db-init failed"
+      dump_db tiedenwerk-db >"$WORK/legacy.after.dump"
+      # The number of recorded migrations may grow (this build can carry newer
+      # ones); the security surface may change only as reviewed in
+      # expected-legacy-update.txt (the migrations since FROM_IMAGE).
+      for f in legacy.before legacy.after supa15; do
+        [ -s "$WORK/$f.dump" ] && grep -v '^migrations-recorded' "$WORK/$f.dump" >"$WORK/$f.cmp"
+      done
+      if "$HERE/compare-dumps.sh" "$WORK/legacy.before.cmp" "$WORK/legacy.after.cmp" "$HERE/expected-legacy-update.txt" >"$WORK/legacy.diff" 2>&1; then
+        pass "legacy: the update changed the security dump only as reviewed ($(wc -l <"$WORK/legacy.after.dump") lines)"
       else fail "legacy: the update changed the security dump"; head -20 "$WORK/legacy.diff" | sed 's/^/     /'; fi
       if [ -s "$WORK/supa15.dump" ]; then
-        diff <(grep -v '^migrations-recorded' "$WORK/legacy.before.dump") <(grep -v '^migrations-recorded' "$WORK/supa15.dump") >"$WORK/legacy.fresh.diff" \
-          && pass "legacy: a fresh supabase/postgres install by this build has the same security dump as one by $FROM_IMAGE" \
+        "$HERE/compare-dumps.sh" "$WORK/legacy.before.cmp" "$WORK/supa15.cmp" "$HERE/expected-legacy-update.txt" >"$WORK/legacy.fresh.diff" 2>&1 \
+          && pass "legacy: a fresh supabase/postgres install by this build differs from one by $FROM_IMAGE only as reviewed" \
           || { fail "legacy: fresh installs by the two images differ"; head -20 "$WORK/legacy.fresh.diff" | sed 's/^/     /'; }
       fi
-      [ "$(docker exec kinboard-db cat /var/lib/postgresql/data/PG_VERSION)" = 15 ] && pass "legacy: still PostgreSQL 15" || fail "legacy: PG_VERSION changed"
+      [ "$(docker exec tiedenwerk-db cat /var/lib/postgresql/data/PG_VERSION)" = 15 ] && pass "legacy: still PostgreSQL 15" || fail "legacy: PG_VERSION changed"
     fi
   fi
   dc stop >/dev/null 2>&1
@@ -710,8 +739,8 @@ expect_refused() {  # expect_refused <label> <volume> <message>
 
 if want guard; then
   say "guard: kinboard-postgres on data folders it did not create"
-  if docker volume inspect kinboard-db >/dev/null 2>&1; then
-    expect_refused "the PostgreSQL 15 folder of a compose install" kinboard-db "created by PostgreSQL 15"
+  if docker volume inspect tiedenwerk-db >/dev/null 2>&1; then
+    expect_refused "the PostgreSQL 15 folder of a compose install" tiedenwerk-db "created by PostgreSQL 15"
     # The way a household would hit it: the same compose.yml with the image changed.
     cat >"$WORK/install/compose.override.yml" <<YML
 services:
@@ -721,13 +750,13 @@ YML
     STACK_IMAGE="$RIG_IMAGE"
     dc up -d db >/dev/null 2>&1
     sleep 8
-    if docker logs kinboard-db 2>&1 | grep -c "REFUSED: the database folder was created by PostgreSQL 15" >/dev/null; then
-      pass "guard: through compose.yml, kinboard-db refuses and says why ($(docker inspect -f '{{.State.Status}}, restarts {{.RestartCount}}' kinboard-db))"
-    else fail "guard: through compose.yml, no refusal in kinboard-db's log"; docker logs --tail 5 kinboard-db 2>&1 | sed 's/^/     /'; fi
-    [ "$(docker inspect -f '{{.State.Health.Status}}' kinboard-db 2>/dev/null)" != healthy ] && pass "guard: the database never reports healthy, so nothing after it starts" \
+    if docker logs tiedenwerk-db 2>&1 | grep -c "REFUSED: the database folder was created by PostgreSQL 15" >/dev/null; then
+      pass "guard: through compose.yml, tiedenwerk-db refuses and says why ($(docker inspect -f '{{.State.Status}}, restarts {{.RestartCount}}' tiedenwerk-db))"
+    else fail "guard: through compose.yml, no refusal in tiedenwerk-db's log"; docker logs --tail 5 tiedenwerk-db 2>&1 | sed 's/^/     /'; fi
+    [ "$(docker inspect -f '{{.State.Health.Status}}' tiedenwerk-db 2>/dev/null)" != healthy ] && pass "guard: the database never reports healthy, so nothing after it starts" \
       || fail "guard: the database reported healthy"
-    dc stop >/dev/null 2>&1; docker rm -f kinboard-db >/dev/null 2>&1
-    [ "$(datadir_fingerprint kinboard-db | tail -n1)" = 15 ] && pass "guard: the folder is still PostgreSQL 15" || fail "guard: PG_VERSION changed"
+    dc stop >/dev/null 2>&1; docker rm -f tiedenwerk-db >/dev/null 2>&1
+    [ "$(datadir_fingerprint tiedenwerk-db | tail -n1)" = 15 ] && pass "guard: the folder is still PostgreSQL 15" || fail "guard: PG_VERSION changed"
   else
     fail "guard: no PostgreSQL 15 folder to test (run it with the legacy phase)"
   fi
@@ -744,21 +773,21 @@ fi
 # config folder, restore. The family is back, and its join code still works.
 if want move; then
   say "move: the supabase/postgres install moved to kinboard-postgres:17 by dump and restore"
-  if ! docker volume inspect kinboard-db >/dev/null 2>&1 || [ ! -s "$WORK/legacy.code" ]; then
+  if ! docker volume inspect tiedenwerk-db >/dev/null 2>&1 || [ ! -s "$WORK/legacy.code" ]; then
     fail "move: no legacy install to move (run it with the legacy phase)"
   else
     rm -f "$WORK/install/compose.override.yml"
     STACK_IMAGE="$RIG_IMAGE"
     dc up -d db >/dev/null 2>&1
-    for _ in $(seq 1 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' kinboard-db 2>/dev/null)" = healthy ] && break; sleep 2; done
-    if docker exec kinboard-db pg_dump -U supabase_admin -F c postgres >"$WORK/move.pgdump" 2>"$WORK/move.err" \
-       && docker exec -i kinboard-db pg_restore -l <"$WORK/move.pgdump" | grep -c 'TOC Entries' >/dev/null; then
+    for _ in $(seq 1 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' tiedenwerk-db 2>/dev/null)" = healthy ] && break; sleep 2; done
+    if docker exec tiedenwerk-db pg_dump -U supabase_admin -F c postgres >"$WORK/move.pgdump" 2>"$WORK/move.err" \
+       && docker exec -i tiedenwerk-db pg_restore -l <"$WORK/move.pgdump" | grep -c 'TOC Entries' >/dev/null; then
       pass "move: a verified dump of the PostgreSQL 15 install ($(du -h "$WORK/move.pgdump" | cut -f1))"
     else
       fail "move: the dump failed: $(tail -n1 "$WORK/move.err")"
     fi
     dc down >/dev/null 2>&1
-    docker volume rm kinboard-db >/dev/null
+    docker volume rm tiedenwerk-db >/dev/null
     cat >"$WORK/install/compose.override.yml" <<YML
 services:
   db:
@@ -766,8 +795,8 @@ services:
 YML
     dc up -d >"$WORK/up.log" 2>&1 || { fail "move: compose up on kinboard-postgres failed"; tail -n 20 "$WORK/up.log" | sed 's/^/     /'; stack_diag; }
     if wait_healthy move; then
-      su_psql kinboard-db -c "TRUNCATE public.instance_settings" >/dev/null
-      if docker exec -i kinboard-db pg_restore -U supabase_admin -d postgres --data-only --disable-triggers -n public \
+      su_psql tiedenwerk-db -c "TRUNCATE public.instance_settings" >/dev/null
+      if docker exec -i tiedenwerk-db pg_restore -U supabase_admin -d postgres --data-only --disable-triggers -n public \
            <"$WORK/move.pgdump" >"$WORK/restore.log" 2>&1; then
         pass "move: the PostgreSQL 15 dump restored into PostgreSQL 17 without an error (data only, as documented)"
       else
@@ -780,15 +809,15 @@ YML
         && pass "move: the family is back, and its old join code joins a new device" \
         || fail "move: joining the moved family failed: $(head -c 200 <<<"$joined")"
       # The nightly-backup pattern (pg_dumpall as supabase_admin) on stock.
-      if docker exec kinboard-db pg_dumpall -U supabase_admin >"$WORK/dumpall.sql" 2>"$WORK/dumpall.err"; then
+      if docker exec tiedenwerk-db pg_dumpall -U supabase_admin >"$WORK/dumpall.sql" 2>"$WORK/dumpall.err"; then
         tables="$(grep -cE '^CREATE TABLE' "$WORK/dumpall.sql")"
         auth="$(grep -c 'CREATE SCHEMA auth' "$WORK/dumpall.sql")"
         pass "move: pg_dumpall -U supabase_admin works on stock ($tables CREATE TABLE; CREATE SCHEMA auth: $auth)"
       else
         fail "move: pg_dumpall as supabase_admin failed: $(tail -n1 "$WORK/dumpall.err")"
       fi
-      docker exec kinboard-db pg_dump -U supabase_admin -F c postgres >"$WORK/stock.pgdump" 2>/dev/null
-      n="$(docker exec -i kinboard-db pg_restore -l <"$WORK/stock.pgdump" | grep -cE '^[0-9]+; [0-9]+ [0-9]+ TABLE public ')"
+      docker exec tiedenwerk-db pg_dump -U supabase_admin -F c postgres >"$WORK/stock.pgdump" 2>/dev/null
+      n="$(docker exec -i tiedenwerk-db pg_restore -l <"$WORK/stock.pgdump" | grep -cE '^[0-9]+; [0-9]+ [0-9]+ TABLE public ')"
       [ "$n" -ge 60 ] && [ "$n" -le 70 ] && pass "move: the documented check counts $n tables in a stock dump" || fail "move: the documented check counts $n tables"
     fi
   fi

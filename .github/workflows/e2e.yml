@@ -143,14 +143,14 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: bash setup.sh --non-interactive --force
 
-      - name: Wire demo overlay + KINBOARD_DEMO_FAMILY_CODE
+      - name: Wire demo overlay + TIEDENWERK_DEMO_FAMILY_CODE
         working-directory: ${{ github.workspace }}/webapp/docker
         run: |
           cp docker-compose.demo.yml.example docker-compose.demo.yml
-          # setup.sh leaves KINBOARD_DEMO_FAMILY_CODE blank; the demo
+          # setup.sh leaves TIEDENWERK_DEMO_FAMILY_CODE blank; the demo
           # overlay needs it set so the demo-only API surfaces light up.
           awk '
-            /^KINBOARD_DEMO_FAMILY_CODE=/ { print "KINBOARD_DEMO_FAMILY_CODE=DEMO01"; next }
+            /^TIEDENWERK_DEMO_FAMILY_CODE=/ { print "TIEDENWERK_DEMO_FAMILY_CODE=DEMO01"; next }
             { print }
           ' .env > .env.tmp && mv .env.tmp .env
           # CI never asks the real OpenHolidays API for anything: the demo
@@ -313,7 +313,9 @@ jobs:
         working-directory: ${{ github.workspace }}/webapp/docker
         run: |
           mkdir -p /tmp/stack-logs
-          for c in $(docker ps -a --filter "name=kinboard-" --format "{{.Names}}"); do
+          # The stack's own containers, whatever PROJECT_NAME named them
+          # (tiedenwerk-* from a fresh .env, kinboard-* before the rename).
+          for c in $(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -a --format "{{.Name}}"); do
             docker logs "$c" > /tmp/stack-logs/"$c".log 2>&1 || true
           done
           docker compose -f docker-compose.yml -f docker-compose.demo.yml ps > /tmp/stack-logs/ps.txt

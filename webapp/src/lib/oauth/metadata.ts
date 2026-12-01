@@ -8,7 +8,7 @@ export function protectedResourceMetadata(origin: string) {
     authorization_servers: [origin],
     scopes_supported: [...MCP_SCOPES],
     bearer_methods_supported: ["header"],
-    resource_name: "Kinboard",
+    resource_name: "Tiedenwerk",
   };
 }
 

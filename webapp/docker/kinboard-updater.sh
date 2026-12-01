@@ -15,13 +15,20 @@
 set -eu
 
 SCRIPT="$(dirname "$0")/kinboard-self-update.sh"
+# The renamed settings (TIEDENWERK_* first, KINBOARD_* until 2.0); the
+# self-update sources the same file again, which changes nothing.
+if [ -f "$(dirname "$0")/env-names.sh" ]; then
+  # shellcheck source=env-names.sh
+  . "$(dirname "$0")/env-names.sh"
+  tw_env_alias
+fi
 export KINBOARD_UPDATER=1
 
 usage() {
   cat <<'EOF'
 usage: kinboard-updater [--check-now | --loop | --help]
 
-Keeps Kinboard up to date on an install with no git checkout: a one-file
+Keeps Tiedenwerk up to date on an install with no git checkout: a one-file
 install (compose.yml) or the all-in-one image.
 
   (none)        As the container's main process (its entrypoint): check for

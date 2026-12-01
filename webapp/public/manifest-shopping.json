@@ -1,14 +1,14 @@
 {
   "id": "/einkaufen",
-  "name": "Einkaufsliste",
+  "name": "Tiedenwerk · Einkaufsliste",
   "short_name": "Einkauf",
-  "description": "Familien-Einkaufsliste für den Supermarkt",
+  "description": "Einkaufsliste für Familie und Alltag – mit Tiedenwerk.",
   "start_url": "/einkaufen",
   "scope": "/einkaufen",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0a0a0a",
-  "theme_color": "#22c55e",
+  "background_color": "#F7F5EF",
+  "theme_color": "#1F4D46",
   "icons": [
     {
       "src": "/icons/icon-shopping-192.png",

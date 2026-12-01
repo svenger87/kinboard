@@ -186,7 +186,7 @@ export async function pushToBring(
     );
     return "pushed";
   } catch (err) {
-    console.error("[shopping-enrich] adding to Bring! failed; the Kinboard item stays:", err);
+    console.error("[shopping-enrich] adding to Bring! failed; the Tiedenwerk item stays:", err);
     return "failed";
   }
 }

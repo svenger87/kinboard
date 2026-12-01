@@ -37,7 +37,7 @@ The autocomplete handles all of these for you — you typically don't need to ty
 
 ### Pence-denominated stocks (LSE)
 
-London-listed stocks are quoted in pence by Yahoo with the currency code `GBp` (lowercase `p`). Kinboard handles this gracefully — the formatter falls back to `<number> GBp` when Yahoo returns a non-ISO currency code so the price still renders.
+London-listed stocks are quoted in pence by Yahoo with the currency code `GBp` (lowercase `p`). Tiedenwerk handles this gracefully — the formatter falls back to `<number> GBp` when Yahoo returns a non-ISO currency code so the price still renders.
 
 ---
 
@@ -62,7 +62,7 @@ If you have only one ticker, rotation pauses (no point cycling through one card)
 ## What's not supported (yet)
 
 - **Drag-reorder of the watchlist.** v1.0.19 ships in creation order. To reorder, remove and re-add — your TTL-cached quotes are still warm so the round-trip is cheap.
-- **News feed per ticker.** Yahoo's `quoteSummary` returns a news array; Kinboard doesn't surface it yet. On the radar.
+- **News feed per ticker.** Yahoo's `quoteSummary` returns a news array; Tiedenwerk doesn't surface it yet. On the radar.
 - **Price alerts.** Notification queue exists (used for shopping reminders, calendar events, etc.) but no per-ticker alert UI yet. On the radar.
 - **Portfolio / cost-basis tracking.** Out of scope for v1 — Stonks is a watchlist, not a brokerage. Tier-2 feature if there's appetite.
 - **Paid data sources.** Polygon, Tiingo, Alpaca, etc. would land as additional drivers under the `StonksDriver` contract. The Yahoo driver is the only one shipping today.

@@ -209,7 +209,7 @@ function toDevice(entity: CatalogueEntity, state: HaState | undefined) {
 /** Known failures to read → a response; anything else is a bug and propagates (500). */
 function readFailure(err: unknown): HomeResult {
   if (err instanceof CatalogueUnavailable) return fail(503, "unavailable", "The device catalogue could not be read");
-  if (err instanceof HomeUnavailable) return fail(503, "unavailable", "Home Assistant is not connected to Kinboard");
+  if (err instanceof HomeUnavailable) return fail(503, "unavailable", "Home Assistant is not connected to Tiedenwerk");
   if (err instanceof HomeUpstreamError) return fail(502, "upstream_unavailable", "Home Assistant could not be reached");
   throw err;
 }
@@ -307,13 +307,13 @@ export async function runHomeAction(
     try {
       hasPin = await deps.familyHasPin(familyId);
     } catch {
-      return fail(503, "unavailable", "Kinboard could not check whether this action can be confirmed, so nothing was done");
+      return fail(503, "unavailable", "Tiedenwerk could not check whether this action can be confirmed, so nothing was done");
     }
     if (!hasPin) {
       return fail(
         403,
         "forbidden",
-        "This action needs a family member to allow it with the settings PIN, and this family has none. Set a settings PIN in Kinboard to allow this. Nothing was done.",
+        "This action needs a family member to allow it with the settings PIN, and this family has none. Set a settings PIN in Tiedenwerk to allow this. Nothing was done.",
         { reason: "pin_required" },
       );
     }
@@ -323,7 +323,7 @@ export async function runHomeAction(
     try {
       budget = await deps.confirmationBudget(familyId, input.tokenId);
     } catch {
-      return fail(503, "unavailable", "Kinboard could not check this assistant's pending requests, so nothing was done");
+      return fail(503, "unavailable", "Tiedenwerk could not check this assistant's pending requests, so nothing was done");
     }
     if (!budget.ok) {
       return {
@@ -354,7 +354,7 @@ export async function runHomeAction(
     result = await deps.callHaService(familyId, domain, service, entityId, decision.data);
   } catch (err) {
     // Not connected: nothing was sent, so there is nothing to attribute.
-    if (err instanceof HomeUnavailable) return fail(503, "unavailable", "Home Assistant is not connected to Kinboard");
+    if (err instanceof HomeUnavailable) return fail(503, "unavailable", "Home Assistant is not connected to Tiedenwerk");
     throw err;
   }
   // The action has happened (or may have); a failure to record it must not turn that into an error.

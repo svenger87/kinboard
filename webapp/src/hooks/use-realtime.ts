@@ -38,6 +38,14 @@ export interface ChangePayload {
 /** Reconnect delays after the stream is refused (a 401, a 502 while the server restarts). */
 const RECONNECT_MIN_MS = 2_000;
 const RECONNECT_MAX_MS = 60_000;
+/**
+ * How long a stream may stay silent before it counts as dead. The server
+ * pings every 25 s (api/realtime/route.ts); three missed pings is a stream
+ * whose server went away while a proxy kept this side open — it never
+ * errors, so without this the page waits on it forever and stops updating.
+ */
+export const STREAM_SILENT_MS = 75_000;
+const STREAM_CHECK_MS = 10_000;
 
 type TableName =
   | "people"
@@ -75,7 +83,8 @@ type TableName =
   | "pocket_money_transactions"
   | "pocket_money_goals"
   | "pocket_money_withdrawal_requests"
-  | "layouts";
+  | "layouts"
+  | "devices";
 
 const ALL_TABLES: TableName[] = [
   "people",
@@ -114,6 +123,7 @@ const ALL_TABLES: TableName[] = [
   "pocket_money_goals",
   "pocket_money_withdrawal_requests",
   "layouts",
+  "devices",
 ];
 
 interface UseRealtimeOptions {
@@ -150,6 +160,10 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
 
       // Invalidate the appropriate query based on the table
       switch (table) {
+        case "devices":
+          batch.invalidateQueries({ queryKey: queryKeys.devices(family.id) });
+          batch.invalidateQueries({ queryKey: ["layouts", family.id, "device"] });
+          break;
         case "layouts":
           // By prefix: covers the layout list and each device's assignment.
           batch.invalidateQueries({ queryKey: ["layouts", family.id] });
@@ -402,11 +416,35 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let failures = 0;
     let openedBefore = false;
+    let watchdog: ReturnType<typeof setInterval> | null = null;
+
+    const retryLater = () => {
+      const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_MIN_MS * 2 ** failures);
+      failures++;
+      retryTimer = setTimeout(connect, delay);
+    };
 
     const connect = () => {
       if (disposed) return;
       const es = new EventSource("/api/realtime");
       source = es;
+      // Armed by the first ping, so a server that does not ping yet (an
+      // older build) is never taken for a silent one.
+      let lastHeard = 0;
+      const heard = () => {
+        lastHeard = Date.now();
+      };
+      if (watchdog) clearInterval(watchdog);
+      watchdog = setInterval(() => {
+        if (disposed || source !== es || !lastHeard) return;
+        if (Date.now() - lastHeard < STREAM_SILENT_MS) return;
+        if (watchdog) clearInterval(watchdog);
+        watchdog = null;
+        es.close();
+        setStatus("disconnected");
+        retryLater();
+      }, STREAM_CHECK_MS);
+      es.addEventListener("ping", heard);
 
       es.onopen = () => {
         if (disposed) return;
@@ -425,6 +463,7 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
         } catch {
           return;
         }
+        heard();
         if (!payload.table || !wanted.has(payload.table)) return;
         handleChangeRef.current(payload.table as TableName, payload);
       });
@@ -432,6 +471,7 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
       // The server's database connection is back after a loss.
       es.addEventListener("resync", () => {
         if (disposed) return;
+        heard();
         setStatus("connected");
         resyncRef.current();
       });
@@ -439,6 +479,7 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
       // The server has lost its database connection: the stream is open, but
       // nothing will arrive until the next resync.
       es.addEventListener("down", () => {
+        heard();
         if (!disposed) setStatus("disconnected");
       });
 
@@ -451,9 +492,9 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
         // EventSource is CLOSED for good, so open a new one after a wait.
         if (es.readyState === EventSource.CLOSED) {
           es.close();
-          const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_MIN_MS * 2 ** failures);
-          failures++;
-          retryTimer = setTimeout(connect, delay);
+          if (watchdog) clearInterval(watchdog);
+          watchdog = null;
+          retryLater();
         }
       };
     };
@@ -464,6 +505,7 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
     return () => {
       disposed = true;
       if (retryTimer) clearTimeout(retryTimer);
+      if (watchdog) clearInterval(watchdog);
       source?.close();
     };
   }, [family?.id, enabled, tablesKey, setStatus]);

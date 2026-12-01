@@ -446,7 +446,7 @@ test.describe("POST /home/devices/{entity}/actions", () => {
     const { deps, rec } = stubDeps({ familyHasPin: async () => false });
     const res = await act("lock.front_door", { service: "unlock" }, deps);
     expect([res.status, res.body.code, res.body.reason]).toEqual([403, "forbidden", "pin_required"]);
-    expect(String(res.body.error)).toContain("Set a settings PIN in Kinboard");
+    expect(String(res.body.error)).toContain("Set a settings PIN in Tiedenwerk");
     expect(rec.confirmations).toEqual([]);
     expect(rec.calls).toEqual([]);
   });

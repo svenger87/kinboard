@@ -320,7 +320,7 @@ test.describe("kinboard-updater, container mode (RFC-023 PR 14)", () => {
       r.edit((s) => (s.onPull = { name: "kinboard-init", image: "supabase/postgres:15.14.1.159" }));
       const res = r.run();
       expect(res.status).toBe(1);
-      expect(res.log).toContain("init runs supabase/postgres:15.14.1.159, not the Kinboard image");
+      expect(res.log).toContain("init runs supabase/postgres:15.14.1.159, not the Tiedenwerk image");
       expect(res.calls.filter((c) => /^api POST|^docker rename/.test(c))).toEqual([]);
       for (const svc of [...KB_SERVICES, ...OTHERS]) expect(r.container(svc)?.Id, svc).toBe(r.original[svc]);
     } finally {

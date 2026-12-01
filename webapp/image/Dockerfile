@@ -205,9 +205,12 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
 # Licences the standalone trace leaves behind (RFC-014 §8): Next copies only
-# what the server imports, and a LICENSE file is never imported. The holiday
-# data is CC BY-SA 3.0, not PolyForm, and its notice travels with it. NOTICE
-# is webapp/NOTICE, a copy of the repository's (the build context is webapp/).
+# what the server imports, and a LICENSE file is never imported. The image is
+# a conveyed copy of the AGPL-3.0 program, so the licence text goes with it.
+# The holiday data is CC BY-SA 3.0, not AGPL, and its notice travels with it.
+# LICENSE and NOTICE are webapp/LICENSE and webapp/NOTICE, copies of the
+# repository's (the build context is webapp/).
+COPY --from=builder /app/LICENSE ./licenses/LICENSE
 COPY --from=builder /app/NOTICE ./licenses/NOTICE
 COPY --from=builder /app/src/lib/holidays/data/LICENSE ./licenses/date-holidays-LICENSE
 COPY --from=builder /app/src/lib/emoji/data/LICENSE ./licenses/emojibase-LICENSE
@@ -222,7 +225,7 @@ COPY --from=builder /app/src/assets/fonts/fraunces/OFL.txt ./licenses/fonts/frau
 COPY --from=builder /app/src/assets/fonts/noto-sans-sc/OFL.txt ./licenses/fonts/noto-sans-sc-OFL.txt
 COPY --from=builder /app/src/assets/fonts/noto-serif-sc/OFL.txt ./licenses/fonts/noto-serif-sc-OFL.txt
 COPY --from=builder /app/src/assets/fonts/zcool-kuaile/OFL.txt ./licenses/fonts/zcool-kuaile-OFL.txt
-RUN test -f ./licenses/NOTICE && test -f ./licenses/date-holidays-LICENSE && test -f ./licenses/emojibase-LICENSE \
+RUN test -f ./licenses/LICENSE && test -f ./licenses/NOTICE && test -f ./licenses/date-holidays-LICENSE && test -f ./licenses/emojibase-LICENSE \
  && test -f ./licenses/fonts/bricolage-grotesque-OFL.txt && test -f ./licenses/fonts/hanken-grotesk-OFL.txt \
  && test -f ./licenses/fonts/space-mono-OFL.txt \
  && test -f ./licenses/fonts/fredoka-OFL.txt && test -f ./licenses/fonts/quicksand-OFL.txt \
@@ -248,19 +251,32 @@ COPY docker/init.sql ./initdb/init.sql
 # The role bootstrap kinboard-db-init runs on stock PostgreSQL only (RFC-024 §4.2.1).
 COPY image/stock-postgres-bootstrap.sql ./initdb/stock-postgres-bootstrap.sql
 # Moving between the compose shape and the all-in-one image (RFC-024 §4.4):
-# `kinboard export` and `kinboard import`, the same command in both images.
+# `kinboard export` and `kinboard import`, the same command in both images,
+# also as `tiedenwerk export` / `tiedenwerk import` (the product's new name;
+# the old command stays).
 # kinboard-backup.sh is the verified dump the all-in-one image takes before a
 # pending migration or a PostgreSQL major upgrade (§4.7); nothing in the
 # compose shape calls it. kinboard-scheduled-backup.mjs is the all-in-one
 # image's scheduled backup: an export archive, read back and checked before it
 # is kept (started by the webapp, src/lib/scheduled-backup/).
-COPY image/kinboard-transfer.mjs image/kinboard-backup.sh image/storage-api-move.sh image/kinboard-scheduled-backup.mjs ./
+COPY image/kinboard-transfer.mjs image/kinboard-backup.sh image/storage-api-move.sh image/kinboard-scheduled-backup.mjs image/announce.mjs ./
+# The renamed settings (TIEDENWERK_* first, KINBOARD_* until 2.0): the one
+# helper every shell step sources, the entrypoint here and each of the
+# all-in-one image's s6 steps. The same file a git install's start.sh and
+# self-update source from webapp/docker (e2e/env-rename.spec.ts).
+COPY docker/env-names.sh /usr/local/lib/env-names.sh
+# The one-time move of a one-file install's kinboard-* volumes to the
+# tiedenwerk-* ones (compose.yml since the rename). Copied as the file itself,
+# not a wrapper: init copies it into the config volume for the database
+# container. compose.yml's init refuses an image without it.
+COPY image/tiedenwerk-volume-move.sh /usr/local/bin/tiedenwerk-volume-move
 USER root
 RUN chmod +x ./webapp-entrypoint.sh ./migrate.sh ./cron-call.sh ./kinboard-db-init.sh ./kinboard-backup.sh \
  && printf '#!/bin/sh\nexec node /app/kinboard-init.mjs "$@"\n' > /usr/local/bin/kinboard-init \
  && printf '#!/bin/sh\nexec sh /app/kinboard-db-init.sh "$@"\n' > /usr/local/bin/kinboard-db-init \
  && printf '#!/bin/sh\nexec node /app/kinboard-transfer.mjs "$@"\n' > /usr/local/bin/kinboard \
- && chmod +x /usr/local/bin/kinboard-init /usr/local/bin/kinboard-db-init /usr/local/bin/kinboard
+ && ln -s kinboard /usr/local/bin/tiedenwerk \
+ && chmod +x /usr/local/bin/kinboard-init /usr/local/bin/kinboard-db-init /usr/local/bin/kinboard /usr/local/bin/tiedenwerk-volume-move
 # No `USER nextjs` here: webapp-entrypoint.sh drops to it before starting the
 # server, after the steps that need root (the uploaded-files directory). With
 # PUID/PGID set it drops to those ids instead (RFC-024 §6.3).

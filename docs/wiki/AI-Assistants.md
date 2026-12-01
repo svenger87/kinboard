@@ -1,16 +1,16 @@
 # AI assistants
 
-Kinboard has a built-in [MCP](https://modelcontextprotocol.io) endpoint at
+Tiedenwerk has a built-in [MCP](https://modelcontextprotocol.io) endpoint at
 `/api/mcp`. Claude, ChatGPT and other MCP clients connect to it and can then,
 depending on what you allow, read the family's day and keep its lists:
 calendar, tasks, shopping list, notes, meal plan and recipes, timers,
 birthdays, countdowns and screen messages. They can also read the energy
 sensors and the cars' charge level, ask to book pocket money, and control the
-Home Assistant devices you have put in Kinboard's device catalogue.
+Home Assistant devices you have put in Tiedenwerk's device catalogue.
 
 Anything that opens the house (a lock, an alarm, a garage door, a scene or a
 script) and every pocket-money booking waits for a family member to allow it
-on a Kinboard screen with the settings PIN. Anyone at a screen can deny it.
+on a Tiedenwerk screen with the settings PIN. Anyone at a screen can deny it.
 
 Nothing is reachable until you switch it on, and each connection gets only
 the permissions you tick when you connect it.
@@ -24,25 +24,25 @@ the permissions you tick when you connect it.
 | [What assistants can do](AI-Assistants-Capabilities) | Every tool, grouped by area, with the permission it needs and example requests in English and German |
 | [Permissions and safety](AI-Assistants-Permissions-and-Safety) | Every permission, the PIN confirmation on the screens, the limits, what is hidden, what is never possible, revoking |
 | [Troubleshooting](AI-Assistants-Troubleshooting) | A new permission never gets asked for, 404s, the page never loads, sign-in expired, "slow down", energy figures, devices the assistant can't see |
-| [Self-hosting notes](AI-Assistants-Self-Hosting) | For whoever runs the server: public HTTPS, reverse proxies, the address Kinboard advertises, upgrading, the Integration API |
+| [Self-hosting notes](AI-Assistants-Self-Hosting) | For whoever runs the server: public HTTPS, reverse proxies, the address Tiedenwerk advertises, upgrading, the Integration API |
 
 ## Quick start
 
-You need a Kinboard that is reachable **over HTTPS on a public hostname**
+You need a Tiedenwerk that is reachable **over HTTPS on a public hostname**
 (through a reverse proxy, Cloudflare Tunnel or Tailscale Funnel). Claude and
 ChatGPT connect from their own servers on the internet, not from your
 network. Claude Code is the exception: it runs on your computer and can use
 a LAN address. See [Self-hosting notes](AI-Assistants-Self-Hosting).
 
-1. Open Kinboard **at its public address** on a device joined to your family,
+1. Open Tiedenwerk **at its public address** on a device joined to your family,
    go to **Settings → Integration tokens** (the page is headed
    *Integrations*) and switch on **Allow AI assistants**.
 2. Under **AI assistants** on the same page, copy the assistant address
    (**Copy the assistant address**). It looks like
-   `https://kinboard.example.com/api/mcp`.
+   `https://tiedenwerk.example.com/api/mcp`.
 3. Add that address to your assistant as a custom connector. How, for each
    assistant: [Connecting an assistant](AI-Assistants-Connecting).
-4. A Kinboard page opens: **Connect *Claude* to Kinboard**. Untick anything
+4. A Tiedenwerk page opens: **Connect *Claude* to Tiedenwerk**. Untick anything
    the assistant should not be allowed to do, enter your **Settings PIN** and
    select **Allow**. If your family has no settings PIN yet, you set one
    here.
@@ -59,7 +59,7 @@ row, with its own permissions, revoked on its own.
 
 ## How it fits together
 
-- **Assistants act through Kinboard, not around it.** Every tool calls the
+- **Assistants act through Tiedenwerk, not around it.** Every tool calls the
   same [Integration API](AI-Assistants-Self-Hosting#the-integration-api) route
   Home Assistant uses, with the assistant's own token, so the permission
   checks, family scoping and limits are the same ones.
@@ -75,14 +75,14 @@ row, with its own permissions, revoked on its own.
 ## Forgot the PIN?
 
 The settings PIN protects the settings pages, connecting an assistant and
-allowing an assistant's request on a screen. Kinboard checks it on the
+allowing an assistant's request on a screen. Tiedenwerk checks it on the
 server, so there is no way around it from a browser. If nobody remembers it,
-remove it from the database on the machine running Kinboard (the container
-is `kinboard-db` unless you changed `PROJECT_NAME`):
+remove it from the database on the machine running Tiedenwerk (the container
+is `tiedenwerk-db` unless you changed `PROJECT_NAME`; `kinboard-db` on an install from before the rename):
 
-    docker exec -i kinboard-db psql -U postgres -d postgres -c "DELETE FROM integration_secrets WHERE key = 'settings_pin';"
+    docker exec -i tiedenwerk-db psql -U postgres -d postgres -c "DELETE FROM integration_secrets WHERE key = 'settings_pin';"
 
-That removes the PIN for every family on this Kinboard. Open **Settings** and
+That removes the PIN for every family on this Tiedenwerk. Open **Settings** and
 set a new one.
 
 ## Related

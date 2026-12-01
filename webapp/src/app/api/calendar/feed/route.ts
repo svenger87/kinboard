@@ -61,12 +61,12 @@ export async function GET(request: NextRequest) {
   }));
 
   const timeZone = process.env.TZ ?? "Europe/Berlin";
-  const ics = buildIcsCalendar(events, (family?.name as string | undefined) ?? "Kinboard", timeZone);
+  const ics = buildIcsCalendar(events, (family?.name as string | undefined) ?? "Tiedenwerk", timeZone);
 
   return new NextResponse(ics, {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": "inline; filename=kinboard.ics",
+      "Content-Disposition": "inline; filename=tiedenwerk.ics",
     },
   });
 }

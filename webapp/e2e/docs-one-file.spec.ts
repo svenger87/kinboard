@@ -38,14 +38,14 @@ const PRE_RELEASE = /^# PRE-RELEASE:/m;
 function preReleaseProblems(o: { compose: string; release: string; uiPage: string; quick: string }): string[] {
   const out: string[] = [];
   const pre = PRE_RELEASE.test(o.compose);
-  const uiBox = /^> \*\*From Kinboard 1\.18\.\*\*/m.test(o.uiPage);
-  const quickBox = /^> \*\*Needs Kinboard 1\.18 or newer\.\*\*/m.test(o.quick);
+  const uiBox = /^> \*\*From Tiedenwerk 1\.18\.\*\*/m.test(o.uiPage);
+  const quickBox = /^> \*\*Needs Tiedenwerk 1\.18 or newer\.\*\*/m.test(o.quick);
   const item = /^- \[ \] \*\*1\.18\.0 only:\*\* remove the "from 1\.18" notes in the docs/m.test(o.release);
-  if (pre && !uiBox) out.push("compose.yml is pre-release, but Compose-UIs.md has no 'From Kinboard 1.18' box");
-  if (pre && !quickBox) out.push("compose.yml is pre-release, but Quick-start.md has no 'Needs Kinboard 1.18 or newer' box");
+  if (pre && !uiBox) out.push("compose.yml is pre-release, but Compose-UIs.md has no 'From Tiedenwerk 1.18' box");
+  if (pre && !quickBox) out.push("compose.yml is pre-release, but Quick-start.md has no 'Needs Tiedenwerk 1.18 or newer' box");
   if (pre && !item) out.push("compose.yml is pre-release, but RELEASE.md has no item to remove the docs' notes");
-  if (!pre && uiBox) out.push("compose.yml is released, but Compose-UIs.md still says 'From Kinboard 1.18'");
-  if (!pre && quickBox) out.push("compose.yml is released, but Quick-start.md still says 'Needs Kinboard 1.18 or newer'");
+  if (!pre && uiBox) out.push("compose.yml is released, but Compose-UIs.md still says 'From Tiedenwerk 1.18'");
+  if (!pre && quickBox) out.push("compose.yml is released, but Quick-start.md still says 'Needs Tiedenwerk 1.18 or newer'");
   return out;
 }
 
@@ -57,15 +57,15 @@ test.describe("the 'from 1.18' notes", () => {
   });
 
   test("a missing box, a missing item, or a box left after the release is caught", () => {
-    expect(preReleaseProblems({ ...current, uiPage: UI_PAGE.replace("> **From Kinboard 1.18.**", "> **Soon.**") })).toHaveLength(1);
-    expect(preReleaseProblems({ ...current, quick: QUICK.replace("> **Needs Kinboard 1.18 or newer.**", "> **Soon.**") })).toHaveLength(1);
+    expect(preReleaseProblems({ ...current, uiPage: UI_PAGE.replace("> **From Tiedenwerk 1.18.**", "> **Soon.**") })).toHaveLength(1);
+    expect(preReleaseProblems({ ...current, quick: QUICK.replace("> **Needs Tiedenwerk 1.18 or newer.**", "> **Soon.**") })).toHaveLength(1);
     expect(preReleaseProblems({ ...current, release: RELEASE.replace('remove the "from 1.18" notes', "tidy the docs") })).toHaveLength(1);
     // The release drops the compose line and forgets the docs.
     expect(preReleaseProblems({ ...current, compose: COMPOSE.replace(PRE_RELEASE, "# Released:") })).toHaveLength(2);
   });
 
   test("the box quotes what an older image really says", () => {
-    const quoted = "This Kinboard image is older than 1.18 and can't run the one-file setup";
+    const quoted = "This Tiedenwerk image is older than 1.50 and can't run this compose.yml";
     expect(COMPOSE).toContain(quoted);
     expect(flat(UI_PAGE)).toContain(quoted);
     expect(flat(QUICK)).toContain(quoted);
@@ -94,11 +94,15 @@ function documentedVariables(md: string): Set<string> {
 }
 
 function variableProblems(compose: string, md: string): string[] {
-  const used = composeVariables(compose);
+  // The rename: each TIEDENWERK_X is read with its old KINBOARD_X as fallback;
+  // the page documents the new name, and the old one is the fallback it says
+  // keeps working, not a variable of its own.
+  const all = composeVariables(compose);
+  const used = new Set([...all].filter((v) => !(v.startsWith("KINBOARD_") && all.has(`TIEDENWERK_${v.slice(9)}`))));
   const documented = documentedVariables(md);
   const out: string[] = [];
   for (const v of used) {
-    if (v.startsWith("KINBOARD_") && /^KINBOARD_(POSTGRES_PASSWORD|JWT_SECRET|CRON_SECRET|PRESENCE_SENSOR_TOKEN|VAPID_PUBLIC_KEY|VAPID_PRIVATE_KEY|ANON_KEY|SERVICE_ROLE_KEY)$/.test(v)) {
+    if (/^TIEDENWERK_(POSTGRES_PASSWORD|JWT_SECRET|CRON_SECRET|PRESENCE_SENSOR_TOKEN|VAPID_PUBLIC_KEY|VAPID_PRIVATE_KEY|ANON_KEY|SERVICE_ROLE_KEY)$/.test(v)) {
       // The moved-install secrets: the page names them in its migration step.
       if (!md.includes(`${v}=`)) out.push(`${v} is read by compose.yml but missing from the migration steps`);
       continue;
@@ -116,12 +120,12 @@ test.describe("the variables the page lists", () => {
   });
 
   test("a variable added to the file, or one the file dropped, is caught", () => {
-    expect(variableProblems(COMPOSE.replace("TZ: ${TZ:-Europe/Berlin}", "TZ: ${TZ:-Europe/Berlin}\n      NEW_ONE: ${KINBOARD_NEW_ONE:-}"), UI_PAGE))
-      .toEqual(["KINBOARD_NEW_ONE is read by compose.yml but not in Compose-UIs.md's variables table"]);
+    expect(variableProblems(COMPOSE.replace("TZ: ${TZ:-Europe/Berlin}", "TZ: ${TZ:-Europe/Berlin}\n      NEW_ONE: ${TIEDENWERK_NEW_ONE:-${KINBOARD_NEW_ONE:-}}"), UI_PAGE))
+      .toEqual(["TIEDENWERK_NEW_ONE is read by compose.yml but not in Compose-UIs.md's variables table"]);
     expect(variableProblems(COMPOSE.replaceAll("${WEBRTC_LAN_IP:-}", '""'), UI_PAGE))
       .toEqual(["WEBRTC_LAN_IP is in the variables table but compose.yml doesn't read it"]);
-    expect(variableProblems(COMPOSE, UI_PAGE.replace("KINBOARD_JWT_SECRET=<JWT_SECRET>", "")))
-      .toEqual(["KINBOARD_JWT_SECRET is read by compose.yml but missing from the migration steps"]);
+    expect(variableProblems(COMPOSE, UI_PAGE.replace("TIEDENWERK_JWT_SECRET=<JWT_SECRET>", "")))
+      .toEqual(["TIEDENWERK_JWT_SECRET is read by compose.yml but missing from the migration steps"]);
   });
 });
 
@@ -166,7 +170,7 @@ test("the messages the docs quote are the ones the code prints", () => {
   expect(init).toContain("POSTGRES_PASSWORD in the environment (.env, or the Compose UI's variables) differs from the ");
   expect(flat(UI_PAGE)).toContain("POSTGRES_PASSWORD in the environment … differs from the stored secrets/postgres_password");
   const en = JSON.parse(read("webapp/messages/en.json"));
-  expect(en.settings.composeRevision.title).toBe("Your compose file is older than this version of Kinboard expects.");
+  expect(en.settings.composeRevision.title).toBe("Your compose file is older than this version of Tiedenwerk expects.");
   expect(UI_PAGE).toContain(`### "${en.settings.composeRevision.title.replace(/\.$/, "")}"`);
 });
 

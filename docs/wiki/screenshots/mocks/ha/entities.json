@@ -1,25 +1,25 @@
 [
   {
-    "entity_id": "binary_sensor.model_y_fahrertur_vorne",
+    "entity_id": "binary_sensor.e_auto_status",
     "state": "off",
     "attributes": {
-      "friendly_name": "Model Y Fahrertur Vorne",
+      "friendly_name": "E-Auto Status",
       "device_class": "opening"
     }
   },
   {
-    "entity_id": "binary_sensor.model_y_status",
+    "entity_id": "binary_sensor.e_auto_tueren",
     "state": "off",
     "attributes": {
-      "friendly_name": "Model Y Status",
-      "device_class": "opening"
+      "friendly_name": "E-Auto Türen",
+      "device_class": "door"
     }
   },
   {
-    "entity_id": "climate.model_y_klima",
+    "entity_id": "climate.e_auto_klima",
     "state": "heat",
     "attributes": {
-      "friendly_name": "Model Y Klima",
+      "friendly_name": "E-Auto Klima",
       "current_temperature": 21.5,
       "temperature": 22,
       "hvac_modes": [
@@ -32,43 +32,43 @@
     }
   },
   {
-    "entity_id": "cover.model_y_fenster",
-    "state": "open",
+    "entity_id": "cover.e_auto_fenster",
+    "state": "closed",
     "attributes": {
-      "friendly_name": "Model Y Fenster",
-      "current_position": 100
+      "friendly_name": "E-Auto Fenster",
+      "current_position": 0
     }
   },
   {
-    "entity_id": "cover.model_y_front_kofferraum",
-    "state": "open",
+    "entity_id": "cover.e_auto_frunk",
+    "state": "closed",
     "attributes": {
-      "friendly_name": "Model Y Front Kofferraum",
-      "current_position": 100
+      "friendly_name": "E-Auto Frunk",
+      "current_position": 0
     }
   },
   {
-    "entity_id": "cover.model_y_kofferraum",
-    "state": "open",
+    "entity_id": "cover.e_auto_kofferraum",
+    "state": "closed",
     "attributes": {
-      "friendly_name": "Model Y Kofferraum",
-      "current_position": 100
+      "friendly_name": "E-Auto Kofferraum",
+      "current_position": 0
     }
   },
   {
-    "entity_id": "device_tracker.model_y_standort",
+    "entity_id": "device_tracker.e_auto_standort",
     "state": "home",
     "attributes": {
-      "friendly_name": "Model Y Standort",
+      "friendly_name": "E-Auto Standort",
       "latitude": 52.52,
       "longitude": 13.405
     }
   },
   {
-    "entity_id": "light.esstisch",
+    "entity_id": "light.ceiling_lamp",
     "state": "on",
     "attributes": {
-      "friendly_name": "Esstisch",
+      "friendly_name": "Deckenlampe",
       "supported_color_modes": [
         "onoff"
       ],
@@ -76,10 +76,10 @@
     }
   },
   {
-    "entity_id": "light.fensterbank",
+    "entity_id": "light.desk_lamp",
     "state": "on",
     "attributes": {
-      "friendly_name": "Fensterbank",
+      "friendly_name": "Schreibtischlampe",
       "supported_color_modes": [
         "onoff"
       ],
@@ -87,10 +87,10 @@
     }
   },
   {
-    "entity_id": "light.flur",
+    "entity_id": "light.night_light",
     "state": "on",
     "attributes": {
-      "friendly_name": "Flur",
+      "friendly_name": "Nachtlicht",
       "supported_color_modes": [
         "onoff"
       ],
@@ -98,10 +98,10 @@
     }
   },
   {
-    "entity_id": "light.kommode_flur",
+    "entity_id": "light.pendant_lamp",
     "state": "on",
     "attributes": {
-      "friendly_name": "Kommode Flur",
+      "friendly_name": "Hängelampe",
       "supported_color_modes": [
         "onoff"
       ],
@@ -109,10 +109,10 @@
     }
   },
   {
-    "entity_id": "light.sideboard",
+    "entity_id": "light.reading_lamp",
     "state": "on",
     "attributes": {
-      "friendly_name": "Sideboard",
+      "friendly_name": "Leselampe",
       "supported_color_modes": [
         "onoff"
       ],
@@ -120,10 +120,10 @@
     }
   },
   {
-    "entity_id": "light.wohnzimmer",
+    "entity_id": "light.string_lights",
     "state": "on",
     "attributes": {
-      "friendly_name": "Wohnzimmer",
+      "friendly_name": "Lichterkette",
       "supported_color_modes": [
         "onoff"
       ],
@@ -131,304 +131,73 @@
     }
   },
   {
-    "entity_id": "lock.model_y_schloss",
+    "entity_id": "lock.e_auto_schloss",
     "state": "locked",
     "attributes": {
-      "friendly_name": "Model Y Schloss"
+      "friendly_name": "E-Auto Schloss"
     }
   },
   {
-    "entity_id": "number.model_y_ladelimit",
+    "entity_id": "media_player.kitchen_radio",
+    "state": "playing",
+    "attributes": {
+      "friendly_name": "Küchenradio",
+      "media_title": "Morning Coffee",
+      "media_artist": "The Bright Sides",
+      "media_album_name": "Weekday",
+      "volume_level": 0.34,
+      "is_volume_muted": false,
+      "shuffle": false,
+      "supported_features": 53309
+    }
+  },
+  {
+    "entity_id": "media_player.living_room_tv",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "Fernseher",
+      "source": "HDMI 1",
+      "source_list": [
+        "HDMI 1",
+        "HDMI 2",
+        "Streaming",
+        "Live TV"
+      ],
+      "volume_level": 0.2,
+      "is_volume_muted": false,
+      "supported_features": 22925
+    }
+  },
+  {
+    "entity_id": "media_player.music_box",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "Musikbox",
+      "volume_level": 0.25,
+      "is_volume_muted": false,
+      "supported_features": 22925
+    }
+  },
+  {
+    "entity_id": "media_player.speaker",
+    "state": "idle",
+    "attributes": {
+      "friendly_name": "Lautsprecher",
+      "volume_level": 0.3,
+      "is_volume_muted": false,
+      "supported_features": 53309
+    }
+  },
+  {
+    "entity_id": "number.e_auto_ladelimit",
     "state": "80",
     "attributes": {
-      "friendly_name": "Model Y Ladelimit",
+      "friendly_name": "E-Auto Ladelimit",
       "unit_of_measurement": "%",
       "min": 50,
       "max": 100,
       "step": 1,
       "mode": "slider"
-    }
-  },
-  {
-    "entity_id": "sensor.grid_export_energy",
-    "state": "3.8",
-    "attributes": {
-      "friendly_name": "Grid Export Energy",
-      "unit_of_measurement": "kWh",
-      "device_class": "energy",
-      "state_class": "total_increasing"
-    }
-  },
-  {
-    "entity_id": "sensor.grid_export_power",
-    "state": "200",
-    "attributes": {
-      "friendly_name": "Grid Export Power",
-      "unit_of_measurement": "W",
-      "device_class": "power",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.grid_import_energy",
-    "state": "5.2",
-    "attributes": {
-      "friendly_name": "Grid Import Energy",
-      "unit_of_measurement": "kWh",
-      "device_class": "energy",
-      "state_class": "total_increasing"
-    }
-  },
-  {
-    "entity_id": "sensor.grid_import_power",
-    "state": "0",
-    "attributes": {
-      "friendly_name": "Grid Import Power",
-      "unit_of_measurement": "W",
-      "device_class": "power",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.kilometerzahler",
-    "state": "12847.3",
-    "attributes": {
-      "friendly_name": "Kilometerzahler",
-      "unit_of_measurement": "km",
-      "device_class": "distance",
-      "state_class": "total_increasing"
-    }
-  },
-  {
-    "entity_id": "sensor.model_y_aussentemperatur",
-    "state": "21.5",
-    "attributes": {
-      "friendly_name": "Model Y Aussentemperatur",
-      "unit_of_measurement": "°C",
-      "device_class": "temperature"
-    }
-  },
-  {
-    "entity_id": "sensor.model_y_batteriereichweite",
-    "state": "245.4",
-    "attributes": {
-      "friendly_name": "Model Y Batteriereichweite",
-      "unit_of_measurement": "km",
-      "device_class": "distance"
-    }
-  },
-  {
-    "entity_id": "sensor.model_y_batteriestand",
-    "state": "67",
-    "attributes": {
-      "friendly_name": "Model Y Batteriestand",
-      "unit_of_measurement": "%",
-      "device_class": "battery",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.model_y_innentemperatur",
-    "state": "21.5",
-    "attributes": {
-      "friendly_name": "Model Y Innentemperatur",
-      "unit_of_measurement": "°C",
-      "device_class": "temperature"
-    }
-  },
-  {
-    "entity_id": "sensor.model_y_ladeenergie_hinzugefugt",
-    "state": "12.4",
-    "attributes": {
-      "friendly_name": "Model Y Ladeenergie Hinzugefugt",
-      "unit_of_measurement": "kWh",
-      "device_class": "energy",
-      "state_class": "total_increasing"
-    }
-  },
-  {
-    "entity_id": "sensor.model_y_ladegerat_leistung",
-    "state": "0",
-    "attributes": {
-      "friendly_name": "Model Y Ladegerat Leistung",
-      "unit_of_measurement": "kW",
-      "device_class": "power",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.model_y_ladestatus",
-    "state": "Disconnected",
-    "attributes": {
-      "friendly_name": "Model Y Ladestatus"
-    }
-  },
-  {
-    "entity_id": "sensor.model_y_zeit_zum_vollstandigen_aufladen",
-    "state": "0",
-    "attributes": {
-      "friendly_name": "Model Y Zeit Zum Vollstandigen Aufladen",
-      "unit_of_measurement": "min",
-      "device_class": "duration"
-    }
-  },
-  {
-    "entity_id": "sensor.reifendruck_hinten_links",
-    "state": "2.7",
-    "attributes": {
-      "friendly_name": "Reifendruck Hinten Links",
-      "unit_of_measurement": "bar",
-      "device_class": "pressure",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.reifendruck_hinten_rechts",
-    "state": "2.8",
-    "attributes": {
-      "friendly_name": "Reifendruck Hinten Rechts",
-      "unit_of_measurement": "bar",
-      "device_class": "pressure",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.reifendruck_vorne_links",
-    "state": "2.8",
-    "attributes": {
-      "friendly_name": "Reifendruck Vorne Links",
-      "unit_of_measurement": "bar",
-      "device_class": "pressure",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.reifendruck_vorne_rechts",
-    "state": "2.8",
-    "attributes": {
-      "friendly_name": "Reifendruck Vorne Rechts",
-      "unit_of_measurement": "bar",
-      "device_class": "pressure",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.roborock_s7_maxv_batterie",
-    "state": "0",
-    "attributes": {
-      "friendly_name": "Roborock S7 Maxv Batterie"
-    }
-  },
-  {
-    "entity_id": "sensor.roborock_s7_maxv_reinigungsfortschritt",
-    "state": "0",
-    "attributes": {
-      "friendly_name": "Roborock S7 Maxv Reinigungsfortschritt"
-    }
-  },
-  {
-    "entity_id": "sensor.roborock_s7_maxv_status",
-    "state": "0",
-    "attributes": {
-      "friendly_name": "Roborock S7 Maxv Status"
-    }
-  },
-  {
-    "entity_id": "sensor.solarflow_800_pro_aggr_charge",
-    "state": "4.1",
-    "attributes": {
-      "friendly_name": "Solarflow 800 Pro Aggr Charge",
-      "unit_of_measurement": "kWh",
-      "device_class": "energy",
-      "state_class": "total_increasing"
-    }
-  },
-  {
-    "entity_id": "sensor.solarflow_800_pro_aggr_discharge",
-    "state": "2.7",
-    "attributes": {
-      "friendly_name": "Solarflow 800 Pro Aggr Discharge",
-      "unit_of_measurement": "kWh",
-      "device_class": "energy",
-      "state_class": "total_increasing"
-    }
-  },
-  {
-    "entity_id": "sensor.solarflow_800_pro_aggr_grid_input_power",
-    "state": "0",
-    "attributes": {
-      "friendly_name": "Solarflow 800 Pro Aggr Grid Input Power",
-      "unit_of_measurement": "W",
-      "device_class": "power",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.solarflow_800_pro_aggr_solar",
-    "state": "12.4",
-    "attributes": {
-      "friendly_name": "Solarflow 800 Pro Aggr Solar",
-      "unit_of_measurement": "kWh",
-      "device_class": "energy",
-      "state_class": "total_increasing"
-    }
-  },
-  {
-    "entity_id": "sensor.solarflow_800_pro_electric_level",
-    "state": "78",
-    "attributes": {
-      "friendly_name": "Solarflow 800 Pro Electric Level",
-      "unit_of_measurement": "%",
-      "device_class": "battery",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.solarflow_800_pro_grid_input_power",
-    "state": "0",
-    "attributes": {
-      "friendly_name": "Solarflow 800 Pro Grid Input Power",
-      "unit_of_measurement": "W",
-      "device_class": "power",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.solarflow_800_pro_output_pack_power",
-    "state": "0",
-    "attributes": {
-      "friendly_name": "Solarflow 800 Pro Output Pack Power",
-      "unit_of_measurement": "W",
-      "device_class": "power",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.solarflow_800_pro_pack_input_power",
-    "state": "820",
-    "attributes": {
-      "friendly_name": "Solarflow 800 Pro Pack Input Power",
-      "unit_of_measurement": "W",
-      "device_class": "power",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "sensor.solarflow_800_pro_solar_input_power",
-    "state": "2418",
-    "attributes": {
-      "friendly_name": "Solarflow 800 Pro Solar Input Power",
-      "unit_of_measurement": "W",
-      "device_class": "power",
-      "state_class": "measurement"
-    }
-  },
-  {
-    "entity_id": "vacuum.roborock_s7_maxv",
-    "state": "docked",
-    "attributes": {
-      "friendly_name": "Roborock S7 Maxv",
-      "battery_level": 100
     }
   },
   {
@@ -450,34 +219,289 @@
     }
   },
   {
-    "entity_id": "media_player.kuche",
-    "state": "playing",
+    "entity_id": "sensor.batteriespeicher_energie_entladen",
+    "state": "2.7",
     "attributes": {
-      "friendly_name": "Kitchen speaker",
-      "media_title": "Morning Coffee",
-      "media_artist": "The Bright Sides",
-      "media_album_name": "Weekday",
-      "volume_level": 0.34,
-      "is_volume_muted": false,
-      "shuffle": false,
-      "supported_features": 53309
+      "friendly_name": "Batteriespeicher entladen",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing"
     }
   },
   {
-    "entity_id": "media_player.wohnzimmer_tv",
-    "state": "off",
+    "entity_id": "sensor.batteriespeicher_energie_geladen",
+    "state": "4.1",
     "attributes": {
-      "friendly_name": "Living room TV",
-      "source": "HDMI 1",
-      "source_list": [
-        "HDMI 1",
-        "HDMI 2",
-        "Netflix",
-        "Live TV"
-      ],
-      "volume_level": 0.2,
-      "is_volume_muted": false,
-      "supported_features": 22925
+      "friendly_name": "Batteriespeicher geladen",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing"
+    }
+  },
+  {
+    "entity_id": "sensor.batteriespeicher_entladeleistung",
+    "state": "820",
+    "attributes": {
+      "friendly_name": "Batteriespeicher Entladeleistung",
+      "unit_of_measurement": "W",
+      "device_class": "power",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.batteriespeicher_ladeleistung",
+    "state": "0",
+    "attributes": {
+      "friendly_name": "Batteriespeicher Ladeleistung",
+      "unit_of_measurement": "W",
+      "device_class": "power",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.batteriespeicher_ladezustand",
+    "state": "78",
+    "attributes": {
+      "friendly_name": "Batteriespeicher Ladezustand",
+      "unit_of_measurement": "%",
+      "device_class": "battery",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.batteriespeicher_netzladeenergie",
+    "state": "0",
+    "attributes": {
+      "friendly_name": "Batteriespeicher aus dem Netz",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing"
+    }
+  },
+  {
+    "entity_id": "sensor.batteriespeicher_netzladeleistung",
+    "state": "0",
+    "attributes": {
+      "friendly_name": "Batteriespeicher Netzladeleistung",
+      "unit_of_measurement": "W",
+      "device_class": "power",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.batteriespeicher_solarertrag_heute",
+    "state": "12.4",
+    "attributes": {
+      "friendly_name": "Batteriespeicher Solarertrag heute",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing"
+    }
+  },
+  {
+    "entity_id": "sensor.batteriespeicher_solarleistung",
+    "state": "2418",
+    "attributes": {
+      "friendly_name": "Batteriespeicher Solarleistung",
+      "unit_of_measurement": "W",
+      "device_class": "power",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_akkustand",
+    "state": "67",
+    "attributes": {
+      "friendly_name": "E-Auto Akkustand",
+      "unit_of_measurement": "%",
+      "device_class": "battery",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_aussentemperatur",
+    "state": "21.5",
+    "attributes": {
+      "friendly_name": "E-Auto Außentemperatur",
+      "unit_of_measurement": "°C",
+      "device_class": "temperature"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_innentemperatur",
+    "state": "21.5",
+    "attributes": {
+      "friendly_name": "E-Auto Innentemperatur",
+      "unit_of_measurement": "°C",
+      "device_class": "temperature"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_kilometerstand",
+    "state": "12847.3",
+    "attributes": {
+      "friendly_name": "E-Auto Kilometerstand",
+      "unit_of_measurement": "km",
+      "device_class": "distance",
+      "state_class": "total_increasing"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_ladeenergie",
+    "state": "12.4",
+    "attributes": {
+      "friendly_name": "E-Auto Geladene Energie",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_ladeleistung",
+    "state": "0",
+    "attributes": {
+      "friendly_name": "E-Auto Ladeleistung",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_ladestatus",
+    "state": "Disconnected",
+    "attributes": {
+      "friendly_name": "E-Auto Ladestatus"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_reichweite",
+    "state": "245.4",
+    "attributes": {
+      "friendly_name": "E-Auto Reichweite",
+      "unit_of_measurement": "km",
+      "device_class": "distance"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_reifendruck_hinten_links",
+    "state": "2.7",
+    "attributes": {
+      "friendly_name": "E-Auto Reifendruck hinten links",
+      "unit_of_measurement": "bar",
+      "device_class": "pressure",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_reifendruck_hinten_rechts",
+    "state": "2.8",
+    "attributes": {
+      "friendly_name": "E-Auto Reifendruck hinten rechts",
+      "unit_of_measurement": "bar",
+      "device_class": "pressure",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_reifendruck_vorne_links",
+    "state": "2.8",
+    "attributes": {
+      "friendly_name": "E-Auto Reifendruck vorne links",
+      "unit_of_measurement": "bar",
+      "device_class": "pressure",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_reifendruck_vorne_rechts",
+    "state": "2.8",
+    "attributes": {
+      "friendly_name": "E-Auto Reifendruck vorne rechts",
+      "unit_of_measurement": "bar",
+      "device_class": "pressure",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.e_auto_restladezeit",
+    "state": "0",
+    "attributes": {
+      "friendly_name": "E-Auto Restladezeit",
+      "unit_of_measurement": "min",
+      "device_class": "duration"
+    }
+  },
+  {
+    "entity_id": "sensor.saugroboter_akku",
+    "state": "100",
+    "attributes": {
+      "friendly_name": "Saugroboter Akku",
+      "unit_of_measurement": "%",
+      "device_class": "battery",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.saugroboter_fortschritt",
+    "state": "100",
+    "attributes": {
+      "friendly_name": "Saugroboter Fortschritt",
+      "unit_of_measurement": "%"
+    }
+  },
+  {
+    "entity_id": "sensor.saugroboter_status",
+    "state": "Angedockt",
+    "attributes": {
+      "friendly_name": "Saugroboter Status"
+    }
+  },
+  {
+    "entity_id": "sensor.stromzaehler_bezug_energie",
+    "state": "5.2",
+    "attributes": {
+      "friendly_name": "Stromzähler Bezug gesamt",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing"
+    }
+  },
+  {
+    "entity_id": "sensor.stromzaehler_bezugsleistung",
+    "state": "0",
+    "attributes": {
+      "friendly_name": "Stromzähler Bezug",
+      "unit_of_measurement": "W",
+      "device_class": "power",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.stromzaehler_einspeiseleistung",
+    "state": "200",
+    "attributes": {
+      "friendly_name": "Stromzähler Einspeisung",
+      "unit_of_measurement": "W",
+      "device_class": "power",
+      "state_class": "measurement"
+    }
+  },
+  {
+    "entity_id": "sensor.stromzaehler_einspeisung_energie",
+    "state": "3.8",
+    "attributes": {
+      "friendly_name": "Stromzähler Einspeisung gesamt",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing"
+    }
+  },
+  {
+    "entity_id": "vacuum.saugroboter",
+    "state": "docked",
+    "attributes": {
+      "friendly_name": "Saugroboter",
+      "battery_level": 100
     }
   }
 ]

@@ -280,12 +280,12 @@ test.describe("the notice", () => {
 
   test("English says what the RFC says", () => {
     const en = JSON.parse(readFileSync("messages/en.json", "utf8")).settings.updateStatus;
-    expect(en.rolledBackTitle).toBe("The update to {version} didn't start, so Kinboard went back to {previous}.");
+    expect(en.rolledBackTitle).toBe("The update to {version} didn't start, so Tiedenwerk went back to {previous}.");
     expect(en.dataBody).toBe("Your data is as it was before the update; a backup from {time} is in {folder}.");
     expect(en.migrationBody).toBe(
-      "The database update {file} failed partway. Kinboard runs normally on the older version; the next release retries it.",
+      "The database update {file} failed partway. Tiedenwerk runs normally on the older version; the next release retries it.",
     );
-    expect(en.retryLaterBody).toBe("Kinboard will try again when a newer version is published.");
+    expect(en.retryLaterBody).toBe("Tiedenwerk will try again when a newer version is published.");
     expect(en.tryAgain).toBe("Try again now");
   });
 });
@@ -336,7 +336,7 @@ test.describe("a release held for a newer compose file (kinboard-updater)", () =
     const drop = get.indexOf("showsComposeHold(parsedHold,");
     expect(drop).toBeGreaterThan(get.indexOf("if (!(await operator("));
     expect(get).toContain("readKey(UPDATE_HOLD_KEY)");
-    expect(get).toContain("parseComposeRevision(process.env.KINBOARD_COMPOSE_REVISION)");
+    expect(get).toContain("parseComposeRevision(env(\"KINBOARD_COMPOSE_REVISION\"))");
     // the hold never stands in for the rollback record, and goes out without the log path
     expect(get).toContain('parsed.status !== "held_compose"');
     expect(get).toContain("withoutDetails(parsedHold!)");
@@ -363,7 +363,7 @@ test.describe("a release held for a newer compose file (kinboard-updater)", () =
 
   test("English opens with the RFC's sentence", () => {
     const en = JSON.parse(readFileSync("messages/en.json", "utf8")).settings.composeRevision;
-    expect(en.title).toBe("Your compose file is older than this version of Kinboard expects.");
+    expect(en.title).toBe("Your compose file is older than this version of Tiedenwerk expects.");
     expect(en.heldHow).toContain("replace your compose file with the current one and keep your own settings (port, folders, time zone)");
   });
 });

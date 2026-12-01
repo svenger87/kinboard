@@ -308,7 +308,7 @@ export async function GET(request: NextRequest) {
     const filenameDate = exportedAt.slice(0, 10);
     return NextResponse.json(payload, {
       headers: {
-        "Content-Disposition": `attachment; filename="kinboard-export-${filenameDate}.json"`,
+        "Content-Disposition": `attachment; filename="tiedenwerk-export-${filenameDate}.json"`,
       },
     });
   } catch (err) {

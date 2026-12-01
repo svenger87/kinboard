@@ -1,66 +1,43 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, request as pwRequest } from "@playwright/test";
 import { getDemoJoinCode } from "./helpers";
 
 /**
- * One-shot spec: visits /join, enters the demo family code, and writes
- * storageState.json so every subsequent spec is already-joined. Runs in
- * the bootstrap project; other projects load this storage state.
+ * One-shot spec: joins the demo family through the API and writes
+ * storageState.json, so every other project is already signed in.
+ *
+ * Two cookies are needed: the session cookie POST /api/session/join sets,
+ * and `family-calendar-storage`, the client store AuthGuard gates on
+ * ({state:{family,device},version:0}, URL-encoded). The device carries a
+ * `wiki-shots-` hardware id, so a re-run is recognised rather than added.
+ *
+ * UI_LANG (default en) sets the NEXT_LOCALE cookie.
  */
-test("join the demo family and persist storage state", async ({ page }) => {
+const BASE = process.env.BASE_URL || "http://localhost:3201";
+const UI_LANG = process.env.UI_LANG || "en";
+
+test("join the demo family and persist storage state", async () => {
+  test.setTimeout(180_000); // the dev server compiles the route on first use
   const code = getDemoJoinCode();
-  console.log(`  using join code: ${code}`);
-
-  // Surface browser console + page errors + failed network requests so
-  // we can debug bootstrap failures.
-  page.on("console", (msg) => {
-    if (msg.type() === "error" || msg.type() === "warning") {
-      console.log(`  [browser ${msg.type()}] ${msg.text()}`);
-    }
+  const api = await pwRequest.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] } });
+  const res = await api.post("/api/session/join", {
+    data: { joinCode: code, deviceName: "Tablet", hardwareId: "wiki-shots-bootstrap" },
+    timeout: 170_000,
   });
-  page.on("pageerror", (err) => {
-    console.log(`  [page error] ${err.message}`);
-  });
-  page.on("response", (res) => {
-    if (res.status() >= 400 && !res.url().includes("/_next/")) {
-      console.log(`  [http ${res.status()}] ${res.request().method()} ${res.url()}`);
-    }
-  });
+  expect(res.ok(), await res.text()).toBe(true);
+  const body = await res.json();
 
-  // Hard-navigate to /join — that's deterministic regardless of whether
-  // a stale cookie says we're already authed.
-  await page.goto("/join");
-  await page.waitForLoadState("domcontentloaded");
-
-  // Wait for the join-code input to mount.
-  const joinInput = page.locator("#join-code");
-  await joinInput.waitFor({ state: "visible", timeout: 15000 });
-  await joinInput.fill(code);
-
-  // Optional device name — leave empty to use the i18n default.
-
-  // Submit the form. Use type=submit selector so we don't have to chase
-  // locale-specific button text.
-  const submitBtn = page.locator('form button[type="submit"]').first();
-  await submitBtn.click();
-
-  // Wait until we're off /join and on a real route (typically /).
-  await page.waitForURL((url) => !url.pathname.startsWith("/join"), {
-    timeout: 20000,
-  });
-  await page.waitForLoadState("domcontentloaded");
-
-  // Sanity check — the URL is the dashboard (or another in-app route).
-  console.log(`  joined; now at ${page.url()}`);
-
-  // Persist cookies + localStorage
-  await page.context().storageState({ path: "./playwright/storageState.json" });
-  console.log("  wrote playwright/storageState.json");
-
-  // And verify by inspecting the saved file's cookies for our family link.
-  const ss = await page.context().storageState();
-  const deviceCookie = ss.cookies.find((c) => c.name === "family-calendar-device-id");
-  if (!deviceCookie) {
-    throw new Error("No family-calendar-device-id cookie after join — flow didn't take.");
-  }
-  console.log(`  device-id cookie persisted: ${deviceCookie.value.slice(0, 12)}…`);
+  const state = await api.storageState();
+  const host = new URL(BASE).hostname;
+  state.cookies.push(
+    {
+      name: "family-calendar-storage",
+      value: encodeURIComponent(JSON.stringify({ state: { family: body.family, device: body.device }, version: 0 })),
+      domain: host, path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax",
+    },
+    { name: "NEXT_LOCALE", value: UI_LANG, domain: host, path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" },
+  );
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync("./playwright/storageState.json", JSON.stringify(state, null, 2));
+  console.log(`  joined as device ${String(body.device.id).slice(0, 8)}…; wrote playwright/storageState.json (${state.cookies.length} cookies)`);
+  await api.dispose();
 });

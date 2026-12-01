@@ -64,7 +64,7 @@ async function generated() {
 /** A copy of the generator's inputs, to change one of them on purpose. */
 function inputsCopy(): string {
   const root = mkdtempSync(join(tmpdir(), "store-listings-"));
-  for (const f of ["compose.yml", ".github/workflows/docker.yml", "webapp/package.json", "scripts/stores/upstream.json"]) {
+  for (const f of ["compose.yml", ".github/workflows/docker.yml", "webapp/package.json", "scripts/stores/upstream.json", "webapp/image/postgres/Dockerfile"]) {
     mkdirSync(dirname(join(root, f)), { recursive: true });
     cpSync(join(REPO, f), join(root, f));
   }
@@ -272,7 +272,8 @@ test.describe("automatic updates: the updater only in Portainer, the socket only
     const stack = files["portainer/compose.yml"];
     const all = (yaml.load(stack) as { services: Record<string, Svc> }).services;
     expect(all.updater?.profiles).toEqual(["autoupdate"]);
-    expect(all.updater?.image).toBe(`\${KINBOARD_UPDATER_IMAGE:-${src.images.updater}}:\${KINBOARD_TAG:-latest}`);
+    // Both names, as compose.yml reads them: a stack from before the rename keeps its KINBOARD_TAG.
+    expect(all.updater?.image).toBe(`\${TIEDENWERK_UPDATER_IMAGE:-\${KINBOARD_UPDATER_IMAGE:-${src.images.updater}}}:\${TIEDENWERK_TAG:-\${KINBOARD_TAG:-latest}}`);
     // Off: no updater, no socket anywhere. On: the updater, and only it, has it.
     expect(Object.keys(startedWith(stack, yaml.load, ""))).not.toContain("updater");
     expect(socketMounts(startedWith(stack, yaml.load, ""))).toEqual([]);
@@ -329,8 +330,8 @@ test.describe("automatic updates: the updater only in Portainer, the socket only
     const { listingProblems } = await checksMod;
     const pt = "portainer/compose.yml";
     const webSock = files[pt].replace(
-      "      - ${KINBOARD_STORAGE_DIR:-kinboard-storage}:/var/lib/storage\n",
-      "      - ${KINBOARD_STORAGE_DIR:-kinboard-storage}:/var/lib/storage\n      - /var/run/docker.sock:/var/run/docker.sock\n",
+      "      - ${TIEDENWERK_STORAGE_DIR:-${KINBOARD_STORAGE_DIR:-tiedenwerk-storage}}:/var/lib/storage\n",
+      "      - ${TIEDENWERK_STORAGE_DIR:-${KINBOARD_STORAGE_DIR:-tiedenwerk-storage}}:/var/lib/storage\n      - /var/run/docker.sock:/var/run/docker.sock\n",
     );
     expect(webSock).not.toBe(files[pt]);
     expect(listingProblems({ ...files, [pt]: webSock }, src)).toContain("portainer: webapp mounts the Docker socket");
@@ -438,7 +439,7 @@ test.describe("automatic updates: the updater only in Portainer, the socket only
       expect(changed).not.toBe(text);
       writeFileSync(wf, changed);
       const files = buildListings(loadSources(root));
-      expect(files["portainer/compose.yml"]).toMatch(/image: \$\{KINBOARD_UPDATER_IMAGE:-ghcr\.io\/[^/]+\/updater-renamed\}:/);
+      expect(files["portainer/compose.yml"]).toMatch(/image: \$\{TIEDENWERK_UPDATER_IMAGE:-\$\{KINBOARD_UPDATER_IMAGE:-ghcr\.io\/[^/]+\/updater-renamed\}\}:/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -588,12 +589,12 @@ test.describe("the Unraid template for the all-in-one image (RFC-024 §5.1, phas
     expect(xml).toMatch(/<Config [^>]*Target="PGID" Default="100"/);
     expect(xml).not.toContain("WEBRTC_LAN_IP");
     // Not the folder Self-hosting gives a git install: the image refuses another install's database.
-    expect(xml).toMatch(/<Config [^>]*Target="\/data" Default="\/mnt\/user\/appdata\/kinboard-aio"/);
+    expect(xml).toMatch(/<Config [^>]*Target="\/data" Default="\/mnt\/user\/appdata\/tiedenwerk-aio"/);
     // Unraid 7's "Use Tailscale", preset and off: Serve on the container's web port, its state kept under /data.
     expect(xml).toContain("<TailscaleEnabled>false</TailscaleEnabled>");
     expect(xml).toContain("<TailscaleServe>serve</TailscaleServe>");
     expect(xml).toContain(`<TailscaleServePort>${src.meta.ports.web.container}</TailscaleServePort>`);
-    expect(xml).toContain("<TailscaleHostname>kinboard</TailscaleHostname>");
+    expect(xml).toContain("<TailscaleHostname>tiedenwerk</TailscaleHostname>");
     expect(xml).toContain("<TailscaleUserspaceNetworking>true</TailscaleUserspaceNetworking>");
     expect(xml).toMatch(/<TailscaleStateDir>\/data\/[^<]+<\/TailscaleStateDir>/);
     expect(xml).toMatch(/need an https address[^<]*Use Tailscale[^<]*\/wiki\/HTTPS/);
@@ -670,7 +671,7 @@ test.describe("the Unraid template for the all-in-one image (RFC-024 §5.1, phas
     expect(xml).toContain("<ExtraParams>--entrypoint=kinboard-updater</ExtraParams>");
     expect(xml).toMatch(/<Config [^>]*Target="\/var\/run\/docker\.sock" Default="\/var\/run\/docker\.sock" Mode="rw"[^>]*Type="Path"/);
     expect(xml).toMatch(new RegExp(`<Config [^>]*Target="/kinboard" Default="/mnt/user/appdata/${src.meta.slug}-updater" Mode="rw"[^>]*Type="Path"`));
-    expect(xml).toMatch(new RegExp(`<Config [^>]*Target="KINBOARD_AIO_CONTAINER" Default="${src.meta.name}"`));
+    expect(xml).toMatch(new RegExp(`<Config [^>]*Target="TIEDENWERK_AIO_CONTAINER" Default="${src.meta.name}"`));
     expect(xml).not.toContain('Type="Port"');
     // The socket is the updater's alone.
     expect(files[`unraid/templates/${src.meta.slug}.xml`]).not.toContain("docker.sock");
@@ -695,7 +696,7 @@ test.describe("the Unraid template for the all-in-one image (RFC-024 §5.1, phas
       .toContain("its paths must be exactly the Docker socket and its own folder");
     expect(edit(upd, "</Container>", '  <Config Name="Web" Target="9000" Default="9000" Mode="tcp" Description="x" Type="Port" Display="always" Required="false" Mask="false">9000</Config>\n</Container>'))
       .toContain("the updater opens no port");
-    expect(edit(upd, new RegExp(`Default="${src.meta.name}"([^>]*)>${src.meta.name}<`), 'Default="kinboard"$1>kinboard<')).toContain("KINBOARD_AIO_CONTAINER must default to the all-in-one template's Name");
+    expect(edit(upd, new RegExp(`Default="${src.meta.name}"([^>]*)>${src.meta.name}<`), 'Default="kinboard"$1>kinboard<')).toContain("TIEDENWERK_AIO_CONTAINER must default to the all-in-one template's Name");
     expect(edit(upd, "<Privileged>false</Privileged>", "<Privileged>true</Privileged>")).toContain("Privileged must be false");
     const { [upd]: _gone, ...without } = files;
     expect(listingProblems(without, src).join()).toContain("(the updater's template) is missing");

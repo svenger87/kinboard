@@ -63,10 +63,10 @@ test("initialize carries the household guide: ask once, never invent, points are
   expect(instructions!.length).toBeLessThan(1600);
 });
 
-test("initialize announces Kinboard's title, website and icons as absolute https URLs", async () => {
+test("initialize announces Tiedenwerk's title, website and icons as absolute https URLs", async () => {
   const info = await serverInfo("https://kb.example.com");
   expect(info.name).toBe("kinboard");
-  expect(info.title).toBe("Kinboard");
+  expect(info.title).toBe("Tiedenwerk");
   expect(info.websiteUrl).toBe("https://kb.example.com");
   expect(info.icons).toEqual([
     { src: "https://kb.example.com/icons/icon-512.png", mimeType: "image/png", sizes: ["512x512"] },

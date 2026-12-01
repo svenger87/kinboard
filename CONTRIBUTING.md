@@ -1,6 +1,6 @@
-# Contributing to Kinboard
+# Contributing to Tiedenwerk
 
-Thanks for your interest. Kinboard is a small project maintained on personal time, so the contribution process is deliberately lightweight — but a few conventions help keep things tidy.
+Thanks for your interest. Tiedenwerk is a small project maintained on personal time, so the contribution process is deliberately lightweight — but a few conventions help keep things tidy.
 
 ## Quick links
 
@@ -21,8 +21,8 @@ You'll need:
 
 ```bash
 # Clone + bootstrap
-git clone https://github.com/svenger87/kinboard.git
-cd kinboard
+git clone https://github.com/svenger87/kinboard.git tiedenwerk
+cd tiedenwerk
 ./setup.sh   # generates .env files and random secrets
 
 # Bring up the stack (Postgres, PostgREST, and the published webapp on :3001)
@@ -58,7 +58,7 @@ The repo follows a few conventions worth knowing about:
 - **Database changes.** Schema changes ship as new `webapp/docker/migrations/NNN_topic.sql` files — take the next free number. `migrate.sh` applies them in numeric order and records each one, with a checksum, in `kinboard.schema_migrations`; the webapp container runs it on every start, and `./start.sh migrate` runs it by hand. A file whose content changes is applied again, so every migration must stay idempotent (`IF NOT EXISTS`, `CREATE OR REPLACE`, type checks). `init.sql` is reserved for fresh installs and runs once. A table that should update live on other screens needs the change-feed trigger in the migration that creates it (`CREATE TRIGGER kinboard_change_feed AFTER INSERT OR UPDATE OR DELETE ON public.<table> FOR EACH ROW EXECUTE FUNCTION public.kinboard_notify_change();`, as `migrations/086_layouts.sql` does) and its name in `ALL_TABLES` in `src/hooks/use-realtime.ts`; `e2e/realtime-change-feed.spec.ts` fails when one has the name but not the trigger. Nothing needs restarting. Don't add it to the `supabase_realtime` publication: nothing has read that since 1.15, and CI refuses `ALTER PUBLICATION … ADD`, `SET` or `CREATE PUBLICATION` in any migration after `095`. The older files keep theirs.
 - **Migrations are additive.** When an update doesn't come up, the previous image is started again on the schema the new one already migrated, so nothing an older image reads or writes may disappear or change shape: no `DROP TABLE`/`DROP COLUMN`, no `RENAME`, no `ALTER COLUMN … TYPE`, no `SET NOT NULL` on an existing column or `NOT NULL` column without a `DEFAULT`, no `TRUNCATE`, no `DELETE` without `WHERE`. Add the new column and keep the old one until a later release stops reading it. `scripts/ci/check-additive-migrations.mjs` enforces this in CI. A change that truly cannot be additive carries a `-- not-additive: <reason>` line and an entry in `scripts/ci/migrations-not-additive.json`, which review then has to accept; the upgrade rig's rollback case (`scripts/rigs/test-upgrade.sh --rollback`) starts the previous release on the newest schema.
 - **`webapp/docker` is what a git install uses; `webapp/image` is what the images are built from.** Every household with a git checkout works in `webapp/docker`, so only files an install runs, mounts or builds from belong there, each with its reason in `e2e/docker-dir-contents.spec.ts`. The webapp image's `Dockerfile`, the scripts it copies in, `aio/` and `postgres/` live in `webapp/image/`. A file an install has in `webapp/docker` can't simply move: a pull that deletes a file a household changed (`kong.yml`, a copied overlay) is refused, and the self-update with it.
-- **Rigs are developer tests.** The tests that boot a whole throwaway stack (fresh install, upgrade and rollback, backup and restore, the Integration API) live in `scripts/rigs/`, away from `start.sh`, so nobody takes one for an updater. They refuse to start unless asked for, with `KINBOARD_RIG=1` or `--i-am-testing`, and they rewrite `webapp/docker/.env` for their own stack, so run them in a worktree of your own, never in an installed copy: `KINBOARD_RIG=1 scripts/rigs/test-upgrade.sh --rollback`. `.github/workflows/rigs.yml` runs them weekly and on demand. A run that fails or is interrupted tears its stack down; if one was killed outright, `docker compose -p kbupg down -v --remove-orphans` (or `kbinstall`, `kbbak`) removes what is left.
+- **Rigs are developer tests.** The tests that boot a whole throwaway stack (fresh install, upgrade and rollback, backup and restore, the Integration API) live in `scripts/rigs/`, away from `start.sh`, so nobody takes one for an updater. They refuse to start unless asked for, with `TIEDENWERK_RIG=1` or `--i-am-testing`, and they rewrite `webapp/docker/.env` for their own stack, so run them in a worktree of your own, never in an installed copy: `TIEDENWERK_RIG=1 scripts/rigs/test-upgrade.sh --rollback`. `.github/workflows/rigs.yml` runs them weekly and on demand. A run that fails or is interrupted tears its stack down; if one was killed outright, `docker compose -p kbupg down -v --remove-orphans` (or `kbinstall`, `kbbak`) removes what is left.
 - **`webapp/docker` is for installs only.** Every git install starts and updates from that folder, so it holds only what an install runs, mounts, builds from or copies (`e2e/docker-dir-contents.spec.ts` lists each file and why). Developer and CI files go elsewhere: CI checks in `scripts/ci/`, the dev overlay in `scripts/dev/`, rigs in `scripts/rigs/`.
 - **Settings pages share one frame.** A page under `webapp/src/app/settings/<name>/page.tsx` opens with the shell every other one uses:
 
@@ -78,7 +78,7 @@ The repo follows a few conventions worth knowing about:
 
 ## Changelog
 
-Kinboard follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/). **Every PR with user-visible behavior must update `CHANGELOG.md`** under `[Unreleased]` in the matching section (`Added` / `Changed` / `Fixed` / `Security` / `Removed`).
+Tiedenwerk follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/). **Every PR with user-visible behavior must update `CHANGELOG.md`** under `[Unreleased]` in the matching section (`Added` / `Changed` / `Fixed` / `Security` / `Removed`).
 
 You do not need to worry about conflicting with other branches there. `CHANGELOG.md` is marked `merge=union` in `.gitattributes`, so git keeps both sides when two branches add entries to the same section instead of raising a conflict. Add your line and leave it alone — just skim the merged section when cutting a release, since union can order two same-section entries oddly.
 
@@ -119,7 +119,8 @@ CI; additional locales just report their coverage.
 
 ## Licensing of contributions
 
-Kinboard is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+Tiedenwerk is licensed under the
+[GNU Affero General Public License, version 3 only](LICENSE) (AGPL-3.0-only).
 By submitting a contribution you confirm that it is your own work, and you
 license it to the project under those same terms. You also grant Sven Rosema a
 perpetual, worldwide, royalty-free, irrevocable license to use, modify,

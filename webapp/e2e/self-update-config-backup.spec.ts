@@ -461,7 +461,7 @@ test.describe("the dump is checked for Kinboard's own tables, not supabase/postg
       try {
         const res = r.run();
         expect(res.status).toBe(1);
-        expect(res.out).toContain("the dump has no families table — it is not a backup of Kinboard");
+        expect(res.out).toContain("the dump has no families table — it is not a backup of Tiedenwerk");
         expect(res.out).toContain("ABORTED: no verified backup");
         expect(res.recreated).toEqual([]);
       } finally {

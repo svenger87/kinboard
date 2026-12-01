@@ -1,8 +1,8 @@
 # Reference build — wall-mounted kitchen kiosk
 
-This page documents the **maintainer's actual fielded build**: the components, vendor links, photos, and basic spec sheet for each piece. Kinboard runs on any HDMI display + any small PC, but if you want a known-good combination this is one.
+This page documents the **maintainer's actual fielded build**: the components, vendor links, photos, and basic spec sheet for each piece. Tiedenwerk runs on any HDMI display + any small PC, but if you want a known-good combination this is one.
 
-If you only want the software setup on the same hardware, jump to [Kiosk-Windows-11-Mele-4C](Kiosk-Windows-11-Mele-4C). This page is the hardware side.
+If you only want the software setup on the same hardware, jump to [Wall-Screen](Wall-Screen) (the desktop app; the older hand-built setup is [Kiosk-Windows-11-Mele-4C](Kiosk-Windows-11-Mele-4C)). This page is the hardware side.
 
 ![Kitchen wall installation](images/kitchen-wall-mounted.jpg)
 *The kiosk in its current home: portrait orientation, oak frame, showing the screensaver — a photo canvas with the clock, weather, the next appointments and birthdays, and live solar, battery and vehicle readings overlaid. Power runs through a single cable to an outlet below, out of frame.*
@@ -55,7 +55,7 @@ The model designation `M270HVN02.0` is the underlying **AUO panel**; Novomatic p
 - "Used" condition. Mine arrived with a few minor scuffs on the back chassis and a working PSU. Verify on arrival.
 - VESA mounting holes are present on the back chassis but the listing doesn't specify the pattern. Mine appears to be a non-standard pitch around 200×100 — measure yours before designing brackets. The reference build doesn't use VESA at all; the panel sits in a wooden rabbet (see frame section below).
 - The driver board sticks out ~1.5 cm beyond the back of the panel. Account for this in your enclosure depth.
-- 1920×1200 isn't 1920×1080. Kinboard's CSS uses a 16:9-ish dashboard layout but renders fine at 16:10 — the slightly extra vertical space is welcome.
+- 1920×1200 isn't 1920×1080. Tiedenwerk's CSS uses a 16:9-ish dashboard layout but renders fine at 16:10 — the slightly extra vertical space is welcome.
 
 ### Source
 
@@ -157,6 +157,7 @@ When the presence sensor blanks the display, draw drops to roughly the Mele's id
 
 ## Related
 
-- [Kiosk-Windows-11-Mele-4C](Kiosk-Windows-11-Mele-4C) — the software setup that runs on this hardware
+- [Wall-Screen](Wall-Screen) — the software setup that runs on this hardware (the desktop app)
+- [Kiosk-Windows-11-Mele-4C](Kiosk-Windows-11-Mele-4C) — the hand-built setup it replaces
 - [Presence-Sensor](Presence-Sensor) — LD2410 wiring + script
 - [Architecture](Architecture) — what's running where

@@ -472,10 +472,11 @@ test.describe("the Diun overlay on compose.yml (RFC-023 §4.11.2)", () => {
   const overlays = ["docker/docker-compose.diun.yml", "docker/docker-compose.webhook-build.yml"];
   /** Each path as the overlays name it now, and as it did before (relative to webapp/docker). */
   const MOVED: [string, string][] = [
-    ["- ${KINBOARD_PROJECT_DIR}/webapp/docker/diun/diun.yml:/diun.yml:ro", "- ./diun/diun.yml:/diun.yml:ro"],
-    ["- ${KINBOARD_PROJECT_DIR}/webapp/docker/data/diun:/data", "- ./data/diun:/data"],
-    ["context: ${KINBOARD_PROJECT_DIR}/webapp/docker\n", "context: .\n"],
-    ["- ${KINBOARD_PROJECT_DIR}/webapp/docker/diun:/etc/webhook:ro", "- ./diun:/etc/webhook:ro"],
+    // Long syntax since the rename (one nested default per field): the same mounts.
+    ["source: ${TIEDENWERK_PROJECT_DIR:-${KINBOARD_PROJECT_DIR}}/webapp/docker/diun/diun.yml\n", "source: ./diun/diun.yml\n"],
+    ["source: ${TIEDENWERK_PROJECT_DIR:-${KINBOARD_PROJECT_DIR}}/webapp/docker/data/diun\n", "source: ./data/diun\n"],
+    ["context: ${TIEDENWERK_PROJECT_DIR:-${KINBOARD_PROJECT_DIR}}/webapp/docker\n", "context: .\n"],
+    ["source: ${TIEDENWERK_PROJECT_DIR:-${KINBOARD_PROJECT_DIR}}/webapp/docker/diun\n", "source: ./diun\n"],
   ];
 
   // A relative path in an overlay is read from the folder of the FIRST compose
@@ -484,13 +485,16 @@ test.describe("the Diun overlay on compose.yml (RFC-023 §4.11.2)", () => {
   {
     test(`${overlays.join(" and ")} name their own files by absolute path, from KINBOARD_PROJECT_DIR`, () => {
       const text = overlays.map((file) => readFileSync(file, "utf8")).join("\n");
-      const sources = [...text.matchAll(/^\s+- ([^:\s#][^:\s]*):\/[^\s]*$/gm)].map((m) => m[1]);
+      const sources = [
+        ...[...text.matchAll(/^\s+- ([^:\s#$][^:\s]*):\/[^\s]*$/gm)].map((m) => m[1]),
+        ...[...text.matchAll(/^\s+source: (\S+)$/gm)].map((m) => m[1]),
+      ];
       const contexts = [...text.matchAll(/^\s+context: (\S+)$/gm)].map((m) => m[1]);
       expect(sources.length + contexts.length, "found no volume or build context").toBeGreaterThan(3);
       // The same folders the relative paths named, read from webapp/docker.
       for (const [abs] of MOVED) expect(text).toContain(abs);
       for (const p of [...sources, ...contexts]) {
-        expect(p, `${p} is relative to whichever compose file comes first`).toMatch(/^(\/|\$\{KINBOARD_PROJECT_DIR\})/);
+        expect(p, `${p} is relative to whichever compose file comes first`).toMatch(/^(\/|\$\{KINBOARD_PROJECT_DIR\}|\$\{TIEDENWERK_PROJECT_DIR:-\$\{KINBOARD_PROJECT_DIR\}\})/);
       }
     });
   }
@@ -631,7 +635,7 @@ test.describe("which stack, which order, which folder", () => {
     try {
       const res = r.run();
       expect(res.status).toBe(0);
-      expect(res.out).toContain("is a git checkout, but not of Kinboard");
+      expect(res.out).toContain("is a git checkout, but not of Tiedenwerk");
       expect(res.calls).toEqual([]);
       expect(existsSync(join(r.proj, ".git", "FETCH_HEAD"))).toBe(false);
     } finally {

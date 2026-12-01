@@ -1,4 +1,4 @@
--- Kinboard — demo family seed.
+-- Tiedenwerk — demo family seed.
 --
 -- Apply explicitly when you want a populated dataset for the public
 -- demo box, dev iteration, or screenshots:
@@ -58,7 +58,7 @@ INSERT INTO public.families (id, name, join_code, setup_completed) VALUES
 -- is_child matters more than it looks: /schedule and the Stundenplan widget both
 -- gate on it, so with no child marked the demo rendered "Kein Kind eingerichtet"
 -- and the timetable + pack list — already fully seeded below — were unreachable
--- to everyone evaluating Kinboard.
+-- to everyone evaluating Tiedenwerk.
 INSERT INTO public.people (id, family_id, name, color, is_child, birth_date) VALUES
     ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000001', 'Alex',   '#4A8FD6', false, NULL),
     ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-000000000001', 'Sam',    '#D667A0', false, NULL),
@@ -319,7 +319,7 @@ INSERT INTO public.todos (family_id, person_id, title, completed, due_date, prio
 -- =========================================================================
 INSERT INTO public.notes (family_id, content, pinned) VALUES
     ('00000000-0000-0000-0000-000000000001',
-     E'# WiFi guests\n**SSID:** KinboardDemo\n**Password:** see fridge magnet',
+     E'# WiFi guests\n**SSID:** TiedenwerkDemo\n**Password:** see fridge magnet',
      true),
     ('00000000-0000-0000-0000-000000000001',
      E'# Babysitter notes\n- Riley''s asthma inhaler in bathroom cabinet (top shelf)\n- Bedtimes: Riley 21:00, Jordan 20:00\n- Emergency: 112',

@@ -426,6 +426,7 @@ export function useUpdateDevice() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.devices(requireFamilyId(family)) });
+      queryClient.invalidateQueries({ queryKey: ["layouts", requireFamilyId(family), "device", data.id] });
       // Update the device in the store if it's the current device
       if (currentDevice?.id === data.id) {
         setDevice(data);

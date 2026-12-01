@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/db/server";
 import { UPDATE_OPERATOR_KEY, decideOperator } from "@/lib/update-status";
+import { env } from "@/lib/env";
 
 /**
  * Whether a family is the install's operator: the one that sees what belongs
@@ -43,7 +44,7 @@ export async function isInstallOperator(familyId: string): Promise<boolean> {
     recorded,
     env: {
       INSTANCE_ADMIN_FAMILY_ID: process.env.INSTANCE_ADMIN_FAMILY_ID,
-      KINBOARD_DEMO_FAMILY_CODE: process.env.KINBOARD_DEMO_FAMILY_CODE,
+      KINBOARD_DEMO_FAMILY_CODE: env("KINBOARD_DEMO_FAMILY_CODE"),
     },
   });
   if (decision.record) await writeKey(UPDATE_OPERATOR_KEY, familyId);

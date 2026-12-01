@@ -64,7 +64,12 @@ export async function GET(request: NextRequest) {
 
       const unsubscribe = getRealtimeHub().subscribe(familyId, onMessage);
 
-      const heartbeat = setInterval(() => send(": keep-alive\n\n"), HEARTBEAT_MS);
+      // A named event, not an SSE comment: browsers drop comments without
+      // telling the page, and the page needs to see the stream is alive.
+      // When the server goes away behind a proxy that keeps the browser's
+      // side open (Traefik during a container swap), silence is the only
+      // sign — use-realtime.ts reconnects after three missed pings.
+      const heartbeat = setInterval(() => send("event: ping\ndata: {}\n\n"), HEARTBEAT_MS);
       const recheck = setInterval(() => {
         void verifySession(token).then((session) => {
           if (!session || session.familyId !== familyId) cleanup();

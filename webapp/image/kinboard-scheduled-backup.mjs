@@ -338,7 +338,7 @@ export function prepareFolder(dir) {
   } catch (err) {
     const st = statSync(dir);
     const ids = typeof process.getuid === "function" ? `${process.getuid()}:${process.getgid()}` : "?";
-    throw new Error(`the backup folder ${dir} is not writable for Kinboard (it runs as ${ids}, the folder belongs to ${st.uid}:${st.gid}, mode ${(st.mode & 0o777).toString(8)}): ${err.code ?? err.message}`);
+    throw new Error(`the backup folder ${dir} is not writable for Tiedenwerk (it runs as ${ids}, the folder belongs to ${st.uid}:${st.gid}, mode ${(st.mode & 0o777).toString(8)}): ${err.code ?? err.message}`);
   } finally {
     rmSync(probe, { force: true });
   }

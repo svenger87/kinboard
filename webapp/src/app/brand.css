@@ -1,0 +1,14 @@
+/* Tiedenwerk brand constants, verbatim from brand/tiedenwerk-brand-v1.2.1/tokens/brand.css.
+   For brand surfaces only (the logo, the wordmark, the welcome screen); the
+   rest of the app follows the family's theme (globals.css). The fonts named
+   here are not shipped, so the heading/body variables are unused for now. */
+:root {
+  --tw-brand-moor: #1F4D46;
+  --tw-brand-marsch: #7E9F8E;
+  --tw-brand-klinker: #C07A4A;
+  --tw-brand-linen: #F7F5EF;
+  --tw-brand-graphite: #2B2F2E;
+  --tw-brand-sand: #E8E2D7;
+  --tw-brand-heading: Manrope, Inter, system-ui, sans-serif;
+  --tw-brand-body: Inter, system-ui, sans-serif;
+}

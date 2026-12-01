@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 function page(status: number, message: string) {
   const safe = message.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   return new NextResponse(
-    `<!doctype html><meta charset="utf-8"><title>Kinboard</title><body style="font-family:system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>Kinboard</h1><p>${safe}</p></body>`,
+    `<!doctype html><meta charset="utf-8"><title>Tiedenwerk</title><body style="font-family:system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>Tiedenwerk</h1><p>${safe}</p></body>`,
     { status, headers: { "content-type": "text/html; charset=utf-8" } },
   );
 }
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
   // person lands here in a browser, so they get a page saying where the
   // switch is rather than bare JSON.
   if (!(await assistantsEnabledAnywhere())) {
-    return page(404, "AI assistants are not switched on for this Kinboard. Turn them on under Settings → Smart home & connections → Integration tokens, then start the connection again.");
+    return page(404, "AI assistants are not switched on for this Tiedenwerk. Turn them on under Settings → Smart home & connections → Integration tokens, then start the connection again.");
   }
   if (hitLimit(`oauth-authorize:${clientIp(request)}`, 30, 60_000).limited) return page(429, "Too many attempts. Try again in a minute.");
   const origin = publicOrigin(request.headers, request.nextUrl.origin);
@@ -58,6 +58,6 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (err) {
     await logApiError("oauth/authorize", err);
-    return page(500, "Kinboard could not start the connection. Try again.");
+    return page(500, "Tiedenwerk could not start the connection. Try again.");
   }
 }

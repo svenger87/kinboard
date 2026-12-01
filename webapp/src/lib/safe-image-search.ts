@@ -1,5 +1,6 @@
 import { getMergedSetting } from "@/lib/integration-secrets";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { envVar } from "@/lib/env";
 
 /**
  * Image search for family-facing surfaces (shopping-list item photos,
@@ -62,7 +63,7 @@ import { SETTINGS_KEYS } from "@/lib/settings-keys";
  * - **Defence in depth.** Upstream safety filters are somebody else's
  *   classifier and they have off days, so results are additionally
  *   screened against a host and phrase denylist and must be https.
- * - **Kill switch.** `KINBOARD_IMAGE_SEARCH=off` disables web image
+ * - **Kill switch.** `TIEDENWERK_IMAGE_SEARCH=off` (or the old `KINBOARD_IMAGE_SEARCH`) disables web image
  *   search entirely without a redeploy.
  */
 
@@ -200,7 +201,7 @@ function normalizeLocale(locale: string): "de" | "en" | "fr" {
 
 /** Web image search turned off for this deployment. */
 export function imageSearchDisabled(): boolean {
-  return (process.env.KINBOARD_IMAGE_SEARCH ?? "").toLowerCase() === "off";
+  return (envVar("IMAGE_SEARCH") ?? "").toLowerCase() === "off";
 }
 
 function isBlockedUrl(rawUrl: string): boolean {

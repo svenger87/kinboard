@@ -36,7 +36,7 @@ interface UnsplashPhoto {
  * Unsplash's guidelines: "All links back to Unsplash should use utm
  * parameters in the `?utm_source=your_app_name&utm_medium=referral`."
  */
-const UTM = "utm_source=kinboard&utm_medium=referral";
+const UTM = "utm_source=tiedenwerk&utm_medium=referral";
 
 function withUtm(url: string): string {
   return url.includes("?") ? `${url}&${UTM}` : `${url}?${UTM}`;

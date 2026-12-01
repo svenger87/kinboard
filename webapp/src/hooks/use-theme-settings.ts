@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSetting } from "./use-supabase-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { ALL_PALETTE_CLASSES, PALETTE_CLASSES, PALETTE_STORAGE_KEY, paletteOf, type Palette } from "@/lib/palette";
 
 const MONTHLY_THEMES = [
   "theme-january",
@@ -19,21 +20,15 @@ const MONTHLY_THEMES = [
   "theme-december",
 ];
 
-export type Palette = "salbei" | "sand" | "warmgrey" | "graphite";
-
-// Sand is the base (no class); the others are override classes in globals.css.
-const PALETTE_CLASSES: Record<Palette, string | null> = {
-  sand: null,
-  salbei: "palette-salbei",
-  warmgrey: "palette-warmgrey",
-  graphite: "palette-graphite",
-};
-/** Every class PALETTE_CLASSES can apply, so switching palettes removes the old one. */
-export const ALL_PALETTE_CLASSES = ["palette-salbei", "palette-warmgrey", "palette-graphite"];
+// The palette's ids, classes and default live in lib/palette.ts, which the
+// server layout reads too.
+export type { Palette } from "@/lib/palette";
+export { ALL_PALETTE_CLASSES } from "@/lib/palette";
 
 export interface ThemeSettings {
   themeOverride: number | null;
-  palette: Palette;
+  /** Absent until the family picks one; paletteOf() then gives the default. */
+  palette?: Palette;
   use24Hour: boolean;
   showSeconds: boolean;
   screensaverTimeout: number;
@@ -41,7 +36,6 @@ export interface ThemeSettings {
 
 export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
   themeOverride: null,
-  palette: "sand",
   use24Hour: true,
   showSeconds: false,
   screensaverTimeout: 120,
@@ -58,7 +52,7 @@ export function useThemeSettings() {
   const currentMonth = new Date().getMonth();
   const themeOverride = settings?.themeOverride ?? null;
   const activeThemeIndex = themeOverride !== null ? themeOverride : currentMonth;
-  const palette: Palette = settings?.palette ?? "sand";
+  const palette: Palette = paletteOf(settings?.palette);
 
   // Apply theme class to document
   useEffect(() => {
@@ -79,6 +73,12 @@ export function useThemeSettings() {
     ALL_PALETTE_CLASSES.forEach((c) => html.classList.remove(c));
     const cls = PALETTE_CLASSES[palette];
     if (cls) html.classList.add(cls);
+    // For the next load's first paint (lib/palette.ts, PALETTE_INIT_SCRIPT).
+    try {
+      window.localStorage.setItem(PALETTE_STORAGE_KEY, palette);
+    } catch {
+      // Storage off: the server's default class shows until settings load.
+    }
   }, [palette, isLoading]);
 
   return {

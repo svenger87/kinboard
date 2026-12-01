@@ -97,7 +97,7 @@ async function fetchProvider(provider: NewsProvider): Promise<NewsItem[]> {
 }
 
 export async function GET(request: NextRequest) {
-  // On public-demo deployments (KINBOARD_DEMO_FAMILY_CODE set on the
+  // On public-demo deployments (TIEDENWERK_DEMO_FAMILY_CODE set on the
   // server), short-circuit with synthetic articles instead of fetching
   // real RSS. Avoids re-displaying copyrighted publisher content to
   // anonymous demo visitors. Self-hosters running their own household

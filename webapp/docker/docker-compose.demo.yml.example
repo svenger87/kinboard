@@ -17,7 +17,7 @@
 #                  -f docker-compose.demo.yml" \
 #     ./start.sh up
 #
-# Pair with `KINBOARD_DEMO_FAMILY_CODE=DEMO01` in `.env` and run
+# Pair with `TIEDENWERK_DEMO_FAMILY_CODE=DEMO01` in `.env` and run
 # `./start.sh seed-demo` to insert the HA/cameras/Tesla settings rows
 # that wire the demo family to the mock URLs.
 #
@@ -51,8 +51,18 @@ services:
   # Demo cron = base jobs + the hourly config-reset. Points the daemon at
   # ofelia.demo.ini (mounted ONLY here, at its own path) so a real self-hoster's
   # cron — which uses the base ofelia.ini — never gets the reset job.
+  #
+  # The file names its containers kinboard-webapp and kinboard-db, and an INI
+  # file cannot read PROJECT_NAME. So the prefix is rewritten to this stack's
+  # on the way in: a demo from before the rename keeps kinboard-*, a new one
+  # (PROJECT_NAME=tiedenwerk) gets tiedenwerk-*.
   cron:
-    command: daemon --config=/etc/ofelia/config.demo.ini
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        sed 's/^container = kinboard-/container = ${PROJECT_NAME:-kinboard}-/'
+        /etc/ofelia/config.demo.ini > /tmp/config.demo.ini
+        && exec /usr/bin/ofelia daemon --config=/tmp/config.demo.ini
     volumes:
       - ./ofelia.demo.ini:/etc/ofelia/config.demo.ini:ro
 

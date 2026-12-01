@@ -51,14 +51,17 @@ export const STORED = [
  * (lib/env.ts `serviceRoleKey`; the anon key only lib/db/legacy-kong.ts
  * since 1.18, RFC-024 §4.6 step 3); `older` are names read in its
  * place, in order, when it is not set. For the service-role key (RFC-024
- * §4.6): SUPABASE_SERVICE_ROLE_KEY, the name docker-compose.yml (the pre-1.18
- * file) passes, then SERVICE_ROLE_KEY, the name .env and setup.sh use. The
+ * §4.6): KINBOARD_SERVICE_ROLE_KEY, the name before the rename (still
+ * written by setup.sh), SUPABASE_SERVICE_ROLE_KEY, the name docker-compose.yml
+ * (the pre-1.18 file) passes, then SERVICE_ROLE_KEY, the name .env uses. The
  * value is exported under `env` whichever name it came from, so the server
- * reads one name.
+ * reads one name, the new one: a key the image mints itself under the old
+ * name would have the server tell every household to rename a setting it
+ * never wrote.
  */
 export const DERIVED = [
   { env: "NEXT_PUBLIC_SUPABASE_ANON_KEY", older: ["ANON_KEY"], role: "anon" },
-  { env: "KINBOARD_SERVICE_ROLE_KEY", older: ["SUPABASE_SERVICE_ROLE_KEY", "SERVICE_ROLE_KEY"], role: "service_role" },
+  { env: "TIEDENWERK_SERVICE_ROLE_KEY", older: ["KINBOARD_SERVICE_ROLE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SERVICE_ROLE_KEY"], role: "service_role" },
 ];
 
 /** The header setup.sh's jwt_sign writes, byte for byte. */

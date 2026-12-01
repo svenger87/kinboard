@@ -351,7 +351,7 @@ run_cycle() {
   esac
 }
 
-say "Kinboard backup/restore loop"
+say "Tiedenwerk backup/restore loop"
 step "cycles: $ITERATIONS"
 
 rig_require_free_ports || exit 1

@@ -83,7 +83,7 @@ The look is stored in `creatures.look` (until RFC-017 in `pocket_money_accounts.
 
 **Classic for the new creatures.** Twelve of the fourteen never had classic pictures. For them *Classic* is their Gumdrop drawing standing still (the picker says *Standing still*), and a new account for one of them starts in Gumdrop, so it moves from the first day. Dragon and cat accounts start on Classic, as before.
 
-**The drawings are Kinboard's own.** They are drawn in code (`webapp/src/lib/pocket-money/creatures/`) and do not come from an asset pack, so there is no third-party licence attached to them. A new species is one file there: it draws its own head parts, tail and body changes on a shared skeleton, and its beginning, the looks' outlines and lighting, and the motion come with it.
+**The drawings are Tiedenwerk's own.** They are drawn in code (`webapp/src/lib/pocket-money/creatures/`) and do not come from an asset pack, so there is no third-party licence attached to them. A new species is one file there: it draws its own head parts, tail and body changes on a shared skeleton, and its beginning, the looks' outlines and lighting, and the motion come with it.
 
 The choice is stored in `creatures.style` (until RFC-017 in `pocket_money_accounts.avatar_style`, `webapp/docker/migrations/072_pocket_money_avatar_style.sql`), which the database holds to the four values. A family export carries it, and restoring a backup made before this column existed gives every child Classic.
 

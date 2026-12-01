@@ -1,88 +1,73 @@
 #!/usr/bin/env bash
-# 5-bringup-app.sh — start the demo webapp + mock servers once data is anonymized.
+# 5-bringup-app.sh — start the mock servers and point the webapp at the demo.
 #
-# Pre-reqs: 2-bringup.sh (postgres + supabase up), 3-restore.sh (data
-# loaded), 4-anonymize.mjs (PII scrubbed), 4b-seed-extras.mjs (notes+todos).
+# Pre-reqs: 2-bringup.sh, 3-restore.sh, 4-anonymize.mjs (PII scrubbed),
+# 4b-seed-extras.mjs.
 #
-# Brings up the webapp container + the three mock servers (HA, Tesla, go2rtc).
-# Idempotent.
+# - Starts mock HA, Tesla, go2rtc and OpenWeatherMap (published on 127.0.0.1).
+# - Writes webapp/.env.development.local, which `next dev` reads ahead of
+#   .env.local: the demo's PostgREST, Postgres, keys, port and mocks. The
+#   developer's own .env.local is left alone; 9-teardown.sh removes the file.
+#
+# Then run the webapp itself in the foreground: scripts/5b-webapp.sh.
 
 set -euo pipefail
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCREENSHOT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
-
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+load_demo_env
 cd "$SCREENSHOT_ROOT"
-set -a
-# shellcheck disable=SC1091
-source ./demo.env
-DATA_DIR="$SCREENSHOT_ROOT/data"
-export DATA_DIR
-export SCREENSHOT_ROOT
-export REPO_ROOT
-set +a
 
-PROJECT_NAME="${PROJECT_NAME:-kinboard-demo}"
-WEBAPP_PORT="${WEBAPP_PORT:-3201}"
+# Refuse to serve real data: 4-anonymize.mjs marks the database only after its
+# check passed, and 3-restore.sh removes the mark with every restore.
+if [[ "$(docker exec "$DB_CONTAINER" psql -U supabase_admin -d postgres -tAc \
+      "SELECT count(*) FROM kinboard.screenshot_demo" 2>/dev/null)" != "1" ]]; then
+  echo "error: the demo database is not marked anonymized — run scripts/4-anonymize.mjs first." >&2
+  exit 1
+fi
 
-# -----------------------------------------------------------------
-# Make sure mock node_modules exist (cheap to install — ~50 packages)
-# -----------------------------------------------------------------
 for mock in mocks/ha mocks/tesla; do
   if [[ ! -d "$mock/node_modules" && -f "$mock/package.json" ]]; then
     echo "Installing deps for $mock…"
-    (cd "$mock" && npm install --silent --no-audit --no-fund) || {
-      echo "warning: npm install failed in $mock — mock may not start." >&2
-    }
+    (cd "$mock" && npm install --silent --no-audit --no-fund)
   fi
 done
 
-# -----------------------------------------------------------------
-# Bring up webapp + mocks (db etc. should already be up from step 2)
-# -----------------------------------------------------------------
-echo ""
-echo "Bringing up webapp + mock servers…"
+echo "Starting mock servers…"
+dc up -d mock-ha mock-tesla mock-go2rtc mock-weather
+wait_for 60 "mock HA" curl -sf "http://127.0.0.1:8123/api/" -H "Authorization: Bearer demo"
+wait_for 60 "mock weather" curl -sf "http://127.0.0.1:8125/weather?q=Berlin"
 
-docker compose \
-  -f "$REPO_ROOT/webapp/docker/docker-compose.yml" \
-  -f docker-compose.override.yml \
-  --env-file demo.env \
-  --project-directory "$REPO_ROOT/webapp/docker" \
-  --project-name "$PROJECT_NAME" \
-  up -d --build webapp mock-ha mock-tesla mock-go2rtc
+ENV_FILE="$REPO_ROOT/webapp/.env.development.local"
+mkdir -p "$DATA_DIR/files"
+cat > "$ENV_FILE" <<EOF
+# Written by docs/wiki/screenshots/scripts/5-bringup-app.sh for the screenshot
+# demo stack; removed by 9-teardown.sh. Overrides .env.local under next dev.
+SITE_URL=http://localhost:${WEBAPP_PORT}
+INTERNAL_BASE_URL=http://localhost:${WEBAPP_PORT}
+NEXT_PUBLIC_SUPABASE_ANON_KEY=${ANON_KEY}
+SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY}
+JWT_SECRET=${JWT_SECRET}
+PGRST_JWT_SECRET=${JWT_SECRET}
+POSTGREST_URL=http://127.0.0.1:${POSTGREST_PORT}
+POSTGRES_HOST=127.0.0.1
+POSTGRES_PORT=${POSTGRES_PORT}
+POSTGRES_USER=postgres
+POSTGRES_DB=postgres
+POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+FILES_DIR=${DATA_DIR}/files
+CRON_SECRET=${CRON_SECRET}
+OPENWEATHERMAP_BASE_URL=http://${MOCK_HOST}:8125
+OPENWEATHERMAP_API_KEY=demo-not-real
+GO2RTC_URL=http://${MOCK_HOST}:1984
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URI=
+IMMICH_API_URL=
+IMMICH_API_KEY=
+TZ=${TZ:-Europe/Berlin}
+EOF
+chmod 600 "$ENV_FILE"
+echo "Wrote ${ENV_FILE#$REPO_ROOT/}."
 
-# -----------------------------------------------------------------
-# Wait for webapp ready
-# -----------------------------------------------------------------
 echo ""
-echo "Waiting for webapp on http://localhost:${WEBAPP_PORT} …"
-for i in $(seq 1 90); do
-  code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${WEBAPP_PORT}/" || echo "000")
-  if [[ "$code" == "200" || "$code" == "302" || "$code" == "307" ]]; then
-    echo "  Webapp responding (HTTP $code)."
-    break
-  fi
-  sleep 1
-  if [[ $i -eq 90 ]]; then
-    echo "  timeout: webapp not responding after 90s."
-    docker compose --project-name "$PROJECT_NAME" logs --tail=30 webapp >&2 || true
-    exit 2
-  fi
-done
-
-# -----------------------------------------------------------------
-# Status + URLs
-# -----------------------------------------------------------------
-echo ""
-echo "Demo stack ready:"
-echo "  Kinboard:   http://localhost:${WEBAPP_PORT}/"
-echo "  Mock HA:       http://localhost:8123/api/"
-echo "  Mock Tesla:    http://localhost:8124/api/"
-echo "  Mock go2rtc:   http://localhost:1984/"
-echo ""
-JOIN_CODE=$(docker exec "${PROJECT_NAME}-db" psql -U postgres -d postgres -tAc \
-  "SELECT join_code FROM public.families LIMIT 1" 2>/dev/null || echo "?")
-echo "  Demo join code: $JOIN_CODE"
-echo ""
-echo "Next: npm run capture   # Playwright walks every wiki page"
+echo "Next: scripts/5b-webapp.sh (foreground; next dev on :${WEBAPP_PORT}), then npm run capture"
+echo "  Demo join code: $(docker exec "$DB_CONTAINER" psql -U postgres -d postgres -tAc 'SELECT join_code FROM public.families LIMIT 1')"

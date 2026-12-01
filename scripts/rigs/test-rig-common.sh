@@ -295,6 +295,10 @@ rig_prepare_env() {
     [KONG_HTTPS_PORT]="${RIG_KONG_HTTPS_PORT:-8599}"
     [GO2RTC_HTTP_PORT]="$RIG_GO2RTC_HTTP_PORT"
     [GO2RTC_WEBRTC_PORT]="$RIG_GO2RTC_WEBRTC_PORT"
+    [TIEDENWERK_PROJECT_DIR]="$REPO_ROOT"
+    [TIEDENWERK_DEMO_FAMILY_CODE]="$RIG_DEMO_CODE"
+    # The old names as well: test-upgrade.sh boots releases from before the
+    # rename with this same .env, and their compose files read only these.
     [KINBOARD_PROJECT_DIR]="$REPO_ROOT"
     [KINBOARD_DEMO_FAMILY_CODE]="$RIG_DEMO_CODE"
     [NETWORK_SUBNET]="$RIG_NETWORK_SUBNET"

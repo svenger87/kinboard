@@ -25,7 +25,7 @@ for pair in "PUID=$RUN_UID" "PGID=$RUN_GID"; do
 done
 # 65534 is reserved: `kinboard import` unpacks archives as it (kinboard-transfer.mjs).
 if [ "$RUN_UID" = 65534 ] || [ "$RUN_GID" = 65534 ]; then
-  warn "PUID and PGID must not be 65534 (nobody): Kinboard unpacks imported archives as that user. Use the id of the user that owns your data folder."
+  warn "PUID and PGID must not be 65534 (nobody): Tiedenwerk unpacks imported archives as that user. Use the id of the user that owns your data folder."
   exit 1
 fi
 if [ "$RUN_UID" = 0 ] || [ "$RUN_GID" = 0 ]; then
@@ -41,7 +41,7 @@ if ! awk -F: -v g="$RUN_GID" '$3 == g { found = 1 } END { exit !found }' /etc/gr
   echo "kinboard:x:$RUN_GID:" >>/etc/group
 fi
 if ! awk -F: -v u="$RUN_UID" '$3 == u { found = 1 } END { exit !found }' /etc/passwd; then
-  echo "kinboard:x:$RUN_UID:$RUN_GID:Kinboard:$DATA:/sbin/nologin" >>/etc/passwd
+  echo "kinboard:x:$RUN_UID:$RUN_GID:Tiedenwerk:$DATA:/sbin/nologin" >>/etc/passwd
 fi
 log "running as $RUN_UID:$RUN_GID ($(awk -F: -v u="$RUN_UID" '$3 == u { print $1; exit }' /etc/passwd))"
 
@@ -55,7 +55,7 @@ mkdir -p "$DATA"
 # folders must be folders, not symlinks.
 for d in db db.old db.new db.init storage storage/files config config/secrets config/updater backups; do
   if [ -L "$DATA/$d" ]; then
-    warn "$DATA/$d is a symlink. Kinboard keeps its data in plain folders under $DATA; replace it with the folder itself."
+    warn "$DATA/$d is a symlink. Tiedenwerk keeps its data in plain folders under $DATA; replace it with the folder itself."
     exit 1
   fi
 done
@@ -101,7 +101,7 @@ if [ "$was" != "$owner" ]; then
   case "$was" in
     0:* | *:0 | 65534:* | *:65534) ;;
     *)
-      log "$DATA belongs to $was, but PUID:PGID is $owner: Kinboard's folders in it are handed to $owner, nothing else in it is touched. To keep the folder's owner (a NAS share, Unraid's 99:100), set PUID=${was%%:*} and PGID=${was##*:}." ;;
+      log "$DATA belongs to $was, but PUID:PGID is $owner: Tiedenwerk's folders in it are handed to $owner, nothing else in it is touched. To keep the folder's owner (a NAS share, Unraid's 99:100), set PUID=${was%%:*} and PGID=${was##*:}." ;;
   esac
   chown -h "$owner" "$DATA"
 fi

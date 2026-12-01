@@ -316,7 +316,7 @@ if want plain; then
   t0=$(now)
   mv_aio "$A" --dry-run --yes >"$WORK/a-dry.log" 2>&1; rc=$?
   metric "A.dry_run_s" "$(since "$t0")"
-  check "A: dry run passed ($(grep -oE 'imported Kinboard [^:]*: [0-9]+ tables, [0-9]+ rows' "$WORK/a-dry.log" | head -1))" test "$rc" = 0
+  check "A: dry run passed ($(grep -oE 'imported (Kinboard|Tiedenwerk) [^:]*: [0-9]+ tables, [0-9]+ rows' "$WORK/a-dry.log" | head -1))" test "$rc" = 0
   check "A: the dry run left no container" test -z "$(docker ps -a --format '{{.Names}}' | grep -E "^${PA}(-dryrun|-aio-go2rtc)?\$")"
   check "A: the dry run left no archive or temporary folder" test -z "$(ls -A "$A/data-aio-move" 2>/dev/null)"
   check "A: the dry run left the data folder untouched (absent)" test ! -e "$A/data-aio"

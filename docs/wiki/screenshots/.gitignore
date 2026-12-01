@@ -18,6 +18,9 @@ kong.yml
 node_modules/
 mocks/*/node_modules/
 
+# The landing page's screenshot set (copied to the landing repo)
+out/
+
 # Playwright artifacts
 playwright/test-results/
 playwright/playwright-report/

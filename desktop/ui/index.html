@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiedenwerk</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="i18n.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true">T</div>
+    <p class="eyebrow" data-i18n="eyebrow"></p>
+    <h1>Tiedenwerk</h1>
+    <p class="intro" data-i18n="intro"></p>
+    <form id="connect-form">
+      <label for="server-address" data-i18n="addressLabel"></label>
+      <div class="row">
+        <input id="server-address" name="address" type="text" inputmode="url"
+          autocomplete="url" spellcheck="false" placeholder="nas.lan:3001" required>
+        <button id="connect-button" type="submit" data-i18n="connect"></button>
+      </div>
+    </form>
+    <section id="found" hidden>
+      <p class="found-title" data-i18n="foundTitle"></p>
+      <ul id="found-list"></ul>
+    </section>
+    <section id="offline-panel" hidden>
+      <p id="offline-title" class="offline-title"></p>
+      <p class="offline-description" data-i18n="startupBody"></p>
+      <button id="change-server" type="button" data-i18n="changeServer"></button>
+    </section>
+    <section id="crash-panel" hidden>
+      <p class="offline-title" data-i18n="crashTitle"></p>
+      <p class="offline-description" data-i18n="crashBody"></p>
+      <button id="restart-app" type="button" data-i18n="restart"></button>
+    </section>
+    <section id="identity-panel" hidden>
+      <p id="identity-title" class="offline-title"></p>
+      <p class="offline-description" data-i18n="identityBody"></p>
+      <div class="row">
+        <button id="trust-new" type="button" data-i18n="trustNew"></button>
+        <button id="identity-change-server" type="button" class="secondary" data-i18n="changeServer"></button>
+      </div>
+    </section>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <p class="help" data-i18n="help"></p>
+  </main>
+</body>
+</html>

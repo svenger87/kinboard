@@ -98,6 +98,7 @@ RIG_BULK_ROWS="${RIG_BULK_ROWS:-400000}"
 RIG_BULK_MB="${RIG_BULK_MB:-300}"
 KEEP_FAILED="${KEEP_FAILED:-0}"
 PUBLISHED="ghcr.io/svenger87/kinboard"
+PUBLISHED_NEW="ghcr.io/svenger87/tiedenwerk"
 LABEL=kb.agent=kbmig-rig
 P_LEG=3081 P_LEGDB=5481 P_AIO=3082 P_ERR=3083 P_NEW=3084 P_KILL=3085 P_FULL=3086 P_PUID=3087
 P_ONE=3088 P_ONE2=3089 P_FRESH=3090 P_FRESH2=3091 P_DOCS=3092 P_DOCSCMP=3093
@@ -221,13 +222,17 @@ step "webapp $RIG_IMAGE ($(img_rev "$RIG_IMAGE")); all-in-one $AIO_IMAGE ($(img_
 [ "$(img_rev "$RIG_IMAGE")" = "$(img_rev "$AIO_IMAGE")" ] || red "   warning: the two images were built from different commits"
 # The git install's compose file names the published repository: the image
 # under test is tagged into it locally (start.sh's pull of that tag fails and
-# it starts what it has, as on an offline box).
-if [ "${RIG_IMAGE%:*}" = "$PUBLISHED" ]; then
+# it starts what it has, as on an offline box). Under both names: the legacy
+# install's file names the old one, the updated file the new one.
+if [ "${RIG_IMAGE%:*}" = "$PUBLISHED" ] || [ "${RIG_IMAGE%:*}" = "$PUBLISHED_NEW" ]; then
   NEW_TAG="${RIG_IMAGE##*:}"
 else
   NEW_TAG="kbmig-rig-$rev"
-  docker tag "$RIG_IMAGE" "$PUBLISHED:$NEW_TAG" && BUILT+=("$PUBLISHED:$NEW_TAG")
 fi
+for repo in "$PUBLISHED" "$PUBLISHED_NEW"; do
+  [ "${RIG_IMAGE%:*}:$NEW_TAG" = "$repo:$NEW_TAG" ] && continue
+  docker tag "$RIG_IMAGE" "$repo:$NEW_TAG" && BUILT+=("$repo:$NEW_TAG")
+done
 
 # ------------------------------------------------------------------ helpers
 
@@ -261,14 +266,25 @@ checksums() { sql "$1" <"$HERE/table-checksums.sql"; }
 # Tables a running install writes by itself, minutes after an import or an
 # export: the scheduler's heartbeats and notification runs (sent_at, status),
 # the attention engine and its events, and instance_settings, where an import
-# adds its nonce. Compared by their keys instead: every row of the source is
-# there (by primary key); the rest of the tables strictly.
-APP_WRITTEN="system_heartbeats instance_settings scheduled_notifications notification_logs attention_items domain_events"
+# adds its nonce, and pocket money's interest: accrued at 00:30 and
+# committed every hour on the hour (docker-compose.yml's ofelia jobs, the
+# all-in-one's scheduler), so a run that crosses an hour sees the accounts
+# change on their own. Compared by their keys instead: every row of the
+# source is there (by primary key); the rest of the tables strictly.
+APP_WRITTEN="system_heartbeats instance_settings scheduled_notifications notification_logs attention_items domain_events pocket_money_accounts pocket_money_transactions"
 VOLATILE="^public\.($(tr ' ' '|' <<<"$APP_WRITTEN")) "
 keys_of() {  # keys_of <db container> <table>: the primary keys, one per line, sorted
   sql "$1" -c "SELECT string_agg(a.attname, ',' ORDER BY a.attnum) FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey) WHERE i.indrelid = 'public.$2'::regclass AND i.indisprimary" \
     | { read -r cols; sql "$1" -c "SELECT ($cols)::text FROM public.$2 ORDER BY 1"; }
 }
+# ask_identity <url>: what the desktop app does when it connects (RFC-025 §4):
+# the server makes its identity key pair the first time it is asked. Asked
+# before a snapshot, so the key is part of what the move must keep: a moved
+# server that came back with another key would be refused by every app.
+ask_identity() {
+  curl -fsS -m 10 "$1/api/desktop/identity?challenge=rig-identity-check-000000000000" | jq -e '.key | length > 20' >/dev/null
+}
+
 # snapshot <db container> <name>: the source as it is exported (right before
 # the export): every table's checksum, the keys of the app-written ones and
 # the instance settings. The source keeps running after it, as a household's does.
@@ -394,9 +410,13 @@ services:
       SESSION_RATE_LIMIT_PER_MINUTE: "1000"
   go2rtc: { container_name: $p-go2rtc }
 volumes:
-  kinboard-db: { name: $p-db }
-  kinboard-storage: { name: $p-storage }
-  kinboard-config: { name: $p-config }
+  tiedenwerk-db: { name: $p-db }
+  tiedenwerk-storage: { name: $p-storage }
+  tiedenwerk-config: { name: $p-config }
+  # The old volumes the file moves from (until 2.0): empty here.
+  kinboard-db: { name: $p-old-db }
+  kinboard-storage: { name: $p-old-storage }
+  kinboard-config: { name: $p-old-config }
 YML
   ( cd "$d" && env -i PATH="$PATH" HOME="$HOME" KINBOARD_IMAGE="${RIG_IMAGE%:*}" KINBOARD_TAG="${RIG_IMAGE##*:}" WEBAPP_PORT="$2" \
       timeout 600 docker compose -p "$p" up -d init db db-init rest webapp ) >"$WORK/$p.up.log" 2>&1 && wait_healthy "$p-webapp"
@@ -503,6 +523,7 @@ if [ "$B_UP" = 1 ]; then
   check "B: the updated webapp has the kinboard command" docker exec kbmig-legacy-webapp sh -c 'command -v kinboard'
   TOKEN="$(make_token "$LEG_URL" "$STATE/device-legacy-chromium-1.json" "$LFAM")"
   check "B: an integration token made before the move answers" token_ok "$LEG_URL" "${TOKEN:-none}"
+  check "B: the server has its identity, as an app asks for it" ask_identity "$LEG_URL"
   snapshot kbmig-legacy-db legacy-before
   files_in_folder "$LEG_DATA/storage/files" >"$WORK/legacy.files"
   LEG_SECRETS="$(env_secrets "$LEG_DOCKER/.env")"
@@ -566,6 +587,7 @@ if want onefile; then
     OTOKEN="$(make_token "$ONE_URL" "$STATE/device-one-chromium-1.json" "$OFAM")"
     files_in_volume kbmig-one-storage >"$WORK/one.files"
     ONE_SECRETS="$(volume_secrets kbmig-one-config)"
+    check "C: the server has its identity, as an app asks for it" ask_identity "$ONE_URL"
     snapshot kbmig-one-db one-before
     ( umask 077; docker exec kbmig-one-webapp kinboard export - >"$WORK/one.tar.gz" 2>"$WORK/export-one.log" )
     check "C: kinboard export ($(tail -n2 "$WORK/export-one.log" | head -n1 | sed 's/^\[kinboard\] //'))" bash -c "tar -tzf '$WORK/one.tar.gz' | grep -qx manifest.json"
@@ -589,7 +611,7 @@ if want onefile; then
       ONE2_URL="http://127.0.0.1:$P_ONE2"
       if one_up kbmig-one2 "$P_ONE2"; then
         # The wiki's recipe: compose.yml's webapp mounts the config read-only.
-        docker run --rm -i --network kbmig-one2_kinboard -e POSTGRES_HOST=db -e FILES_DIR=/var/lib/storage/files \
+        docker run --rm -i --network kbmig-one2_tiedenwerk -e POSTGRES_HOST=db -e FILES_DIR=/var/lib/storage/files \
           -v kbmig-one2-config:/kinboard -v kbmig-one2-storage:/var/lib/storage "$RIG_IMAGE" kinboard import - \
           <"$WORK/back.tar.gz" >"$WORK/import-c2.log" 2>&1
         check "C: kinboard import into the fresh compose.yml install" grep -q 'count and checksum verified' "$WORK/import-c2.log"
@@ -834,21 +856,28 @@ if want docs; then
   cmds_of() { awk -F'\t' -v n="$1" '$1 == n {sub(/^[^\t]*\t */, ""); print}' | sed -e :a -e '/\\$/N; s/\\\n[[:space:]]*/ /; ta' | grep -vE '^\s*(#|$)'; }
   MOVE="$(section '## Moving between the compose file and the all-in-one image' | blocks)"
   run_cmd="$(section '## Start it' | blocks | cmds_of 1)"
-  to_n="$(awk -F'\t' '/docker exec -i kinboard kinboard import/ {print $1; exit}' <<<"$MOVE")"
+  # The short recipe after Start it (its container: tiedenwerk, or kinboard on a wiki from before the rename).
+  to_n="$(awk -F'\t' '/docker exec -i (kinboard|tiedenwerk) kinboard import - < kinboard-export/ {print $1; exit}' <<<"$MOVE")"
   back_n="$(awk -F'\t' '/docker run --rm -i/ {print $1; exit}' <<<"$MOVE")"
   to_aio="$(cmds_of "$to_n" <<<"$MOVE")"; back="$(cmds_of "$back_n" <<<"$MOVE")"
   check "E: the wiki has the docker run, the move to the all-in-one image and the way back" bash -c "[ -n \"\$1\" ] && [ -n \"\$2\" ] && [ -n \"\$3\" ]" _ "$run_cmd" "$to_aio" "$back"
   # Only names, ports, folders and image tags change; each is listed here.
   subst() {
-    sed -e "s#--name kinboard #--name kbmig-docs #; s#docker exec -i kinboard #docker exec -i kbmig-docs #; s#docker exec kinboard #docker exec kbmig-docs #" \
-        -e "s#kinboard-webapp#kbmig-docscmp-webapp#g; s#kinboard-db\b#kbmig-docscmp2-db#g; s#-p 3001:3000#-p 127.0.0.1:$P_DOCS:3000#; s#/srv/kinboard:/data#$WORK/docs-data:/data#" \
-        -e "s#kinboard_kinboard#kbmig-docscmp2_kinboard#g; s#-v kinboard-config:#-v kbmig-docscmp2-config:#; s#-v kinboard-storage:#-v kbmig-docscmp2-storage:#" \
-        -e "s#ghcr.io/svenger87/kinboard-aio:[a-z0-9.-]*#$AIO_IMAGE#; s#ghcr.io/svenger87/kinboard:<the same version>#$RIG_IMAGE#; s#ghcr.io/svenger87/kinboard:next#$RIG_IMAGE#" \
+    sed -e "s#--name \(kinboard\|tiedenwerk\) #--name kbmig-docs #; s#docker exec -i \(kinboard\|tiedenwerk\) #docker exec -i kbmig-docs #; s#docker exec \(kinboard\|tiedenwerk\) #docker exec kbmig-docs #" \
+        -e "s#kinboard-webapp#kbmig-docscmp-webapp#g; s#kinboard-db\b#kbmig-docscmp2-db#g; s#tiedenwerk-db\b#kbmig-docscmp2-db#g; s#-p 3001:3000#-p 127.0.0.1:$P_DOCS:3000#; s#/srv/\(kinboard\|tiedenwerk\):/data#$WORK/docs-data:/data#" \
+        -e "s#kinboard_kinboard#kbmig-docscmp2_kinboard#g; s#-v kinboard-config:#-v kbmig-docscmp2-config:#; s#-v kinboard-storage:#-v kbmig-docscmp2-storage:#; s#-v tiedenwerk-config:#-v kbmig-docscmp2-config:#; s#-v tiedenwerk-storage:#-v kbmig-docscmp2-storage:#" \
+        -e "s#ghcr.io/svenger87/\(kinboard\|tiedenwerk\)-aio:[a-z0-9.-]*#$AIO_IMAGE#; s#ghcr.io/svenger87/\(kinboard\|tiedenwerk\):<the same version>#$RIG_IMAGE#; s#ghcr.io/svenger87/\(kinboard\|tiedenwerk\):next#$RIG_IMAGE#" \
         -e "s#--restart unless-stopped ##" <<<"$1"
   }
   step "changed for the rig: kinboard / kinboard-webapp / kinboard-db -> kbmig-docs / kbmig-docscmp-webapp / kbmig-docscmp2-db, port 3001 -> $P_DOCS, /srv/kinboard -> a temp folder, the volumes and network -> kbmig-docscmp2-*, image tags -> the images under test, no --restart"
-  doc_tag="$(grep -oE 'ghcr.io/svenger87/kinboard-aio:[a-z0-9.-]+' <<<"$run_cmd" | head -1)"
-  check "E: the image the wiki names can be pulled ($doc_tag)" docker manifest inspect "$doc_tag"
+  doc_tag="$(grep -oE 'ghcr.io/svenger87/(kinboard|tiedenwerk)-aio:[a-z0-9.-]+' <<<"$run_cmd" | head -1)"
+  # Before the launch the new name's package is private: the same release is
+  # published under the old name too, so that one is what a pull can show.
+  pull_tag="$doc_tag"
+  if ! docker manifest inspect "$doc_tag" >/dev/null 2>&1 && [ "${doc_tag#ghcr.io/svenger87/tiedenwerk-aio:}" != "$doc_tag" ]; then
+    pull_tag="ghcr.io/svenger87/kinboard-aio:${doc_tag##*:}"
+  fi
+  check "E: the image the wiki names can be pulled ($doc_tag${pull_tag:+, checked as $pull_tag})" docker manifest inspect "$pull_tag"
   if one_up kbmig-docscmp "$P_DOCSCMP"; then
     docker exec -i kbmig-docscmp-db psql -X -q -U postgres -d postgres <"$SEED_SQL" >/dev/null 2>&1
     mkdir -p "$WORK/docs-cwd" "$WORK/docs-data"; cd "$WORK/docs-cwd" || exit 1
@@ -883,7 +912,7 @@ if want docs; then
     fail "E: the compose stack the wiki's export starts from"
   fi
   check "E: Self-hosting.md does not call export/import 'planned' any more" bash -c "! grep -q 'kinboard import\` for this move is planned' '$DOCS/Self-hosting.md'"
-  check "E: the wiki says how a git install gets onto the same version (KINBOARD_TAG)" bash -c "section() { awk -v h=\"\$1\" '\$0 == h {f = 1; next} /^## /{f = 0} f' '$DOC'; }; section '## Moving between the compose file and the all-in-one image' | grep -q KINBOARD_TAG"
+  check "E: the wiki says how a git install gets onto the same version (TIEDENWERK_TAG)" bash -c "section() { awk -v h=\"\$1\" '\$0 == h {f = 1; next} /^## /{f = 0} f' '$DOC'; }; section '## Moving between the compose file and the all-in-one image' | grep -qE '(TIEDENWERK|KINBOARD)_TAG'"
   check "E: the wiki says to stop the old install once the new one runs" grep -qiE 'stop it|stop the old' "$DOC"
   one_compose kbmig-docscmp "$P_DOCSCMP" down -v >/dev/null 2>&1; one_compose kbmig-docscmp2 "$P_ONE2" down -v >/dev/null 2>&1
   docker rm -f kbmig-docs >/dev/null 2>&1

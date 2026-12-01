@@ -86,7 +86,7 @@ export type WeatherResult =
 
 const notConfigured = (why: string): WeatherResult => ({
   status: 404,
-  body: { error: `Weather isn't set up in Kinboard yet: ${why}`, code: "not_found", reason: "weather_not_configured" },
+  body: { error: `Weather isn't set up in Tiedenwerk yet: ${why}`, code: "not_found", reason: "weather_not_configured" },
 });
 
 /**

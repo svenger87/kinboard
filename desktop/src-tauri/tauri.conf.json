@@ -1,0 +1,61 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Tiedenwerk",
+  "version": "0.1.3",
+  "identifier": "de.tiedenwerk.desktop",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost",
+      "capabilities": [
+        "setup",
+        "overlay"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/64x64.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
+    ],
+    "publisher": "Tiedenwerk",
+    "category": "Lifestyle",
+    "shortDescription": "A family dashboard for desktops and wall screens",
+    "longDescription": "Tiedenwerk connects to your family's server and shows its dashboard in a desktop window or on a dedicated wall screen.",
+    "license": "AGPL-3.0-only",
+    "licenseFile": "../../LICENSE",
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "11.0"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "windows/hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI4QjY4REU5NjYwN0Y2NTIKUldSUzlnZG02WTIydU9uMGhldlFERzJsM1FxTHBwTG5IMXdMbjlxSEVtZ29maTl6UlY4dmVMZ3QK",
+      "endpoints": [
+        "https://github.com/svenger87/tiedenwerk/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

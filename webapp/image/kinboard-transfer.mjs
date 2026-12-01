@@ -97,7 +97,7 @@ export const EXCLUDED_TABLES = ["kinboard.schema_migrations"];
  * not the same version, or not ours.
  */
 export const LEFTOVER_TABLES = {
-  "public.schema_migrations": "a migration record that installs from before 1.15 still have (Kinboard keeps its own in kinboard.schema_migrations)",
+  "public.schema_migrations": "a migration record that installs from before 1.15 still have (Tiedenwerk keeps its own in kinboard.schema_migrations)",
 };
 
 /**
@@ -307,9 +307,9 @@ const BIGINT = /^-?\d{1,19}$/;
 export function manifestProblems(m) {
   const p = [];
   if (!m || typeof m !== "object") return ["manifest.json is not a JSON object"];
-  if (m.format !== FORMAT) p.push(`not a Kinboard export (format ${JSON.stringify(m.format)})`);
-  if (m.formatVersion !== FORMAT_VERSION) p.push(`export format ${m.formatVersion}, this Kinboard reads ${FORMAT_VERSION}`);
-  if (typeof m.kinboard?.version !== "string") p.push("no Kinboard version");
+  if (m.format !== FORMAT) p.push(`not a Tiedenwerk export (format ${JSON.stringify(m.format)})`);
+  if (m.formatVersion !== FORMAT_VERSION) p.push(`export format ${m.formatVersion}, this Tiedenwerk reads ${FORMAT_VERSION}`);
+  if (typeof m.kinboard?.version !== "string") p.push("no Tiedenwerk version");
   if (!Array.isArray(m.migrations)) p.push("no migration list");
   if (!Array.isArray(m.tables) || m.tables.length === 0) p.push("no tables");
   for (const t of m.tables ?? []) {
@@ -406,10 +406,10 @@ export function targetProblems(manifest, target) {
   const onlyTarget = b.filter((x) => !a.includes(x));
   if (onlySource.length || onlyTarget.length) {
     p.push(
-      `the archive is from Kinboard ${manifest.kinboard.version} and this install runs another version: ` +
+      `the archive is from Tiedenwerk ${manifest.kinboard.version} and this install runs another version: ` +
       `${onlySource.length} migration(s) only in the archive, ${onlyTarget.length} only here` +
       `${onlySource[0] ? ` (e.g. ${onlySource[0].split(" ")[0]})` : onlyTarget[0] ? ` (e.g. ${onlyTarget[0].split(" ")[0]})` : ""}. ` +
-      "Export and import with the same Kinboard version: update the old install first, or install this one at the archive's version.",
+      "Export and import with the same Tiedenwerk version: update the old install first, or install this one at the archive's version.",
     );
   }
   if (Number(target.families) > 0 || Number(target.devices) > 0) {
@@ -714,7 +714,7 @@ export function exportArchive({ out, env = process.env, log = (s) => process.std
       throw new Error(`tar failed: ${(r.stderr || "").trim()}`);
     }
     const rows = tables.reduce((n, t) => n + t.rows, 0);
-    log(`exported Kinboard ${pkg.version}: ${tables.length} tables (${rows} rows), ${files.length} file(s), ${secrets.length} secret(s)${out === "-" ? "" : ` to ${out}`}.`);
+    log(`exported Tiedenwerk ${pkg.version}: ${tables.length} tables (${rows} rows), ${files.length} file(s), ${secrets.length} secret(s)${out === "-" ? "" : ` to ${out}`}.`);
     log("The archive holds every family's data and the keys that sign their logins: keep it private, and delete it once it is imported.");
     return manifest;
   } finally {
@@ -993,12 +993,12 @@ export function importArchive({ archive, env = process.env, restart = true, log 
     try { asOwnerOf(secretsDir, () => rmSync(join(secretsDir, PENDING), { force: true })); } catch { /* the next import removes it */ }
 
     const rows = imported.reduce((n, t) => n + t.rows, 0);
-    log(`imported Kinboard ${manifest.kinboard.version} (${manifest.kinboard.shape ?? "?"}, PostgreSQL ${manifest.postgres}): ${imported.length} tables, ${rows} rows, every table's count and checksum verified; ${manifest.files.length} file(s); ${manifest.secrets.length} secret(s).`);
+    log(`imported Tiedenwerk ${manifest.kinboard.version} (${manifest.kinboard.shape ?? "?"}, PostgreSQL ${manifest.postgres}): ${imported.length} tables, ${rows} rows, every table's count and checksum verified; ${manifest.files.length} file(s); ${manifest.secrets.length} secret(s).`);
     if (env.KINBOARD_AIO === "1" && restart && existsSync("/run/service/webapp")) {
       for (const svc of ["postgrest", "webapp"]) spawnSync("s6-svc", ["-r", `/run/service/${svc}`]);
       log("PostgREST and the webapp restart with the imported keys; the app is back in a few seconds.");
     } else {
-      log("Restart Kinboard now, so it runs with the imported keys (compose: `docker compose restart rest webapp`; all-in-one: restart the container).");
+      log("Restart Tiedenwerk now, so it runs with the imported keys (compose: `docker compose restart rest webapp`; all-in-one: restart the container).");
     }
     return manifest;
   } catch (err) {

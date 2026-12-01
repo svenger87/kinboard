@@ -1,6 +1,6 @@
 # Kept so COMPOSE_FILES lines that name it keep working; since 1.15 it adds
 # only one thing. docker-compose.yml itself runs the published image
-# (ghcr.io/svenger87/kinboard:${KINBOARD_TAG}) — this file used to switch to
+# (ghcr.io/svenger87/tiedenwerk:${TIEDENWERK_TAG}) — this file used to switch to
 # it from a source build, and leaving it out quietly fell back to building
 # whatever was on disk (#106). To build from source now, use
 # docker-compose.build.yml instead.

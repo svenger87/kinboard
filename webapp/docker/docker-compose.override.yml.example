@@ -47,7 +47,7 @@ services:
   # ─────────────────────────────────────────────────────────────────
   # Example: pass a USB-attached SDR / Z-Wave / Zigbee dongle into
   # Home Assistant if you ever bundle HA inside this stack. Not used by
-  # the base Kinboard install — included as a pattern reference.
+  # the base Tiedenwerk install — included as a pattern reference.
   # ─────────────────────────────────────────────────────────────────
   # homeassistant:
   #   devices:

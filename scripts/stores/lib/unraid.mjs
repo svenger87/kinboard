@@ -219,6 +219,14 @@ export function unraid(src) {
       Display: v.advanced || name === "PUID" || name === "PGID" ? "advanced" : "always", Required: "false", Mask: "false",
     });
   }
+  // Fixed and hidden, like the updater template's own fixed variables: set on
+  // the container, never by the image (aio.marker_env).
+  for (const [name, value] of Object.entries(meta.aio.marker_env ?? {})) {
+    config.push({
+      Name: name, Target: name, Default: value, Description: "Set by this template; leave it as it is.", Type: "Variable",
+      Display: "advanced-hide", Required: "true", Mask: "false",
+    });
+  }
 
   const xml = [
     '<?xml version="1.0"?>',

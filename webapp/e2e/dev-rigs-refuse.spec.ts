@@ -13,7 +13,7 @@ import {
   statSync,
 } from "fs";
 import { tmpdir } from "os";
-import { join, resolve } from "path";
+import { dirname, join, resolve } from "path";
 
 /**
  * The developer rigs are not updaters (#539).
@@ -204,11 +204,14 @@ test("test-one-file.sh, run on purpose, refuses a host that already has a one-fi
     for (const how of hows) {
       const r = run(sb, join(root, "scripts/rigs/test-one-file.sh"), how.args, how.env);
       expect(r.code, r.out).toBe(1);
-      expect(r.out).toContain("REFUSING: this host already has container kinboard-init");
+      // Both names: the file's own (tiedenwerk-*), and an install on a file from before the rename (kinboard-*).
+      expect(r.out).toContain("REFUSING: this host already has container tiedenwerk-init");
+      expect(r.out).toContain("container kinboard-init");
+      expect(r.out).toContain("volume tiedenwerk-config");
       expect(r.out).toContain("volume kinboard-config");
       const docker = r.calls.filter((c) => c.startsWith("docker"));
       expect(docker.length).toBeGreaterThan(0);
-      expect(docker.filter((c) => !/^docker (container|volume) inspect kinboard-/.test(c)), "nothing but inspects").toEqual([]);
+      expect(docker.filter((c) => !/^docker (container|volume) inspect (kinboard|tiedenwerk)-/.test(c)), "nothing but inspects").toEqual([]);
       expect(readFileSync(join(root, "webapp/docker/.env"), "utf8")).toBe(env);
     }
   } finally {
@@ -255,6 +258,8 @@ test.describe("start.sh refuses an .env a rig rewrote", () => {
       const docker = join(sb.dir, "webapp/docker");
       mkdirSync(docker, { recursive: true });
       copyFileSync(START, join(docker, "start.sh"));
+      // The renamed settings' helper, which start.sh sources from its own folder.
+      copyFileSync(join(dirname(START), "env-names.sh"), join(docker, "env-names.sh"));
       writeFileSync(join(docker, ".env"), `PROJECT_NAME=${projectName}\nDATA_DIR=/x\n`);
       return run(sb, join(docker, "start.sh"), ["status"], env, docker);
     } finally {
@@ -266,9 +271,10 @@ test.describe("start.sh refuses an .env a rig rewrote", () => {
     test(`PROJECT_NAME=${p}`, () => {
       const r = startIn(p);
       expect(r.code).toBe(1);
-      expect(r.out).toContain("was rewritten by one of Kinboard's developer tests");
+      expect(r.out).toContain("was rewritten by one of Tiedenwerk's developer tests");
       expect(r.out).toContain(`docker compose -p ${p} down -v --remove-orphans`);
-      expect(r.calls.filter((c) => c.startsWith("docker"))).toEqual([]);
+      // Nothing but the probe for which Compose there is (a version check, no action).
+      expect(r.calls.filter((c) => c.startsWith("docker") && !/^docker compose version( --short)?$/.test(c))).toEqual([]);
     });
   }
 

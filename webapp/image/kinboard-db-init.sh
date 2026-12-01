@@ -65,7 +65,7 @@ until [ "$(admin_psql -tAq -c "SELECT 1" 2>/tmp/db-init.err || true)" = "1" ]; d
   # create supabase_admin, or a password file that isn't this database's).
   if grep -qE 'password authentication failed|role "[^"]*" does not exist' /tmp/db-init.err 2>/dev/null; then
     echo "$tag the database refused $ADMIN: $(tail -n 1 /tmp/db-init.err)" >&2
-    echo "$tag Kinboard's database image creates $ADMIN with the stored password on its first start; this one did not." >&2
+    echo "$tag Tiedenwerk's database image creates $ADMIN with the stored password on its first start; this one did not." >&2
     exit 1
   fi
   echo "$tag waiting for the database to accept connections ($i)..."
@@ -106,7 +106,7 @@ case "$flavour" in
     # anything is created, so a plain postgres image stops here, untouched.
     if ! admin_psql -tAq -c "LOAD 'safeupdate'" >/dev/null 2>/tmp/db-init.err; then
       echo "$tag this PostgreSQL can't load safeupdate ($(tail -n 1 /tmp/db-init.err))." >&2
-      echo "$tag Kinboard on stock PostgreSQL needs the kinboard-postgres image, which carries it; a plain postgres image is refused. Nothing was changed." >&2
+      echo "$tag Tiedenwerk on stock PostgreSQL needs the kinboard-postgres image, which carries it; a plain postgres image is refused. Nothing was changed." >&2
       exit 1
     fi
     if ! has_roles="$(admin_psql -tAq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_roles WHERE rolname = 'authenticator'")"; then
@@ -209,7 +209,7 @@ SQL
       exit 1
     fi
     if [ -n "$problems" ]; then
-      echo "$tag REFUSED: this database's roles are not what Kinboard's row-level security relies on:" >&2
+      echo "$tag REFUSED: this database's roles are not what Tiedenwerk's row-level security relies on:" >&2
       printf '%s\n' "$problems" | sed "s/^/$tag   - /" >&2
       echo "$tag Nothing was changed. Fix the roles above as the superuser, or start a new install on an empty database folder." >&2
       exit 1

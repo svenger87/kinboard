@@ -35,7 +35,7 @@
  */
 import { CASA_LOCALE, links, pinnedImages, splitRef, volumePath } from "./common.mjs";
 import { DOCKER_SOCKET, interpolate, serviceModel } from "./model.mjs";
-import { parseXml, yaml } from "./sources.mjs";
+import { newNamesOnly, parseXml, yaml } from "./sources.mjs";
 import { umbrelHost } from "./umbrel.mjs";
 import { aioEnv, composeUpdater, httpsNote, tailscaleFields, unraidRepo } from "./unraid.mjs";
 
@@ -51,7 +51,8 @@ function composeView(text) {
       : { ...(s.environment ?? {}) };
     const mounts = (s.volumes ?? []).map((v) => {
       if (typeof v === "object") return { source: v.source, target: v.target, readOnly: Boolean(v.read_only), long: true };
-      const parts = String(v).match(/^(\$\{[^}]*\}|[^:]+):([^:]+)(?::(ro|rw))?$/);
+      // A source may be `${A:-${B:-name}}` (both names, compose.yml's shape).
+      const parts = String(v).match(/^(\$\{[^}$]*(?:\$\{[^}]*\})?\}|[^:]+):([^:]+)(?::(ro|rw))?$/);
       return parts ? { source: parts[1], target: parts[2], readOnly: parts[3] === "ro", long: false } : { source: String(v), target: "?", readOnly: false };
     });
     services[name] = { image: s.image, env, mounts, raw: s };
@@ -127,7 +128,9 @@ export function listingProblems(files, src) {
       const s = services[name];
       if (!s) continue;
       // ---- images
-      const image = store === "portainer" ? interpolate(s.image ?? "", () => undefined) : String(s.image ?? "");
+      // Portainer's image lines read both names (`${NEW:-${OLD:-x}}`) when
+      // it keeps the old volumes: resolved here as a new stack would.
+      const image = store === "portainer" ? interpolate(newNamesOnly(String(s.image ?? "")), () => undefined) : String(s.image ?? "");
       const repo = image.replace(/@.*$/, "").replace(/:[^:/]*$/, "");
       if (exp.kind === "app" && repo !== names.app) p.push(`${where}: ${name} runs ${repo}, not docker.yml's ${names.app}`);
       if (updaterRef && exp.image === updaterRef && repo !== names.updater) p.push(`${where}: ${name} runs ${repo}, not docker.yml's ${names.updater}`);
@@ -158,8 +161,16 @@ export function listingProblems(files, src) {
           : store === "truenas" ? `storage.${v.volume}`
           : null;
         if (want && m.source !== want) p.push(`${where}: ${name} mounts ${m.source} at ${v.target}, not ${want}`);
-        if (store === "portainer" && !new RegExp(`^\\$\\{[A-Z0-9_]+:-${slug}-${v.volume}\\}$`).test(m.source)) {
-          p.push(`${where}: ${name} mounts ${m.source} at ${v.target}, not compose.yml's ${slug}-${v.volume} volume`);
+        if (store === "portainer") {
+          // Its variable and volume; a new one with the old name's variable
+          // as a fallback, as compose.yml has it, when the stack keeps the
+          // old volumes (an old stack's folder stays its folder); an old one
+          // under its old variable alone.
+          const prefix = v.legacy ? meta.legacy_volumes.prefix : slug;
+          const shape = v.legacy || !meta.legacy_volumes?.stores?.includes("portainer")
+            ? new RegExp(`^\\$\\{[A-Z0-9_]+:-${prefix}-${v.volume}\\}$`)
+            : new RegExp(`^\\$\\{[A-Z0-9_]+:-\\$\\{[A-Z0-9_]+:-${prefix}-${v.volume}\\}\\}$`);
+          if (!shape.test(m.source)) p.push(`${where}: ${name} mounts ${m.source} at ${v.target}, not compose.yml's ${prefix}-${v.volume} volume`);
         }
         if (store === "umbrel" && !(`${umbrelDir}/data/${v.volume}/.gitkeep` in files)) p.push(`umbrel: data/${v.volume}/ is not committed (.gitkeep)`);
       }
@@ -170,6 +181,14 @@ export function listingProblems(files, src) {
         }
         if (store === "casaos" && !String(m.source).startsWith(volumePath(meta, "casaos", ""))) p.push(`casaos: ${name} mounts ${m.source}, outside ${volumePath(meta, "casaos", "")}`);
         if (store === "umbrel" && (m.long || !String(m.source).startsWith("${APP_DATA_DIR}/data/"))) p.push(`umbrel: ${name} mounts ${m.source}; Umbrel wants short-syntax binds under \${APP_DATA_DIR}/data/`);
+      }
+      // ---- the database's start: the move step before the stock image's own
+      // entrypoint where the old volumes are kept, the image's own elsewhere
+      if (exp.kind === "postgres" && store !== "truenas") {
+        const raw = s.raw ?? {};
+        if (JSON.stringify(raw.entrypoint) !== JSON.stringify(exp.entrypoint) || JSON.stringify(raw.command) !== JSON.stringify(exp.command)) {
+          p.push(`${where}: the database starts with ${JSON.stringify(raw.entrypoint)} ${JSON.stringify(raw.command)}, not ${JSON.stringify(exp.entrypoint)} ${JSON.stringify(exp.command)}`);
+        }
       }
       // ---- env: every variable compose.yml gives the service, as resolved
       const rawEnv = src.compose.services[name]?.environment ?? {};

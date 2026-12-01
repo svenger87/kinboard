@@ -78,8 +78,20 @@ export function useLayoutDefaults() {
 /**
  * This device's assignment, read from the database rather than the store: the
  * store's copy of is_kiosk can be stale, and resolveLayout depends on it.
- * Undefined while loading, or with no device on this screen.
+ * Undefined while loading, or with no device on this screen. Also the
+ * presence switch and the display rules, which the desktop app is handed
+ * (components/desktop-bridge-provider.tsx); the change feed refreshes all of
+ * it (migrations/099_device_display_policy.sql).
  */
+export interface OwnDevice {
+  id: string;
+  layoutId: string | null;
+  isKiosk: boolean;
+  hasPresenceSensor: boolean;
+  /** devices.display_policy as stored; lib/desktop-display-policy.ts reads it. */
+  displayPolicy: unknown;
+}
+
 export function useOwnDeviceLayout() {
   const supabase = createClient();
   const { family, device } = useFamilyStore();
@@ -89,15 +101,27 @@ export function useOwnDeviceLayout() {
     queryKey: ["layouts", familyId, "device", deviceId],
     enabled: !!familyId && !!deviceId,
     gcTime: LAYOUT_GC_MS,
-    queryFn: async (): Promise<{ id: string; layoutId: string | null; isKiosk: boolean }> => {
+    queryFn: async (): Promise<OwnDevice> => {
       const { data, error } = await supabase
         .from("devices")
-        .select("id, is_kiosk, layout_id")
+        .select("id, is_kiosk, layout_id, has_presence_sensor, display_policy")
         .eq("id", deviceId)
         .single();
       if (error) throw error;
-      const d = data as unknown as { id: string; is_kiosk: boolean; layout_id: string | null };
-      return { id: d.id, layoutId: d.layout_id, isKiosk: d.is_kiosk };
+      const d = data as unknown as {
+        id: string;
+        is_kiosk: boolean;
+        layout_id: string | null;
+        has_presence_sensor: boolean | null;
+        display_policy: unknown;
+      };
+      return {
+        id: d.id,
+        layoutId: d.layout_id,
+        isKiosk: d.is_kiosk,
+        hasPresenceSensor: d.has_presence_sensor === true,
+        displayPolicy: d.display_policy ?? null,
+      };
     },
   });
 }

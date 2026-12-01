@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kinboard — first-run bootstrap.
+# Tiedenwerk — first-run bootstrap.
 #
 # Generates random secrets, populates webapp/docker/.env from .env.example,
 # generates VAPID push notification keys, and walks you through optional
@@ -9,13 +9,14 @@
 # show "already set, skipping" and are left alone.
 #
 # Flags:
-#   --url <URL>         the address you'll open Kinboard at, e.g.
-#                       https://kinboard.example.com or http://192.168.1.50:3001.
+#   --url <URL>         the address you'll open Tiedenwerk at, e.g.
+#                       https://tiedenwerk.example.com or http://192.168.1.50:3001.
 #                       Optional: every device reaches the API at the address it
-#                       opened Kinboard from, so this is only used for links
-#                       handed to other apps. Also settable via KINBOARD_URL.
+#                       opened Tiedenwerk from, so this is only used for links
+#                       handed to other apps. Also settable via TIEDENWERK_URL
+#                       (the old name KINBOARD_URL works until 2.0).
 #   --api-url <URL>     accepted and ignored since 1.15: the API is always on
-#                       the address Kinboard was opened from.
+#                       the address Tiedenwerk was opened from.
 #   --force, -f         regenerate everything from scratch (re-prompts for keys).
 #                       New passwords too: an existing database refuses them,
 #                       so it stops when there is one, unless --new-passwords
@@ -38,7 +39,10 @@ force=0
 new_passwords=0
 non_interactive=0
 advanced=0
-cli_url="${KINBOARD_URL:-}"
+cli_url="${TIEDENWERK_URL:-${KINBOARD_URL:-}}"
+if [[ -z "${TIEDENWERK_URL:-}" && -n "${KINBOARD_URL:-}" ]]; then
+  echo "note: KINBOARD_URL is the old name for TIEDENWERK_URL; it keeps working until 2.0." >&2
+fi
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --force|-f) force=1 ;;
@@ -315,7 +319,7 @@ if { [[ ! -f "$DOCKER_ENV" ]] || [[ $force -eq 1 ]]; } && [[ $new_passwords -eq 
     cat >&2 <<MSG
 error: --force makes new passwords for everything, but $db_dir
        already holds this install's database, which only accepts the password
-       it was created with. Kinboard would stop at kinboard-db-init. Nothing
+       it was created with. Tiedenwerk would stop at kinboard-db-init. Nothing
        was changed.
 
        To fill in only what is missing (push keys, a new key from a newer
@@ -329,7 +333,7 @@ MSG
 error: $DOCKER_ENV is missing, but
        $db_dir already holds this install's database.
        A new .env would get new passwords, and the database only accepts the
-       one it was created with: Kinboard would stop at kinboard-db-init. Your
+       one it was created with: Tiedenwerk would stop at kinboard-db-init. Your
        data is fine. Nothing was changed.
 
        Put your copy of .env back, if you have one:
@@ -341,7 +345,7 @@ error: $DOCKER_ENV is missing, but
 
        Why it went: on OpenMediaVault, the Compose plugin deletes .env in a
        folder it manages (wiki, Compose UIs, "A git install and the Compose
-       plugin"). Kinboard's own scripts don't.
+       plugin"). Tiedenwerk's own scripts don't.
 MSG
   fi
   exit 1
@@ -362,17 +366,48 @@ fi
 # ----------------------------------------------------------------------
 # A new install (or --force) starts from .env.example. An existing .env keeps
 # what it has; later steps only add what is missing.
+#
+# The install's names are the exception to --force. PROJECT_NAME (the
+# container prefix) and COMPOSE_PROJECT_NAME (the compose project, and with it
+# the network) decide which containers compose treats as this install's own.
+# .env.example names a new install `tiedenwerk`; an install from before the
+# rename is `kinboard` (no PROJECT_NAME line means the same), and bringing it
+# up under the new names would start a second stack next to the first. So
+# --force carries both over from the .env it replaces, an absent
+# COMPOSE_PROJECT_NAME included.
 fresh_env=0
 if [[ ! -f "$DOCKER_ENV" ]] || [[ $force -eq 1 ]]; then
+  keep_names=0
+  if [[ -f "$DOCKER_ENV" ]]; then
+    keep_names=1
+    kept_project="$(grep -E '^PROJECT_NAME=' "$DOCKER_ENV" | tail -n1 | cut -d= -f2- || true)"
+    kept_project="${kept_project:-kinboard}"
+    kept_compose_line="$(grep -E '^COMPOSE_PROJECT_NAME=' "$DOCKER_ENV" | tail -n1 || true)"
+  fi
   echo "→ creating $DOCKER_ENV from .env.example"
-  install_from "$DOCKER_ENV_EXAMPLE" "$DOCKER_ENV" replace
+  if [[ $keep_names -eq 1 ]]; then
+    # The example with this install's names, installed in one go: .env keeps
+    # its owner and mode, and is never left half-written (install_from), and
+    # no line of the old .env's names is lost to a later rewrite.
+    names_tmp="$(umask 077 && mktemp "$DOCKER_DIR/.env.names.XXXXXX")"
+    awk -v project="$kept_project" -v compose_line="$kept_compose_line" '
+      /^PROJECT_NAME=/ { print "PROJECT_NAME=" project; next }
+      /^COMPOSE_PROJECT_NAME=/ { if (compose_line != "") print compose_line; next }
+      { print }
+    ' "$DOCKER_ENV_EXAMPLE" > "$names_tmp" || { rm -f "$names_tmp"; die "could not prepare $DOCKER_ENV"; }
+    install_from "$names_tmp" "$DOCKER_ENV" replace
+    rm -f "$names_tmp"
+    echo "  kept this install's names: PROJECT_NAME=$kept_project, ${kept_compose_line:-no COMPOSE_PROJECT_NAME}"
+  else
+    install_from "$DOCKER_ENV_EXAMPLE" "$DOCKER_ENV" replace
+  fi
   fresh_env=1
 fi
 
 # ----------------------------------------------------------------------
 # 1b. The address
 # ----------------------------------------------------------------------
-# Every device reaches Kinboard — app and API alike, one container — at
+# Every device reaches Tiedenwerk — app and API alike, one container — at
 # whatever address it opened it from: the LAN address at home, a domain or a
 # tunnel outside. SITE_URL is only the address handed to other apps (calendar
 # feed links, OAuth metadata), so it is suggested rather than asked.
@@ -451,7 +486,7 @@ elif [[ -t 0 && $non_interactive -eq 0 ]]; then
   grep -qiE 'microsoft|wsl' /proc/version 2>/dev/null && detected_wsl=1
   IFS='|' read -r site_url suggestion_reason <<< \
     "$(suggest_site_url "$detected_public_ip" "$detected_own_ips" "$detected_route_ip" "$detected_wsl")"
-  echo "→ Kinboard will answer at ${site_url} (${suggestion_reason})."
+  echo "→ Tiedenwerk will answer at ${site_url} (${suggestion_reason})."
   echo "  Every device can use whichever address reaches this machine — the LAN"
   echo "  address, a domain, a tunnel. This one is only used for links handed to"
   echo "  other apps; change it with ./setup.sh --url <address>."
@@ -509,7 +544,18 @@ fill_secret PRESENCE_SENSOR_TOKEN "$PRESENCE_SENSOR_TOKEN" "$DOCKER_ENV"
 fill_secret DIUN_WEBHOOK_SECRET "$DIUN_WEBHOOK_SECRET" "$DOCKER_ENV"
 # Auto-detect the project's host path from setup.sh's own location.
 # Used by the Diun overlay's webhook bind-mount; see .env.example.
-fill_secret KINBOARD_PROJECT_DIR "$REPO_ROOT" "$DOCKER_ENV"
+#
+# An install from before the rename has it as KINBOARD_PROJECT_DIR, which
+# compose still reads. Adding TIEDENWERK_PROJECT_DIR next to it would put the
+# same setting in .env twice — and, with this script run from another path to
+# the same directory (/mnt/cache vs /mnt/user on Unraid), a second value that
+# wins and changes the webhook's mounts. So it is left alone; the rename is
+# `./start.sh migrate-env`, on request.
+if [[ -n "$(env_get KINBOARD_PROJECT_DIR)" && -z "$(env_get TIEDENWERK_PROJECT_DIR)" ]]; then
+  echo "  KINBOARD_PROJECT_DIR already set (old name, still read), leaving alone"
+else
+  fill_secret TIEDENWERK_PROJECT_DIR "$REPO_ROOT" "$DOCKER_ENV"
+fi
 
 # ----------------------------------------------------------------------
 # 2b. Generate Supabase ANON_KEY + SERVICE_ROLE_KEY locally
@@ -716,8 +762,15 @@ fi
 # 5b. Substitute DIUN_WEBHOOK_SECRET into diun.yml. Diun doesn't evaluate Go-template env-var refs in
 # header values, so the secret has to be substituted in at setup time.
 # Re-running with a changed secret re-writes the live diun.yml; the
-# diun container needs a `docker restart kinboard-diun` afterward to
-# pick up the new config.
+# diun container needs a restart afterward to pick up the new config
+# (`docker compose $CF restart diun`).
+#
+# The same pass points Diun at the webhook by its compose service name.
+# The shipped file names the container, kinboard-webhook, which is what an
+# install from before the rename has; a new install's is tiedenwerk-webhook.
+# The service name `webhook` reaches either. It is done here rather than in
+# the shipped file because every install's copy is already changed by the
+# secret above, and a change upstream would stop `git pull --ff-only`.
 # ----------------------------------------------------------------------
 DIUN_YML="$REPO_ROOT/webapp/docker/diun/diun.yml"
 if [[ -f "$DIUN_YML" ]]; then
@@ -730,6 +783,7 @@ if [[ -f "$DIUN_YML" ]]; then
           gsub(/REPLACE_WITH_DIUN_WEBHOOK_SECRET/, s);
           # Recover stacks that still have the old broken Go-template syntax.
           gsub(/X-Diun-Token: '\''\{\{ env "DIUN_WEBHOOK_SECRET" \}\}'\''/, "X-Diun-Token: " s);
+          gsub(/http:\/\/kinboard-webhook:9000\//, "http://webhook:9000/");
           print
         }
       '
@@ -758,7 +812,7 @@ EOF
 
 if [[ ${#unset_keys[@]} -gt 0 ]]; then
   cat <<EOF
-  1. (Optional) Fill in the keys you skipped — in Kinboard's Settings
+  1. (Optional) Fill in the keys you skipped — in Tiedenwerk's Settings
      (Weather, Google Calendar) once it runs, or in webapp/docker/.env
      (edit it, or re-run ./setup.sh to be prompted again):
 EOF

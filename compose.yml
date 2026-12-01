@@ -1,27 +1,29 @@
-# Kinboard. Paste into your Compose UI and start it; update with Pull, then Up.
-# PRE-RELEASE: needs Kinboard 1.18 or newer, the release that introduces this file. Until 1.18 is out, install with the README's instructions.
+# Tiedenwerk. Paste into your Compose UI and start it; update with Pull, then Up.
+# PRE-RELEASE: needs Tiedenwerk 1.18 or newer, the release that introduces this file. Until 1.18 is out, install with the README's instructions.
 #
 # This one file is the whole install: no git checkout, no .env and no other
 # file next to it. Every secret creates itself on the first start and is kept
-# in the kinboard-config volume. Open http://<this machine>:3001 afterwards.
+# in the tiedenwerk-config volume. Open http://<this machine>:3001 afterwards.
 #
 # Two services show as "exited" once they are done, and that is what success
 # looks like: `init` (creates missing secrets, checks where the data lives)
 # and `db-init` (prepares an empty database).
 #
 # Every variable below is optional. Set them in your UI's variables or in a
-# .env file next to this one:
+# .env file next to this one. Tiedenwerk was called Kinboard: each
+# TIEDENWERK_ variable is read under its old KINBOARD_ name too, until 2.0
+# (the new name wins). Needs Docker Compose 2.3 or newer.
 #
 #   WEBAPP_PORT        the port families open                (3001)
 #   TZ                 your time zone                        (Europe/Berlin)
-#   KINBOARD_TAG       latest; `next` for release candidates; or a version
-#   KINBOARD_DB_DIR, KINBOARD_STORAGE_DIR, KINBOARD_CONFIG_DIR
+#   TIEDENWERK_TAG     latest; `next` for release candidates; or a version
+#   TIEDENWERK_DB_DIR, TIEDENWERK_STORAGE_DIR, TIEDENWERK_CONFIG_DIR
 #                      an absolute host folder for the database, the uploaded
 #                      files and the secrets, instead of a Docker volume
 #                      (on Unraid: folders under /mnt/user/appdata)
 #   SITE_URL           the address other apps get in links (calendar feed)
 #   WEBRTC_LAN_IP      this machine's LAN address, for cameras over WebRTC
-#   KINBOARD_IMAGE     the Kinboard image, without its tag, for a mirror
+#   TIEDENWERK_IMAGE   the Tiedenwerk image, without its tag, for a mirror
 #   PUID, PGID         the user and group that own the uploaded files, for a
 #                      folder on a NAS share (Unraid: 99 and 100)
 #   INSTANCE_ADMIN_FAMILY_ID
@@ -29,26 +31,38 @@
 #                      when there is more than one family
 #   COMPOSE_PROFILES   autoupdate: automatic updates (the `updater` service
 #                      at the end of this file). Off unless set
-#   KINBOARD_UPDATER_IMAGE
+#   TIEDENWERK_UPDATER_IMAGE
 #                      the updater's image, without its tag, for a mirror
 #
 # Only when an existing install moves to this file: its secrets, each under
-# a KINBOARD_ name so another app's POSTGRES_PASSWORD in a UI's shared
-# variables (OMV's and Dockge's global.env) can't reach Kinboard:
-# KINBOARD_POSTGRES_PASSWORD, KINBOARD_JWT_SECRET, KINBOARD_CRON_SECRET,
-# KINBOARD_PRESENCE_SENSOR_TOKEN, KINBOARD_VAPID_PUBLIC_KEY,
-# KINBOARD_VAPID_PRIVATE_KEY, KINBOARD_ANON_KEY, KINBOARD_SERVICE_ROLE_KEY.
+# a TIEDENWERK_ name so another app's POSTGRES_PASSWORD in a UI's shared
+# variables (OMV's and Dockge's global.env) can't reach Tiedenwerk:
+# TIEDENWERK_POSTGRES_PASSWORD, TIEDENWERK_JWT_SECRET, TIEDENWERK_CRON_SECRET,
+# TIEDENWERK_PRESENCE_SENSOR_TOKEN, TIEDENWERK_VAPID_PUBLIC_KEY,
+# TIEDENWERK_VAPID_PRIVATE_KEY, TIEDENWERK_ANON_KEY, TIEDENWERK_SERVICE_ROLE_KEY.
 #
 # Whoever can read the data can read everything, secrets included: back up
 # all three volumes (or folders) and keep the backups private.
 #
+# Containers, volumes and the network are called tiedenwerk-*. An install
+# made with this file before the rename has kinboard-* volumes: replacing the
+# file and starting it again moves their data into the tiedenwerk-* ones,
+# once, by itself (the old content stays in each old volume, in a folder
+# moved-to-tiedenwerk/, until you remove it). That is what the kinboard-*
+# volumes below are for; they stay in this file until 2.0. On a new install
+# they are created empty and stay empty: safe to delete, though the next
+# start creates them again. A new install avoids them with three variables,
+# which install.sh --one-file writes for you: KINBOARD_DB_DIR=tiedenwerk-db,
+# KINBOARD_STORAGE_DIR=tiedenwerk-storage, KINBOARD_CONFIG_DIR=tiedenwerk-config.
+# Going back to an older file: UPGRADING.md.
+#
 # Design: docs/rfc/023-one-file-install.md. The file for git installs is
 # webapp/docker/docker-compose.yml, which this one does not replace.
 
-# The Kinboard image, named once. init, db-init and webapp all run it.
-x-kinboard-image: &kinboard-image ${KINBOARD_IMAGE:-ghcr.io/svenger87/kinboard}:${KINBOARD_TAG:-latest}
+# The Tiedenwerk image, named once. init, db-init and webapp all run it.
+x-tiedenwerk-image: &tiedenwerk-image ${TIEDENWERK_IMAGE:-${KINBOARD_IMAGE:-ghcr.io/svenger87/tiedenwerk}}:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}
 # The automatic updater's image (the `autoupdate` profile only), named once.
-x-kinboard-updater-image: &kinboard-updater-image ${KINBOARD_UPDATER_IMAGE:-ghcr.io/svenger87/kinboard-updater}:${KINBOARD_TAG:-latest}
+x-tiedenwerk-updater-image: &tiedenwerk-updater-image ${TIEDENWERK_UPDATER_IMAGE:-${KINBOARD_UPDATER_IMAGE:-ghcr.io/svenger87/tiedenwerk-updater}}:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}
 
 # 10 MB x 3 files per container, so logs never fill the disk.
 x-logging: &logging
@@ -60,17 +74,19 @@ x-logging: &logging
 services:
   # Creates the missing secrets, checks the data location, then exits.
   init:
-    image: *kinboard-image
-    container_name: kinboard-init
-    # kinboard-init exists from 1.18 on. An older image (a KINBOARD_TAG from
-    # before then) would otherwise start a whole webapp here and never finish,
-    # so the stack would wait forever with no word as to why.
+    image: *tiedenwerk-image
+    container_name: tiedenwerk-init
+    # This file needs an image that moves the data out of the kinboard-*
+    # volumes (tiedenwerk-volume-move, from 1.50 on). An older one (a
+    # TIEDENWERK_TAG from before then) would start on the empty tiedenwerk-*
+    # volumes as if this were a new install, or, before 1.18, start a whole
+    # webapp here and never finish. Refused instead, before anything starts.
     entrypoint:
       - /bin/sh
       - -c
       - >-
-        if [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi;
-        echo "This Kinboard image is older than 1.18 and can't run the one-file setup. Set KINBOARD_TAG to 1.18 or newer (or leave it unset)." >&2;
+        if [ -x /usr/local/bin/tiedenwerk-volume-move ] && [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi;
+        echo "This Tiedenwerk image is older than 1.50 and can't run this compose.yml: it would start on empty volumes. Set TIEDENWERK_TAG to 1.50 or newer (or leave it unset), or keep the compose.yml that came with your version." >&2;
         exit 1
     restart: "no"
     logging: *logging
@@ -79,31 +95,64 @@ services:
     environment:
       # Empty unless an existing install moves to this file; a value set here
       # is written into the secrets store and wins over the stored one.
-      POSTGRES_PASSWORD: ${KINBOARD_POSTGRES_PASSWORD:-}
-      JWT_SECRET: ${KINBOARD_JWT_SECRET:-}
-      CRON_SECRET: ${KINBOARD_CRON_SECRET:-}
-      PRESENCE_SENSOR_TOKEN: ${KINBOARD_PRESENCE_SENSOR_TOKEN:-}
-      VAPID_PUBLIC_KEY: ${KINBOARD_VAPID_PUBLIC_KEY:-}
-      VAPID_PRIVATE_KEY: ${KINBOARD_VAPID_PRIVATE_KEY:-}
+      POSTGRES_PASSWORD: ${TIEDENWERK_POSTGRES_PASSWORD:-${KINBOARD_POSTGRES_PASSWORD:-}}
+      JWT_SECRET: ${TIEDENWERK_JWT_SECRET:-${KINBOARD_JWT_SECRET:-}}
+      CRON_SECRET: ${TIEDENWERK_CRON_SECRET:-${KINBOARD_CRON_SECRET:-}}
+      PRESENCE_SENSOR_TOKEN: ${TIEDENWERK_PRESENCE_SENSOR_TOKEN:-${KINBOARD_PRESENCE_SENSOR_TOKEN:-}}
+      VAPID_PUBLIC_KEY: ${TIEDENWERK_VAPID_PUBLIC_KEY:-${KINBOARD_VAPID_PUBLIC_KEY:-}}
+      VAPID_PRIVATE_KEY: ${TIEDENWERK_VAPID_PRIVATE_KEY:-${KINBOARD_VAPID_PRIVATE_KEY:-}}
     volumes:
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard
-      - ${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-db:ro
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard
+      - ${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/kinboard-db:ro
+      # The volumes from before the rename (until 2.0), under their old
+      # names only: the config is moved from here; the database is checked
+      # first (no PostgreSQL may still run on it) and counts as an existing
+      # one, as above. A folder set as KINBOARD_*_DIR is that folder under
+      # both mounts (nothing to move).
+      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard-legacy/config
+      - ${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-legacy/db
     networks:
-      - kinboard
+      - tiedenwerk
 
   db:
     image: supabase/postgres:15.14.1.159
-    container_name: kinboard-db
+    container_name: tiedenwerk-db
     restart: unless-stopped
     logging: *logging
+    # PostgreSQL gets a minute to shut down cleanly (Docker's default of 10 s
+    # can cut it off mid-checkpoint).
+    stop_grace_period: 60s
     depends_on:
       init:
         condition: service_completed_successfully
+    # Before PostgreSQL starts: the one-time move of the database out of the
+    # kinboard-db volume of an install from before the rename. Here, because
+    # Compose has stopped the old database container by now, so its files are
+    # at rest. init puts the script into the config volume (this image isn't
+    # ours). Then whichever database image this is starts its own way:
+    # tiedenwerk-postgres (Self-hosting, "Moving an install to PostgreSQL 17")
+    # through its guard, which refuses a folder another image created and says
+    # why; supabase/postgres with its own entrypoint and command, unchanged.
+    entrypoint:
+      - sh
+      - /kinboard/bin/tiedenwerk-volume-move
+      - db
+      - /var/lib/postgresql/data
+      - /kinboard-legacy/db
+      - --
+      - sh
+      - -c
+      - >-
+        if command -v kinboard-postgres-guard.sh >/dev/null 2>&1; then exec kinboard-postgres-guard.sh postgres; fi;
+        exec docker-entrypoint.sh postgres -D /etc/postgresql
+    command: []
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres"]
       interval: 5s
       timeout: 5s
       retries: 10
+      # The move above runs first: a large database takes a while to copy.
+      start_period: 20m
     environment:
       # Read at the database's first start only; never set POSTGRES_PASSWORD
       # here as well, or the container refuses to start.
@@ -114,17 +163,19 @@ services:
       PGDATABASE: postgres
       POSTGRES_DB: postgres
     volumes:
-      - ${KINBOARD_DB_DIR:-kinboard-db}:/var/lib/postgresql/data
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard:ro
+      - ${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/var/lib/postgresql/data
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
+      # The volume from before the rename (until 2.0), moved from here once.
+      - ${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-legacy/db
     # No ports: nothing outside the stack needs the database.
     networks:
-      - kinboard
+      - tiedenwerk
 
   # Aligns PostgREST's database password and applies the base schema to an
   # empty database, then exits.
   db-init:
-    image: *kinboard-image
-    container_name: kinboard-db-init
+    image: *tiedenwerk-image
+    container_name: tiedenwerk-db-init
     command: ["kinboard-db-init"]
     restart: "no"
     logging: *logging
@@ -134,13 +185,13 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard:ro
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
     networks:
-      - kinboard
+      - tiedenwerk
 
   rest:
     image: postgrest/postgrest:v14.16
-    container_name: kinboard-rest
+    container_name: tiedenwerk-rest
     restart: unless-stopped
     logging: *logging
     depends_on:
@@ -156,13 +207,13 @@ services:
       PGRST_DB_ANON_ROLE: anon
     command: "postgrest"
     volumes:
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard:ro
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
     networks:
-      - kinboard
+      - tiedenwerk
 
   webapp:
-    image: *kinboard-image
-    container_name: kinboard-webapp
+    image: *tiedenwerk-image
+    container_name: tiedenwerk-webapp
     restart: unless-stopped
     logging: *logging
     depends_on:
@@ -188,6 +239,9 @@ services:
       # Which version of this file this is. Raised only when the file itself
       # must change; Settings says when the image wants a newer one.
       KINBOARD_COMPOSE_REVISION: "1"
+      # This file names the image by its new name: no "the image has a new
+      # name" note in Settings (webapp/src/lib/image-name.ts).
+      TIEDENWERK_IMAGE: tiedenwerk
       POSTGREST_URL: http://rest:3000
       FILES_DIR: /var/lib/storage/files
       GO2RTC_URL: http://go2rtc:1984
@@ -199,22 +253,25 @@ services:
       # here from the git setup sets them, to keep its old keys. 1.18 and
       # later no longer read the anon key (the browser sends none); it stays
       # for an image rolled back to 1.17, whose pages still need it.
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${KINBOARD_ANON_KEY:-}
-      KINBOARD_SERVICE_ROLE_KEY: ${KINBOARD_SERVICE_ROLE_KEY:-}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${TIEDENWERK_ANON_KEY:-${KINBOARD_ANON_KEY:-}}
+      TIEDENWERK_SERVICE_ROLE_KEY: ${TIEDENWERK_SERVICE_ROLE_KEY:-${KINBOARD_SERVICE_ROLE_KEY:-}}
       PUID: ${PUID:-}
       PGID: ${PGID:-}
       INSTANCE_ADMIN_FAMILY_ID: ${INSTANCE_ADMIN_FAMILY_ID:-}
     volumes:
-      - ${KINBOARD_STORAGE_DIR:-kinboard-storage}:/var/lib/storage
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard:ro
+      - ${TIEDENWERK_STORAGE_DIR:-${KINBOARD_STORAGE_DIR:-tiedenwerk-storage}}:/var/lib/storage
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
+      # The volume from before the rename (until 2.0): the uploaded files are
+      # moved from here once, before the server starts.
+      - ${KINBOARD_STORAGE_DIR:-kinboard-storage}:/kinboard-legacy/storage
     networks:
-      - kinboard
+      - tiedenwerk
 
-  # Camera streams. Cameras are added in Kinboard's settings by URL; this
+  # Camera streams. Cameras are added in Tiedenwerk's settings by URL; this
   # config only says where browsers on the LAN reach go2rtc for WebRTC.
   go2rtc:
     image: alexxit/go2rtc:1.9.14
-    container_name: kinboard-go2rtc
+    container_name: tiedenwerk-go2rtc
     restart: unless-stopped
     logging: *logging
     # `$$` leaves the variable for go2rtc to fill in, with its own syntax.
@@ -225,31 +282,37 @@ services:
       TZ: ${TZ:-Europe/Berlin}
       WEBRTC_LAN_IP: ${WEBRTC_LAN_IP:-}
     networks:
-      - kinboard
+      - tiedenwerk
 
   # Automatic updates, only with the `autoupdate` profile: set the variable
   # COMPOSE_PROFILES=autoupdate in your UI (or .env), or run
   # `docker compose --profile autoupdate up -d`. Without it, this service is
   # never started and no container of this stack has the Docker socket.
   #
-  # Every 30 minutes it asks the registry whether KINBOARD_TAG has a newer
-  # Kinboard image. If so: a verified backup (database, files, config), then
-  # only the Kinboard containers are recreated, and if the new version
+  # Every 30 minutes it asks the registry whether TIEDENWERK_TAG has a newer
+  # Tiedenwerk image. If so: a verified backup (database, files, config), then
+  # only the Tiedenwerk containers are recreated, and if the new version
   # doesn't come up healthy it goes back to the one before. A pinned version
-  # (KINBOARD_TAG=1.18.0) never moves; a release that needs a newer version
+  # (TIEDENWERK_TAG=1.18.0) never moves; a release that needs a newer version
   # of this file is held until you replace the file, and Settings says so.
   # Its log: updater/update.log in the config volume, and the container's.
   updater:
-    image: *kinboard-updater-image
-    container_name: kinboard-updater
+    image: *tiedenwerk-updater-image
+    container_name: tiedenwerk-updater
     profiles: ["autoupdate"]
     restart: unless-stopped
     logging: *logging
+    # After init: it keeps its log in the config volume, which init fills
+    # first (from the kinboard-config volume of an install from before the
+    # rename, once).
+    depends_on:
+      init:
+        condition: service_completed_successfully
     entrypoint: ["kinboard-updater"]
     environment:
       TZ: ${TZ:-Europe/Berlin}
       # Image-only updates, no git; also for a check run by hand with
-      # `docker exec kinboard-updater kinboard-self-update.sh`.
+      # `docker exec tiedenwerk-updater kinboard-self-update.sh`.
       KINBOARD_UPDATER: "1"
     volumes:
       # Whoever holds the socket controls the host: this one container has it,
@@ -257,15 +320,24 @@ services:
       # recreate. It exposes no port and takes no requests.
       - /var/run/docker.sock:/var/run/docker.sock
       # Its state and log, in updater/.
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard
     networks:
-      - kinboard
+      - tiedenwerk
 
 networks:
-  kinboard: {}
+  tiedenwerk: {}
 
 # Fixed names, so renaming the stack in a UI keeps the same data.
 volumes:
+  tiedenwerk-db:
+    name: tiedenwerk-db
+  tiedenwerk-storage:
+    name: tiedenwerk-storage
+  tiedenwerk-config:
+    name: tiedenwerk-config
+  # The volumes of an install from before the rename, until 2.0: read once,
+  # by the move into the three above, and then left with their content in a
+  # folder moved-to-tiedenwerk/. Empty on a new install.
   kinboard-db:
     name: kinboard-db
   kinboard-storage:

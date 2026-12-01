@@ -145,6 +145,8 @@ case "$1" in
     case "$3" in
       *com.docker.compose.project*) cat "$STUB/labels/$(cid "$4")" 2>/dev/null || exit 1; exit 0 ;;
       *com.docker.compose.service*) cid "$4"; echo; exit 0 ;;
+      # A container's name: these stacks run a compose.yml from before the rename.
+      "{{.Name}}") echo "/kinboard-$(cid "$4")"; exit 0 ;;
     esac
     # the updater's own container (the sibling's image)
     if [ "$(cid "$4")" = updater ] && [ ! -f "$STUB/containers/updater" ]; then echo "sha256:updater-image"; exit 0; fi

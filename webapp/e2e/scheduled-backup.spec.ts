@@ -414,7 +414,7 @@ test.describe("one backup: verified, atomic, private, pruned", () => {
         chmodSync(join(root, "ro"), 0o500);
         const ro = await e.runBackup({ dir: join(root, "ro"), exportTo: exportOk(), log: () => {} });
         expect(ro.ok).toBe(false);
-        expect(ro.error).toMatch(/is not writable for Kinboard \(it runs as \d+:\d+, the folder belongs to \d+:\d+/);
+        expect(ro.error).toMatch(/is not writable for Tiedenwerk \(it runs as \d+:\d+, the folder belongs to \d+:\d+/);
         chmodSync(join(root, "ro"), 0o700);
       }
     } finally {
@@ -633,7 +633,7 @@ test.describe("the image", () => {
       expect(read(join(ROOT, f)), f).not.toMatch(/KINBOARD_BACKUP_(SCHEDULE|LOCK|PATH)/);
     }
     const start = read(join(WEBAPP, "src/lib/schedule/start.ts"));
-    expect(start).toMatch(/if \(process\.env\.KINBOARD_AIO === "1"\) \{\s*void import\("\.\.\/scheduled-backup\/runner"\)/);
+    expect(start).toMatch(/if \(readEnv\("KINBOARD_AIO"\) === "1"\) \{\s*void import\("\.\.\/scheduled-backup\/runner"\)/);
   });
 
   test("init-perms hands an empty, root-owned backup mount to PUID, and nothing else", () => {
@@ -648,9 +648,9 @@ test.describe("the image", () => {
   });
 
   test("the Unraid template offers the backups folder (optional, empty) and the four variables", () => {
-    const xml = read(join(ROOT, "dist/unraid/templates/kinboard.xml"));
+    const xml = read(join(ROOT, "dist/unraid/templates/tiedenwerk.xml"));
     expect(xml).toMatch(/<Config Name="Backups \(optional\)" Target="\/backups" Default="" Mode="rw" [^>]*Type="Path" [^>]*Required="false"[^>]*><\/Config>/);
-    for (const v of ["KINBOARD_BACKUP_SCHEDULE", "KINBOARD_BACKUP_TIME", "KINBOARD_BACKUP_DAY", "KINBOARD_BACKUP_KEEP"]) {
+    for (const v of ["TIEDENWERK_BACKUP_SCHEDULE", "TIEDENWERK_BACKUP_TIME", "TIEDENWERK_BACKUP_DAY", "TIEDENWERK_BACKUP_KEEP"]) {
       expect(xml).toMatch(new RegExp(`Target="${v}" Default=""`));
     }
   });

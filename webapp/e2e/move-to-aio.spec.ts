@@ -117,7 +117,7 @@ function base(dataDir: string, over: Partial<Container> = {}, revAio = REV): Sce
   };
   return {
     containers: { "kinboard-webapp": webapp, "kinboard-db": { running: true, image: "supabase/postgres:15.14.1.159" } },
-    images: { "ghcr.io/svenger87/kinboard-aio:next": { "org.opencontainers.image.version": "1.18.0-rc.2", "org.opencontainers.image.revision": revAio } },
+    images: { "ghcr.io/svenger87/tiedenwerk-aio:next": { "org.opencontainers.image.version": "1.18.0-rc.2", "org.opencontainers.image.revision": revAio } },
     ps: ["kinboard-webapp\t0.0.0.0:3001->3000/tcp", "kinboard-db\t0.0.0.0:5432->5432/tcp"],
   };
 }
@@ -129,7 +129,7 @@ function run(args: string[], scenario: (dataDir: string) => Scenario, opts: { en
     const checkout = join(dir, "kinboard");
     const docker = join(checkout, "webapp/docker");
     mkdirSync(docker, { recursive: true });
-    for (const f of ["start.sh", "move-to-aio.sh", "kinboard-entry.sh"]) copyFileSync(join(DOCKER_DIR, f), join(docker, f));
+    for (const f of ["start.sh", "move-to-aio.sh", "kinboard-entry.sh", "env-names.sh"]) copyFileSync(join(DOCKER_DIR, f), join(docker, f));
     const dataDir = join(dir, "data");
     mkdirSync(join(dataDir, "storage"), { recursive: true });
     writeFileSync(join(docker, ".env"), `PROJECT_NAME=kinboard\nKINBOARD_TAG=next\nDATA_DIR=${dataDir}\n`);
@@ -171,7 +171,8 @@ function run(args: string[], scenario: (dataDir: string) => Scenario, opts: { en
 }
 
 /** Calls that change something: none of them may happen in a refusal. */
-const CHANGING = /^docker (run|create|start|stop|rm|restart|kill|network (create|connect|disconnect|rm)|compose|exec -i)\b/;
+// `docker compose version` is start.sh asking which Compose there is: a read, no action.
+const CHANGING = /^docker (run|create|start|stop|rm|restart|kill|network (create|connect|disconnect|rm)|compose(?! version)|exec -i)\b/;
 const changing = (calls: string[]) => calls.filter((c) => CHANGING.test(c));
 
 const freshDryRun = (rev = REV) => `revision=${rev}\nversion=1.18.0-rc.2\nimage=x\nat=${Math.floor(Date.now() / 1000)}\nwhen=now\nsummary=ok\n`;
@@ -209,7 +210,7 @@ test.describe("./start.sh move-to-aio: the preflight", () => {
       base(d, { labels: { "com.docker.compose.project": "kinboard", "org.opencontainers.image.version": "1.18.0-rc.1", "org.opencontainers.image.revision": REV } }),
     );
     expect(r.code).toBe(1);
-    expect(r.out).toContain("runs Kinboard 1.18.0-rc.1; the move needs 1.18.0-rc.2 or newer");
+    expect(r.out).toContain("runs Tiedenwerk 1.18.0-rc.1; the move needs 1.18.0-rc.2 or newer");
     expect(changing(r.calls)).toEqual([]);
   });
 
@@ -251,7 +252,8 @@ test.describe("./start.sh move-to-aio: the preflight", () => {
     expect(r.code).toBe(1);
     expect(r.out).toContain("this is Unraid");
     expect(r.out).toContain("wiki/All-in-one#moving-between-the-compose-file-and-the-all-in-one-image");
-    expect(r.calls).toEqual([]);
+    // Nothing but start.sh's probe for which Compose there is.
+    expect(r.calls.filter((c) => !/^docker compose version( --short)?$/.test(c))).toEqual([]);
   });
 
   test("a data folder that isn't empty: refused", () => {

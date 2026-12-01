@@ -1,6 +1,6 @@
 # Screensaver
 
-When the kiosk is idle, Kinboard switches to a fullscreen screensaver — a slow photo carousel with a clock overlay, optional news ticker, and presence-aware activation.
+When the kiosk is idle, Tiedenwerk switches to a fullscreen screensaver — a slow photo carousel with a clock overlay, optional news ticker, and presence-aware activation.
 
 ## What's on the screensaver
 
@@ -38,7 +38,7 @@ one up.
 
 ### Immich
 
-If you have a self-hosted [Immich](https://immich.app/) instance, point Kinboard at it + pick an album — either a specific one or an auto-rotating monthly one. See [Immich → Album naming for monthly auto mode](Immich#album-naming-for-monthly-auto-mode) for how the monthly match works.
+If you have a self-hosted [Immich](https://immich.app/) instance, point Tiedenwerk at it + pick an album — either a specific one or an auto-rotating monthly one. See [Immich → Album naming for monthly auto mode](Immich#album-naming-for-monthly-auto-mode) for how the monthly match works.
 
 The "monthly album" mode pairs nicely with a Smart Album in Immich that filters photos taken in this month across all years — your kitchen wall shows mid-May 2024 photos in mid-May 2026.
 
@@ -47,7 +47,7 @@ See [Immich](Immich) for the connection setup.
 ### DLNA media server
 
 A NAS already sharing photos over DLNA needs no account and no API key — paste
-the server's description URL and pick a folder. Kinboard cannot discover the
+the server's description URL and pick a folder. Tiedenwerk cannot discover the
 server by itself, because discovery is a multicast broadcast its container
 never receives. Full setup in [Photos → DLNA media server](Photos#dlna-media-server).
 
@@ -78,25 +78,21 @@ Every **30 seconds** by default (configurable 10 s – 5 min), the photo cross-f
 
 ## Presence-aware activation
 
-If you've configured an [LD2410 presence sensor](Presence-Sensor) for this device, screensaver behavior changes. The sensor script needs the same token as the server (`KINBOARD_PRESENCE_TOKEN` on the kiosk, `PRESENCE_SENSOR_TOKEN` in `webapp/docker/.env`); without it the server refuses its reports and the screensaver falls back to the inactivity timeout.
+If you've configured an [LD2410 presence sensor](Presence-Sensor) for this device, screensaver behavior changes. With the [desktop app](Desktop-App) there is nothing more to set up. A hand-built kiosk's sensor script needs the same token as the server (`TIEDENWERK_PRESENCE_TOKEN` on the kiosk, or its old name `KINBOARD_PRESENCE_TOKEN`, `PRESENCE_SENSOR_TOKEN` in `webapp/docker/.env`); without it the server refuses its reports and the screensaver falls back to the inactivity timeout.
 
 - **No presence detected for N seconds** (default 30) → screensaver activates immediately (or display blacks out, depending on mode)
 - **Presence detected** → screensaver dismisses, dashboard returns
 
 Without a presence sensor, the screensaver activates after the configured **inactivity timeout** (default 5 minutes; configurable 1 / 2 / 5 / 10 minutes / off).
 
-Configure in [Settings → Screensaver](Immich).
+Configure in **Settings → Screensaver**.
 
 ## Two presence modes
 
-When a sensor is present, you choose what "no presence" does:
+When a sensor is present, the screensaver's *Control mode* is **Screensaver only**: photos, display backlight on. **Display off (DPMS)** is shown but greyed out, because a page can't power a screen down. Switching the display off is done:
 
-| Mode | Behavior |
-|---|---|
-| **Screensaver only** | Show photos, keep display backlight on |
-| **Display off (DPMS)** | Turn the display off entirely (saves power, longer panel life) |
-
-Use **Screensaver only** if you like the kitchen wall showing photos as ambient art when the room is empty. Use **Display off** for max efficiency — typical setup for nighttime when no one's in the kitchen anyway.
+- by the [desktop app](Desktop-App): per device under **Settings → Devices → During the day / At night** ([Wall screen → The display](Wall-Screen#the-display-night-and-day));
+- on a hand-built kiosk, by its presence script on its own timer ([Presence sensor](Presence-Sensor)).
 
 ## News ticker
 
@@ -116,7 +112,7 @@ Tapping the screensaver doesn't dismiss it when a news modal is open — only th
 |---|---|
 | Photo source | Settings → Photos |
 | Inactivity timeout | Settings → Screensaver |
-| Presence mode (Screensaver only / Display off) | Settings → Screensaver |
+| Display off by day / at night (desktop app) | Settings → Devices |
 | Presence delay | Settings → Screensaver |
 | Photo rotation interval | Settings → Screensaver |
 | News on the screensaver, large clock and events | Settings → Screensaver |

@@ -1,6 +1,6 @@
 // Mock Tesla Fleet API — minimum viable to feed Kinboard's Tesla widget
-// and /tesla page with believable data so the silver Model Y Juniper render
-// has live numbers next to it.
+// and /tesla page with believable data. One generic electric car: no real
+// model name, VIN or location.
 
 import http from "node:http";
 import { fileURLToPath } from "node:url";
@@ -9,12 +9,12 @@ import { dirname } from "node:path";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = parseInt(process.env.PORT || "8124", 10);
 
-// Demo vehicle — silver Model Y Juniper, parked at home, charging.
+// Demo vehicle — parked at home, charging.
 const vehicle = {
   id: 1700000001234,
   vehicle_id: 1700000001235,
   vin: "DEMOVINNOTREAL1234",
-  display_name: "Model Y",
+  display_name: "E-Auto",
   state: "online",
   in_service: false,
   api_version: 71,
@@ -70,9 +70,9 @@ const vehicle = {
     tpms_pressure_rr: 2.4,
   },
   vehicle_config: {
-    car_type: "modely",
-    exterior_color: "MidnightSilver",
-    wheel_type: "Stiletto19",
+    car_type: "generic",
+    exterior_color: "Silver",
+    wheel_type: "Standard19",
   },
 };
 

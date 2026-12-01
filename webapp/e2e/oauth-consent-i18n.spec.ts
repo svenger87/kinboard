@@ -135,7 +135,7 @@ test("the family read scope names everything it reads, in every language", () =>
 // naming the assistant, with a line saying why they are there.
 test("the scopes the assistant did not ask for have a heading and an explanation, in every language", () => {
   expect(en.oauthConsent.availableHeading).toBe("Also available — {client} didn't ask for these");
-  expect(en.oauthConsent.availableHint).toBe("Kinboard has added these since this assistant was set up. Tick any you want it to have.");
+  expect(en.oauthConsent.availableHint).toBe("Tiedenwerk has added these since this assistant was set up. Tick any you want it to have.");
   for (const dict of [en, de, fr]) {
     expect(dict.oauthConsent.availableHeading).toContain("{client}");
     expect(dict.oauthConsent.availableHint.length).toBeGreaterThan(20);

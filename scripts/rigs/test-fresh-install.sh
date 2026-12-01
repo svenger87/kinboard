@@ -64,7 +64,10 @@ RIG_KEEP="${KEEP_FAILED:-0}"
 # test. Overridable so the same rig can check that a published release still
 # installs cleanly.
 INSTALL_COMPOSE=(-f docker-compose.yml -f docker-compose.build.yml)
-if [ -n "${KINBOARD_TAG:-}" ]; then
+# TIEDENWERK_TAG names the published release to install (the old name
+# KINBOARD_TAG works too); compose reads the same variable from this shell.
+RIG_TAG="${TIEDENWERK_TAG:-${KINBOARD_TAG:-}}"
+if [ -n "$RIG_TAG" ]; then
   INSTALL_COMPOSE=(-f docker-compose.yml -f docker-compose.image.yml)
 fi
 
@@ -193,9 +196,9 @@ one_install() {
 
 # --------------------------------------------------------------------- main
 
-say "Kinboard fresh-install loop"
+say "Tiedenwerk fresh-install loop"
 step "iterations: $ITERATIONS"
-step "source:     $([ -n "${KINBOARD_TAG:-}" ] && echo "published image $KINBOARD_TAG" || echo "built from $(cd "$REPO_ROOT" && git rev-parse --short HEAD)")"
+step "source:     $([ -n "$RIG_TAG" ] && echo "published image $RIG_TAG" || echo "built from $(cd "$REPO_ROOT" && git rev-parse --short HEAD)")"
 
 rig_require_free_ports || exit 1
 rig_prepare_env
@@ -211,7 +214,7 @@ rig_prepare_env
 #
 # Once, not per iteration — the point is a fresh *database* each time, not a
 # fresh build.
-if [ -z "${KINBOARD_TAG:-}" ]; then
+if [ -z "$RIG_TAG" ]; then
   say "Building the image under test"
   if ! compose INSTALL_COMPOSE build webapp >/dev/null 2>&1; then
     red "build failed"; exit 1
@@ -227,7 +230,7 @@ if [ -z "${KINBOARD_TAG:-}" ]; then
   fi
   step "the image's init.sql is byte-for-byte webapp/docker/init.sql"
 else
-  step "using published image $KINBOARD_TAG — nothing to build"
+  step "using published image $RIG_TAG — nothing to build"
 fi
 
 START=$(date +%s)

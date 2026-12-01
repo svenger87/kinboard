@@ -11,13 +11,28 @@ import json
 import logging
 import subprocess
 import os
+import sys
 from aio_ld2410 import LD2410
+
+
+def env_var(name, default=""):
+    """TIEDENWERK_<name>, else the old KINBOARD_<name> (works until 2.0), else default."""
+    value = os.environ.get("TIEDENWERK_" + name)
+    if value:
+        return value
+    value = os.environ.get("KINBOARD_" + name)
+    if value:
+        print(f"note: KINBOARD_{name} is the old name for TIEDENWERK_{name}; "
+              "it keeps working until 2.0.", file=sys.stderr)
+        return value
+    return default
+
 
 # Configuration
 SERIAL_PORT = "/dev/ttyUSB0"
 BAUD_RATE = 256000
-API_URL = os.environ.get("KINBOARD_URL", "http://localhost:3001").rstrip("/") + "/api/presence"
-SENSOR_TOKEN = os.environ.get("KINBOARD_PRESENCE_TOKEN", "")
+API_URL = env_var("URL", "http://localhost:3001").rstrip("/") + "/api/presence"
+SENSOR_TOKEN = env_var("PRESENCE_TOKEN")
 DEVICE_ID = None  # Auto-detected from family store cookie
 DISPLAY_OFF_DELAY = 30  # seconds after no presence before display off
 

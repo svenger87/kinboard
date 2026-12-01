@@ -347,6 +347,8 @@ test_path() {
   rm -f "$OLD_CHECKOUT/webapp/.env.local"
 
   step "booting published image ghcr.io/svenger87/kinboard:$from with its own compose files"
+  # KINBOARD_TAG, not TIEDENWERK_TAG: these are the compose files of a release
+  # from before the rename, which only know the old name and the old image.
   ( cd "$OLD_DOCKER" && KINBOARD_TAG="$from" \
       COMPOSE_FILES="-f docker-compose.yml -f docker-compose.image.yml" \
       ./start.sh up >/dev/null 2>&1 ) || { fail "$from: start.sh up failed"; teardown; return 1; }
@@ -591,7 +593,7 @@ if [ "$MODE" = "rollback" ]; then
   say "Kinboard rollback test"
   step "HEAD ($(cd "$REPO_ROOT" && git rev-parse --short HEAD))  ->  $ROLLBACK_TO"
 else
-  say "Kinboard upgrade-path test"
+  say "Tiedenwerk upgrade-path test"
   step "from: ${FROM_VERSIONS[*]}  ->  HEAD ($(cd "$REPO_ROOT" && git rev-parse --short HEAD))"
 fi
 
