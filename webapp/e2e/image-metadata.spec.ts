@@ -606,7 +606,7 @@ test.describe("check-image-metadata.sh against a registry stand-in", () => {
   const script = join(WEBAPP, "..", "scripts", "ci", "check-image-metadata.sh");
   const want: Record<string, string> = {
     "org.opencontainers.image.title": "Kinboard",
-    "org.opencontainers.image.url": "https://kinboard.app",
+    "org.opencontainers.image.url": "https://tiedenwerk.com",
     "org.opencontainers.image.documentation": "https://github.com/o/r/wiki",
     "org.opencontainers.image.vendor": "o",
   };

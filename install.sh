@@ -2,10 +2,10 @@
 # Tiedenwerk — unattended download with interactive first-run setup.
 #
 # Intended entrypoint:
-#   curl -fsSL https://raw.githubusercontent.com/svenger87/kinboard/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash
 #
 # The one-file install (RFC-023 §4.9), from 1.18 on:
-#   curl -fsSL https://raw.githubusercontent.com/svenger87/kinboard/main/install.sh | bash -s -- --one-file
+#   curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash -s -- --one-file
 # downloads the release's compose.yml into ./tiedenwerk and starts it: no git,
 # no setup.sh, no Node and no secrets on the host (they create themselves on
 # the first start). Options, each also an environment variable:
@@ -33,7 +33,7 @@ for key in REPOSITORY DIR URL INSTALL_MODE VERSION DATA_DIR TAG IMAGE COMPOSE_UR
     echo "note: $old is the old name for $new; it keeps working until 2.0." >&2
   fi
 done
-REPOSITORY="${TIEDENWERK_REPOSITORY:-${KINBOARD_REPOSITORY:-https://github.com/svenger87/kinboard.git}}"
+REPOSITORY="${TIEDENWERK_REPOSITORY:-${KINBOARD_REPOSITORY:-https://github.com/svenger87/tiedenwerk.git}}"
 # A new install lives in ./tiedenwerk and its containers are tiedenwerk-*
 # (PROJECT_NAME in .env.example). Installs from before the rename keep
 # ./kinboard and kinboard-*; this script never touches them.
@@ -72,7 +72,7 @@ while [[ $# -gt 0 ]]; do
     --data-dir=*) ONE_FILE_DATA_DIR="${1#*=}"; one_file_flags+=("${1%%=*}"); shift ;;
     -h|--help)
       sed -n '2,20p' "${BASH_SOURCE[0]}" 2>/dev/null | sed 's/^# \{0,1\}//' \
-        || echo "See https://github.com/svenger87/kinboard#install"
+        || echo "See https://github.com/svenger87/tiedenwerk#install"
       exit 0
       ;;
     *) fail "unknown option '$1'. Run with --help to see the options." ;;
@@ -185,10 +185,10 @@ install_one_file() {
     version_older_than_min "$version" || vrc=$?
     if [[ $vrc -eq 0 ]]; then refuse_old "$version"; fi
     [[ $vrc -ne 2 ]] || fail "--version wants a release number such as $ONE_FILE_MIN.0, not '$ONE_FILE_VERSION'."
-    compose_url="https://github.com/svenger87/kinboard/releases/download/v$version/compose.yml"
+    compose_url="https://github.com/svenger87/tiedenwerk/releases/download/v$version/compose.yml"
     tag_default="$version"
   else
-    compose_url="https://github.com/svenger87/kinboard/releases/latest/download/compose.yml"
+    compose_url="https://github.com/svenger87/tiedenwerk/releases/latest/download/compose.yml"
   fi
   compose_url="${TIEDENWERK_COMPOSE_URL:-${KINBOARD_COMPOSE_URL:-$compose_url}}"
 

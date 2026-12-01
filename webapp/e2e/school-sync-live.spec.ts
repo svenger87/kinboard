@@ -65,7 +65,7 @@ function run(answer: () => Response | Promise<Response>) {
   const fetch: SyncFetch = async () => { calls++; return answer(); };
   const deps: SchoolSyncDeps = {
     fetch, store, now: () => NOW, installEnabled: true,
-    userAgent: "Kinboard/test (+https://github.com/svenger87/kinboard)", log: () => {},
+    userAgent: "Tiedenwerk/test (+https://tiedenwerk.com)", log: () => {},
   };
   return { outcome: syncFamily(family, deps), calls: () => calls };
 }
@@ -224,7 +224,7 @@ test("the cron saves the default for a chosen family that has no sync setting, a
   let calls = 0;
   const deps: SchoolSyncDeps = {
     fetch: async () => { calls++; return jsonResponse(NI); }, store: scoped, now: () => NOW, installEnabled: true,
-    userAgent: "Kinboard/test (+https://github.com/svenger87/kinboard)", log: () => {},
+    userAgent: "Tiedenwerk/test (+https://tiedenwerk.com)", log: () => {},
   };
   expect(await runSchoolSyncCron(deps)).toEqual({ due: 1, synced: 1, failed: 0, skipped: 0, adopted: 1 });
   expect(calls).toBe(1);
@@ -288,7 +288,7 @@ test("the cron re-fetches names synced in English for a German family, and renam
   const deps: SchoolSyncDeps = {
     fetch: async (url) => { languages.push(new URL(url).searchParams.get("languageIsoCode")); return jsonResponse(NI); },
     store: scoped, now: () => NOW, installEnabled: true,
-    userAgent: "Kinboard/test (+https://github.com/svenger87/kinboard)", log: () => {},
+    userAgent: "Tiedenwerk/test (+https://tiedenwerk.com)", log: () => {},
   };
   expect(await runSchoolSyncCron(deps)).toEqual({ due: 1, synced: 1, failed: 0, skipped: 0, adopted: 0 });
   expect(languages).toEqual(["DE"]);

@@ -84,7 +84,7 @@ function aioBody(ref: string, name = NAME, data = "/mnt/user/appdata/kinboard", 
     Labels: {
       "net.unraid.docker.managed": "dockerman",
       "net.unraid.docker.webui": "http://[IP]:[PORT:3000]/",
-      "net.unraid.docker.icon": "https://raw.githubusercontent.com/svenger87/kinboard/main/assets/logos/kinboard-logo-icon-512.png",
+      "net.unraid.docker.icon": "https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/kinboard-logo-icon-512.png",
     },
     StopTimeout: 60,
     HostConfig: {

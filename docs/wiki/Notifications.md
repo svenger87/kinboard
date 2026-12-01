@@ -158,4 +158,4 @@ For per-family disable: each user toggles their own subscription off. There's no
 - [Architecture](Architecture#database-schema) — `push_subscriptions` and `notification_preferences` tables
 - [Quick-start](Quick-start) — `setup.sh` is what generates VAPID keys for you
 - [Birthdays](Birthdays) — where the per-birthday lead time is set
-- See [`webapp/src/lib/push-sender.ts`](https://github.com/svenger87/kinboard/blob/main/webapp/src/lib/push-sender.ts) for the server-side push code
+- See [`webapp/src/lib/push-sender.ts`](https://github.com/svenger87/tiedenwerk/blob/main/webapp/src/lib/push-sender.ts) for the server-side push code

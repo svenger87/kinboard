@@ -1,6 +1,7 @@
 import { getMergedSetting } from "@/lib/integration-secrets";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { envVar } from "@/lib/env";
+import { appUserAgent } from "@/lib/user-agent";
 
 /**
  * Image search for family-facing surfaces (shopping-list item photos,
@@ -91,8 +92,7 @@ export interface SafeImageSearchOptions {
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
-const USER_AGENT =
-  "Kinboard/1.x image search (+https://github.com/svenger87/kinboard)";
+const USER_AGENT = appUserAgent("image search");
 
 /**
  * Hosts that are never appropriate here — a backstop for when an

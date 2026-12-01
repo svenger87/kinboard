@@ -46,7 +46,7 @@ function fakeFetch(answer: () => Response): { fetch: SyncFetch; calls: { url: st
 }
 const json = (body: unknown, init: ResponseInit = {}) =>
   new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json; charset=utf-8" }, ...init });
-const DEPS = (fetch: SyncFetch) => ({ fetch, userAgent: "Kinboard/test (+https://github.com/svenger87/kinboard)" });
+const DEPS = (fetch: SyncFetch) => ({ fetch, userAgent: "Tiedenwerk/test (+https://tiedenwerk.com)" });
 const WINDOW = syncWindow("2026-10-02");
 const NI: SchoolRegion = { country: "DE", region: "DE-NI", group: null };
 
@@ -77,7 +77,7 @@ test("one request, identified, with a timeout, sending only country, region and 
     AbortSignal.timeout = original;
   }
   expect(f.calls).toHaveLength(1);
-  expect(f.calls[0].init.headers["User-Agent"]).toMatch(/^Kinboard\/\S+ \(\+https:\/\/github\.com\/svenger87\/kinboard\)$/);
+  expect(f.calls[0].init.headers["User-Agent"]).toMatch(/^Tiedenwerk\/\S+ \(\+https:\/\/tiedenwerk\.com\)$/);
   expect(TIMEOUT_MS).toBe(10_000);
   expect(timeouts).toEqual([TIMEOUT_MS]);
   expect(f.calls[0].init.signal).toBeInstanceOf(AbortSignal);

@@ -34,7 +34,7 @@ rig_not_an_updater() {
       git pull
       cd webapp/docker && ./start.sh up
 
-  More on updating: https://github.com/svenger87/kinboard/wiki/Self-hosting#updates
+  More on updating: https://github.com/svenger87/tiedenwerk/wiki/Self-hosting#updates
 
   (Developers: set KINBOARD_RIG=1 or pass --i-am-testing, in a worktree of
   your own, never in an installed copy.)

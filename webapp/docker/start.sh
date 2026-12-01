@@ -442,7 +442,7 @@ check_data_dir_filesystem() {
       echo "" >&2
       echo "       Move the project into the WSL filesystem, not /mnt/c:" >&2
       echo "" >&2
-      echo "         cd ~ && git clone https://github.com/svenger87/kinboard.git tiedenwerk" >&2
+      echo "         cd ~ && git clone https://github.com/svenger87/tiedenwerk.git tiedenwerk" >&2
       echo "         cd tiedenwerk && ./setup.sh" >&2
       echo "" >&2
       echo "       Or point DATA_DIR at a path inside WSL in webapp/docker/.env." >&2

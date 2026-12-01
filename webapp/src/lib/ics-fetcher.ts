@@ -1,4 +1,5 @@
 import * as ical from "node-ical";
+import { appUserAgent } from "@/lib/user-agent";
 
 export interface IcsEvent {
   uid: string;
@@ -77,7 +78,7 @@ export async function fetchIcsCalendar(
   }
 
   const headers: Record<string, string> = {
-    "User-Agent": "Kinboard/1.x ICS sync (+https://github.com/svenger87/kinboard)",
+    "User-Agent": appUserAgent("ICS sync"),
     Accept: "text/calendar, application/calendar+xml, */*",
   };
   if (previousEtag) headers["If-None-Match"] = previousEtag;

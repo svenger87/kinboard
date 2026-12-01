@@ -15,7 +15,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChangelog, type ChangelogEntry } from "@/hooks/use-changelog";
 
-const REPO_RELEASES_URL = "https://github.com/svenger87/kinboard/releases";
+const REPO_RELEASES_URL = "https://github.com/svenger87/tiedenwerk/releases";
 
 // Strips markdown link syntax [text](url) -> text; everything else is kept literal.
 function stripLinks(line: string): string {

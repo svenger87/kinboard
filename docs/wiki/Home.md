@@ -32,7 +32,7 @@ and [Media players](Media-Players).
 
 ## Pick the integrations you actually use
 
-Tiedenwerk's integrations are all opt-in and configured per-family in the in-app `/settings` UI — see the [README's integrations table](https://github.com/svenger87/kinboard#integrations) for the full list, or jump straight to a page: [Google-Calendar](Google-Calendar), [Home-Assistant](Home-Assistant), [Photos](Photos) (Immich, a DLNA server, or an iCloud Shared Album), [Bring](Bring), [OpenWeatherMap](OpenWeatherMap), [Cameras](Cameras).
+Tiedenwerk's integrations are all opt-in and configured per-family in the in-app `/settings` UI — see the [README's integrations table](https://github.com/svenger87/tiedenwerk#integrations) for the full list, or jump straight to a page: [Google-Calendar](Google-Calendar), [Home-Assistant](Home-Assistant), [Photos](Photos) (Immich, a DLNA server, or an iCloud Shared Album), [Bring](Bring), [OpenWeatherMap](OpenWeatherMap), [Cameras](Cameras).
 
 ## AI assistants
 
@@ -58,6 +58,6 @@ The reference deployment is a wall-mounted touchscreen running the Tiedenwerk de
 
 ## Status
 
-Tiedenwerk is single-maintainer, free to self-host, and supported on best-effort. It is licensed under the [GNU AGPL 3.0](https://github.com/svenger87/kinboard/blob/main/LICENSE): run it and change it as you like; if you offer a modified version to others, including as a hosted service, you publish your changes under the AGPL too. Earlier releases keep their original licences (MIT up to v1.12.1-rc.3, PolyForm Noncommercial after that), and a commercial license is available on request. Bug reports and PRs welcome — see [`CONTRIBUTING.md`](https://github.com/svenger87/kinboard/blob/main/CONTRIBUTING.md). Security issues to **security@kinboard.app** (see [Security-and-Threat-Model](Security-and-Threat-Model)).
+Tiedenwerk is single-maintainer, free to self-host, and supported on best-effort. It is licensed under the [GNU AGPL 3.0](https://github.com/svenger87/tiedenwerk/blob/main/LICENSE): run it and change it as you like; if you offer a modified version to others, including as a hosted service, you publish your changes under the AGPL too. Earlier releases keep their original licences (MIT up to v1.12.1-rc.3, PolyForm Noncommercial after that), and a commercial license is available on request. Bug reports and PRs welcome — see [`CONTRIBUTING.md`](https://github.com/svenger87/tiedenwerk/blob/main/CONTRIBUTING.md). Security issues to **security@tiedenwerk.com** (see [Security-and-Threat-Model](Security-and-Threat-Model)).
 
 If Tiedenwerk is useful to your family and you'd like to help keep it healthy: [GitHub Sponsors](https://github.com/sponsors/svenger87) (recurring) or [Buy Me a Coffee](https://buymeacoffee.com/sven.7687) (one-time tip).

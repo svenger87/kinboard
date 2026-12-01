@@ -94,7 +94,7 @@ RIG_NETWORK_SUBNET="10.220.0.0/24"
 
 # Overridable so the assertions can be proved non-vacuous: point the "after"
 # image at the SAME old version and every HEAD-schema check must go red.
-#   HEAD_IMAGE=ghcr.io/svenger87/kinboard:1.7.0 SKIP_BUILD=1 KINBOARD_RIG=1 scripts/rigs/test-upgrade.sh 1.7.0
+#   HEAD_IMAGE=ghcr.io/svenger87/tiedenwerk:1.7.0 SKIP_BUILD=1 KINBOARD_RIG=1 scripts/rigs/test-upgrade.sh 1.7.0
 HEAD_IMAGE="${HEAD_IMAGE:-kinboard-upgrade-test:local}"
 RIG_DEMO_CODE="UPGR01"
 
@@ -346,7 +346,7 @@ test_path() {
   ( cd "$OLD_CHECKOUT" && ./setup.sh --non-interactive >/dev/null 2>&1 ) || step "old setup.sh reported a problem (continuing)"
   rm -f "$OLD_CHECKOUT/webapp/.env.local"
 
-  step "booting published image ghcr.io/svenger87/kinboard:$from with its own compose files"
+  step "booting published image ghcr.io/svenger87/tiedenwerk:$from with its own compose files"
   # KINBOARD_TAG, not TIEDENWERK_TAG: these are the compose files of a release
   # from before the rename, which only know the old name and the old image.
   ( cd "$OLD_DOCKER" && KINBOARD_TAG="$from" \
@@ -465,7 +465,7 @@ wait_docker_healthy() {
 }
 
 test_rollback() {
-  local prev="$1" prev_image="ghcr.io/svenger87/kinboard:$1"
+  local prev="$1" prev_image="ghcr.io/svenger87/tiedenwerk:$1"
   say "ROLLBACK:  HEAD's schema  ->  $prev_image"
   teardown
   rig_destroy_data
@@ -590,7 +590,7 @@ YAML
 # ---------------------------------------------------------------- main
 
 if [ "$MODE" = "rollback" ]; then
-  say "Kinboard rollback test"
+  say "Tiedenwerk rollback test"
   step "HEAD ($(cd "$REPO_ROOT" && git rev-parse --short HEAD))  ->  $ROLLBACK_TO"
 else
   say "Tiedenwerk upgrade-path test"

@@ -9,13 +9,13 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WIKI_REPO="${WIKI_REPO:-git@github.com:svenger87/kinboard.wiki.git}"
+WIKI_REPO="${WIKI_REPO:-git@github.com:svenger87/tiedenwerk.wiki.git}"
 WORK_DIR="${WORK_DIR:-$(mktemp -d)}"
 
 echo "→ cloning $WIKI_REPO into $WORK_DIR"
 git clone --depth 1 "$WIKI_REPO" "$WORK_DIR" 2>/dev/null || {
   echo "  (wiki repo doesn't exist yet — initialize it via the GitHub web UI first)"
-  echo "  https://github.com/svenger87/kinboard/wiki/_new"
+  echo "  https://github.com/svenger87/tiedenwerk/wiki/_new"
   exit 1
 }
 

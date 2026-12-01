@@ -3,10 +3,11 @@ import { readCurrentVersion } from "@/lib/app-version";
 import type { SyncFetch } from "./openholidays";
 import { liveSchoolSyncStore } from "./store";
 import { installEnabled, type SchoolSyncDeps } from "./sync";
+import { appUserAgent } from "@/lib/user-agent";
 
 /** How the sync introduces itself to OpenHolidays (RFC-014 §13). */
 export function schoolSyncUserAgent(version: string): string {
-  return `Kinboard/${version} (+https://github.com/svenger87/kinboard)`;
+  return appUserAgent(undefined, version);
 }
 
 /**

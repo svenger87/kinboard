@@ -73,7 +73,7 @@ RIG_COMPOSE="${RIG_COMPOSE:-$REPO_ROOT/compose.yml}"
 RIG_PHASES="${RIG_PHASES:-fresh paste folders upgrade guards}"
 RIG_STRICT="${RIG_STRICT:-$([ -n "${CI:-}" ] && echo 1 || echo 0)}"
 KEEP_FAILED="${KEEP_FAILED:-0}"
-PUBLISHED="ghcr.io/svenger87/kinboard"
+PUBLISHED="ghcr.io/svenger87/tiedenwerk"
 
 CONTAINERS=(tiedenwerk-init tiedenwerk-db tiedenwerk-db-init tiedenwerk-rest tiedenwerk-webapp tiedenwerk-go2rtc)
 # The file's volumes, and the old ones it declares for the one-time move from
@@ -186,7 +186,7 @@ trap 'exit 143' TERM
 
 # --------------------------------------------------------------- preflight
 
-say "Kinboard one-file rig (RFC-023 §8.1)"
+say "Tiedenwerk one-file rig (RFC-023 §8.1)"
 [ -f "$RIG_COMPOSE" ] || { red "no compose file at $RIG_COMPOSE"; exit 1; }
 for tool in docker curl jq sha256sum; do
   command -v "$tool" >/dev/null || { red "needs $tool"; exit 1; }

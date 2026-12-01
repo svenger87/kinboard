@@ -159,4 +159,4 @@ For inline-styled chunks, use `t.rich()` with named tags:
 
 - [Architecture](Architecture) — where the i18n bundles live
 - [Calendar](Calendar#holidays) — where the country picker's effect shows up
-- See [`webapp/messages/en.json`](https://github.com/svenger87/kinboard/blob/main/webapp/messages/en.json) for the source of truth
+- See [`webapp/messages/en.json`](https://github.com/svenger87/tiedenwerk/blob/main/webapp/messages/en.json) for the source of truth

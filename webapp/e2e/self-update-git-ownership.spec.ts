@@ -197,7 +197,7 @@ test.describe("git as root sees it: a checkout another user owns", () => {
       for (const [msg, kind] of [
         ["git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.", "fetch"],
         ["error: cannot open '.git/FETCH_HEAD': Permission denied", "permission"],
-        ["fatal: unable to access 'https://github.com/svenger87/kinboard.git/': Could not resolve host: github.com", "fetch"],
+        ["fatal: unable to access 'https://github.com/svenger87/tiedenwerk.git/': Could not resolve host: github.com", "fetch"],
       ]) {
         writeFileSync(join(r.stub, "fetch-error"), `${msg}\n`);
         const res = r.run();
@@ -220,7 +220,7 @@ test.describe("git as root sees it: a checkout another user owns", () => {
     try {
       writeFileSync(
         join(r.stub, "fetch-error"),
-        "fatal: unable to access 'https://svenger:ghp_Tok3nValue123@github.com/svenger87/kinboard.git/' (bring-secret-value): The requested URL returned error: 403\n",
+        "fatal: unable to access 'https://svenger:ghp_Tok3nValue123@github.com/svenger87/tiedenwerk.git/' (bring-secret-value): The requested URL returned error: 403\n",
       );
       const res = r.run();
       expect(res.status, res.out).toBe(1);
@@ -230,7 +230,7 @@ test.describe("git as root sees it: a checkout another user owns", () => {
       expect(detail).not.toContain("ghp_Tok3nValue123");
       expect(detail).not.toContain("svenger:");
       expect(detail).not.toContain("bring-secret-value");
-      expect(detail).toBe("fatal: unable to access 'https://[redacted]@github.com/svenger87/kinboard.git/' ([redacted]): The requested URL returned error: 403");
+      expect(detail).toBe("fatal: unable to access 'https://[redacted]@github.com/svenger87/tiedenwerk.git/' ([redacted]): The requested URL returned error: 403");
       expect(rec!.value.kind).toBe("fetch");
     } finally {
       r.cleanup();

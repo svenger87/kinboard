@@ -234,12 +234,12 @@
       "com.docker.compose.version": "2.32.1",
       "org.opencontainers.image.created": "2026-11-26T23:05:10.231Z",
       "org.opencontainers.image.description": "Self-hosted family dashboard for kitchen wall displays — calendars, shopping, weather, photos, smart home, energy and daily life in one beautiful screen.",
-      "org.opencontainers.image.documentation": "https://github.com/svenger87/kinboard/wiki",
+      "org.opencontainers.image.documentation": "https://github.com/svenger87/tiedenwerk/wiki",
       "org.opencontainers.image.licenses": "PolyForm-Noncommercial-1.0.0",
       "org.opencontainers.image.revision": "2e83c9fa91968354673b89b1a98591072d6d2cd9",
-      "org.opencontainers.image.source": "https://github.com/svenger87/kinboard",
+      "org.opencontainers.image.source": "https://github.com/svenger87/tiedenwerk",
       "org.opencontainers.image.title": "Kinboard",
-      "org.opencontainers.image.url": "https://kinboard.app",
+      "org.opencontainers.image.url": "https://tiedenwerk.com",
       "org.opencontainers.image.vendor": "svenger87",
       "org.opencontainers.image.version": "1.18.0-u3"
     }

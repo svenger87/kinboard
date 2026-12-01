@@ -21,14 +21,14 @@ the steps for each, where your data lives, and how to update and back up.
 
 ```bash
 mkdir tiedenwerk && cd tiedenwerk
-curl -fsSLO https://github.com/svenger87/kinboard/releases/latest/download/compose.yml
+curl -fsSLO https://github.com/svenger87/tiedenwerk/releases/latest/download/compose.yml
 docker compose up -d
 ```
 
 Or let the installer do the same, and wait until Tiedenwerk answers:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/svenger87/kinboard/main/install.sh | bash -s -- --one-file
+curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash -s -- --one-file
 ```
 
 It asks two things, the port (3001) and whether the data goes into Docker
@@ -67,7 +67,7 @@ You'll need:
 ## 1. Clone and bootstrap
 
 ```bash
-git clone https://github.com/svenger87/kinboard.git tiedenwerk
+git clone https://github.com/svenger87/tiedenwerk.git tiedenwerk
 cd tiedenwerk
 
 # Generates webapp/docker/.env with random secrets, VAPID keys, and

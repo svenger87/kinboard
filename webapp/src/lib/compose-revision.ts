@@ -55,11 +55,11 @@ export const LATEST_COMPOSE_REVISION = COMPOSE_REVISIONS[COMPOSE_REVISIONS.lengt
 export const REQUIRED_COMPOSE_REVISION = 1;
 
 /** The current file: every release carries it as an asset. */
-export const COMPOSE_FILE_URL = "https://github.com/svenger87/kinboard/releases/latest/download/compose.yml";
+export const COMPOSE_FILE_URL = "https://github.com/svenger87/tiedenwerk/releases/latest/download/compose.yml";
 
 /** The release notes of the release that brought a revision, which say what changed in the file. */
 export function composeReleaseUrl(release: string): string {
-  return `https://github.com/svenger87/kinboard/releases/tag/v${release}`;
+  return `https://github.com/svenger87/tiedenwerk/releases/tag/v${release}`;
 }
 
 export interface ComposeRevisionStatus {

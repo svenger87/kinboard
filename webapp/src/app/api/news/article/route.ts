@@ -7,6 +7,7 @@ import { loadCustomFeeds } from "@/lib/news-custom-feeds";
 import { isDemoMode, findDemoArticle } from "@/lib/demo-news";
 import { safeFetch, BlockedAddressError } from "@/lib/safe-fetch";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { browserCompatibleUserAgent } from "@/lib/user-agent";
 
 // Extracts the main article content from a news URL using Mozilla
 // Readability (the same library that powers Firefox Reader View),
@@ -111,7 +112,7 @@ async function fetchArticle(
     const response = await safeFetch(url, {
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (Kinboard reader-mode; +https://kinboard.app) AppleWebKit/537.36",
+          browserCompatibleUserAgent("reader mode"),
         Accept: "text/html,application/xhtml+xml",
       },
       // 12-sec budget per article fetch

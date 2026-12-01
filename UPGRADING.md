@@ -241,7 +241,7 @@ Manager, Dockge) or want no git checkout:
 
 `install.sh --one-file` sets it up from a terminal. From 1.18 on, a new
 install with the one-line installer gets this file. The wiki's
-[Compose UIs](https://github.com/svenger87/kinboard/wiki/Compose-UIs) page
+[Compose UIs](https://github.com/svenger87/tiedenwerk/wiki/Compose-UIs) page
 has the steps for each tool.
 
 ### If you copied `docker-compose.diun.yml.example`
@@ -317,7 +317,7 @@ copy your secrets from `.env` into the new file's `KINBOARD_` variables,
 point it at your existing `db` and `storage` folders, stop the old stack and
 start the new one; the database, the devices' sign-ins and push keep working.
 The steps:
-[Compose UIs → Moving a git install to this file](https://github.com/svenger87/kinboard/wiki/Compose-UIs#moving-a-git-install-to-this-file).
+[Compose UIs → Moving a git install to this file](https://github.com/svenger87/tiedenwerk/wiki/Compose-UIs#moving-a-git-install-to-this-file).
 
 Stay where you are if you use the Diun auto-update: it needs the git folder,
 and the automatic update doesn't run `compose.yml` yet.
@@ -337,7 +337,7 @@ when they keep their address. **Both sides must run the same version, at
 least 1.18.0-rc.2**: earlier imports refused an install that had grown
 through years of updates. The guide, with a dry run on your real data before
 any downtime and a way back at every step:
-[All-in-one → Moving between the compose file and the all-in-one image](https://github.com/svenger87/kinboard/wiki/All-in-one#moving-between-the-compose-file-and-the-all-in-one-image).
+[All-in-one → Moving between the compose file and the all-in-one image](https://github.com/svenger87/tiedenwerk/wiki/All-in-one#moving-between-the-compose-file-and-the-all-in-one-image).
 
 ---
 
@@ -455,7 +455,7 @@ through the old storage container, and forwards the browser's API requests to
 `rest`. Uploads, however, answer **503** until the compose file is updated,
 because the old file does not mount the directory the webapp now writes to.
 `git pull`, then `docker compose $COMPOSE_FILES up -d --remove-orphans`.
-(Watchtower is deprecated; the [Diun overlay](https://github.com/svenger87/kinboard/wiki/Self-hosting#auto-updates)
+(Watchtower is deprecated; the [Diun overlay](https://github.com/svenger87/tiedenwerk/wiki/Self-hosting#auto-updates)
 does the `git pull` for you.)
 
 ### If you keep your own compose overlays

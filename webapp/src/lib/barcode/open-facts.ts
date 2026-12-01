@@ -1,3 +1,4 @@
+import { appUserAgent } from "@/lib/user-agent";
 /**
  * Product lookup by barcode in the Open Food Facts family of databases:
  * open, worldwide and crowd-sourced (https://world.openfoodfacts.org). Food
@@ -47,7 +48,7 @@ export const OPEN_FACTS_DATABASES: ReadonlyArray<{ id: OpenFactsDatabase; base: 
  * Open Food Facts asks every app to name itself, with a way to reach it,
  * in the User-Agent: https://openfoodfacts.github.io/openfoodfacts-server/api/
  */
-export const OPEN_FACTS_USER_AGENT = "Kinboard (+https://github.com/svenger87/kinboard)";
+export const OPEN_FACTS_USER_AGENT = appUserAgent();
 
 const CATEGORY_TAGS: ReadonlyArray<[string, ShoppingCategory]> = [
   ["en:fruits", "obst_gemuese"],

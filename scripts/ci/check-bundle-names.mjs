@@ -37,7 +37,7 @@ const KEPT = [
   [/"Kinboard\/[^"\s]+[^"]*"/g, "a User-Agent (launch day)"],
   [/"Kinboard \(\+https:\/\/[^"]*"/g, "a User-Agent (launch day)"],
   [/"Mozilla\/5\.0 \((?:compatible; )?Kinboard[^"]*"/g, "a User-Agent (launch day)"],
-  [/`Kinboard\/\$\{[a-z]+\} \(\+https:\/\/github\.com\/svenger87\/kinboard\)`/g, "a User-Agent (launch day)"],
+  [/`Kinboard\/\$\{[a-z]+\} \(\+https:\/\/github\.com\/svenger87\/tiedenwerk\)`/g, "a User-Agent (launch day)"],
 ];
 
 function* files(d) {

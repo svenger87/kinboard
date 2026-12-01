@@ -10,7 +10,7 @@ In short: be respectful, assume good faith, and help keep the project welcoming 
 
 If you observe behavior that violates the Contributor Covenant, please contact the maintainer at:
 
-**conduct@kinboard.app**
+**conduct@tiedenwerk.com**
 
 Reports are confidential. The maintainer will acknowledge within 7 days and follow the enforcement guidelines linked in the Covenant document.
 

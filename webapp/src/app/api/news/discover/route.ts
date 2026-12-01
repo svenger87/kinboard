@@ -3,6 +3,7 @@ import { JSDOM } from "jsdom";
 import { validateExternalUrl } from "@/lib/validate-external-url";
 import { safeFetch, BlockedAddressError } from "@/lib/safe-fetch";
 import { parseFeed } from "@/lib/rss-parser";
+import { browserCompatibleUserAgent } from "@/lib/user-agent";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,8 +52,7 @@ const TIMEOUT_MS = 12_000;
  */
 const MAX_BYTES = 8 * 1024 * 1024;
 
-const UA =
-  "Mozilla/5.0 (Kinboard feed discovery; +https://kinboard.app) AppleWebKit/537.36";
+const UA = browserCompatibleUserAgent("feed discovery");
 
 interface DiscoverResult {
   ok: boolean;

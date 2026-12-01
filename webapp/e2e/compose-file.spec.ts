@@ -604,7 +604,7 @@ test.describe("the release asset (scripts/release-compose.mjs)", () => {
       `# compose.yml from Tiedenwerk v1.18.0, revision ${LATEST_COMPOSE_REVISION}. Current file: https://github.com/owner/kinboard/releases/latest/download/compose.yml`,
     );
     expect(out.text).toContain("x-tiedenwerk-image: &tiedenwerk-image ${TIEDENWERK_IMAGE:-${KINBOARD_IMAGE:-ghcr.io/owner/kinboard}}:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}");
-    expect(out.text).not.toContain("ghcr.io/svenger87/kinboard");
+    expect(out.text).not.toContain("ghcr.io/svenger87/tiedenwerk");
   });
 
   test("a release candidate: the channel `next`", () => {

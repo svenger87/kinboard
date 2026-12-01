@@ -2,7 +2,7 @@
 
 The Unraid Community Applications template for Tiedenwerk's all-in-one image, `ghcr.io/svenger87/tiedenwerk-aio`.
 
-Generated from https://github.com/svenger87/kinboard (`dist/kinboard.yaml`) by `scripts/stores/build-store-listings.mjs`. Don't edit anything here by hand:
+Generated from https://github.com/svenger87/tiedenwerk (`dist/kinboard.yaml`) by `scripts/stores/build-store-listings.mjs`. Don't edit anything here by hand:
 change the metadata there, regenerate, and copy `dist/unraid/` here.
 
 ## Install without Community Applications
@@ -24,6 +24,6 @@ that gets the Docker socket. Install it after Tiedenwerk, leave its "Tiedenwerk 
 and leave Tiedenwerk out of the Auto Update Applications plugin (no backup, no way back). Details: the wiki's All-in-one page.
 
 HTTPS: switch on "Use Tailscale" in the container's settings (Unraid 7; Serve on port 3000 is preset, off by default),
-or see https://github.com/svenger87/kinboard/wiki/HTTPS for the other ways and what each one means.
+or see https://github.com/svenger87/tiedenwerk/wiki/HTTPS for the other ways and what each one means.
 
-Support: https://github.com/svenger87/kinboard/discussions. Documentation: https://github.com/svenger87/kinboard/wiki. Licence: AGPL-3.0-only.
+Support: https://github.com/svenger87/tiedenwerk/discussions. Documentation: https://github.com/svenger87/tiedenwerk/wiki. Licence: AGPL-3.0-only.

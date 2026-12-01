@@ -130,7 +130,7 @@ test("Kinboard says who it is, which a browser could not", async () => {
   clearPhotonCache();
   const { impl, calls } = fakeFetch();
   await searchPhoton(ask({ query: "opera" }), impl);
-  expect(new Headers(calls[0].init?.headers).get("user-agent")).toMatch(/^Kinboard \(\+https:\/\/github\.com\/svenger87\/kinboard\)$/);
+  expect(new Headers(calls[0].init?.headers).get("user-agent")).toMatch(/^Tiedenwerk\/\S+ \(\+https:\/\/tiedenwerk\.com\)$/);
   expect(calls[0].url.startsWith(`${DEFAULT_PHOTON_URL}/api/?`)).toBe(true);
 });
 

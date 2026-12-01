@@ -374,7 +374,7 @@ test("every new string is there in every language, with the same placeholders", 
 });
 
 test("the wiki section every hint links to exists", () => {
-  expect(EMBED_HELP_URL).toBe("https://github.com/svenger87/kinboard/wiki/Home-Assistant#home-assistant-dashboards-as-tabs");
+  expect(EMBED_HELP_URL).toBe("https://github.com/svenger87/tiedenwerk/wiki/Home-Assistant#home-assistant-dashboards-as-tabs");
   const wiki = readFileSync(join(process.cwd(), "..", "docs", "wiki", "Home-Assistant.md"), "utf8");
   expect(wiki).toContain("\n## Home Assistant dashboards as tabs\n");
   expect(wiki).toContain("Send X-Frame-Options");

@@ -147,7 +147,7 @@ The `Run …, 0, False` arguments mean: window-style 0 = hidden, wait = no-wait.
 
 ### 5. Drop the presence-sensor script
 
-Copy `presence-sensor.py` from the [Tiedenwerk repo](https://github.com/svenger87/kinboard/blob/main/hardware/presence-sensor.py) to `C:\presence-sensor.py`.
+Copy `presence-sensor.py` from the [Tiedenwerk repo](https://github.com/svenger87/tiedenwerk/blob/main/hardware/presence-sensor.py) to `C:\presence-sensor.py`.
 
 Edit the URL constant:
 
@@ -311,7 +311,7 @@ Then drop your public key into `C:\Users\Calendar\.ssh\authorized_keys` and you 
 | Symptom | Likely cause |
 |---|---|
 | **Edge doesn't auto-launch on boot** | KioskLauncher task didn't fire. Check `C:\kiosk.log` exists; if not, verify the task is enabled and runs as `Calendar` with **Run only when user is logged on**. Check Task Scheduler → KioskLauncher → **Last run result**: `0x41306` means the task fired before the user was logged on (confirm AutoLogon is set); `0x1` means the batch script returned nonzero (check `C:\kiosk.log` for what failed). |
-| **On-screen keyboard doesn't appear** | Run [touch-keyboard-diagnostics.ps1](https://github.com/svenger87/kinboard/blob/main/kiosk/touch-keyboard-diagnostics.ps1) in a normal PowerShell window while signed in as the kiosk user. Check **Settings → Time & language → Typing → Touch keyboard** and set **Show the touch keyboard** to **Always**. This controls automatic display when tapping a text field; the taskbar keyboard icon is a separate setting. Test by tapping a field in Notepad and then Edge. The script reports the service, registry values, present keyboard and touch devices, and kiosk task account without changing them. |
+| **On-screen keyboard doesn't appear** | Run [touch-keyboard-diagnostics.ps1](https://github.com/svenger87/tiedenwerk/blob/main/kiosk/touch-keyboard-diagnostics.ps1) in a normal PowerShell window while signed in as the kiosk user. Check **Settings → Time & language → Typing → Touch keyboard** and set **Show the touch keyboard** to **Always**. This controls automatic display when tapping a text field; the taskbar keyboard icon is a separate setting. Test by tapping a field in Notepad and then Edge. The script reports the service, registry values, present keyboard and touch devices, and kiosk task account without changing them. |
 | **Presence sensor not detecting** | Check `C:\presence-sensor.log` for the COM port detected. If wrong, set `SERIAL_PORT` env var or hard-code in the script. |
 | **Display turns off mid-day** | Powercfg `monitor-timeout-ac` got reset by Windows Update. Re-apply via DisplayWake. |
 | **Kiosk Edge shows "Your browser is being managed"** | Group Policy applied — that's fine, ignore the chrome banner. |

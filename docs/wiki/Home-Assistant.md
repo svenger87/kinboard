@@ -130,7 +130,7 @@ so an automation can react to a birthday, an overdue task, or the shopping
 list, and can put something on that list in return.
 
 The integration lives in its own repository:
-**[svenger87/kinboard-homeassistant](https://github.com/svenger87/kinboard-homeassistant)**.
+**[svenger87/tiedenwerk-homeassistant](https://github.com/svenger87/tiedenwerk-homeassistant)**.
 
 ## Create a token
 

@@ -200,9 +200,9 @@ name:
 ## Design background
 
 The decisions behind all this, with the threat notes, are in the RFCs:
-[RFC-010](https://github.com/svenger87/kinboard/blob/main/docs/rfc/010-built-in-mcp.md)
+[RFC-010](https://github.com/svenger87/tiedenwerk/blob/main/docs/rfc/010-built-in-mcp.md)
 (the built-in MCP server and OAuth),
-[RFC-011](https://github.com/svenger87/kinboard/blob/main/docs/rfc/011-assistant-actions.md)
+[RFC-011](https://github.com/svenger87/tiedenwerk/blob/main/docs/rfc/011-assistant-actions.md)
 (editing and home control) and
-[RFC-012](https://github.com/svenger87/kinboard/blob/main/docs/rfc/012-assistant-coverage.md)
+[RFC-012](https://github.com/svenger87/tiedenwerk/blob/main/docs/rfc/012-assistant-coverage.md)
 (the rest of Tiedenwerk).

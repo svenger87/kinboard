@@ -4,7 +4,7 @@ Thanks for your interest. Tiedenwerk is a small project maintained on personal t
 
 ## Quick links
 
-- Bugs and feature requests: [GitHub Issues](https://github.com/svenger87/kinboard/issues)
+- Bugs and feature requests: [GitHub Issues](https://github.com/svenger87/tiedenwerk/issues)
 - Security issues: see [`SECURITY.md`](SECURITY.md) — please don't open public issues for vulnerabilities
 - Code of conduct: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
 
@@ -21,7 +21,7 @@ You'll need:
 
 ```bash
 # Clone + bootstrap
-git clone https://github.com/svenger87/kinboard.git tiedenwerk
+git clone https://github.com/svenger87/tiedenwerk.git tiedenwerk
 cd tiedenwerk
 ./setup.sh   # generates .env files and random secrets
 

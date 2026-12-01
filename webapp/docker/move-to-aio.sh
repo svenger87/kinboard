@@ -63,7 +63,7 @@ UPDATER_PUBLISHED=ghcr.io/svenger87/tiedenwerk-updater
 # The first version whose import takes an archive from an install that grew
 # through the migrations (#605), with `kinboard export` in the compose image.
 MIN_VERSION=1.18.0-rc.2
-WIKI=https://github.com/svenger87/kinboard/wiki/All-in-one#moving-between-the-compose-file-and-the-all-in-one-image
+WIKI=https://github.com/svenger87/tiedenwerk/wiki/All-in-one#moving-between-the-compose-file-and-the-all-in-one-image
 UNRAID_VERSION_FILE="${KINBOARD_UNRAID_VERSION_FILE:-/etc/unraid-version}"
 DRY_RUN_MAX_AGE=$((24 * 3600))
 

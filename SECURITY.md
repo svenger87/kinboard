@@ -4,7 +4,7 @@
 
 If you've found a security issue in Tiedenwerk, please **don't** open a public GitHub issue. Email the maintainer directly:
 
-**security@kinboard.app**
+**security@tiedenwerk.com**
 
 I'll acknowledge within 7 days and aim to ship a fix within 30 days for high-severity issues. If you don't hear back, please bump the thread — single-maintainer projects sometimes drop email.
 

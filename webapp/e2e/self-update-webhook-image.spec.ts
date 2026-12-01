@@ -28,7 +28,7 @@ import { Rig, SCRIPT, type Scenario, type Service } from "./helpers/self-update-
  * own script with a stub `docker` and a real lock.
  */
 
-const WEBAPP = "ghcr.io/svenger87/kinboard";
+const WEBAPP = "ghcr.io/svenger87/tiedenwerk";
 const HOOK = "ghcr.io/svenger87/kinboard-webhook";
 const PG = "supabase/postgres:15.14.1.159";
 const REST = "postgrest/postgrest:v14.16";

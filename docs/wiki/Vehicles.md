@@ -168,7 +168,7 @@ The CI `i18n bundles` job fails the PR if any key is in EN but missing from DE �
 
 - Run `npm run lint` and `npx tsc --noEmit` from `webapp/`. Both must be clean (the four pre-existing `news/api` type errors are unrelated to vehicles work).
 - If you have Docker locally: `docker compose build webapp && docker compose up -d webapp`, then visit `/settings/vehicles/new` and confirm Polestar appears in the vendor picker and the create-then-edit flow renders your config form.
-- Open a PR against `main` of `github.com/svenger87/kinboard`. Reference the HA integration your driver is built on (with a link). Include a screenshot of the new Card if your UI deviates meaningfully from Tesla's.
+- Open a PR against `main` of `github.com/svenger87/tiedenwerk`. Reference the HA integration your driver is built on (with a link). Include a screenshot of the new Card if your UI deviates meaningfully from Tesla's.
 
 ### What gets your PR merged
 
@@ -176,6 +176,6 @@ The CI `i18n bundles` job fails the PR if any key is in EN but missing from DE �
 - Code follows the copy-Tesla shape — no clever new abstractions invented just for one driver
 - i18n parity holds (en/de must have the same keys)
 - A short note in the PR explaining which Polestar HA integration you tested against
-- Your own code (no copy-paste from a vendor's proprietary SDK), contributed under the terms in [CONTRIBUTING.md](https://github.com/svenger87/kinboard/blob/main/CONTRIBUTING.md#licensing-of-contributions)
+- Your own code (no copy-paste from a vendor's proprietary SDK), contributed under the terms in [CONTRIBUTING.md](https://github.com/svenger87/tiedenwerk/blob/main/CONTRIBUTING.md#licensing-of-contributions)
 
-If you want to discuss the approach before writing code — say you're not sure whether your car's case warrants a driver or just better Generic-EV docs — open a [GitHub Discussion](https://github.com/svenger87/kinboard/discussions) first. Faster than writing code that bounces in review.
+If you want to discuss the approach before writing code — say you're not sure whether your car's case warrants a driver or just better Generic-EV docs — open a [GitHub Discussion](https://github.com/svenger87/tiedenwerk/discussions) first. Faster than writing code that bounces in review.

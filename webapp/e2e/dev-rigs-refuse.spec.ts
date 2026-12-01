@@ -42,7 +42,7 @@ const RIG_SCRIPTS = readdirSync(RIGS)
   .sort();
 
 const UPDATE_CMD = "cd webapp/docker && ./start.sh up";
-const WIKI = "https://github.com/svenger87/kinboard/wiki/Self-hosting#updates";
+const WIKI = "https://github.com/svenger87/tiedenwerk/wiki/Self-hosting#updates";
 
 type Run = { code: number | null; out: string; calls: string[] };
 
@@ -224,7 +224,7 @@ test("--i-am-testing is taken out of the arguments the rig parses", () => {
   try {
     const root = fakeCheckout(sb, "PROJECT_NAME=kinboard\n");
     const r = run(sb, join(root, "scripts/rigs/test-upgrade.sh"), ["--i-am-testing", "--rollback", "1.16.0"]);
-    expect(r.out).toContain("Kinboard rollback test");
+    expect(r.out).toContain("Tiedenwerk rollback test");
     expect(r.out).toContain("->  1.16.0");
   } finally {
     rmSync(sb.dir, { recursive: true, force: true });

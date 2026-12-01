@@ -16,7 +16,7 @@ import { Rig, type Scenario, type Service } from "./helpers/self-update-stub";
  * harness (helpers/self-update-stub.ts), with a stub registry behind `curl`.
  */
 
-const KB = "ghcr.io/svenger87/kinboard";
+const KB = "ghcr.io/svenger87/tiedenwerk";
 const NEXT = `${KB}:next`;
 const PINNED = `${KB}:1.18.0`;
 const PG = "supabase/postgres:15.14.1.159";
@@ -127,7 +127,7 @@ test.describe("kinboard-updater: image-only updates of a one-file install", () =
       const res = r.run(["--tick"]);
       expect(res.status, res.out).toBe(0);
       expect(heads(res.curls)).toHaveLength(1);
-      expect(heads(res.curls)[0]).toContain("https://ghcr.io/v2/svenger87/kinboard/manifests/next");
+      expect(heads(res.curls)[0]).toContain("https://ghcr.io/v2/svenger87/tiedenwerk/manifests/next");
       expect(res.pulls).toBe(0);
       expect(res.recreated).toEqual([]);
       expect(res.log).toContain("=== tick: nothing to do ===");

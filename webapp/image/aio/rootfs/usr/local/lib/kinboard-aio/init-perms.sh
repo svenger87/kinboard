@@ -78,7 +78,7 @@ done
 if { [ -e "$DB/PG_VERSION" ] || [ -L "$DB/PG_VERSION" ]; } && { [ ! -f "$DB/$MARKER_NAME" ] || [ -L "$DB/$MARKER_NAME" ]; }; then
   major="$(as_user head -c 16 "$DB/PG_VERSION" 2>/dev/null | tr -cd '0-9.')"
   warn "REFUSED: $DB holds a PostgreSQL${major:+ $major} cluster that this image did not create (no $MARKER_NAME marker): most likely a compose install's database folder. A data folder from another image is never opened here, because text indexes built under another C library can be silently out of order. Move an install with 'kinboard export' on the old one and 'kinboard import' on this one, into an empty folder."
-  warn "Nothing in $DATA was changed: no owner, no mode, no file. See https://github.com/svenger87/kinboard/wiki/All-in-one"
+  warn "Nothing in $DATA was changed: no owner, no mode, no file. See https://github.com/svenger87/tiedenwerk/wiki/All-in-one"
   exit 1
 fi
 

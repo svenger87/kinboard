@@ -5,7 +5,7 @@ import { envVar } from "@/lib/env";
 // server has been configured as a public demo. Self-hosters running
 // their own household leave TIEDENWERK_DEMO_FAMILY_CODE unset and the
 // /join page renders normally with no banner. Public demos (e.g.
-// demo.kinboard.app) set the env var so visitors can see the code
+// demo.tiedenwerk.com) set the env var so visitors can see the code
 // they should enter to load the seeded household.
 //
 // Pairs with `webapp/docker/seed-demo.sql` which creates a family

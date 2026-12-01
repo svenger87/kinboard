@@ -3,12 +3,12 @@
 <Container version="2">
   <Name>tiedenwerk-updater</Name>
   <Repository>ghcr.io/svenger87/tiedenwerk-updater:next</Repository>
-  <Registry>https://github.com/svenger87/kinboard/pkgs/container/tiedenwerk-updater</Registry>
+  <Registry>https://github.com/svenger87/tiedenwerk/pkgs/container/tiedenwerk-updater</Registry>
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/svenger87/kinboard/discussions</Support>
-  <Project>https://kinboard.app</Project>
+  <Support>https://github.com/svenger87/tiedenwerk/discussions</Support>
+  <Project>https://tiedenwerk.com</Project>
   <Overview>Automatic updates for Tiedenwerk&apos;s all-in-one container (the Tiedenwerk template), the way the compose file&apos;s updater does them. Two minutes after it starts, and then every 30 minutes, it asks the registry whether the tag Tiedenwerk runs has a newer image. When it has, it takes Tiedenwerk&apos;s own checked database dump (into the data folder&apos;s backups), replaces the container with one that has exactly the same settings and only the new image, waits for it to come up healthy and pass a check of its database, and otherwise puts the previous container back and skips that release. A version tag (1.18.0) never moves. Tiedenwerk&apos;s Settings shows what it did.
 
 It needs the Docker socket to pull and replace containers, and whoever holds that controls the server: this is the only container that gets it. It opens no port. It only ever replaces the one container named under &quot;Tiedenwerk container&quot; (TIEDENWERK_AIO_CONTAINER), and only while that runs the all-in-one image.
@@ -16,7 +16,7 @@ It needs the Docker socket to pull and replace containers, and whoever holds tha
 Leave Tiedenwerk out of the Auto Update Applications plugin while this runs: that plugin takes no backup and does not go back when an update fails. To pause, set TIEDENWERK_UPDATE_TICK to off.</Overview>
   <Category>Tools:</Category>
   <TemplateURL>https://raw.githubusercontent.com/svenger87/tiedenwerk-unraid/main/templates/tiedenwerk-updater.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/svenger87/kinboard/main/assets/logos/kinboard-logo-icon-512.png</Icon>
+  <Icon>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/kinboard-logo-icon-512.png</Icon>
   <ExtraParams>--entrypoint=kinboard-updater</ExtraParams>
   <Requires>The Tiedenwerk template (the all-in-one container) on this server.</Requires>
   <ExtraSearchTerms>tiedenwerk update updater</ExtraSearchTerms>

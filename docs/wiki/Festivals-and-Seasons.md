@@ -80,4 +80,4 @@ A wall display on a Raspberry Pi is the measure: the decorations are drawn once 
 
 ## Adding a festival
 
-Every festival is a kit: its dates, colours, card decorations, outfit and visitor, in one place. [Adding a festival](https://github.com/svenger87/kinboard/blob/main/docs/festivals/ADDING-A-FESTIVAL.md) (`docs/festivals/ADDING-A-FESTIVAL.md`) walks a contributor through one, from the date rule to the review in the festival gallery.
+Every festival is a kit: its dates, colours, card decorations, outfit and visitor, in one place. [Adding a festival](https://github.com/svenger87/tiedenwerk/blob/main/docs/festivals/ADDING-A-FESTIVAL.md) (`docs/festivals/ADDING-A-FESTIVAL.md`) walks a contributor through one, from the date rule to the review in the festival gallery.

@@ -25,7 +25,7 @@ There is nothing to configure for this. The webapp also refuses the `service_rol
 
 ### Installs from before 1.15
 
-Until 1.15 a separate API gateway (Kong) sat in the stack, and some installs had it answering on port 3001 (`TIEDENWERK_ENTRY=kong`) or kept the API on its own port and address (`API_EXTERNAL_URL`, port 8100). Those settings are ignored now: a line left in `.env` does no harm, and an old `API_EXTERNAL_URL` pointing at port 8100 is simply not used, because the browser no longer goes there. If a reverse proxy sent `/rest`, `/storage` or `/realtime` to Kong, send everything to the webapp instead. [UPGRADING.md](https://github.com/svenger87/kinboard/blob/main/UPGRADING.md#115--one-container-serves-everything) has the full upgrade notes.
+Until 1.15 a separate API gateway (Kong) sat in the stack, and some installs had it answering on port 3001 (`TIEDENWERK_ENTRY=kong`) or kept the API on its own port and address (`API_EXTERNAL_URL`, port 8100). Those settings are ignored now: a line left in `.env` does no harm, and an old `API_EXTERNAL_URL` pointing at port 8100 is simply not used, because the browser no longer goes there. If a reverse proxy sent `/rest`, `/storage` or `/realtime` to Kong, send everything to the webapp instead. [UPGRADING.md](https://github.com/svenger87/tiedenwerk/blob/main/UPGRADING.md#115--one-container-serves-everything) has the full upgrade notes.
 
 ### Common gotchas
 
@@ -189,7 +189,7 @@ The overlay registers **one** HTTP router: everything for `Host(${DOMAIN})` goes
 If you're starting on a fresh box with no reverse proxy, this is the minimal setup. It runs Traefik in its own compose stack, with HTTP-01 ACME challenges against Let's Encrypt — no Cloudflare API token, no DNS-01 plumbing.
 
 **Prerequisites:**
-- Domain DNS A/AAAA records point at the host (`dig demo.kinboard.app` should resolve to your IP)
+- Domain DNS A/AAAA records point at the host (`dig demo.tiedenwerk.com` should resolve to your IP)
 - Ports 80 + 443 reachable from the public internet (HTTP-01 ACME challenges hit `http://yourdomain/.well-known/acme-challenge/...`)
 - Docker Engine 28+ (Engine 29 dropped legacy API <1.40 — see the version note below)
 
@@ -375,7 +375,7 @@ On an install that was upgraded to 1.15, the same directory also still holds
 the old layout (`storage/stub/stub/…`): the upgrade hard-linked each file into
 `storage/files/` rather than copying it, so the two share their bytes on disk
 and the archive is not twice the size. Leave the old tree where it is; it is
-what a [rollback](https://github.com/svenger87/kinboard/blob/main/UPGRADING.md#115--one-container-serves-everything) would use.
+what a [rollback](https://github.com/svenger87/tiedenwerk/blob/main/UPGRADING.md#115--one-container-serves-everything) would use.
 
 Files are write-once, so this can be `tar`'d while the stack is up.
 
@@ -815,7 +815,7 @@ cd webapp/docker
 #### What you give up
 
 - **Surprise restarts.** When an update lands, the webapp container is recreated — ~30 seconds of downtime. Tabs lose their live-update connection and reconnect.
-- **Reading release notes before they apply.** If you want "see what changed → decide → apply" semantics, don't enable the overlay; track the [release notes](https://github.com/svenger87/kinboard/releases) and run `kinboard-self-update.sh` manually after each release you actually want.
+- **Reading release notes before they apply.** If you want "see what changed → decide → apply" semantics, don't enable the overlay; track the [release notes](https://github.com/svenger87/tiedenwerk/releases) and run `kinboard-self-update.sh` manually after each release you actually want.
 - **The trust boundary.** The webhook container has rw access to `/var/run/docker.sock` and the project directory. Anything with that access can effectively run as root on the host. Same blast radius as Watchtower or any other update agent — Diun-the-detector itself only needs read-only socket access.
 
 #### Migrating from a flat appdata layout
@@ -828,7 +828,7 @@ docker compose down            # graceful stop, bind-mounts unaffected
 mkdir -p /tmp/kinboard-preserve
 cp .env docker-compose.override.yml /tmp/kinboard-preserve/   # secrets + customizations
 find . -maxdepth 1 -type f -delete                             # wipe top-level configs
-git init -q && git remote add origin https://github.com/svenger87/kinboard.git
+git init -q && git remote add origin https://github.com/svenger87/tiedenwerk.git
 git fetch --depth=1 origin main && git checkout -t origin/main
 cp /tmp/kinboard-preserve/.env webapp/docker/.env
 cp /tmp/kinboard-preserve/docker-compose.override.yml webapp/docker/docker-compose.override.yml

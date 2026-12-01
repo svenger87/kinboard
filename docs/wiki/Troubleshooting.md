@@ -164,7 +164,7 @@ PostgREST's login role (`authenticator`) ships with an empty password in the Sup
 
 ### The page loads, but photos or uploads fail (503)
 
-The webapp keeps uploaded files in `${DATA_DIR}/storage/files/`, mounted into the container at `/var/lib/storage`. An image from 1.15 on running with an older `docker-compose.yml` (typically an install that Watchtower updates without a `git pull`) has no such mount: existing pictures still load through the old storage container, but every upload answers 503. `git pull`, then `cd webapp/docker && ./start.sh up` (or `docker compose ... up -d --remove-orphans`). See [UPGRADING.md](https://github.com/svenger87/kinboard/blob/main/UPGRADING.md#115--one-container-serves-everything).
+The webapp keeps uploaded files in `${DATA_DIR}/storage/files/`, mounted into the container at `/var/lib/storage`. An image from 1.15 on running with an older `docker-compose.yml` (typically an install that Watchtower updates without a `git pull`) has no such mount: existing pictures still load through the old storage container, but every upload answers 503. `git pull`, then `cd webapp/docker && ./start.sh up` (or `docker compose ... up -d --remove-orphans`). See [UPGRADING.md](https://github.com/svenger87/tiedenwerk/blob/main/UPGRADING.md#115--one-container-serves-everything).
 
 ### `docker compose up` fails with `service "kong" has neither an image nor a build context specified`
 
@@ -333,4 +333,4 @@ docker logs tiedenwerk-rest --tail 100 > /tmp/tiedenwerk-rest.log
 # File an issue with all three attached
 ```
 
-[Open a bug report on GitHub](https://github.com/svenger87/kinboard/issues/new?template=bug_report.yml).
+[Open a bug report on GitHub](https://github.com/svenger87/tiedenwerk/issues/new?template=bug_report.yml).

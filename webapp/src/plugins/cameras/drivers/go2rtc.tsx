@@ -67,7 +67,7 @@ import { DOORBELL_DOMAINS, doorbellEntityId, takenDoorbells } from "@/lib/camera
 import type { CameraConfig, CameraSettings, CameraStreamType, HAEntity } from "@/types/home-assistant";
 
 /** The wiki section the doorbell field's help links to. */
-const DOORBELL_DOCS_URL = "https://github.com/svenger87/kinboard/wiki/Home-Assistant#doorbell--camera";
+const DOORBELL_DOCS_URL = "https://github.com/svenger87/tiedenwerk/wiki/Home-Assistant#doorbell--camera";
 import type { CameraDriver } from "./types";
 
 // ============================================================================

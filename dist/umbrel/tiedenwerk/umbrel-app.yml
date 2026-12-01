@@ -14,14 +14,14 @@ description: |-
   Open the app and create your family; every other device joins with the family's code. The passwords and keys create themselves on the first start and are kept in the config folder: back up all three folders together, and keep the backups private.
 releaseNotes: ""
 developer: svenger87
-website: https://kinboard.app
+website: https://tiedenwerk.com
 dependencies: []
-repo: https://github.com/svenger87/kinboard
-support: https://github.com/svenger87/kinboard/discussions
+repo: https://github.com/svenger87/tiedenwerk
+support: https://github.com/svenger87/tiedenwerk/discussions
 port: 3388
 gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
 submitter: svenger87
-submission: https://github.com/svenger87/kinboard/blob/main/dist/README.md
+submission: https://github.com/svenger87/tiedenwerk/blob/main/dist/README.md

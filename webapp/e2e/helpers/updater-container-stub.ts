@@ -27,7 +27,7 @@ const daemon = createRequire(join(process.cwd(), "package.json"))(DAEMON) as {
   start: (s: State, c: Inspect) => string;
 };
 
-export const KB = "ghcr.io/svenger87/kinboard";
+export const KB = "ghcr.io/svenger87/tiedenwerk";
 export const NEXT = `${KB}:next`;
 export const PG = "supabase/postgres:15.14.1.159";
 export const REST = "postgrest/postgrest:v14.16";

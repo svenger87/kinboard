@@ -24,7 +24,7 @@ cat >&2 <<'MSG'
       git pull
       cd webapp/docker && ./start.sh up
 
-  More on updating: https://github.com/svenger87/kinboard/wiki/Self-hosting#updates
+  More on updating: https://github.com/svenger87/tiedenwerk/wiki/Self-hosting#updates
 
   (Developers: the test is scripts/rigs/test-upgrade.sh now, and runs with
   KINBOARD_RIG=1 in a worktree of your own.)
