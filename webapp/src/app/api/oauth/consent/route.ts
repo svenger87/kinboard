@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
   if (!pending(r, new Date())) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const redirectUrl = new URL(r.redirectUri);
   // Who is really asking (RFC-010 §3.2). A CIMD client_id is an https URL
-  // whose document Kinboard fetched from that host, so the host vouches for
+  // whose document Tiedenwerk fetched from that host, so the host vouches for
   // the name. A DCR client named itself in an anonymous POST — "Claude" from
   // anyone — and the page must say it cannot confirm that.
   const verified = isCimdClientId(r.clientId);
@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
     loopbackOnly: isLoopbackRedirect(r.redirectUri),
     scopes: r.scopes,
     // Offered unticked: a client that replays the scope list it cached when
-    // it was set up never asks for a permission Kinboard added since.
+    // it was set up never asks for a permission Tiedenwerk added since.
     available: unrequestedScopes(r.scopes),
     pinSet: await familyHasPin(auth.session.familyId),
   });

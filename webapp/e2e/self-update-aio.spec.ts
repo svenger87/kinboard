@@ -12,7 +12,7 @@ import { AIO1, AIO2, AIO3, AioRig, D1, D2, D3, NAME, NEXT } from "./helpers/upda
  * smoke check, the rollback to the original container and the crash journal.
  *
  * The host is an Unraid box as its template leaves it: kinboard-aio as
- * "Kinboard" with dockerMan's labels and no Compose labels, the updater beside
+ * "Tiedenwerk" with dockerMan's labels and no Compose labels, the updater beside
  * it, and two containers of other apps. The whole script runs against
  * helpers/docker-stub-daemon.cjs.
  */
@@ -66,10 +66,10 @@ test.describe("kinboard-updater and the all-in-one image (RFC-024 §4.7)", () =>
     try {
       const res = r.run();
       expect(res.status).toBe(1);
-      expect(res.log).toMatch(/this Docker runs 2 all-in-one Tiedenwerk containers \((Kinboard Kinboard-Grandma|Kinboard-Grandma Kinboard)\); set KINBOARD_AIO_CONTAINER/);
+      expect(res.log).toMatch(/this Docker runs 2 all-in-one Tiedenwerk containers \((Tiedenwerk Tiedenwerk-Grandma|Tiedenwerk-Grandma Tiedenwerk)\); set KINBOARD_AIO_CONTAINER/);
       expect(changing(res.calls)).toEqual([]);
-      const named = baseline(r, { KINBOARD_AIO_CONTAINER: "Kinboard-Grandma" });
-      expect(named.log).toContain("all-in-one: Kinboard-Grandma runs the all-in-one image");
+      const named = baseline(r, { KINBOARD_AIO_CONTAINER: "Tiedenwerk-Grandma" });
+      expect(named.log).toContain("all-in-one: Tiedenwerk-Grandma runs the all-in-one image");
     } finally {
       r.cleanup();
     }
@@ -131,7 +131,7 @@ test.describe("kinboard-updater and the all-in-one image (RFC-024 §4.7)", () =>
       expect(after.Config.Image).toBe(NEXT);
       const s = r.state();
       expect(ownSettings(after, s.images[AIO2])).toEqual(ownSettings(before, s.images[AIO1]));
-      expect(after.Config.Env).toEqual(expect.arrayContaining(["PUID=99", "PGID=100", "HOST_CONTAINERNAME=Kinboard"]));
+      expect(after.Config.Env).toEqual(expect.arrayContaining(["PUID=99", "PGID=100", "HOST_CONTAINERNAME=Tiedenwerk"]));
       expect(after.Config.Labels["net.unraid.docker.managed"]).toBe("dockerman");
       expect(after.HostConfig.Binds).toEqual(["/mnt/user/appdata/kinboard:/data:rw"]);
       expect(after.HostConfig.PortBindings).toEqual({ "3000/tcp": [{ HostIp: "", HostPort: "3001" }] });
@@ -406,7 +406,7 @@ test.describe("kinboard-updater and the all-in-one image (RFC-024 §4.7)", () =>
       });
       const res = r.run();
       expect(res.status).toBe(1);
-      expect(res.log).toContain("NOT ROLLED BACK: the database in Kinboard was upgraded to PostgreSQL 18");
+      expect(res.log).toContain("NOT ROLLED BACK: the database in Tiedenwerk was upgraded to PostgreSQL 18");
       // Stopped before the record was read, then started again.
       const stop = res.calls.findIndex((c) => /^docker stop -t 60 /.test(c));
       const read = res.calls.findIndex((c) => c.includes("/data/config/updater/pg-upgrade"));

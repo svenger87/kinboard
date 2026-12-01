@@ -156,7 +156,7 @@ export function useTestHomeAssistantConnection() {
 // Hook to save Home Assistant settings
 /**
  * The household's Home Assistant dashboards, for picking which become tabs on
- * Home Automation. Asked of Home Assistant through Kinboard's server; no retry,
+ * Home Automation. Asked of Home Assistant through Tiedenwerk's server; no retry,
  * since a failure here means the page offers typing a path instead.
  */
 export function useHaDashboardChoices(enabled: boolean) {

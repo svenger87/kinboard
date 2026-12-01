@@ -27,7 +27,7 @@ import { eventRowChanged, syncedColumns } from "@/lib/event-sync-write";
  * exists: two entry points with different auth must not grow two
  * different notions of what a sync does to the events table.
  *
- * Direction of travel: server → Kinboard. Writes go the other way through
+ * Direction of travel: server → Tiedenwerk. Writes go the other way through
  * /api/caldav/events at the moment the user edits, not on a schedule, so
  * a sync that runs between an edit and its PUT can't resurrect the old
  * version (the local row is already updated and its ETag already bumped).

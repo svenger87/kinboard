@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 /**
  * #458: a restore that the server refuses says why. The join page used to
- * show "is this a Kinboard backup file?" for every failure, while
+ * show "is this a Tiedenwerk backup file?" for every failure, while
  * /api/import answered with the reason (an unknown format, a table that
  * wouldn't insert, the size). Nothing is created: the file is refused before
  * a family exists.

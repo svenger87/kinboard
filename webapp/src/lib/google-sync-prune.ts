@@ -39,7 +39,7 @@ export interface CalendarFetch {
 /**
  * Local events on this calendar that the feed no longer contains.
  *
- * Events with no `google_event_id` are the family's own, created in Kinboard,
+ * Events with no `google_event_id` are the family's own, created in Tiedenwerk,
  * and are never Google's to remove.
  */
 export function orphanedEventIds(

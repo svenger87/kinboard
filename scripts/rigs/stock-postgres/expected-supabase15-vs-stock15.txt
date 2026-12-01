@@ -8,15 +8,15 @@
 # so does a line here that allows nothing, so this file can't go stale.
 #
 # "<" lines are things supabase/postgres has and stock PostgreSQL does not.
-# None of them is a grant, policy or attribute on anything Kinboard owns.
+# None of them is a grant, policy or attribute on anything Tiedenwerk owns.
 # ">" lines are things only stock PostgreSQL has: each is reviewed below.
 
 # supabase/postgres's own schemas (Auth, Storage, Realtime, pg_graphql,
-# pg_cron, Vault). Kinboard uses none of them since 1.15.
+# pg_cron, Vault). Tiedenwerk uses none of them since 1.15.
 < ^defacl\|[a-z_]+\|(auth|cron|graphql|graphql_public|realtime|storage)\|
 < ^nspacl\|(auth|graphql|storage|vault)\|(anon|authenticated|service_role)\|USAGE\|f$
 
-# Extensions supabase/postgres installs and Kinboard never calls (RFC-024
+# Extensions supabase/postgres installs and Tiedenwerk never calls (RFC-024
 # §4.2: no schema object uses pgcrypto or Vault, nothing schedules a pg_cron
 # job; init.sql creates pg_cron only where the image ships it). Their
 # functions and views are in `extensions`, executable by PUBLIC there.
@@ -25,7 +25,7 @@
 < ^relacl\|v\|extensions\.pg_stat_statements(_info)?\|PUBLIC\|SELECT\|f$
 
 # Memberships of roles that exist only on supabase/postgres ("inferred" in
-# RFC-024 §4.2.1; confirmed here: nothing of Kinboard's needs them).
+# RFC-024 §4.2.1; confirmed here: nothing of Tiedenwerk's needs them).
 < ^member\|postgres\|in\|supabase_privileged_role\|admin=false\|
 < ^member\|supabase_storage_admin\|in\|authenticator\|admin=false\|
 

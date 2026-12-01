@@ -7,7 +7,7 @@ export interface HolidayTranslator {
 }
 
 /**
- * A holiday's name for display (RFC-014 §4.3): Kinboard's own translation
+ * A holiday's name for display (RFC-014 §4.3): Tiedenwerk's own translation
  * for curated countries, else the name date-holidays gave in the UI
  * language, falling back to English and then the native name. A real name
  * in another language beats a blank or a key. A US federal holiday the

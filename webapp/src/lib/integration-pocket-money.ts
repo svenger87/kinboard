@@ -1,7 +1,7 @@
 /**
  * Pocket money through the Integration API (RFC-012 §3): reading the
  * children's accounts, and asking for a booking that a family member then
- * allows on a Kinboard screen with the settings PIN.
+ * allows on a Tiedenwerk screen with the settings PIN.
  *
  * An assistant never books. `POST /pocket-money/bookings` checks the request
  * and stores it as a `pocket_money` confirmation request

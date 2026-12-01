@@ -1,6 +1,6 @@
 /**
  * Reads `/energy/current` from Home Assistant: one `GET /api/states`,
- * filtered to the `sensor.*` IDs configured in Kinboard's energy settings
+ * filtered to the `sensor.*` IDs configured in Tiedenwerk's energy settings
  * (read up to ha-client's HA_STATES_MAX_BYTES, 16 MiB), and — for the
  * energy-today sensors only — one statistics request from local midnight in
  * the family's time zone (lib/home/ha-statistics.ts, the same code path the

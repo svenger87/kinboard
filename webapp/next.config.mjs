@@ -76,7 +76,7 @@ const nextConfig = {
     //
     // It was configured with `remotePatterns: [{ hostname: '**' }]`,
     // which turned that endpoint into an open image proxy: anyone able
-    // to reach a Kinboard instance could make the server fetch and
+    // to reach a Tiedenwerk instance could make the server fetch and
     // decode an arbitrary remote image. Verified against both a family
     // box and the public demo before changing it.
     //
@@ -127,7 +127,7 @@ const nextConfig = {
       // here *and* its own `allow` names it, and only a tab the household switched
       // on carries that (`frameAllow`); a page can't hand a frame a feature it is
       // refused itself, which is why this is `*` rather than one origin. The
-      // camera is Kinboard's own and no frame's: the shopping list's barcode
+      // camera is Tiedenwerk's own and no frame's: the shopping list's barcode
       // scanner (components/shopping/barcode-scanner-dialog.tsx). With
       // `camera=()` the browser refused it on every page, https included.
       { key: "Permissions-Policy", value: "camera=(self), microphone=*, geolocation=(), interest-cohort=()" },

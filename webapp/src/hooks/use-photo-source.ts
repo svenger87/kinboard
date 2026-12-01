@@ -80,7 +80,7 @@ export function usePhotoSource(): {
     100,
     source === "icloud",
   );
-  // The only source Kinboard stores itself, and the only one that can report
+  // The only source Tiedenwerk stores itself, and the only one that can report
   // each photo's dimensions.
   const { data: uploaded, isLoading: isUploadLoading } = useFamilyPhotos(source === "upload");
 

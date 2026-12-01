@@ -1,9 +1,9 @@
 /**
- * The Bring! → Kinboard half of the sync (#407), and the repair of the other.
+ * The Bring! → Tiedenwerk half of the sync (#407), and the repair of the other.
  *
- * Kinboard only ever pushed: adding, ticking and deleting an item on the
+ * Tiedenwerk only ever pushed: adding, ticking and deleting an item on the
  * shopping page told Bring!, and nothing read Bring! back. An item somebody
- * put on the list in the Bring! app never reached Kinboard, and one bought
+ * put on the list in the Bring! app never reached Tiedenwerk, and one bought
  * there stayed open on the kitchen wall.
  *
  * A sync reads the selected Bring! list and reconciles `shopping_items` with
@@ -19,15 +19,15 @@
  *     account — counts as no link, or every linked open item would look
  *     bought on the new list and be ticked off.
  *   - `bring_checked`, the ticked state last agreed with Bring!. A row whose
- *     `checked` differs from it was ticked or unticked in Kinboard since —
+ *     `checked` differs from it was ticked or unticked in Tiedenwerk since —
  *     by the shop mode, an assistant, the offline queue, any path — and
- *     Kinboard's change is pushed; otherwise a difference is Bring!'s and
- *     Kinboard takes it.
+ *     Tiedenwerk's change is pushed; otherwise a difference is Bring!'s and
+ *     Tiedenwerk takes it.
  *
  * And `bring_removals` (a trigger fills it) lists open, linked items deleted
- * in Kinboard, so they are taken off Bring! instead of being read back in.
+ * in Tiedenwerk, so they are taken off Bring! instead of being read back in.
  *
- * With two-way sync off Kinboard mirrors Bring!: nothing is pushed, and on a
+ * With two-way sync off Tiedenwerk mirrors Bring!: nothing is pushed, and on a
  * disagreement Bring! wins.
  *
  * The plan is a pure function of the two lists (`planBringSync`); applying
@@ -64,7 +64,7 @@ export interface SyncShoppingRow extends Quantity {
 }
 
 export interface BringSyncInsert extends Quantity {
-  /** What Kinboard shows: the family-language catalogue name, else the Bring! key. */
+  /** What Tiedenwerk shows: the family-language catalogue name, else the Bring! key. */
   name: string;
   bring_item_id: string;
   notes: string | null;
@@ -78,11 +78,11 @@ export interface BringSyncPatch {
 }
 
 export interface BringSyncPlan {
-  /** On Bring!, not in Kinboard: new rows. */
+  /** On Bring!, not in Tiedenwerk: new rows. */
   inserts: BringSyncInsert[];
-  /** Open in Kinboard, not on Bring!: put on the list there (two-way sync only). */
+  /** Open in Tiedenwerk, not on Bring!: put on the list there (two-way sync only). */
   bringAdd: { name: string; specification?: string }[];
-  /** Ticked or deleted in Kinboard, still open on Bring!: tick off there (two-way sync only). */
+  /** Ticked or deleted in Tiedenwerk, still open on Bring!: tick off there (two-way sync only). */
   bringRemove: string[];
   /** Row changes, applied once the Bring! side is done. */
   updates: { id: string; patch: BringSyncPatch }[];
@@ -95,7 +95,7 @@ const norm = (s: string) => s.trim().toLocaleLowerCase("de-DE");
  *
  * `translations` maps a Bring! key to the family's language ("Milch" →
  * "Milk"); an empty map keeps the keys as they are. `removed` are the keys
- * of open, linked items deleted in Kinboard since the last sync. `rows`
+ * of open, linked items deleted in Tiedenwerk since the last sync. `rows`
  * should come oldest first: of two ticked "Milch" rows the newer comes back.
  */
 export function planBringSync({
@@ -134,7 +134,7 @@ export function planBringSync({
     if (key) groupFor(key).rows.push(row);
   }
   for (const item of purchase) {
-    // "Milk" typed on an English Kinboard reaches Bring! as a custom item
+    // "Milk" typed on an English Tiedenwerk reaches Bring! as a custom item
     // named "Milk"; it is still the family's milk, not a second item.
     const group = groupFor(keyForName.get(norm(item.name)) || item.name);
     group.bring ??= item;
@@ -150,7 +150,7 @@ export function planBringSync({
   for (const [k, { key, rows: group, bring }] of groups) {
     const open = group.filter((row) => !row.checked);
     const ticked = group.filter((row) => row.checked);
-    // Changed in Kinboard since Bring! last agreed.
+    // Changed in Tiedenwerk since Bring! last agreed.
     const tickedHere = ticked.filter((row) => row.bring_item_id && row.bring_checked === false);
     const untickedHere = open.filter((row) => row.bring_item_id && row.bring_checked === true);
     const neverOnBring = open.filter((row) => !row.bring_item_id);
@@ -162,7 +162,7 @@ export function planBringSync({
         for (const row of open) update(row, { bring_item_id: linkedKey, bring_checked: false });
         for (const row of ticked) if (row.bring_item_id) update(row, { bring_checked: true });
       } else if (push && (tickedHere.length > 0 || removedKeys.has(k))) {
-        // Bought or deleted in Kinboard, Bring! not told yet.
+        // Bought or deleted in Tiedenwerk, Bring! not told yet.
         plan.bringRemove.push(linkedKey);
         for (const row of ticked) if (row.bring_item_id) update(row, { bring_checked: true });
       } else if (ticked.length > 0) {
@@ -187,13 +187,13 @@ export function planBringSync({
 
     // Not (or no longer) open on Bring!.
     if (push && (neverOnBring.length > 0 || untickedHere.length > 0)) {
-      // Added or unticked in Kinboard: put it on the list.
+      // Added or unticked in Tiedenwerk: put it on the list.
       const source = neverOnBring[0] ?? untickedHere[0];
       plan.bringAdd.push({ name: key, specification: formatQuantity(source) ?? undefined });
       for (const row of open) update(row, { bring_item_id: key, bring_checked: false });
     } else {
       // Bought (or removed) in the Bring! app. A never-linked row is a
-      // Kinboard-only item in one-way mode and stays as it is.
+      // Tiedenwerk-only item in one-way mode and stays as it is.
       for (const row of open) if (row.bring_item_id) update(row, { checked: true, bring_checked: true });
     }
     for (const row of ticked) if (row.bring_item_id) update(row, { bring_checked: true });
@@ -216,7 +216,7 @@ export interface BringSyncDeps {
   remove: typeof removeBringListItem;
   /** Bring! key → the family's word for it. Empty for German or when the catalogue is unreachable. */
   translations: (familyId: string) => Promise<Map<string, string>>;
-  /** The Kinboard category for a new item. */
+  /** The Tiedenwerk category for a new item. */
   category: (bringKey: string, name: string, useBringCategories: boolean) => Promise<string>;
   rows: (familyId: string) => Promise<SyncShoppingRow[]>;
   /** Deletions the trigger recorded: their ids (to clear afterwards), keys and lists. */

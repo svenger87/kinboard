@@ -46,7 +46,7 @@ const RESPONSE_COLUMNS = ["id", "calendar_id", "title", "description", "start_at
  * or the next Google sync would put the old one back.
  *
  * PATCH updates the row first, then pushes it (the browser's order,
- * `useUpdateEvent`): the edit stands in Kinboard and `sync` says whether the
+ * `useUpdateEvent`): the edit stands in Tiedenwerk and `sync` says whether the
  * provider took it. One occurrence of a repeating CalDAV event is refused
  * before anything is written, because the provider half would be refused
  * and the next sync would put the old time back.

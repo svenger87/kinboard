@@ -6,7 +6,7 @@ import { CURATED } from "../src/lib/holidays/curated";
 import { holidayLabel, type HolidayTranslator } from "../src/lib/holidays/label";
 import { subdivisionsOf } from "../src/lib/holidays/region";
 
-/** RFC-014 §4.3: Kinboard's name first, then upstream in the UI language, English, native. */
+/** RFC-014 §4.3: Tiedenwerk's name first, then upstream in the UI language, English, native. */
 
 const LOCALES = ["en", "de", "fr"] as const;
 const messages = (locale: string): Record<string, string> =>
@@ -37,7 +37,7 @@ test("every curated name has a translation in English, German and French", () =>
   }
 });
 
-test("every day DE, AT and CH show, in any state or canton, has a Kinboard name", () => {
+test("every day DE, AT and CH show, in any state or canton, has a Tiedenwerk name", () => {
   for (const country of ["DE", "AT", "CH"]) {
     for (const region of [country, ...subdivisionsOf(country).map((s) => `${country}-${s}`)]) {
       for (const year of [2026, 2027, 2028]) {
@@ -60,7 +60,7 @@ test("a data-only country falls back to upstream names, then English", () => {
   expect(day("de", "2026-05-03").emoji).toBe("📅");
 });
 
-test("a curated holiday uses Kinboard's own words", () => {
+test("a curated holiday uses Tiedenwerk's own words", () => {
   const imm = getHolidays("AT-9", 2026, "de").find((h) => key(h.date) === "2026-12-08")!;
   expect(imm.nameKey).toBe("mariaeEmpfaengnis");
   expect(holidayLabel(imm, translator("de"))).toBe("Mariä Empfängnis");

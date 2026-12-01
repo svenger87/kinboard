@@ -32,7 +32,7 @@ const PG = "supabase/postgres:15.14.1.159";
 const REST = "postgrest/postgrest:v14.16";
 const GO = "alexxit/go2rtc:1.9.14";
 
-/** compose.yml's services: three of them run the Kinboard image. */
+/** compose.yml's services: three of them run the Tiedenwerk image. */
 const STACK: Record<string, Service> = {
   init: { ref: NEXT },
   db: { ref: PG },
@@ -66,7 +66,7 @@ const composeCalls = (calls: string[]) => calls.filter((c) => c.startsWith("dock
 const BROKEN = { status: "restarting", restarts: 3, code: 1 };
 
 test.describe("a git install on the root compose.yml", () => {
-  test("a new image: the Kinboard services are recreated against compose.yml and nothing else; a second run does nothing", () => {
+  test("a new image: the Tiedenwerk services are recreated against compose.yml and nothing else; a second run does nothing", () => {
     const r = rig({ registry: { [NEXT]: "sha256:web2" } });
     const setupRan = markSetup(r);
     try {
@@ -611,21 +611,21 @@ test.describe("which stack, which order, which folder", () => {
     }
   });
 
-  test("this container's labels count only when its project is a Kinboard stack", () => {
+  test("this container's labels count only when its project is a Tiedenwerk stack", () => {
     const r = rig({ registry: { [NEXT]: "sha256:web2" } });
     // Another project's container (no webapp in it) running the script.
     writeFileSync(join(r.stub, "labels", "stranger"), `other|/srv/other|/srv/other/compose.yml|\n`);
     try {
       const res = r.run([], { KINBOARD_SELF_CONTAINER: "cid-stranger-g0" });
       expect(res.status, res.out).toBe(0);
-      expect(res.globals, "the Kinboard stack found by its folder instead").toContain("-p kbt");
+      expect(res.globals, "the Tiedenwerk stack found by its folder instead").toContain("-p kbt");
       expect(res.calls.join("\n")).not.toContain("/srv/other");
     } finally {
       r.cleanup();
     }
   });
 
-  test("a git checkout that is not Kinboard's (a Compose UI's own stacks repository) is left alone", () => {
+  test("a git checkout that is not Tiedenwerk's (a Compose UI's own stacks repository) is left alone", () => {
     const r = rig({ noGit: true, registry: { [NEXT]: "sha256:web2" } });
     const git = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { cwd: r.proj, stdio: "pipe" });
     git("init", "-q");

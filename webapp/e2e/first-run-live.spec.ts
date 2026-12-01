@@ -152,15 +152,15 @@ test("bad values are refused; good ones are stored normalised, and used for link
   }
   expect(await row(INSTANCE_SITE_URL_KEY)).toBeNull();
 
-  const ok = await put(A, { site_url: " https://Kinboard.Example.org/ ", vapid_subject: "claude@example.org" });
+  const ok = await put(A, { site_url: " https://Tiedenwerk.Example.org/ ", vapid_subject: "claude@example.org" });
   expect(ok.status).toBe(200);
-  expect(await row(INSTANCE_SITE_URL_KEY)).toBe("https://kinboard.example.org");
+  expect(await row(INSTANCE_SITE_URL_KEY)).toBe("https://tiedenwerk.example.org");
   expect(await row(INSTANCE_VAPID_SUBJECT_KEY)).toBe("mailto:claude@example.org");
   expect(await get(A)).toMatchObject({
-    siteUrl: { value: "https://kinboard.example.org", source: "install" },
+    siteUrl: { value: "https://tiedenwerk.example.org", source: "install" },
     pushContact: { value: "claude@example.org", source: "install" },
   });
-  expect(await instanceSiteUrl()).toBe("https://kinboard.example.org");
+  expect(await instanceSiteUrl()).toBe("https://tiedenwerk.example.org");
   expect(await instanceVapidSubject()).toBe("mailto:claude@example.org");
 });
 

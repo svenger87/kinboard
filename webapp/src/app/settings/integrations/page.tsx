@@ -42,7 +42,7 @@ const TRUST_ERRORS: Record<string, string> = {
 
 /**
  * Integration tokens — the credentials Home Assistant (and later the Bridge)
- * use to talk to this Kinboard.
+ * use to talk to this Tiedenwerk.
  *
  * The whole screen is arranged around one fact: the token is shown **once**.
  * It is stored only as a hash, so it cannot be shown again, and a screen that

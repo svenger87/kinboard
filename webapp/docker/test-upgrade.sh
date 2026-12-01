@@ -16,10 +16,10 @@ cat >&2 <<'MSG'
 
   test-upgrade.sh is a developer test, not an updater.
 
-  It builds a separate, throwaway copy of Kinboard next to yours, runs checks
-  against it and deletes it again. It does not update your Kinboard.
+  It builds a separate, throwaway copy of Tiedenwerk next to yours, runs checks
+  against it and deletes it again. It does not update your Tiedenwerk.
 
-  To update Kinboard, run this in the folder you installed it in:
+  To update Tiedenwerk, run this in the folder you installed it in:
 
       git pull
       cd webapp/docker && ./start.sh up

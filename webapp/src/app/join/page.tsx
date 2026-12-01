@@ -165,7 +165,7 @@ export default function JoinPage() {
     }
   };
 
-  // Restore from a Kinboard export file. /api/import already creates the
+  // Restore from a Tiedenwerk export file. /api/import already creates the
   // new family server-side (fresh id + join_code); joining it here is
   // functionally the same device-registration business logic handleCreate
   // triggers after its own family insert — useJoinFamily just looks the
@@ -193,7 +193,7 @@ export default function JoinPage() {
       if (!res.ok) {
         // The server says what was wrong (an old format, a table that
         // wouldn't insert, the size, too many attempts); without it the only
-        // message was "is this a Kinboard backup file?" for every failure,
+        // message was "is this a Tiedenwerk backup file?" for every failure,
         // which left a family that had just lost its data guessing (#458).
         const body = (await res.json().catch(() => null)) as { error?: string; table?: string } | null;
         const reason = [body?.error, body?.table && `(${body.table})`].filter(Boolean).join(" ");

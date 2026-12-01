@@ -1,6 +1,6 @@
 import next from "eslint-config-next";
 
-// Kinboard ESLint flat config (ESLint 9, Next 16).
+// Tiedenwerk ESLint flat config (ESLint 9, Next 16).
 // React 19 + React Compiler introduce stricter `react-hooks/*` rules.
 // Several existing patterns in this codebase (state updates inside effects,
 // memoization across realtime/supabase hooks, etc.) trip these — these are
@@ -24,7 +24,7 @@ const config = [
       "@typescript-eslint/no-unused-vars": "off",
       "@typescript-eslint/no-empty-object-type": "off",
       "prefer-const": "off",
-      // Kinboard intentionally uses <img> for many surfaces:
+      // Tiedenwerk intentionally uses <img> for many surfaces:
       //  - user-uploaded recipe images, family-member avatars, Immich
       //    screensaver photos — unknown dimensions at write time
       //  - camera-frame URLs that change per-frame

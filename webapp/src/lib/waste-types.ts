@@ -74,7 +74,7 @@ export const WASTE_TYPES: { id: WasteTypeId; keywords: string[] }[] = [
  *
  * Every language's keywords are checked regardless of the interface locale,
  * deliberately. A household in Germany may subscribe to an English-language
- * council feed, and a household in the UK may run Kinboard in German; matching
+ * council feed, and a household in the UK may run Tiedenwerk in German; matching
  * only the active locale would show an empty widget in both cases, silently.
  * Before this, only German matched at all — an English calendar produced
  * nothing, with no indication anything was wrong.

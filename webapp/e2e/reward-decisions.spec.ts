@@ -40,7 +40,7 @@ import fr from "../messages/fr.json";
 /**
  * An assistant asking a parent to approve or decline a child's reward
  * request (`decide_reward_request`), and a family member confirming it on a
- * Kinboard screen with the settings PIN.
+ * Tiedenwerk screen with the settings PIN.
  *
  * Three layers, each with fakes that count what they were asked:
  *
@@ -49,7 +49,7 @@ import fr from "../messages/fr.json";
  *   pending `reward_decision` request and decides nothing;
  * - confirming (`decideActionRequest` with the `reward_decision` handler):
  *   only the PIN, inside the two minutes, for a request still pending in
- *   Kinboard, reaches `decideRedemption` -- the parent's own path -- and
+ *   Tiedenwerk, reaches `decideRedemption` -- the parent's own path -- and
  *   exactly once;
  * - the MCP tool: its scope, what it sends, what it tells the model.
  *
@@ -151,7 +151,7 @@ test.describe("asking: POST /rewards/requests/{id}/decision", () => {
     expect(created).toEqual([]);
   });
 
-  test("already decided in Kinboard: 409 already_decided, saying which; nothing stored", async () => {
+  test("already decided in Tiedenwerk: 409 already_decided, saying which; nothing stored", async () => {
     for (const [status, said] of [["approved", "approved"], ["denied", "declined"]] as const) {
       const { d, created } = askDeps({
         redemptions: { [REDEMPTION]: { id: REDEMPTION, family_id: FAMILY, person_id: MIRA, child_name: "Mira", title: "x", cost_points: 30, status } },
@@ -623,7 +623,7 @@ test.describe("decide_reward_request", () => {
     }
   });
 
-  test("says a parent confirms on a Kinboard screen and get_action_status reports the outcome; saying so is in the server instructions", async () => {
+  test("says a parent confirms on a Tiedenwerk screen and get_action_status reports the outcome; saying so is in the server instructions", async () => {
     const { tool } = buildServer(["pocket_money:write"]);
     for (const words of [
       "This tool does not decide it", "a parent confirms it on a Tiedenwerk screen with the settings PIN",

@@ -4,6 +4,8 @@
 
 ![Tiedenwerk dashboard — kitchen-kiosk portrait view](images/dashboard-portrait.png)
 
+<sub>Tiedenwerk was called Kinboard until December 2026.</sub>
+
 Tiedenwerk runs on your hardware, in your house. No cloud account, no telemetry, no subscription. The kitchen-wall display, your phone, the kids' tablets — they all show the same family state, kept in sync live by a backend that runs on your own machine.
 
 ### It's on your phone too

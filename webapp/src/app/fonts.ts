@@ -1,6 +1,6 @@
 import localFont from "next/font/local";
 
-// The three typefaces ship with Kinboard instead of coming from next/font/google,
+// The three typefaces ship with Tiedenwerk instead of coming from next/font/google,
 // which downloads them from Google on every production build — and fails the
 // build when that download does. The files live in src/assets/fonts with each
 // family's OFL.txt (licensing: NOTICE).

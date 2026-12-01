@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Screen matrix: Home and the screensaver on every screen Kinboard is hung
+ * Screen matrix: Home and the screensaver on every screen Tiedenwerk is hung
  * on, in every language, screenshotted and measured.
  *
  * Why: a layout measured at one size can be wrong at another. #468 looked

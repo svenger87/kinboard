@@ -5,7 +5,7 @@ import { createKinboardMcpServer, KINBOARD_INSTRUCTIONS, TOOL_SCOPES, unexpected
 import { callIntegration, IntegrationCallError } from "../src/lib/mcp/call-integration";
 
 /**
- * What the connector directories check before they list Kinboard.
+ * What the connector directories check before they list Tiedenwerk.
  *
  * Anthropic's review: every tool has a `title` and the hint that applies
  * (readOnlyHint for reads, destructiveHint for edits and deletes), names are
@@ -183,7 +183,7 @@ test.describe("the steering check itself", () => {
 
   // Wording that is about the family or the data, and must pass.
   const fine = [
-    "Create a family task. A family member must allow it on a Kinboard screen with the settings PIN.",
+    "Create a family task. A family member must allow it on a Tiedenwerk screen with the settings PIN.",
     "Points are awarded only when the task is assigned to a child.",
     "The answer has merged: true, meaning it was already on the list.",
     "Nothing is erased. Only requests this assistant made are visible.",
@@ -256,7 +256,7 @@ test.describe("errors the model can act on", () => {
     throw new Error("callIntegration did not throw");
   };
 
-  test("Kinboard's own words come through unchanged on a 4xx", async () => {
+  test("Tiedenwerk's own words come through unchanged on a 4xx", async () => {
     const error = await failure(respond(400, { error: "recurring tasks can't be reopened", code: "invalid_request" }));
     expect(error.message).toBe("recurring tasks can't be reopened");
     expect(error.status).toBe(400);
@@ -268,7 +268,7 @@ test.describe("errors the model can act on", () => {
     expect(error.message).toBe("too many requests — slow down. Try again in 12 seconds.");
   });
 
-  test("a server-side failure keeps Kinboard's words and says it was Kinboard's side", async () => {
+  test("a server-side failure keeps Tiedenwerk's words and says it was Tiedenwerk's side", async () => {
     const error = await failure(respond(500, { error: "Could not ask for the reward", code: "internal_error" }));
     expect(error.message).toContain("Could not ask for the reward");
     expect(error.message).toContain("problem on Tiedenwerk's side");

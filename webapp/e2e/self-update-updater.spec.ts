@@ -120,7 +120,7 @@ test.describe("kinboard-updater: image-only updates of a one-file install", () =
     }
   });
 
-  test("nothing new: one HEAD for the Kinboard image (shared by init, db-init and the webapp), no pull", () => {
+  test("nothing new: one HEAD for the Tiedenwerk image (shared by init, db-init and the webapp), no pull", () => {
     const r = rig();
     try {
       baseline(r);
@@ -136,7 +136,7 @@ test.describe("kinboard-updater: image-only updates of a one-file install", () =
     }
   });
 
-  test("a newer digest: verified backup (database, files, config), only the Kinboard services recreated, healthy, recorded; the next tick does nothing", () => {
+  test("a newer digest: verified backup (database, files, config), only the Tiedenwerk services recreated, healthy, recorded; the next tick does nothing", () => {
     const r = rig();
     try {
       baseline(r);
@@ -438,7 +438,7 @@ test.describe("kinboard-updater: registry trouble, pins and tag changes", () => 
     const r = rig();
     try {
       baseline(r);
-      // KINBOARD_TAG changed, and go2rtc's pin too; the Kinboard image's registry is down
+      // KINBOARD_TAG changed, and go2rtc's pin too; the Tiedenwerk image's registry is down
       r.setStack({ ...stackFor(NEXT), go2rtc: { ref: "alexxit/go2rtc:1.9.15" } });
       r.setOffline(true);
       const res = r.run(["--tick"]);

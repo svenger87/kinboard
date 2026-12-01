@@ -12,7 +12,7 @@ import { safeNextPath } from "../src/components/auth-guard";
  *    both installed apps. Every failed navigation fell back to
  *    `caches.match('/')` — the main app — and /einkaufen wasn't precached, so
  *    it had nothing of its own to fall back to. A cold launch or a flaky
- *    phone connection opened Kinboard inside the shopping app's window.
+ *    phone connection opened Tiedenwerk inside the shopping app's window.
  *
  * 2. Joining always pushed to "/". Opening the installed shopping app while
  *    signed out walked /einkaufen -> /join -> "/", leaving the user in the
@@ -40,7 +40,7 @@ test.describe("service worker fallback", () => {
   });
 
   test("/shopping is the main app, not the standalone one", () => {
-    // Easy to conflate: /shopping is a Kinboard page, /einkaufen is the PWA.
+    // Easy to conflate: /shopping is a Tiedenwerk page, /einkaufen is the PWA.
     expect(fallback("/shopping")).toBe("/");
   });
 

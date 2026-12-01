@@ -733,7 +733,7 @@ export function drawCreature({ art, style, tier, mood, uid, cracked = false, loo
           {sparkles(st)}
         </>
       )}
-      {/* The prototype's --ground token, in Kinboard's own colours. */}
+      {/* The prototype's --ground token, in Tiedenwerk's own colours. */}
       <ellipse cx="100" cy="184" rx={shadowW} ry="7" className="creature-ground" />
       {st.sticker ? <g filter={`url(#${uid}-sticker)`}>{inner}</g> : inner}
       {mood === "happy" && happySparkle()}

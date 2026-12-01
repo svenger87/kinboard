@@ -1,7 +1,7 @@
 import type { Calendar } from "@/types/database";
 
 /**
- * A calendar that lives only in Kinboard: no Google, CalDAV or ICS behind it.
+ * A calendar that lives only in Tiedenwerk: no Google, CalDAV or ICS behind it.
  *
  * Every event needs a calendar (`events.calendar_id` is NOT NULL), and until
  * this page existed the only way to get one was to connect an outside source.
@@ -20,8 +20,8 @@ export function isLocalCalendar(
 
 /**
  * A calendar a repeating event can go in: a local one (lib/event-series.ts
- * makes its occurrences in Kinboard's own database). Not the holidays or bin
- * collection calendars, which Kinboard fills itself, and not a Google, CalDAV
+ * makes its occurrences in Tiedenwerk's own database). Not the holidays or bin
+ * collection calendars, which Tiedenwerk fills itself, and not a Google, CalDAV
  * or ICS one, whose repeats belong to the service behind it.
  */
 export function takesRepeatingEvents(
@@ -30,7 +30,7 @@ export function takesRepeatingEvents(
   return isLocalCalendar(cal) && !cal.is_holidays && !cal.is_waste_collection;
 }
 
-/** Where an event change goes besides Kinboard's own database. */
+/** Where an event change goes besides Tiedenwerk's own database. */
 export type EventPushTarget = "caldav" | "google" | "none";
 
 /**

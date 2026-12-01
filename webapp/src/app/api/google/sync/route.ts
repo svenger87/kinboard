@@ -309,7 +309,7 @@ export async function POST(request: NextRequest) {
 
           googleEventIds.add(event.id);
 
-          // The extended property (stored by Kinboard) first, but only when
+          // The extended property (stored by Tiedenwerk) first, but only when
           // it names one of this family's people; then the calendar's
           // default person, then the mapping rules (lib/google-sync-person.ts).
           const personId = syncedEventPersonId({

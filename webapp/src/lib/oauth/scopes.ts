@@ -18,7 +18,7 @@ export function parseRequestedScopes(raw: string | null | undefined): McpScope[]
  * the consent page offers, unticked, below the requested ones.
  *
  * Clients cache the scope list from when the connection was first set up
- * and replay it on every reconnect — ChatGPT does — so a permission Kinboard
+ * and replay it on every reconnect — ChatGPT does — so a permission Tiedenwerk
  * added later is never requested and could never be granted. Offering it
  * here is how such a connection gets it: only if the user ticks it.
  */

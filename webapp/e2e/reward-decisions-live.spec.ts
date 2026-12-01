@@ -11,7 +11,7 @@ import fr from "../messages/fr.json";
  * An assistant asking a parent to approve or decline a child's reward
  * request, end to end on a running server and the real database:
  * POST /rewards/requests/{id}/decision stores a confirmation and decides
- * nothing; a Kinboard screen allows it with the settings PIN through
+ * nothing; a Tiedenwerk screen allows it with the settings PIN through
  * POST /api/assistant-actions/{id}, which decides the reward request through
  * decide_point_redemption, as the rewards page's own Approve does; and the
  * overlay shows the child, the reward, the points and the decision on a

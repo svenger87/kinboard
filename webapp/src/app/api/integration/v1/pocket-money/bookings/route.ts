@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  * `{ person_id, amount, type: deposit|withdrawal, note? }`
  *
  * Asks the family to allow a pocket-money booking (RFC-012 §3). Nothing is
- * booked here: the request waits on every Kinboard screen until a family
+ * booked here: the request waits on every Tiedenwerk screen until a family
  * member allows it with the settings PIN, denies it, or two minutes pass —
  * 202 `pending_confirmation`, followed at `GET /actions/{id}`. The same
  * limits as a home confirmation (at most 2 waiting, 5 per 10 minutes per

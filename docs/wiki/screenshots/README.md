@@ -1,7 +1,7 @@
 # Screenshot toolchain
 
 Automated capture of the wiki's `> TODO: screenshot` markers using a local
-Kinboard demo stack seeded with anonymized prod data, with mock external
+Tiedenwerk demo stack seeded with anonymized prod data, with mock external
 services for HA, Tesla, and cameras.
 
 ## TL;DR
@@ -196,7 +196,7 @@ before saving `rewards-{en,de}-{light,dark}.png`; the run ends back on `de`.
 
 ### Mock HA (`mocks/ha/server.js`)
 
-Implements just enough of the HA REST + WebSocket API for Kinboard to
+Implements just enough of the HA REST + WebSocket API for Tiedenwerk to
 render `/home-automation`, `/energy`, and `/cameras`. Its entities come from
 `entities.json`, which `4-anonymize.mjs` regenerates (through
 `scripts/generate-mock-entities.mjs`) from the entity ids the anonymized
@@ -214,7 +214,7 @@ database references; names and states come from `scripts/ha-generic.mjs`.
 - `GET /api/camera_proxy/<id>` — returns a labeled SVG placeholder so
   `<img>` tags render
 - WebSocket `/api/websocket` — minimal `auth` + `subscribe_events` +
-  `get_states` support so Kinboard's live-update path works
+  `get_states` support so Tiedenwerk's live-update path works
 
 ### Mock Tesla (`mocks/tesla/server.js`)
 

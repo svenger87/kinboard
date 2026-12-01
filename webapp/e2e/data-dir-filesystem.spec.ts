@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
- * Discussion #275: a Windows user on WSL cloned Kinboard under /mnt/c, ran
+ * Discussion #275: a Windows user on WSL cloned Tiedenwerk under /mnt/c, ran
  * `./start.sh up`, and got
  *
  *   Error dependency db failed to start — container kinboard-db is unhealthy
@@ -16,7 +16,7 @@ import { join } from "node:path";
  * initdb requires. It dies on first start, pg_isready never succeeds, and
  * every other service reports the dependency failure rather than the cause.
  *
- * Nothing said so. He concluded Kinboard needed a PostgreSQL server, installed
+ * Nothing said so. He concluded Tiedenwerk needed a PostgreSQL server, installed
  * one on the host, and lost an evening to it. DATA_DIR defaults to ./data —
  * inside the project — so wherever somebody clones is where the database
  * tries to live, and on Windows that is the wrong place by default.

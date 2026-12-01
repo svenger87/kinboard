@@ -60,7 +60,7 @@ export function sameRepeat(a: RepeatValue, b: RepeatValue): boolean {
 /**
  * The repeat part of the event dialog: never, daily, weekly, every two weeks,
  * monthly, yearly or custom days (the task dialog's weekday toggles), and an
- * optional last day. Only Kinboard's own calendars take repeats; for any
+ * optional last day. Only Tiedenwerk's own calendars take repeats; for any
  * other the choice is off and says why.
  */
 export function RepeatFields({

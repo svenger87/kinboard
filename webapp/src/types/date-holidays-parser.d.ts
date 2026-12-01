@@ -1,5 +1,5 @@
 /**
- * The parts of date-holidays-parser Kinboard uses (RFC-014). The package
+ * The parts of date-holidays-parser Tiedenwerk uses (RFC-014). The package
  * ships types/index.d.ts but no "types" field, so TypeScript cannot find it;
  * this ambient module stands in. Keep it to what src/lib/holidays calls.
  */
@@ -7,7 +7,7 @@ declare module "date-holidays-parser" {
   export type HolidayKind = "public" | "bank" | "school" | "optional" | "observance";
 
   export interface ParsedHoliday {
-    /** Wall-calendar start, "YYYY-MM-DD hh:mm:ss". The only date Kinboard reads. */
+    /** Wall-calendar start, "YYYY-MM-DD hh:mm:ss". The only date Tiedenwerk reads. */
     date: string;
     /** An instant in the parser's timezone. Never read (RFC-014 §4.1). */
     start: Date;

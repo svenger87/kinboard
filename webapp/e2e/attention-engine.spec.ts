@@ -182,7 +182,7 @@ test.describe("a family without Home Assistant still gets value", () => {
     expect(items.some((i) => i.ruleId === "lock-up-before-bed")).toBe(false);
   });
 
-  test("most of the shipped rules need nothing beyond Kinboard's own data", () => {
+  test("most of the shipped rules need nothing beyond Tiedenwerk's own data", () => {
     const needsIntegration = ["take-an-umbrella", "lock-up-before-bed"];
     expect(RULES.length).toBe(11);
     expect(RULES.filter((r) => !needsIntegration.includes(r.id)).length).toBe(9);

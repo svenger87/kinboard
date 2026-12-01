@@ -417,7 +417,7 @@ export default function CalendarPage() {
   // screen would otherwise write it twice.
   const seriesBusy = createSeries.isPending || updateSeries.isPending || deleteSeries.isPending;
   const repeatSummary = useRepeatSummary();
-  // Repeats are for Kinboard's own calendars: lib/event-series.ts makes their occurrences.
+  // Repeats are for Tiedenwerk's own calendars: lib/event-series.ts makes their occurrences.
   const repeatableCalendar = (calendarId: string | undefined) => {
     const calendar = calendars?.find((c) => c.id === calendarId);
     return !!calendar && takesRepeatingEvents(calendar);

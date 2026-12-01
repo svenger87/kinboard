@@ -180,7 +180,7 @@ test("thresholds are typed in the family's units and kept in metric", () => {
   expect(storedThreshold("heatAtC", 200, "imperial")).toBe(55);
 });
 
-test("a preview names effects Kinboard has, and nothing else", () => {
+test("a preview names effects Tiedenwerk has, and nothing else", () => {
   expect(parsePreview("snow,wind")).toEqual(["snow", "wind"]);
   expect(parsePreview("wind, snow ,lava")).toEqual(["snow", "wind"]);
   expect(parsePreview(null)).toEqual([]);

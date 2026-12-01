@@ -1526,7 +1526,7 @@ export function useDeleteEvent() {
           event_id: id,
         });
         // A server-side delete that failed would leave the event on the
-        // phone and gone from Kinboard — until the next sync pulls it
+        // phone and gone from Tiedenwerk — until the next sync pulls it
         // straight back. Keeping the local row and saying why is less
         // confusing than a delete that silently undoes itself.
         if (caldavError) {
@@ -1564,7 +1564,7 @@ export function useDeleteEvent() {
           throw new Error(googleError);
         }
       }
-      // pushTarget "none": nothing outside Kinboard holds the event.
+      // pushTarget "none": nothing outside Tiedenwerk holds the event.
 
       // Delete locally
 

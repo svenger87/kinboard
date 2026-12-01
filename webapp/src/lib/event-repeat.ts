@@ -1,5 +1,5 @@
 /**
- * Repeating events in Kinboard's own calendars.
+ * Repeating events in Tiedenwerk's own calendars.
  *
  * A series is stored the way a synced Google or CalDAV calendar stores one:
  * a row per occurrence in `events`, each pointing at its `event_series`. So
@@ -127,7 +127,7 @@ export function formatRepeatRule(rule: RepeatRule): string {
 }
 
 /**
- * RRULE text back into a rule: only what Kinboard writes (FREQ, INTERVAL,
+ * RRULE text back into a rule: only what Tiedenwerk writes (FREQ, INTERVAL,
  * weekly BYDAY, a date UNTIL). Anything else is null, never a guess.
  */
 export function parseRepeatRule(text: string | null | undefined): RepeatRule | null {

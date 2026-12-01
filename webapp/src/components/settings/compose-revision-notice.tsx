@@ -7,8 +7,8 @@ import type { UpdateStatus } from "@/lib/update-status";
 
 /**
  * Under the version in Settings, where "update available" is: the install's
- * compose.yml is older than this version of Kinboard needs (RFC-023 §4.6,
- * §4.11.3). Kinboard keeps running; the notice says which lines to change, or
+ * compose.yml is older than this version of Tiedenwerk needs (RFC-023 §4.6,
+ * §4.11.3). Tiedenwerk keeps running; the notice says which lines to change, or
  * to replace the file and keep the household's own settings.
  *
  * Shown only to the install's operator (the route decides) and only when the

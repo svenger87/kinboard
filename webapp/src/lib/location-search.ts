@@ -4,8 +4,8 @@
  * The search is Photon (https://photon.komoot.io, komoot, Apache 2.0): the
  * same OpenStreetMap data as Nominatim, but built for search-as-you-type,
  * which the Nominatim usage policy forbids on its public instance. Requests go
- * through Kinboard's own /api/geocode, which caches them and identifies
- * Kinboard, rather than from the browser.
+ * through Tiedenwerk's own /api/geocode, which caches them and identifies
+ * Tiedenwerk, rather than from the browser.
  *
  * Results lean towards where the family is (the weather location) without
  * being limited to it: nearby places come first, and a famous place elsewhere

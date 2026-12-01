@@ -1,6 +1,6 @@
 // crypto.randomUUID() only exists in a SECURE context (HTTPS, or
 // http://localhost on the same machine). A plain-HTTP LAN deployment — a
-// documented, common Kinboard setup — would otherwise throw
+// documented, common Tiedenwerk setup — would otherwise throw
 // "crypto.randomUUID is not a function", which crashed the setup wizard's
 // People step and any other code generating a client-side id.
 //

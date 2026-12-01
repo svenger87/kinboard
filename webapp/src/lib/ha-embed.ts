@@ -3,9 +3,9 @@
  * each tab's frame opens, and which tab a wall display comes back to. Pure, so
  * the fast suite covers it without a browser.
  *
- * Home Assistant draws the dashboard itself, inside the frame — Kinboard only
+ * Home Assistant draws the dashboard itself, inside the frame — Tiedenwerk only
  * decides where the frame points. Two things on the Home Assistant side make
- * it work, and neither is Kinboard's to do: Home Assistant has to allow being
+ * it work, and neither is Tiedenwerk's to do: Home Assistant has to allow being
  * shown inside another page, and the display signs in to it once, in the tab
  * (wiki: Home-Assistant, "Home Assistant dashboards as tabs").
  */
@@ -51,7 +51,7 @@ export function cleanDashboardPath(input: string): string | null {
 
 /**
  * The address a browser opens Home Assistant at for the tabs, as it may be
- * saved: empty (Kinboard's own address is used then), or http(s) with no
+ * saved: empty (Tiedenwerk's own address is used then), or http(s) with no
  * username or password in it. The server checks it when the settings are
  * saved, and the settings page before sending them; which host it names is
  * the household's choice, behind the settings PIN like the rest of the
@@ -112,7 +112,7 @@ export function dashboardFrameUrl(
 
 /**
  * What a dashboard's frame may use: fullscreen and autoplay always, the
- * microphone only for a tab switched on for it. Kinboard's Permissions-Policy
+ * microphone only for a tab switched on for it. Tiedenwerk's Permissions-Policy
  * lets the microphone through to frames; this attribute is what decides which.
  */
 export function frameAllow(dashboard: Pick<HaEmbeddedDashboard, "microphone">): string {
@@ -127,7 +127,7 @@ export function blockedAsMixedContent(pageProtocol: string, frameUrl: string): b
   return pageProtocol === "https:" && frameUrl.startsWith("http:");
 }
 
-/** The address the tabs open Home Assistant at: the one set for browsers, else Kinboard's own. */
+/** The address the tabs open Home Assistant at: the one set for browsers, else Tiedenwerk's own. */
 export function embedBaseUrl(
   settings: Pick<HomeAssistantSettings, "url" | "embed_url"> | null | undefined,
 ): string | undefined {

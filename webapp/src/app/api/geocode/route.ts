@@ -43,7 +43,7 @@ async function locateTown(near: { name: string; country: string | null }): Promi
  *   country  the family's country, for a family with no weather location
  *   limit    1 to 10, default 5
  *
- * Behind the session, so Kinboard is not an open proxy to Photon for anyone
+ * Behind the session, so Tiedenwerk is not an open proxy to Photon for anyone
  * who finds the URL. See lib/photon-client.ts for why the search is made
  * here rather than from the browser.
  */

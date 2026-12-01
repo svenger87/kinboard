@@ -12,7 +12,7 @@
  * and synced, same name and days) is listed once, as the event lists do
  * (normalizeHolidayName, lib/holiday-entries.ts).
  *
- * Kinboard keeps one set of school holidays per family, not per child, so
+ * Tiedenwerk keeps one set of school holidays per family, not per child, so
  * every school break applies to all the children; public holidays are the
  * family's region's (`region`).
  */

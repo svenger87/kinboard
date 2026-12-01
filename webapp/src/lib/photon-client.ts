@@ -2,10 +2,10 @@ import { placeFromPhoton, type LocationResult, type PhotonFeature } from "@/lib/
 import { appUserAgent } from "@/lib/user-agent";
 
 /**
- * Kinboard's side of the Location field's place search: the request to Photon,
+ * Tiedenwerk's side of the Location field's place search: the request to Photon,
  * made from the server rather than the browser.
  *
- * From the server, Kinboard can do what a public geocoder asks of a client and
+ * From the server, Tiedenwerk can do what a public geocoder asks of a client and
  * a browser cannot:
  *
  *   - say who it is. Browsers drop a page's User-Agent header, so a request

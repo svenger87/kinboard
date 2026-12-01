@@ -113,7 +113,7 @@ function household() {
     events: [
       { id: "e-tag-der-einheit", calendar_id: "cal-feiertage", google_event_id: "g1", title: "Tag der Deutschen Einheit", all_day: true, start_at: "2026-10-03T12:00:00Z", end_at: "2026-10-03T12:00:00Z" },
       { id: "e-reformation", calendar_id: "cal-feiertage", google_event_id: "g2", title: "Reformationstag", all_day: true, start_at: "2026-10-31T12:00:00Z", end_at: "2026-10-31T12:00:00Z" },
-      // Created in Kinboard, never pushed to Google (the push failed): only Kinboard has it.
+      // Created in Tiedenwerk, never pushed to Google (the push failed): only Tiedenwerk has it.
       { id: "e-kinboard-only", calendar_id: "cal-feiertage", google_event_id: null, title: "Schulfest", all_day: true, start_at: "2026-10-16T12:00:00Z", end_at: "2026-10-16T12:00:00Z" },
       { id: "e-familie", calendar_id: "cal-familie", google_event_id: "g3", title: "Oma", all_day: false, start_at: "2026-10-05T15:00:00Z", end_at: "2026-10-05T16:00:00Z" },
       { id: "e-abfuhr", calendar_id: "cal-abfuhr", google_event_id: "g4", title: "Restmüll", all_day: true, start_at: "2026-10-06T12:00:00Z", end_at: "2026-10-06T12:00:00Z" },
@@ -133,7 +133,7 @@ test.describe("reconcileGoogleCalendars", () => {
     const result = await reconcileGoogleCalendars(db, OURS, [FAMILIE, ABFUHR]);
 
     expect(result).toEqual({ disabled: 1, enabled: 0, deletedEvents: 2 });
-    // Google's copies go; the event that exists only in Kinboard stays.
+    // Google's copies go; the event that exists only in Tiedenwerk stays.
     expect(ids(tables.events.filter((e) => e.calendar_id === "cal-feiertage"))).toEqual(["e-kinboard-only"]);
     // The row stays, switched off, with everything the family set on it.
     expect(cal(tables, "cal-feiertage")).toMatchObject({ sync_enabled: false, is_holidays: true, color: "#0b8043" });
@@ -148,7 +148,7 @@ test.describe("reconcileGoogleCalendars", () => {
     expect(cal(tables, "cal-feiertage")).toMatchObject({
       sync_enabled: true, is_holidays: true, is_waste_collection: false, color: "#0b8043",
     });
-    // The event only Kinboard had was kept, and is a school break again with its calendar.
+    // The event only Tiedenwerk had was kept, and is a school break again with its calendar.
     const breaks = await fetchSchoolBreaks(OURS, "2026-10-01", "2026-10-31", "Europe/Berlin", db as SchoolDb);
     expect(breaks.map((b) => b.name)).toContain("Schulfest");
   });

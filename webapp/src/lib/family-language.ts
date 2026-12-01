@@ -5,15 +5,15 @@ import { parseRegionSetting, resolveRegion } from "@/lib/holidays/region";
 import { familyHolidayRegion } from "@/lib/family-time";
 
 /**
- * The language a region's country speaks, where Kinboard ships it. Small and
+ * The language a region's country speaks, where Tiedenwerk ships it. Small and
  * explicit on purpose: a country that is not here gets English.
  *
  * Switzerland is German: it is the majority language, and the cantons
  * OpenHolidays names in German are most of them. A French- or
  * Italian-speaking canton still gets German names until the family picks a
  * language; picking one always wins. Belgium and Luxembourg get French: of
- * the languages Kinboard ships, it is the one most of their families read
- * (Belgium's majority speaks Dutch, which Kinboard does not ship).
+ * the languages Tiedenwerk ships, it is the one most of their families read
+ * (Belgium's majority speaks Dutch, which Tiedenwerk does not ship).
  */
 export const COUNTRY_LANGUAGE: Readonly<Record<string, Locale>> = Object.freeze({
   DE: "de",
@@ -30,7 +30,7 @@ function isSupported(value: unknown): value is Locale {
   return typeof value === "string" && (SUPPORTED_LOCALES as readonly string[]).includes(value);
 }
 
-/** The language a holiday region's country suggests, or null when it suggests none Kinboard ships. */
+/** The language a holiday region's country suggests, or null when it suggests none Tiedenwerk ships. */
 export function regionLanguage(regionCode: string | null | undefined): Locale | null {
   const country = resolveRegion(regionCode)?.country;
   return (country && COUNTRY_LANGUAGE[country]) || null;
@@ -40,7 +40,7 @@ export function regionLanguage(regionCode: string | null | undefined): Locale | 
  * The family's language for holiday and school data said on its behalf
  * (synced school-holiday names, public-holiday names, the region picker's
  * names, attention titles for assistants): the saved `locale` when it is
- * one Kinboard ships, else the language of the holiday region's country,
+ * one Tiedenwerk ships, else the language of the holiday region's country,
  * else English. The region counts whether or not it was chosen: a migrated
  * DE-NI is still a German family.
  *

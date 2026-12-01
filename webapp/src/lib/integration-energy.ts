@@ -18,7 +18,7 @@ export function solarSensorIds(config: SolarConfig): { power: string | null; ene
   return { power: ok(config.solar_power), energyToday: ok(config.solar_energy_today) };
 }
 
-/** The power sensors (W) of Kinboard's energy settings, in the order the settings show them. */
+/** The power sensors (W) of Tiedenwerk's energy settings, in the order the settings show them. */
 export const ENERGY_POWER_FIELDS = [
   "solar_power",
   "battery_power",
@@ -31,7 +31,7 @@ export const ENERGY_POWER_FIELDS = [
   "home_consumption",
 ] as const;
 
-/** The energy-today sensors (kWh) of Kinboard's energy settings. */
+/** The energy-today sensors (kWh) of Tiedenwerk's energy settings. */
 export const ENERGY_TODAY_FIELDS = [
   "solar_energy_today",
   "battery_energy_in",

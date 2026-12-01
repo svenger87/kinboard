@@ -8,7 +8,7 @@ import { checkPhotoUpload, type PhotoUploadCheck } from "@/lib/photo-upload-rule
  * The uploaded photo library. RFC-009.
  *
  * Shaped like use-dlna / use-icloud so the screensaver and the Photos page
- * treat it as one more source. What is different is that Kinboard owns these
+ * treat it as one more source. What is different is that Tiedenwerk owns these
  * photos, so this hook also uploads and deletes.
  */
 

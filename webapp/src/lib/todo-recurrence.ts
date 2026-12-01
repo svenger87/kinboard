@@ -86,7 +86,7 @@ export const RECURRENCE_VALUES = ["once", "daily", "weekly", "biweekly", "monthl
 
 /**
  * A recurrence a caller sent, as it would be stored -- or null when it is not
- * one Kinboard knows. Accepts the values the task form stores: "once",
+ * one Tiedenwerk knows. Accepts the values the task form stores: "once",
  * "daily", "weekly", "biweekly", "monthly", and "days:" with one or more
  * weekday codes ("days:MO,WE,FR"). Codes are case-insensitive and stored the
  * way the form stores them (formatRecurrenceDays: Monday first, all seven as

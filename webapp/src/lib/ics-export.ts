@@ -155,7 +155,7 @@ export function buildVEventLines(
     // end_at's storage convention depends on the event's origin, and
     // only two of the four need the RFC 5545 §3.6.1 exclusive-end +1:
     //
-    //  1. Kinboard-native events (calendar/page.tsx handleAddEvent):
+    //  1. Tiedenwerk-native events (calendar/page.tsx handleAddEvent):
     //     local 23:59:59.999 of the INCLUSIVE last day → +1.
     //  2. Google-Calendar-synced events: noon UTC of the INCLUSIVE last
     //     day (a different inclusive convention, same need for +1).
@@ -195,7 +195,7 @@ export function buildVEventLines(
 /**
  * Wrap pre-built component lines in a VCALENDAR envelope, fold every
  * line to 75 octets, and join with CRLF. The single place that decides
- * what a Kinboard-emitted iCalendar document looks like on the wire.
+ * what a Tiedenwerk-emitted iCalendar document looks like on the wire.
  */
 export function wrapVCalendar(componentLines: string[], calendarName?: string): string {
   const lines: string[] = [

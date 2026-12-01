@@ -118,19 +118,19 @@ test.describe("the order of the steps", () => {
 test.describe("what the install settings accept", () => {
   test("the address: an http(s) origin and nothing else", () => {
     expect(normaliseSiteUrl("http://192.168.1.20:3000")).toBe("http://192.168.1.20:3000");
-    expect(normaliseSiteUrl("https://kinboard.example.org/")).toBe("https://kinboard.example.org");
-    expect(normaliseSiteUrl("  https://Kinboard.Example.org  ")).toBe("https://kinboard.example.org");
-    expect(normaliseSiteUrl("kinboard.local:3000"), "a bare host, as an address bar takes it").toBe("http://kinboard.local:3000");
-    expect(normaliseSiteUrl("https://kinboard.example.org:443")).toBe("https://kinboard.example.org");
+    expect(normaliseSiteUrl("https://tiedenwerk.example.org/")).toBe("https://tiedenwerk.example.org");
+    expect(normaliseSiteUrl("  https://Tiedenwerk.Example.org  ")).toBe("https://tiedenwerk.example.org");
+    expect(normaliseSiteUrl("tiedenwerk.local:3000"), "a bare host, as an address bar takes it").toBe("http://tiedenwerk.local:3000");
+    expect(normaliseSiteUrl("https://tiedenwerk.example.org:443")).toBe("https://tiedenwerk.example.org");
     for (const bad of [
       "",
       "   ",
-      "ftp://kinboard.local",
+      "ftp://tiedenwerk.local",
       "javascript:alert(1)",
-      "https://user:pw@kinboard.local",
-      "https://kinboard.local/sub",
-      "https://kinboard.local/?x=1",
-      "https://kinboard.local/#a",
+      "https://user:pw@tiedenwerk.local",
+      "https://tiedenwerk.local/sub",
+      "https://tiedenwerk.local/?x=1",
+      "https://tiedenwerk.local/#a",
       "https://kin board.local",
       `https://${"a".repeat(300)}.local`,
       42,

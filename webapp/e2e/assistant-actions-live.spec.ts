@@ -18,7 +18,7 @@ import {
  * real OAuth flow with every scope edits tasks, the shopping list, notes,
  * a local calendar and the meal plan, messages the screens, and controls
  * catalogue devices — with the sensitive ones confirmed (or refused) on a
- * Kinboard screen, the overlay checked in WebKit.
+ * Tiedenwerk screen, the overlay checked in WebKit.
  *
  * Needs a stack and FAMILY_CODE; run with PLAYWRIGHT_BASE_URL pointing at
  * the server under test. If the family already has a settings PIN, set

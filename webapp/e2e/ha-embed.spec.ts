@@ -27,7 +27,7 @@ import { DASHBOARD_NAV_ICON_IDS } from "../src/lib/dashboard-nav-icons";
 /**
  * The household's own Home Assistant dashboards as tabs on Home Automation:
  * where each tab's frame points, which tab a display comes back to, and the
- * wiring around them. Home Assistant draws the dashboard; Kinboard only picks
+ * wiring around them. Home Assistant draws the dashboard; Tiedenwerk only picks
  * the address, so most of what can go wrong is in these pure functions. No stack.
  */
 
@@ -297,7 +297,7 @@ test("focus moving into a frame counts as activity for the screensaver", () => {
   expect(idle).toMatch(/return \(\) => \{\s*disposed = true;/);
 });
 
-test("Home Assistant's list of dashboards comes through Kinboard's server, for the family's own session", () => {
+test("Home Assistant's list of dashboards comes through Tiedenwerk's server, for the family's own session", () => {
   // Saved settings: the server refuses an address with a username, a password or another scheme,
   // and stores the tab list the way the page reads it.
   const settingsRoute = codeOnly(read("src/app/api/settings/route.ts"));

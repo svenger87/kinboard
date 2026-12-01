@@ -126,7 +126,7 @@ function alwaysSunday(country: string, state: string | null, englishName: string
 const years = new Map<string, RegionYear>();
 
 /**
- * A region's year, mapped. Null for a region Kinboard does not offer --
+ * A region's year, mapped. Null for a region Tiedenwerk does not offer --
  * which callers treat as "no holidays", never as somebody else's.
  * `locale` only changes `holiday.name`.
  */

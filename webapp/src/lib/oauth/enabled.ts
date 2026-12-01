@@ -7,7 +7,7 @@ import { SETTINGS_KEYS } from "@/lib/settings-keys";
  *
  * The OAuth endpoints are anonymous by nature: discovery, registration,
  * authorize and token have to answer a caller who has no session. Merging
- * them would otherwise give every Kinboard on the internet that surface,
+ * them would otherwise give every Tiedenwerk on the internet that surface,
  * including the ones whose families never wanted an assistant. So until at
  * least one family on the install switches assistants on, those routes and
  * /api/mcp answer 404 as if they did not exist; and a family that has not

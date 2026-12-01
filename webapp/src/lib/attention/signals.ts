@@ -204,7 +204,7 @@ async function fetchLessons(familyId: string): Promise<SignalLesson[]> {
   // a child of this family, not in the recycle bin, with lessons. A binned
   // child keeps their schedules rows (the soft delete leaves them for a
   // restore), so reading the rows directly put "School tomorrow: Lotte" on
-  // the board for someone the rest of Kinboard no longer shows.
+  // the board for someone the rest of Tiedenwerk no longer shows.
   const [children, packItems] = await Promise.all([
     loadTimetables(familyId),
     fetchPackItems(familyId),

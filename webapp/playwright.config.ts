@@ -6,7 +6,7 @@ import { exactly, splitSpecs } from "./e2e/spec-projects";
 //      Needs FAMILY_CODE pointing at a stack with real data.
 //   2. Smoke (smoke.spec.ts) — behavior assertions, FAMILY_CODE optional.
 //
-// Set PLAYWRIGHT_BASE_URL to point at any reachable Kinboard. Defaults to
+// Set PLAYWRIGHT_BASE_URL to point at any reachable Tiedenwerk. Defaults to
 // localhost:3000 (the dev server). When PLAYWRIGHT_AUTOSTART_DEV=1, the
 // dev server auto-spawns; useful for CI / fresh checkouts. Off by default
 // so it doesn't fight an already-running `npm run dev`.

@@ -9,7 +9,7 @@
  * (lib/home/action-requests.ts) — the same settings PIN, deny, two-minute
  * expiry, token re-check and per-assistant limits as a door unlock or a
  * pocket-money booking — and answers 202. Only a family member allowing it on
- * a Kinboard screen with the PIN decides the reward, on the server, through
+ * a Tiedenwerk screen with the PIN decides the reward, on the server, through
  * the function the rewards page's own Approve and Deny use.
  *
  * What can be asked about: a reward request of the token's family that is

@@ -9,7 +9,7 @@ import { join } from "node:path";
  * Demonstrated against the running instance before the fix: pointing it at
  * http://localhost:3000/ returned the dashboard's own HTML with a 200, and
  * http://kong:8000/ reached the Supabase gateway. Anything able to reach a
- * Kinboard instance could read arbitrary URLs from inside the network —
+ * Tiedenwerk instance could read arbitrary URLs from inside the network —
  * other containers, a router's admin page, a cloud metadata endpoint.
  */
 

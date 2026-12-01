@@ -19,7 +19,7 @@
  * ({ family_id, join_code, name, warnings }).
  *
  * Env contract:
- *   PLAYWRIGHT_BASE_URL — Kinboard webapp origin, e.g. http://localhost:3000
+ *   PLAYWRIGHT_BASE_URL — Tiedenwerk webapp origin, e.g. http://localhost:3000
  *   (see playwright.config.ts — defaults to http://localhost:3000)
  *
  * Usage:

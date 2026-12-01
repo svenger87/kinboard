@@ -11,7 +11,7 @@ import { markEinkaufenEntry } from "@/lib/einkaufen-entry";
 
 const DISMISSED_COOKIE_NAME = "shopping-pwa-prompt-dismissed";
 // Separate dismiss state for the "open in Safari" hint shown when the
-// user is already inside the Kinboard PWA on iOS — they may dismiss
+// user is already inside the Tiedenwerk PWA on iOS — they may dismiss
 // the install prompt itself but want to be reminded later about
 // installing the Shopping app from Safari, or vice versa.
 const STANDALONE_HINT_DISMISSED_COOKIE = "shopping-pwa-standalone-hint-dismissed";
@@ -82,7 +82,7 @@ export function ShoppingInstallPrompt() {
     setCookie(STANDALONE_HINT_DISMISSED_COOKIE, "true");
   };
 
-  // Special case: inside the Kinboard PWA on iOS. The install prompt
+  // Special case: inside the Tiedenwerk PWA on iOS. The install prompt
   // can't fire here because iOS only allows "Add to Home Screen" from
   // Safari, not from another installed PWA. Show a small explainer
   // pointing the user at Safari (separately dismissible) instead of
@@ -153,7 +153,7 @@ export function ShoppingInstallPrompt() {
                     "manifest"> on a client navigation, but the browser has
                     already decided what is installable for this document and
                     fired beforeinstallprompt for the main app — so installing
-                    after a soft nav can hand back Kinboard rather than the
+                    after a soft nav can hand back Tiedenwerk rather than the
                     shopping app, scoped to "/" instead of /einkaufen. Loading
                     the page properly means the install candidate is evaluated
                     against manifest-shopping.json from the start.

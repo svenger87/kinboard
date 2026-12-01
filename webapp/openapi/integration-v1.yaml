@@ -2231,7 +2231,7 @@ paths:
       tags: [state]
       summary: Calendar events in a range
       description: |
-        Backs `calendar.kinboard_family`. Separate from `/family/summary`
+        Backs `calendar.tiedenwerk_family_calendar`. Separate from `/family/summary`
         because the two answer different questions: the summary is "what is
         true right now", polled every half minute; a calendar entity is asked
         for arbitrary windows — whatever the user is looking at, possibly next

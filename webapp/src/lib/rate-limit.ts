@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
  * A small in-memory rate limiter.
  *
  * Best-effort and process-local: it resets on deploy and does not coordinate
- * across replicas. Kinboard runs a single webapp container (see
+ * across replicas. Tiedenwerk runs a single webapp container (see
  * docker-compose.yml), so that is enough to blunt brute force and stop cheap
  * resource exhaustion — it is deliberately not a distributed limiter, which
  * would need Redis and a topology this project does not have.

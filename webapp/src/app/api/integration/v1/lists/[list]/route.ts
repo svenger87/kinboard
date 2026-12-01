@@ -32,7 +32,7 @@ export const MAX_ITEMS = 500;
  * GET/POST /api/integration/v1/lists/{list}
  *
  * The shopping list and the task list as things a client can read and add to.
- * Kinboard already exposed counts; a count is not a list, and Home Assistant
+ * Tiedenwerk already exposed counts; a count is not a list, and Home Assistant
  * has a native to-do entity that wants the items themselves.
  *
  * Reading needs family:read. Writing needs the list's own scope, so a token

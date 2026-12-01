@@ -1,7 +1,7 @@
 import { buildVEventLines, icsDtstamp, wrapVCalendar, type ExportEvent } from "@/lib/ics-export";
 
 /**
- * Serialize a Kinboard event into the calendar object a CalDAV PUT
+ * Serialize a Tiedenwerk event into the calendar object a CalDAV PUT
  * expects: a complete VCALENDAR document containing exactly one VEVENT.
  *
  * The VEVENT body itself comes from lib/ics-export.ts, unchanged, so the
@@ -34,7 +34,7 @@ export function caldavExternalId(uid: string): string {
 /**
  * True for events that are one occurrence of a recurring series.
  *
- * Kinboard's event editor edits a single event; a series lives in one
+ * Tiedenwerk's event editor edits a single event; a series lives in one
  * calendar object with an RRULE, so "move this Tuesday's swimming" would
  * either move all of them or need a RECURRENCE-ID override the local
  * schema has nowhere to put. Both are worse than declining the edit and
@@ -46,16 +46,16 @@ export function isRecurrenceInstance(externalId: string | null): boolean {
   return uid !== null && uid.includes(RECURRENCE_INSTANCE_SEPARATOR);
 }
 
-/** A fresh, globally-unique UID for an event Kinboard is creating. */
+/** A fresh, globally-unique UID for an event Tiedenwerk is creating. */
 export function newCaldavUid(): string {
   return `${crypto.randomUUID()}@kinboard`;
 }
 
 /**
  * No SEQUENCE property is emitted. RFC 5545 uses it to order revisions of
- * an event among *attendees*, and Kinboard writes no ATTENDEE lines —
+ * an event among *attendees*, and Tiedenwerk writes no ATTENDEE lines —
  * these are a household's own events, not invitations. Change detection
- * between Kinboard and the server rides on ETags instead, which is both
+ * between Tiedenwerk and the server rides on ETags instead, which is both
  * finer-grained and doesn't need a revision counter in the schema.
  */
 export function buildCaldavCalendarObject(

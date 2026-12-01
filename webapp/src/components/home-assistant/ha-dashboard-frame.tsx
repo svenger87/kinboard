@@ -22,7 +22,7 @@ interface HaDashboardFrameProps {
 
 /**
  * One Home Assistant dashboard, drawn by Home Assistant inside a frame that
- * fills the rest of the screen. Kinboard cannot see into it: when Home
+ * fills the rest of the screen. Tiedenwerk cannot see into it: when Home
  * Assistant refuses to be shown inside another page, the browser puts its own
  * error page in the frame (and calls it loaded), so every newly opened tab
  * shows its help link under the frame for a few seconds.
@@ -30,12 +30,12 @@ interface HaDashboardFrameProps {
  * Sandboxed with what Home Assistant needs — its scripts, its storage (to stay
  * signed in), its forms, popups and dialogs — and without
  * `allow-top-navigation`, so nothing framed can send the whole display away
- * from Kinboard. That holds only while Home Assistant is on an origin of its
- * own (a sibling subdomain is fine): under Kinboard's own origin, scripts and
- * the same origin together could reach into Kinboard's page. The microphone
+ * from Tiedenwerk. That holds only while Home Assistant is on an origin of its
+ * own (a sibling subdomain is fine): under Tiedenwerk's own origin, scripts and
+ * the same origin together could reach into Tiedenwerk's page. The microphone
  * reaches the frame only when the tab is switched on for it (`frameAllow`),
- * and only on an https Kinboard: browsers keep it from any frame whose page
- * isn't a secure context. The camera stays off — Kinboard's Permissions-Policy
+ * and only on an https Tiedenwerk: browsers keep it from any frame whose page
+ * isn't a secure context. The camera stays off — Tiedenwerk's Permissions-Policy
  * refuses it to the page and every frame in it.
  */
 export function HaDashboardFrame({ dashboard, baseUrl }: HaDashboardFrameProps) {

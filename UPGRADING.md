@@ -20,7 +20,7 @@ kind of install below; most rows say "nothing to do".
 | **Watchtower, or a fixed tag** (`latest`, `next`, `1.17`, a version) | Nothing yet. Every release is published under both names, with the same tags, so you keep getting updates under the old name until version 2.0. Switching is one line, as below. |
 | **Your own compose file** | Change one line, the `image:` line, then `docker compose pull && docker compose up -d`. See below. |
 | **The all-in-one container** (`kinboard-aio`: Unraid template, `docker run`) | Nothing yet: it, too, is published under both names until 2.0. Switching is the image name and one variable. See below. |
-| **Home Assistant integration (HACS)** | Update it in HACS as usual. Its name changes; your entities and automations stay as they are. |
+| **Home Assistant integration (HACS)** | Update it in HACS and restart Home Assistant, then add the Tiedenwerk integration and choose *Take over the Kinboard setup*: your entities keep their history and settings. Entity ids, actions and events now start with `tiedenwerk` instead of `kinboard`; **Settings → Repairs** lists every automation, script and dashboard that still uses an old name. The `kinboard.*` actions are gone, so change those calls to `tiedenwerk.*`. |
 | **The app on phones and tablets** | Keeps working. On Android the new name and icon appear on their own. On iPhone and iPad they appear once you remove the icon from the home screen and add it again from Safari. |
 | **Calendar subscriptions** (Google, Apple, Outlook) | Nothing. The links stay the same, and no event shows up twice. |
 | **AI assistants** (ChatGPT, Claude) | Connected to your own server: nothing. Connected to the public demo: remove it there and add it again. |
@@ -212,7 +212,6 @@ on them, and renaming them would break an install that already works:
 | `kinboard`, the assistant server's machine name | MCP `serverInfo.name` (its title says Tiedenwerk) | Assistants file the server's tools under this name; a new one would look like a different server and drop the tools already set up. |
 | `PRODID:-//Kinboard//Calendar//EN` | the calendar feed | Never shown to anyone, and calendar apps that subscribe to the feed key on it; together with the `@kinboard` event ids it keeps events from showing up twice. |
 | `kinboard/presence`, `kinboard/display/…`, `kinboard/system/…` | MQTT topics of the Raspberry Pi kiosk | Sensors and displays already set up publish and listen there. |
-| `kinboard` domain, `sensor.kinboard_…` and the other entity ids, `kinboard_…` events | the Home Assistant integration | Every config entry, entity, automation and dashboard refers to them. |
 | `kinboard-export` | the format id inside a JSON backup | The import checks it, and every backup made so far carries it. The file itself is now saved as `tiedenwerk-export-<date>.json`. |
 | Browser storage and cookie names, the session token's issuer, the live-update channel, the `kinboard` database schema | inside the app and its database | Internal identifiers, unchanged: nobody sees them, and renaming them would sign devices out and reset their settings. |
 ## 1.18 — a one-file install, and nothing changes for yours

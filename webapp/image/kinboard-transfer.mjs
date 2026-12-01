@@ -16,7 +16,7 @@
  *                                  working; the cron secret and the presence
  *                                  sensor token, which other systems hold)
  *   kinboard import <file | ->     restores it into a FRESH install of the same
- *                                  Kinboard version, before its first family:
+ *                                  Tiedenwerk version, before its first family:
  *                                  refuses a database with a family in it, an
  *                                  archive from another version, a files
  *                                  folder that is not empty
@@ -391,7 +391,7 @@ export function inArchiveOrder(t, h) {
 
 /**
  * What the target must be for an import: the same migrations (the same
- * Kinboard version: rows seeded by a migration the source never had would be
+ * Tiedenwerk version: rows seeded by a migration the source never had would be
  * lost to the TRUNCATE, and a column it lacks would not restore), no family
  * and no device yet, the same tables with the same columns (by name and type;
  * their order does not matter). A known leftover of an older
@@ -812,7 +812,7 @@ export function importArchive({ archive, env = process.env, restart = true, log 
     const x = mkdtempSync(join(tmpdir(), "kinboard-import-x-"));
     cleanupX = x;
     const asRoot = process.getuid?.() === 0;
-    // The unpacking user is reserved: nothing of Kinboard's runs as it (the
+    // The unpacking user is reserved: nothing of Tiedenwerk's runs as it (the
     // all-in-one image refuses PUID 65534), so no process of ours can race it.
     const UNPACK = 65534;
     if (asRoot) chownSync(x, UNPACK, UNPACK);

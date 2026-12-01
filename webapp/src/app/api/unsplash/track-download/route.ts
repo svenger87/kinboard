@@ -14,7 +14,7 @@ interface UnsplashSettings {
  * blog post, set as a header, etc.), you must send a request to the download
  * endpoint returned under the `photo.links.download_location` property."
  *
- * Showing a photo as the screensaver's wallpaper is that event, and Kinboard
+ * Showing a photo as the screensaver's wallpaper is that event, and Tiedenwerk
  * has never sent it. The call is what tells a photographer their work was
  * used — it's how Unsplash counts downloads for the people whose photos this
  * is showing.

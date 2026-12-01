@@ -6,7 +6,7 @@ import { PhotosWidget } from "@/components/widgets/photos-widget";
 /**
  * The photo album viewer.
  *
- * Kinboard could already *show* photos — on the idle screen, one at a time,
+ * Tiedenwerk could already *show* photos — on the idle screen, one at a time,
  * with no way to go back to the one you just missed. This is the surface for
  * looking on purpose: a grid you can scroll and open.
  *

@@ -299,7 +299,7 @@ export async function runHomeAction(
   if (!decision.ok) return refused(decision.reason, entityId, service);
   const domain = entityId.slice(0, entityId.indexOf("."));
 
-  // 5a. Sensitive: a person confirms on a Kinboard screen, or nothing runs.
+  // 5a. Sensitive: a person confirms on a Tiedenwerk screen, or nothing runs.
   if (decision.sensitive) {
     // No PIN, nobody can approve: say so now rather than leave a request
     // on every screen that no one can allow. Unreadable → refused.

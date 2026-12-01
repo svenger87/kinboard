@@ -8,7 +8,7 @@ const FAMILY_CODE = process.env.FAMILY_CODE ?? "";
   The consent page offers what the assistant did not ask for.
 
   ChatGPT replays the scope list it cached when the connector was created, so
-  a reconnect after Kinboard added vehicles:read still asked for the old 11
+  a reconnect after Tiedenwerk added vehicles:read still asked for the old 11
   scopes, and its token could not read the car's charge level. The page now
   lists every other assistant scope below the requested ones, unticked; the
   family ticks what it wants and the PIN still decides.

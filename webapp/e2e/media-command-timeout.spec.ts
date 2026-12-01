@@ -5,7 +5,7 @@ const FAMILY_CODE = process.env.FAMILY_CODE ?? "";
 
 /*
   Reported from a real household: selecting a source on an LG soundbar turned
-  the soundbar on, switched it, and then Kinboard said the command had failed.
+  the soundbar on, switched it, and then Tiedenwerk said the command had failed.
 
   Home Assistant's REST `/api/services/...` blocks until the service finishes,
   so the route's timeout bounds the *device*, not the network. At 10s a

@@ -84,7 +84,7 @@ test.describe("reads and writes are counted separately", () => {
  * `POST /api/integration/v1/messages` (RFC-011 task 6, fix round 1): a
  * second, tighter budget on top of the generic write budget above — 5
  * messages per 10 minutes per token, because each one interrupts whoever is
- * looking at a Kinboard screen, which even a well-behaved token doing
+ * looking at a Tiedenwerk screen, which even a well-behaved token doing
  * exactly what it was asked could do too often.
  */
 test.describe("the message-sending budget is tighter than the generic write budget", () => {

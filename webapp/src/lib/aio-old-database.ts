@@ -69,7 +69,7 @@ export interface OldDatabaseStatus {
   rollbackOpen: boolean;
   /** Until when the previous image goes back on its own (ISO); null once that has passed, or when unknown. */
   rollbackUntil: string | null;
-  /** The Kinboard version that ran on the old database, when last-good still names it. */
+  /** The Tiedenwerk version that ran on the old database, when last-good still names it. */
   previousVersion: string | null;
   /** A delete was cut off (the container stopped): the folder is half removed, under its other name. */
   interrupted: boolean;

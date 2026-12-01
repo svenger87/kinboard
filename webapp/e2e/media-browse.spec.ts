@@ -5,7 +5,7 @@ import { artworkSrc } from "../src/components/media/artwork-src";
 
 /**
  * RFC-003 M3. Home Assistant exposes `browse_media` on its WebSocket API only,
- * so browsing is the one thing Kinboard cannot do over the REST path every
+ * so browsing is the one thing Tiedenwerk cannot do over the REST path every
  * other Home Assistant feature uses. These are the two pure pieces of that:
  * where the socket points, and what its answer becomes.
  */

@@ -219,7 +219,7 @@ test.describe("safeFetch address checks", () => {
 test.describe("oversized feeds (issue #37)", () => {
   // The Walt Disney Company ships a 3.13 MB feed with 100 full-content
   // items. Discovery used to refuse anything over 3 MB outright, so a
-  // working feed was rejected over content Kinboard would have discarded
+  // working feed was rejected over content Tiedenwerk would have discarded
   // anyway. It now reads up to a ceiling and parses what arrived, which
   // only works if a document cut mid-element degrades cleanly.
 

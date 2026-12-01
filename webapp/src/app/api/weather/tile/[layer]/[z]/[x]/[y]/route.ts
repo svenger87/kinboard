@@ -11,7 +11,7 @@ import { openWeatherKeyForRequest } from "@/lib/api-keys";
  * anyone near an unlocked kiosk — could read it and spend the quota.
  *
  * Every other weather route already kept the key server-side. This closes
- * the one that didn't: the browser asks Kinboard for a tile, Kinboard
+ * the one that didn't: the browser asks Tiedenwerk for a tile, Tiedenwerk
  * fetches it with the key, and the key never leaves the server.
  *
  * The tiles are static raster images that change on OpenWeatherMap's own

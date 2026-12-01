@@ -5,7 +5,7 @@ import { DB_CONTAINER } from "./whole-database";
 
 /**
  * The doorbell field in Settings → Cameras: the Home Assistant entity whose
- * ring the Kinboard integration turns into `show_camera` for this camera.
+ * ring the Tiedenwerk integration turns into `show_camera` for this camera.
  *
  * The dialog tests serve the camera list, the Home Assistant connection and
  * its entities to the page, and catch the save instead of letting it through,

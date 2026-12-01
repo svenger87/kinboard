@@ -138,7 +138,7 @@ export const TOOL_SCOPES = {
   get_rewards: "family:read",
   request_reward: "pocket_money:write",
   // Asks a parent to confirm a decision on a reward request; the parent
-  // decides on a Kinboard screen with the PIN. Same risk, same scope.
+  // decides on a Tiedenwerk screen with the PIN. Same risk, same scope.
   decide_reward_request: "pocket_money:write",
   list_countdowns: "family:read",
   add_countdown: "calendar:write",
@@ -203,10 +203,10 @@ const createAction: ToolAnnotations = { readOnlyHint: false, destructiveHint: fa
 // which editing and soft-deleting both are; recoverability is explained in
 // each tool's own description instead.
 const editAction: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
-// A create that also reaches outside Kinboard: items put on Bring! too, an
+// A create that also reaches outside Tiedenwerk: items put on Bring! too, an
 // event written through to Google or CalDAV.
 const externalCreateAction: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
-// The same, for tools that also act outside Kinboard: an event edit or delete
+// The same, for tools that also act outside Tiedenwerk: an event edit or delete
 // written through to Google or CalDAV, a device in the real home.
 const externalEditAction: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true };
 /**
@@ -338,7 +338,7 @@ export function eventFollowUp(personId: unknown): { unset: string[]; suggestion:
 }
 
 /**
- * Sent in `initialize`: how to work with Kinboard across its tools. This is
+ * Sent in `initialize`: how to work with Tiedenwerk across its tools. This is
  * the one place that tells the assistant how to behave. Both directories
  * reject tool descriptions that steer the model ("ask the user…", "never…"),
  * so descriptions say what a tool does and returns, and the conduct lives
@@ -394,7 +394,7 @@ const notifyDays = z.number().int().min(0).max(MAX_NOTIFY_DAYS)
 const BIRTHDAY_PERSON_NOTE = "person_id (from list_people) links the birthday to a family member, whose colour it then shows in.";
 
 /**
- * What the model is told when a tool fails for a reason Kinboard did not put
+ * What the model is told when a tool fails for a reason Tiedenwerk did not put
  * into words (a bug, a timeout). The exception's own message stays in the
  * log; this says which tool failed and what that means for the next step,
  * rather than a bare "request failed": a read can simply be tried again, a
@@ -440,7 +440,7 @@ export function registeredTools(server: McpServer): Record<string, RegisteredToo
 
 /**
  * What the server says about itself in `initialize`. Without `icons` an
- * assistant shows a generic placeholder where Kinboard's logo belongs —
+ * assistant shows a generic placeholder where Tiedenwerk's logo belongs —
  * ChatGPT did exactly that. The URLs are absolute on the public origin so a
  * client can fetch them from outside; the PNGs under /icons are static
  * files the proxy matcher skips, so they are served without a session.

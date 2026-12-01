@@ -315,7 +315,7 @@ const CK_HOST = "https://ckdatabasews.icloud.com";
  * A host name on Apple's iCloud domain, and nothing else. The server follows
  * hosts that Apple's responses name (the legacy shard redirect, CloudKit's
  * database partition); checking them keeps a malformed or hostile answer from
- * pointing Kinboard's server at some other machine.
+ * pointing Tiedenwerk's server at some other machine.
  */
 export function isIcloudHost(host: unknown): host is string {
   if (typeof host !== "string") return false;

@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
  * The entity id is resolved here from the player row rather than accepted
  * from the caller. That matters: this route holds the household's Home
  * Assistant token, and a caller who could name the entity could browse
- * anything HA can see, whether or not the household added it to Kinboard.
+ * anything HA can see, whether or not the household added it to Tiedenwerk.
  * Same reasoning as the artwork route beside it.
  */
 export async function GET(

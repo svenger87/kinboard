@@ -33,7 +33,7 @@ test("a portrait phone photo on a landscape panel is not cropped", () => {
 });
 
 test("the same rule protects a landscape photo on a portrait kiosk", () => {
-  // Kinboard runs on portrait wall panels too, where the mismatch inverts.
+  // Tiedenwerk runs on portrait wall panels too, where the mismatch inverts.
   expect(choosePhotoFit(LANDSCAPE_16_9, PORTRAIT_KIOSK)).toBe("contain");
   expect(choosePhotoFit(PORTRAIT_KIOSK, PORTRAIT_KIOSK)).toBe("cover");
 });

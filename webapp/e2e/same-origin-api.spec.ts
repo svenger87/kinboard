@@ -12,7 +12,7 @@ import { absoluteStorageUrl, publicStorageUrl } from "../src/lib/db/public-url";
 import { postgrestFetch } from "../src/lib/rest-proxy";
 
 /**
- * The browser talks to the API at the address it opened Kinboard from
+ * The browser talks to the API at the address it opened Tiedenwerk from
  * (RFC-018). Since 1.15 there is no Kong to choose between: the webapp serves
  * the app, /rest/v1 and the uploaded files itself, so one stack opened as
  * http://192.168.1.10:3001 on the kitchen tablet and as

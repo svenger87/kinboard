@@ -233,7 +233,7 @@ test("A's own keys: stored server-side, shown masked, used by A only", async () 
 test("Google: A is configured with its own client and Connect asks Google with it; B is not configured", async () => {
   const a = await (await googleConfigured(req("/api/google/configured", { cookie: A.cookie }))).json();
   expect(a.configured).toBe(true);
-  // The redirect URI still follows the address Kinboard is opened on (#503).
+  // The redirect URI still follows the address Tiedenwerk is opened on (#503).
   expect(a.redirectUri).toBe("http://localhost:3000/api/google/callback");
   const b = await (await googleConfigured(req("/api/google/configured", { cookie: B.cookie }))).json();
   expect(b.configured).toBe(false);

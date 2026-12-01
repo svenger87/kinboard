@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
  *
  * Asks for a reward for a child, exactly as the child's own "Redeem" does: a
  * pending request, held against their points, that a parent approves or
- * denies on Kinboard with the settings PIN. Nothing here can approve one.
+ * denies on Tiedenwerk with the settings PIN. Nothing here can approve one.
  * `child` is a person_id or a child's name, `reward` a reward's id or title
  * (GET /rewards); 201 with the request, which also reaches the parents'
  * phones.

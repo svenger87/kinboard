@@ -9,7 +9,7 @@ import { join } from "node:path";
  * and each one's token tried against the other's rows on EVERY table with
  * row-level security, through /rest/v1 as a browser sends it.
  *
- * Kinboard's isolation between families is plain PostgreSQL: a policy per
+ * Tiedenwerk's isolation between families is plain PostgreSQL: a policy per
  * table, keyed on the family in the request's token, plus the role
  * attributes and grants the database image provides. On supabase/postgres
  * those come from the image; on stock PostgreSQL from the role bootstrap

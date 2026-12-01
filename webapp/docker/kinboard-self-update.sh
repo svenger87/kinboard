@@ -1,7 +1,7 @@
 #!/bin/sh
 # kinboard-self-update.sh
 #
-# Runs the FULL Kinboard upgrade path. Triggered by the webhook
+# Runs the FULL Tiedenwerk upgrade path. Triggered by the webhook
 # container when Diun detects a new ghcr.io/svenger87/tiedenwerk:* image
 # (or ghcr.io/svenger87/kinboard:*, the same images under the old name),
 # or run by hand from the host for one-off updates.
@@ -608,7 +608,7 @@ take_backup() {
     return 1
   fi
 
-  # Kinboard's own core table, not supabase/postgres's auth schema: the
+  # Tiedenwerk's own core table, not supabase/postgres's auth schema: the
   # app-store listings run stock PostgreSQL (kinboard-postgres), which has
   # no auth schema, and every good dump of such an install would be refused.
   tables="$(grep -cE '^CREATE TABLE' "$tmp_sql" 2>/dev/null || echo 0)"
@@ -1212,7 +1212,7 @@ failed_migration() {
 # Secret text out of a log excerpt before it is stored where Settings shows
 # it. Taken out literally, wherever it appears: every value of the stack's
 # .env, every secret kept as a file and, in container mode, every value the
-# Kinboard containers were given; all but the values of the names in
+# Tiedenwerk containers were given; all but the values of the names in
 # REDACT_ALLOW, which are settings and not secrets (see there). Then by
 # shape: JWTs; credentials in a URL; Bearer and Basic tokens; name=value and
 # name: value pairs for password, secret, token and API keys; and any run of
@@ -1312,7 +1312,7 @@ EXCERPT_WITHHELD="log excerpt withheld: could not read the containers' settings 
 #     and the Traefik names, the SMTP host and port, the WebRTC addresses,
 #     JWT_EXPIRY, the holiday and rate-limit switches;
 #   - what Unraid's template adds to every container (HOST_OS, HOST_HOSTNAME,
-#     HOST_CONTAINERNAME): taken out, the container's name ("Kinboard")
+#     HOST_CONTAINERNAME): taken out, the container's name ("Tiedenwerk")
 #     would blank every line that mentions it.
 # Left out on purpose, so taken out: logins and e-mail addresses (SMTP_USER,
 # BRING_EMAIL, VAPID_SUBJECT), client ids, camera hosts, every URL but
@@ -1476,7 +1476,7 @@ container_env() {
 #   - on compose.yml and in container mode, the secrets kept as files
 #     (stored_secrets);
 #   - in container mode (no .env: the variables a UI gave the containers),
-#     every Kinboard container's environment (container_env): init,
+#     every Tiedenwerk container's environment (container_env): init,
 #     db-init, the database, PostgREST, the webapp (the all-in-one
 #     container), whichever exist. The webapp's must be among them.
 redaction_sources() {
@@ -1782,7 +1782,7 @@ stack_container() {
   self="${KINBOARD_SELF_CONTAINER:-}"
   if [ -z "$self" ] && [ -f /.dockerenv ]; then self="$(hostname 2>/dev/null || true)"; fi
   if [ -n "$self" ]; then
-    # Only when its project is a Kinboard stack, one with a webapp: a
+    # Only when its project is a Tiedenwerk stack, one with a webapp: a
     # container of some other project that happens to run this script must
     # not have its project pulled and recreated.
     project="$(stack_labels "$self" | cut -d'|' -f1)"
@@ -2006,13 +2006,13 @@ STACK_NOTE=""
 #     container's network and volumes (the socket, the config volume) and
 #     runs this same image ("compose-file mode"). A path that is not on the
 #     host (Portainer's web editor keeps its stacks inside its own volume) is
-#     container mode: the Kinboard containers are recreated from their own
+#     container mode: the Tiedenwerk containers are recreated from their own
 #     configuration with the new image (see "Container mode").
 #   - State, lock and log are in the config volume (updater/), never in git.
 #   - The first tick records a baseline and changes nothing.
 #   - Then, for each running service: a reference that differs from what the
 #     file and its variables name now (a KINBOARD_TAG changed) is applied, as
-#     on a git install's tick; and for the Kinboard image under a floating
+#     on a git install's tick; and for the Tiedenwerk image under a floating
 #     tag (latest, next, main, 1.18, ...) the registry is asked for the
 #     tag's digest with one manifest HEAD. A digest the running image was not
 #     pulled as is an update. A pinned tag (1.18.0, sha-..., a digest) never
@@ -2286,7 +2286,7 @@ held_digest() {
 #             Up), or another digest under the same tag in the registry
 #   current   it runs what the registry has
 #   pinned    a pinned tag: never asked about
-#   other     not the Kinboard image (the database, PostgREST, go2rtc): it
+#   other     not the Tiedenwerk image (the database, PostgREST, go2rtc): it
 #             changes only with the household's own Up
 #   held      a rollback held this digest back
 #   compose   held for a newer compose file, which has not changed since
@@ -2360,7 +2360,7 @@ updater_log_location() {
   esac
 }
 
-# After the pull: whether the Kinboard image this tick brought fits the
+# After the pull: whether the Tiedenwerk image this tick brought fits the
 # compose file (RFC-023 §4.6, §4.11.3). Returns 1 when it does not; then the
 # tag is pointed back at what runs, the hold is in the state file, the log
 # says why, and Settings is told the first time.
@@ -2474,7 +2474,7 @@ updater_mounts_match() {
 # name that path, and the host has nothing there: the sibling of compose-file
 # mode cannot even be started, and `docker compose` has no file to run. The
 # same holds for a stack started from stdin (`docker compose -f -`) or whose
-# file was deleted since. Then the updater recreates each Kinboard container
+# file was deleted since. Then the updater recreates each Tiedenwerk container
 # from its own configuration, read from Docker, with only the image changed:
 # Watchtower's method. A release changes nothing but the image (§2), so that
 # is enough; what does need a new file raises KINBOARD_COMPOSE_REVISION,
@@ -2485,7 +2485,7 @@ updater_mounts_match() {
 #     reference: the same decisions as compose-file mode. A reference never
 #     changes here (a new KINBOARD_TAG reaches the containers only through the
 #     UI's own redeploy), so a pinned stack never moves.
-#   - Only containers of the Kinboard image are ever recreated (init, db-init,
+#   - Only containers of the Tiedenwerk image are ever recreated (init, db-init,
 #     the webapp), checked once more right before each one: never the
 #     database, PostgREST, go2rtc or the updater itself.
 #   - Each one: its configuration through the Engine API (GET
@@ -2794,7 +2794,7 @@ cm_swap() {
   if ! docker_api GET "/containers/$old/json" > "$CM_DIR/$svc.json"; then CM_ERR="cannot read $svc's configuration: $API_ERR"; cm_forget "$svc"; return 1; fi
   ref="$(jq -r '.Config.Image // empty' "$CM_DIR/$svc.json")"
   old_img="$(jq -r '.Image // empty' "$CM_DIR/$svc.json")"
-  # Never anything but the Kinboard image, whatever decided this.
+  # Never anything but the Tiedenwerk image, whatever decided this.
   if [ -z "$ref" ] || [ "$(ref_repo "$ref")" != "$KB_REPO" ]; then
     CM_ERR="$svc runs ${ref:-no image reference}, not the Tiedenwerk image ($KB_REPO); container mode recreates the Tiedenwerk containers only"
     cm_forget "$svc"
@@ -2979,7 +2979,7 @@ cm_finish() {
   return "$fin_ok"
 }
 
-# Recreates services $1 (Kinboard containers), init first and alone, then
+# Recreates services $1 (Tiedenwerk containers), init first and alone, then
 # db-init, then the rest; a one-shot must have exited 0 before the next
 # starts. Returns 1 with UNHEALTHY set; what was swapped stays in the journal
 # for the rollback.
@@ -3078,7 +3078,7 @@ cm_preflight() {
 #     app.kinboard.aio=1 the image carries, or, on an image published before
 #     that label, the KINBOARD_AIO=1 every all-in-one image sets. Two of them
 #     and no name is a refusal: which one this updater looks after is the
-#     household's to say. An updater inside a Kinboard compose stack (a
+#     household's to say. An updater inside a Tiedenwerk compose stack (a
 #     project with a webapp service) updates that stack as before, unless
 #     KINBOARD_AIO_CONTAINER says otherwise.
 #   - Then everything is container mode (see there), for one service called
@@ -3110,7 +3110,7 @@ cm_preflight() {
 #     On a failure the original container goes back and puts the previous
 #     database back itself, as long as the new version never ran healthy for
 #     a minute. Once it has, that upgrade is final, the previous image would
-#     refuse the database, and going back would leave Kinboard stopped: then
+#     refuse the database, and going back would leave Tiedenwerk stopped: then
 #     the new version is started again and kept, and Settings says the
 #     rollback did not happen (see aio_pg_confirmed). The same when its
 #     record cannot be read, and after a tick cut short in the hour an
@@ -3943,7 +3943,7 @@ PULL_SVCS=""
 if [ "$MODE" = tick ]; then
   CONFIG_IMAGES="$(config_images)"
   if [ -n "$UPDATER" ]; then
-    # The Kinboard image (init, db-init and the webapp run it), and which
+    # The Tiedenwerk image (init, db-init and the webapp run it), and which
     # compose file revision the file declares (RFC-023 §4.6). The all-in-one
     # container has no compose file, and no revision to hold for.
     KB_REPO="$(ref_repo "$(field_for "${KB_SVC:-webapp}" "$CONFIG_IMAGES")")"
@@ -3983,7 +3983,7 @@ if [ "$MODE" = tick ]; then
     ref="$(docker inspect -f '{{.Config.Image}}' "$cid" 2>/dev/null || true)"
     want="$(field_for "$svc" "$CONFIG_IMAGES")"
     if [ -n "$UPDATER" ]; then
-      # The updater decides for itself (see "The updater"): the Kinboard
+      # The updater decides for itself (see "The updater"): the Tiedenwerk
       # image only, by reference and by the registry's digest.
       [ -n "$ref" ] && [ -n "$want" ] && [ -z "$REGISTRY_FAIL" ] || continue
       updater_watch "$svc" "$ref" "$cid" "$want"
@@ -4431,7 +4431,7 @@ roll_back() {
   done
   if [ "$STACK_MODE" = container ] && aio_pg_confirmed; then
     # The all-in-one image's database upgrade is final: going back would
-    # stop Kinboard (see "The all-in-one image").
+    # stop Tiedenwerk (see "The all-in-one image").
     aio_keep_new
     return 0
   fi

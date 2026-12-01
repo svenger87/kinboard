@@ -53,7 +53,7 @@ const STRINGS = {
 } as const;
 
 /**
- * The wall display is the point of Kinboard, and nobody is standing in front
+ * The wall display is the point of Tiedenwerk, and nobody is standing in front
  * of it. Without this, a root-layout crash — a bad deploy, a chunk that
  * failed to load — leaves the panel showing an apology until a human walks up
  * and taps "Try again".

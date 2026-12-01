@@ -7,10 +7,10 @@ import { establishSession } from "./session";
  * The Location field in the calendar's event dialog: places near the family
  * first (the weather location), the family's country when there is none, the
  * app's language, and each result written the way its country writes an
- * address, led by the place's own name. The search goes to Kinboard's own
+ * address, led by the place's own name. The search goes to Tiedenwerk's own
  * /api/geocode (Photon behind a cache), never to a geocoder from the browser.
  *
- * Kinboard's search route is stubbed (the answers are known and CI needs no
+ * Tiedenwerk's search route is stubbed (the answers are known and CI needs no
  * internet) and so are the reads of the family's weather location and holiday
  * region, so the shared family is not changed. Needs FAMILY_CODE (a running
  * stack).
@@ -47,7 +47,7 @@ const KAUFLAND = {
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 
-/** Answer Kinboard's place search, record what it was asked, and fail on any geocoder asked directly. */
+/** Answer Tiedenwerk's place search, record what it was asked, and fail on any geocoder asked directly. */
 async function stubSearch(page: Page, answer: (ask: Record<string, string>) => unknown[]) {
   const asked: Record<string, string>[] = [];
   const direct: string[] = [];

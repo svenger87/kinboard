@@ -197,7 +197,7 @@ export async function liveAssistantTrusted(familyId: string, tokenId: string): P
 
 /**
  * After a trusted assistant's request ran: a screen message — "Done without
- * asking: open Garage door", via the assistant — on every Kinboard screen.
+ * asking: open Garage door", via the assistant — on every Tiedenwerk screen.
  * Quiet: no push, no sound; it shows like any message and stays until
  * someone taps "Got it". In the family's language, as the push would be.
  */

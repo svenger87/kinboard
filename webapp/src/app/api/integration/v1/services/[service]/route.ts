@@ -328,7 +328,7 @@ export const SERVICES: Record<string, ServiceDef> = {
  * published contract would send them looking for a typo that isn't there.
  */
 const NOT_YET_IMPLEMENTED = new Set([
-  // Announcements do not exist in Kinboard yet, and activate_context needs a
+  // Announcements do not exist in Tiedenwerk yet, and activate_context needs a
   // manual override of the day context that nothing can currently store.
   // Both stay listed and answer 501 rather than 404, so a caller can tell a
   // typo from a feature that has not shipped.

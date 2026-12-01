@@ -1,5 +1,5 @@
 /**
- * Kinboard's deliberate differences from date-holidays (RFC-014 §4.5),
+ * Tiedenwerk's deliberate differences from date-holidays (RFC-014 §4.5),
  * applied after the type mapping. An override never changes a date: a
  * wrong date is an upstream bug, reported there.
  */

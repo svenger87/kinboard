@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Local toolchain to clone, anonymize, and screenshot a Kinboard demo instance for the public wiki.",
+  "description": "Local toolchain to clone, anonymize, and screenshot a Tiedenwerk demo instance for the public wiki.",
   "scripts": {
     "anonymize": "node scripts/4-anonymize.mjs",
     "frame-mobile": "node scripts/6-frame-mobile.mjs",

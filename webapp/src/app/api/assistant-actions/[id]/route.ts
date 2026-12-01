@@ -57,9 +57,9 @@ export async function POST(
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
 
-  // As on the consent page: a same-origin fetch from a Kinboard screen never
+  // As on the consent page: a same-origin fetch from a Tiedenwerk screen never
   // sends an Origin other than this server's. One that is present and
-  // different did not come from a Kinboard page, whatever the cookie says.
+  // different did not come from a Tiedenwerk page, whatever the cookie says.
   const origin = publicOrigin(request.headers, request.nextUrl.origin);
   const requestOrigin = request.headers.get("origin");
   if (requestOrigin && requestOrigin !== origin) {

@@ -15,7 +15,7 @@
  *   server adds the entity id itself — and so is `code`: an assistant neither
  *   holds nor relays alarm or lock codes.
  * - **Sensitive** means the action waits for a family member to confirm it
- *   with the settings PIN on a Kinboard screen. Locks, alarm panels, scenes,
+ *   with the settings PIN on a Tiedenwerk screen. Locks, alarm panels, scenes,
  *   scripts, buttons, sirens, mowers and helper toggles (`input_boolean`)
  *   always are — a scene or a script can unlock, disarm or open, and a
  *   helper toggle can drive any automation. A switch is too, **unless** Home

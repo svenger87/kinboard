@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-migration-aio.sh: moving a household's Kinboard to the all-in-one image
+# test-migration-aio.sh: moving a household's Tiedenwerk to the all-in-one image
 # and back, end to end, the way a household does it (RFC-024 §4.4), with a
 # real browser where a person would click (e2e/migration-aio.spec.ts).
 #
@@ -836,7 +836,7 @@ for root, _, names in os.walk("files"):
   if wait_healthy kbmig-puid; then
     check "D/puid: the log says /data belonged to 1234:1234 and how to keep that owner (PUID/PGID)" \
       bash -c "docker logs kbmig-puid 2>&1 | grep -E '1234:1234' | grep -qE 'PUID'"
-    check "D/puid: files of the folder's owner that are not Kinboard's are left alone" \
+    check "D/puid: files of the folder's owner that are not Tiedenwerk's are left alone" \
       test "$(docker run --rm -v "$NAS:/d:ro" alpine:3 stat -c %u:%g /d/other/a)" = 1234:1234
   else
     fail "D/puid: never came up"

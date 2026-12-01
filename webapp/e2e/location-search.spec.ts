@@ -16,7 +16,7 @@ import { codeOnly } from "./source-helpers";
 /**
  * The calendar's Location field. It follows the family's settings -- where the
  * family is, the app's language, each address written the way its country
- * writes it -- and searches Photon through Kinboard's own /api/geocode rather
+ * writes it -- and searches Photon through Tiedenwerk's own /api/geocode rather
  * than Nominatim from the browser, which Nominatim's usage policy forbids for
  * search-as-you-type. No stack; location-autocomplete-ui.spec.ts looks at the
  * rendered field.
@@ -115,7 +115,7 @@ test("a state only Photon's name says is turned into its code, and an unknown on
   expect(short(feature({ ...WHITE_HOUSE.properties, state: "Atlantis" }))).toBe("White House, 1600 Pennsylvania Avenue Northwest, Washington 20500");
 });
 
-// ---- Kinboard's side of the request ----
+// ---- Tiedenwerk's side of the request ----
 
 function fakeFetch(features: PhotonFeature[] = [OPERA], status = 200) {
   const calls: { url: string; init?: RequestInit }[] = [];
@@ -126,7 +126,7 @@ function fakeFetch(features: PhotonFeature[] = [OPERA], status = 200) {
   return { impl, calls };
 }
 
-test("Kinboard says who it is, which a browser could not", async () => {
+test("Tiedenwerk says who it is, which a browser could not", async () => {
   clearPhotonCache();
   const { impl, calls } = fakeFetch();
   await searchPhoton(ask({ query: "opera" }), impl);
@@ -243,7 +243,7 @@ test("a state code that is not one is not written", () => {
 
 // ---- the wiring ----
 
-test("the browser asks Kinboard, never a geocoder directly, and has no German left", () => {
+test("the browser asks Tiedenwerk, never a geocoder directly, and has no German left", () => {
   const hook = codeOnly(read("src/hooks/use-location-search.ts"));
   expect(hook).toContain("fetch(`/api/geocode?${params}`");
   expect(hook).not.toMatch(/nominatim|photon\.komoot/i);

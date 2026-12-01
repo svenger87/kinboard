@@ -6,7 +6,7 @@ import { observedDays, regionYear } from "./adapter";
  * A holiday region (RFC-014 §4.2): `DE-NI`, `AT-9`, `CH-ZH`, `GB-SCT`,
  * `US-CA` or a bare country (`NL`). #319's five lower-case codes are
  * accepted as aliases (`de` is `DE-NI`, `uk` is `GB-ENG`, …). A region
- * Kinboard does not offer has no holidays.
+ * Tiedenwerk does not offer has no holidays.
  */
 export type CountryCode = string;
 

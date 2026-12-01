@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  * three questions a setup screen has to answer before it can say anything
  * useful:
  *
- *   - is this actually a Kinboard, and a new enough one?  -> version
+ *   - is this actually a Tiedenwerk, and a new enough one?  -> version
  *   - which family did this token join?                   -> family_id/name
  *   - what is this token allowed to do?                   -> scopes
  *

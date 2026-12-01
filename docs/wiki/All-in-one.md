@@ -597,7 +597,7 @@ cut -d= -f1 ~/kinboard-aio.env
 grep -c '="' ~/kinboard-aio.env
 ```
 
-(`~/kinboard` is your clone.) The second line lists the names it found,
+(`~/kinboard` is your clone; for an install made after the rename, `~/tiedenwerk`.) The second line lists the names it found,
 without their values. Docker takes the values literally, quotes included:
 when the third line counts more than `0`, take the quotes off with
 `sed -i 's/^\([A-Z_]*\)="\(.*\)"$/\1=\2/' ~/kinboard-aio.env`. **Don't copy** `JWT_SECRET`,

@@ -10,7 +10,7 @@ import {
  * Both bounds are caller-controlled and go straight into a range query. The
  * failure that matters is not a crash — it is a window that quietly means
  * something other than what was asked for, because a calendar showing the
- * wrong fortnight looks like Kinboard losing appointments.
+ * wrong fortnight looks like Tiedenwerk losing appointments.
  */
 
 const iso = (s: string) => new Date(s).toISOString();

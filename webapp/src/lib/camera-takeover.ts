@@ -46,8 +46,8 @@ export interface CameraRef {
 
 /**
  * A camera as `GET /cameras` lists it: a `CameraRef` plus the doorbell that
- * shows it. The Kinboard integration for Home Assistant reads these pairs and
- * calls `show_camera` when that bell rings; Kinboard itself never listens to
+ * shows it. The Tiedenwerk integration for Home Assistant reads these pairs and
+ * calls `show_camera` when that bell rings; Tiedenwerk itself never listens to
  * Home Assistant. `show_camera` still answers with a plain `CameraRef`.
  */
 export interface CameraListing extends CameraRef {

@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
  * This matters because the shopping list ships its own manifest
  * (`/manifest-shopping.json`) scoped to `/einkaufen`. Anything that navigates
  * outside that scope drops the user out of the installed app and into the main
- * Kinboard PWA — which is exactly what a "back to the dashboard" control does
+ * Tiedenwerk PWA — which is exactly what a "back to the dashboard" control does
  * when there is no dashboard to go back to. Inside the installed app the
  * shopping list *is* the app, so those affordances have to disappear.
  *

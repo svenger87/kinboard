@@ -40,7 +40,7 @@ export function checkPhotoUpload(file: { type: string; size: number }): PhotoUpl
   // HEIC gets its own answer rather than falling into "unsupported type".
   // iPhones shoot it by default, so for a large share of the people who asked
   // for this feature it is not an edge case but every photo they own — and
-  // "invalid file type" would read as Kinboard being broken rather than as a
+  // "invalid file type" would read as Tiedenwerk being broken rather than as a
   // format it cannot yet read.
   if (HEIC_TYPES.includes(file.type)) {
     return { ok: false, reason: "heic", type: file.type };

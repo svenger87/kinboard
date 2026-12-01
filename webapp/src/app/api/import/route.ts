@@ -10,7 +10,7 @@ import { restorableAvatarStyle } from "@/lib/pocket-money/creatures/styles";
 import { restorableLook } from "@/lib/pocket-money/creatures/look";
 import { backupHasCreatures, personForOldRedemptions } from "@/lib/creatures/backup";
 
-// POST /api/import — restore a family from a Kinboard backup file
+// POST /api/import — restore a family from a Tiedenwerk backup file
 // (Milestone D Task 3; inverts GET /api/export).
 //
 // Deliberately reachable without a session, and the one route in the
@@ -75,7 +75,7 @@ interface TableSpec {
    * restore still naming a calendar from the source install, and the calendar
    * page's "default calendar" pointed at something that no longer existed.
    *
-   * Only ids that reference another Kinboard row belong here. Real settings
+   * Only ids that reference another Tiedenwerk row belong here. Real settings
    * carry plenty of other UUIDs — a camera's own id, a Home Assistant
    * dashboard's id — that are internal to the setting's own blob and must be
    * left alone.

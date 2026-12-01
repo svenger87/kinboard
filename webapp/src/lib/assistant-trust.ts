@@ -1,7 +1,7 @@
 /**
  * "Trust this assistant" — one switch per assistant connection, in Settings →
  * Integrations. While it is on, what that assistant asks for that would
- * otherwise wait for a person on a Kinboard screen runs at once
+ * otherwise wait for a person on a Tiedenwerk screen runs at once
  * (`submitActionRequest` in lib/home/action-requests.ts). One switch per
  * assistant, not per kind of action and not for a while: the family chose
  * that, and the warning beside the switch says what it means.
@@ -12,7 +12,7 @@
  * clears it (a trigger on the table, migrations/080_assistant_trust.sql).
  * A token made by hand in Settings is never trusted.
  *
- * Who may switch it: a person at a Kinboard screen — a session route, never
+ * Who may switch it: a person at a Tiedenwerk screen — a session route, never
  * the Integration API or a tool, so no assistant can trust itself. On needs
  * the settings PIN typed then and there, checked by `verifySettingsPin` and
  * its shared limiter (5 wrong a minute, 20 an hour, for the whole family);

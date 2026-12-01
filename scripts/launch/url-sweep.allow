@@ -12,7 +12,6 @@
 ## History stays as it was
 CHANGELOG.md	*	@history	past release entries and their compare links are history; GitHub redirects them after the rename
 docs/rfc/**	*	.	RFCs are dated design records; their links keep working through the GitHub rename redirect and the kinboard.app 301
-brand/**/REBRANDING.md	*	.	records which repo the rebrand inspection was made against
 webapp/docker/migrations/**	*	.	applied migrations are immutable; the reference is a comment
 
 ## The old image name, on purpose (promise: updated until 2.0)

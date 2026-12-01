@@ -22,7 +22,7 @@ import {
 const day = (key: string) => dayFromKey(key)!;
 const keys = (days: number[]) => days.map(dayKey);
 
-test("rules round-trip as RRULE text, and only Kinboard's own subset is read", () => {
+test("rules round-trip as RRULE text, and only Tiedenwerk's own subset is read", () => {
   const rules = [
     { freq: "daily", interval: 1 },
     { freq: "weekly", interval: 2 },

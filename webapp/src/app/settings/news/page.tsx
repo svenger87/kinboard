@@ -142,7 +142,7 @@ export default function NewsSettingsPage() {
     try {
       // `safeRandomUUID`, not `crypto.randomUUID`: the latter exists only
       // in a secure context, so on a plain-HTTP LAN deployment — which is
-      // how most of Kinboard runs — it is undefined. Calling it here threw
+      // how most of Tiedenwerk runs — it is undefined. Calling it here threw
       // before the try block, so Add appeared to do nothing at all: no
       // feed, no error, just the button animation. See lib/uuid.ts, which
       // exists because the same thing once broke the setup wizard.

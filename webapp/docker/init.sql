@@ -1,4 +1,4 @@
--- Kinboard Database Schema
+-- Tiedenwerk Database Schema
 -- PostgreSQL 15 with Row Level Security
 
 -- Enable required extensions

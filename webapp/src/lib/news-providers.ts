@@ -1,4 +1,4 @@
-// Catalog of news sources Kinboard knows how to fetch. RSS-only for now;
+// Catalog of news sources Tiedenwerk knows how to fetch. RSS-only for now;
 // users pick a subset on /settings/news. The maintainer's deployment
 // originally defaulted to Der Spiegel — kept as the fallback when no
 // `news_sources` setting exists yet.

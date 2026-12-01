@@ -130,7 +130,7 @@ export async function searchEvents(
 }
 
 /**
- * The ids of the family's calendars whose events Kinboard shows: not an
+ * The ids of the family's calendars whose events Tiedenwerk shows: not an
  * unticked Google calendar (lib/google-calendar-reconcile.ts). Events carry
  * no family of their own, so every read of them starts here. Throws on a
  * database error.

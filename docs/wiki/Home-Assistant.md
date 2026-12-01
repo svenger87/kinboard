@@ -131,6 +131,7 @@ list, and can put something on that list in return.
 
 The integration lives in its own repository:
 **[svenger87/tiedenwerk-homeassistant](https://github.com/svenger87/tiedenwerk-homeassistant)**.
+Its entities, actions and events are named `tiedenwerk` (`sensor.tiedenwerk_next_birthday`, `tiedenwerk.add_shopping_item`, `tiedenwerk_task_completed`); a setup from before the rename is taken over in one step, with its entities and their history, and Home Assistant's Repairs page then lists every automation that still uses a `kinboard` name.
 
 ## Create a token
 
@@ -167,7 +168,7 @@ used — which is exactly what you want to know *after* revoking something.
 - **Sensors** — the next appointment, whose birthday is next, which children
   have school tomorrow (nobody during school holidays, on public holidays outside the US, or at the weekend), what's for dinner today and tomorrow, open and overdue
   tasks, shopping items, and each child's pocket money.
-- **A calendar** — `calendar.kinboard_family`, including events that merely
+- **A calendar** — `calendar.tiedenwerk_family_calendar`, including events that merely
   overlap the window being viewed, so a week's holiday appears on every day of
   it.
 - **Two to-do lists** — the shopping list and tasks, both two-way. Tick an item

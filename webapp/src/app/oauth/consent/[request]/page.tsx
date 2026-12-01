@@ -148,7 +148,7 @@ export default function ConsentPage({ params }: { params: Promise<{ request: str
           {data.scopes.map(scopeRow)}
         </fieldset>
 
-        {/* Permissions Kinboard added after this assistant was set up: a
+        {/* Permissions Tiedenwerk added after this assistant was set up: a
             client that replays its cached scope list never asks for them.
             Unticked — the user opts in to each one. */}
         {available.length > 0 && (

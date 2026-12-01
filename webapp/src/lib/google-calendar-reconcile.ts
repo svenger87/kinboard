@@ -106,7 +106,7 @@ export interface ReconcileResult {
  * Only events with a `google_event_id` -- Google's copies -- are deleted, and
  * hard-deleted: `events` is deliberately outside the soft delete
  * (migrations/056_soft_delete.sql), and the next sync of a re-ticked calendar
- * fetches them again. Events created in Kinboard that never reached Google
+ * fetches them again. Events created in Tiedenwerk that never reached Google
  * are kept (see below). No table holds a foreign key to `events`.
  *
  * Throws on a database error, so a caller that cannot reconcile says so
@@ -145,7 +145,7 @@ export async function reconcileGoogleCalendars(
     result.disabled = off.length;
 
     // Only Google's copies. An event with no google_event_id was created in
-    // Kinboard and never reached Google (the write-through keeps the local
+    // Tiedenwerk and never reached Google (the write-through keeps the local
     // row when the push fails), so re-ticking could not fetch it back. It
     // stays, hidden with its calendar by VISIBLE_CALENDARS, and is back when
     // the calendar is ticked again: the sync's own prune also only ever

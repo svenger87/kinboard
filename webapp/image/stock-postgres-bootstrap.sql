@@ -5,7 +5,7 @@
 -- when `authenticator` does not exist yet. Never on supabase/postgres, whose
 -- own init creates all of this; kinboard-db-init tells the two apart first.
 --
--- It reproduces what supabase/postgres:15.14.1.159 has and Kinboard relies on,
+-- It reproduces what supabase/postgres:15.14.1.159 has and Tiedenwerk relies on,
 -- value for value (read from pg_roles, pg_auth_members, pg_db_role_setting,
 -- pg_default_acl and pg_namespace on that image, 2026-11-26), and nothing
 -- more. A mistake here is silent: a BYPASSRLS on the wrong role lets every
@@ -101,7 +101,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;
 -- PostgREST serves `public,graphql_public` (PGRST_DB_SCHEMAS in compose.yml
 -- and the legacy compose file), and refuses to load its schema cache, answering
 -- every request 503, while a listed schema is missing. On supabase/postgres it
--- holds pg_graphql's entry point, which Kinboard never calls; here it stays
+-- holds pg_graphql's entry point, which Tiedenwerk never calls; here it stays
 -- empty, with supabase/postgres's grants, so one PostgREST configuration
 -- serves both images.
 CREATE SCHEMA graphql_public;

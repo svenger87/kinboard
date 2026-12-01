@@ -9,7 +9,7 @@ import type { Inspect, RunResult, State } from "./updater-container-stub";
  * kinboard-self-update.sh beside the all-in-one image (RFC-024 §4.7): one
  * container, kinboard-aio, made by Unraid's template (no Compose labels at
  * all), next to kinboard-updater started the same way, and two containers
- * that are none of Kinboard's business (another app's PostgreSQL and a media
+ * that are none of Tiedenwerk's business (another app's PostgreSQL and a media
  * server). The same stub daemon as container mode
  * (helpers/docker-stub-daemon.cjs), the same script.
  */
@@ -24,7 +24,7 @@ const daemon = createRequire(join(process.cwd(), "package.json"))(DAEMON) as {
 export const AIO = "ghcr.io/svenger87/kinboard-aio";
 export const NEXT = `${AIO}:next`;
 export const UPD = "ghcr.io/svenger87/kinboard-updater:next";
-export const NAME = "Kinboard";
+export const NAME = "Tiedenwerk";
 export const D1 = `sha256:${"1".repeat(64)}`;
 export const D2 = `sha256:${"2".repeat(64)}`;
 export const D3 = `sha256:${"3".repeat(64)}`;
@@ -68,7 +68,7 @@ export function aioImage(id: string, version: string, opts: { digest?: string; p
         ...(opts.label === false ? {} : { "app.kinboard.aio": "1" }),
         "app.kinboard.compose-revision": "1",
         "org.opencontainers.image.version": version,
-        "org.opencontainers.image.title": "Kinboard (all-in-one)",
+        "org.opencontainers.image.title": "Tiedenwerk (all-in-one)",
       },
       StopSignal: "SIGTERM",
     },
@@ -155,7 +155,7 @@ export class AioRig {
         NetworkingConfig: { EndpointsConfig: { bridge: {} } },
       },
     };
-    if (opts.secondAio) bodies["Kinboard-Grandma"] = aioBody(ref, "Kinboard-Grandma", "/mnt/user/appdata/kinboard-grandma", "3002");
+    if (opts.secondAio) bodies["Tiedenwerk-Grandma"] = aioBody(ref, "Tiedenwerk-Grandma", "/mnt/user/appdata/kinboard-grandma", "3002");
     for (const [name, body] of Object.entries(bodies)) {
       const [code, res] = daemon.create(s, name, body);
       if (code !== 201) throw new Error(`create ${name}: ${JSON.stringify(res)}`);

@@ -76,7 +76,7 @@ export function regionCode(country: string, state: string | null): string {
 /**
  * The stored setting, validated. Null when there is no usable object; a code
  * that is not offered reads as no region, so a stale or hand-edited row can
- * never pick holidays for somewhere Kinboard does not offer.
+ * never pick holidays for somewhere Tiedenwerk does not offer.
  */
 export function parseRegionSetting(value: unknown): HolidayRegionSetting | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;

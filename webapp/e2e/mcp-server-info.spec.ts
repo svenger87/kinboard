@@ -4,8 +4,8 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { createKinboardMcpServer } from "../src/lib/mcp/server";
 
 /**
- * What an assistant learns about Kinboard in the `initialize` handshake.
- * ChatGPT showed a blank placeholder where Kinboard's logo belongs because
+ * What an assistant learns about Tiedenwerk in the `initialize` handshake.
+ * ChatGPT showed a blank placeholder where Tiedenwerk's logo belongs because
  * serverInfo carried no icons. This drives a real initialize through the
  * SDK's HTTP handler — the same path /api/mcp uses — rather than reading the
  * object the server was constructed with, so it fails if the SDK drops a

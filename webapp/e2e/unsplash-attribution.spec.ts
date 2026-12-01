@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Four things Unsplash's API Guidelines require that Kinboard wasn't doing.
+ * Four things Unsplash's API Guidelines require that Tiedenwerk wasn't doing.
  *
  * The guidelines, quoted:
  *  - "your application must attribute Unsplash, the Unsplash photographer,
