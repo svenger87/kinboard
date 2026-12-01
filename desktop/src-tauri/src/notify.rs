@@ -39,8 +39,12 @@
 //!
 //! In a window with notifications on, closing the window keeps the app
 //! running so notifications still arrive: in the notification area on
-//! Windows, in the Dock on macOS. On Linux closing quits as before (a tray
-//! there needs a library the desktop may not have).
+//! Windows, in the Dock on macOS. On Linux in the panel's tray, where the
+//! desktop has one: the tray needs libayatana-appindicator (or the older
+//! libappindicator), which Tauri loads with a panic when it is missing, and a
+//! panel that shows such icons (GNOME doesn't without an extension). The app
+//! checks both before it makes the icon; without them closing quits as before,
+//! and Settings says the window has to stay open or minimised.
 
 use crate::{lock, server, shell};
 use serde::{Deserialize, Serialize};
@@ -142,12 +146,80 @@ fn texts(app: &AppHandle) -> Texts {
 /// Where the app keeps running with its window closed: `tray`, `dock` or
 /// `none` (closing quits).
 pub(crate) fn background_kind() -> &'static str {
-    if cfg!(windows) {
-        "tray"
-    } else if cfg!(target_os = "macos") {
-        "dock"
-    } else {
-        "none"
+    #[cfg(target_os = "linux")]
+    return if linux_tray::available() { "tray" } else { "none" };
+    #[cfg(not(target_os = "linux"))]
+    {
+        if cfg!(windows) {
+            "tray"
+        } else if cfg!(target_os = "macos") {
+            "dock"
+        } else {
+            "none"
+        }
+    }
+}
+
+/// The tray on Linux (see the top of this file): its library loads, and a
+/// panel shows its icons.
+#[cfg(target_os = "linux")]
+mod linux_tray {
+    use crate::shell;
+    use serde_json::json;
+    use std::ffi::CStr;
+    use std::sync::OnceLock;
+    use webkit2gtk::{gio, glib};
+
+    /// The names libappindicator-sys loads, in its order. Its loader panics
+    /// when none of them is there, so the app tries them first.
+    const LIBRARIES: [&CStr; 4] = [
+        c"libayatana-appindicator3.so.1",
+        c"libappindicator3.so.1",
+        c"libayatana-appindicator3.so",
+        c"libappindicator3.so",
+    ];
+
+    /// The panel's side of the tray (the StatusNotifierItem protocol both
+    /// libraries speak). GNOME has it only with an AppIndicator extension.
+    const WATCHER: &str = "org.kde.StatusNotifierWatcher";
+
+    /// The first of `LIBRARIES` that loads, once (it stays loaded, as the
+    /// tray would load it anyway).
+    fn library() -> Option<&'static str> {
+        static FOUND: OnceLock<Option<&'static str>> = OnceLock::new();
+        *FOUND.get_or_init(|| {
+            let found = LIBRARIES.iter().find(|name| {
+                // SAFETY: a nul-terminated name; the handle is never closed.
+                !unsafe { libc::dlopen(name.as_ptr(), libc::RTLD_LAZY | libc::RTLD_LOCAL) }.is_null()
+            });
+            let found = found.and_then(|name| name.to_str().ok());
+            shell::trace("tray-library", json!({ "library": found }));
+            found
+        })
+    }
+
+    /// Whether a panel shows tray icons now (asked each time: a panel or an
+    /// extension may start after the app).
+    fn panel_shows_icons() -> bool {
+        let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) else {
+            return false;
+        };
+        let answer = bus.call_sync(
+            Some("org.freedesktop.DBus"),
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+            "NameHasOwner",
+            Some(&glib::Variant::tuple_from_iter([glib::Variant::from(WATCHER)])),
+            Some(glib::VariantTy::new("(b)").expect("a fixed type")),
+            gio::DBusCallFlags::NONE,
+            500,
+            gio::Cancellable::NONE,
+        );
+        answer.ok().and_then(|v| v.get::<(bool,)>()).is_some_and(|(owned,)| owned)
+    }
+
+    pub(super) fn available() -> bool {
+        library().is_some() && panel_shows_icons()
     }
 }
 
@@ -222,7 +294,7 @@ pub(crate) async fn from_page(app: &AppHandle, switch: Option<bool>, new_texts: 
             if let Ok(raw) = serde_json::to_string(&t) {
                 let _ = server::write(app, TEXTS_FILE, &raw);
             }
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             tray::relabel(app, &t);
         }
     }
@@ -1003,17 +1075,24 @@ mod native {
 /// The window's close button with notifications on: hide instead of quit.
 /// Returns whether it did.
 pub(crate) fn close_to_background(app: &AppHandle) -> bool {
-    if !keeps_running(shell::is_kiosk(app), enabled(app), background_kind()) {
+    // A wall screen, or notifications off: quits, without asking the system
+    // about a tray.
+    if shell::is_kiosk(app) || !enabled(app) {
+        return false;
+    }
+    let kind = background_kind();
+    if !keeps_running(false, true, kind) {
         return false;
     }
     let Some(window) = app.get_window(shell::MAIN) else { return false };
-    #[cfg(windows)]
-    if tray::ensure(app).is_err() {
+    #[cfg(any(windows, target_os = "linux"))]
+    if kind == "tray" && tray::ensure(app).is_err() {
         // No icon to come back from: quit as before rather than vanish.
+        shell::trace("tray-failed", json!({}));
         return false;
     }
     let _ = window.hide();
-    shell::trace("to-background", json!({ "where": background_kind() }));
+    shell::trace("to-background", json!({ "where": kind }));
     if server::read(app, HINT_FILE).is_none() {
         let _ = server::write(app, HINT_FILE, "1");
         let words = texts(app).background;
@@ -1022,7 +1101,10 @@ pub(crate) fn close_to_background(app: &AppHandle) -> bool {
     true
 }
 
-#[cfg(windows)]
+/// The tray icon: the notification area on Windows, the panel on Linux
+/// (only after `linux_tray::available`; a Linux panel opens the menu on any
+/// click, and has no click of its own).
+#[cfg(any(windows, target_os = "linux"))]
 mod tray {
     use super::Texts;
     use tauri::{
@@ -1289,9 +1371,14 @@ mod tests {
     #[test]
     fn background_kind_matches_the_platform() {
         let kind = background_kind();
-        if cfg!(target_os = "linux") {
-            assert_eq!(kind, "none");
+        if cfg!(windows) {
+            assert_eq!(kind, "tray");
+        } else if cfg!(target_os = "macos") {
+            assert_eq!(kind, "dock");
+        } else if cfg!(target_os = "linux") {
+            // Whichever this machine has; never the Dock, and no panic
+            // without the library or a panel.
+            assert!(["tray", "none"].contains(&kind));
         }
-        assert!(["tray", "dock", "none"].contains(&kind));
     }
 }

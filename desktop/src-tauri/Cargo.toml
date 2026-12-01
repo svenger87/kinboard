@@ -37,6 +37,10 @@ webkit2gtk = "=3.0.0"
 # System notifications over D-Bus (notify.rs), the backend
 # tauri-plugin-notification wraps; zbus is already in the tree.
 notify-rust = { version = "=4.18.2", default-features = false, features = ["z"] }
+# The panel's tray icon (notify.rs), used only where libayatana-appindicator
+# (or libappindicator) loads and a panel shows the icon: the library is
+# loaded at runtime, and Tauri's loader panics without it.
+tauri = { version = "2.13", features = ["tray-icon"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Notification Center through UNUserNotificationCenter (notify.rs), the API
@@ -48,8 +52,7 @@ objc2-user-notifications = { version = "=0.3.2", default-features = false, featu
 
 [target.'cfg(windows)'.dependencies]
 # The notification area icon that keeps the app reachable while its window is
-# closed for notifications (notify.rs). Windows only: Linux would need
-# libayatana-appindicator at runtime, and macOS has its Dock.
+# closed for notifications (notify.rs); macOS has its Dock.
 tauri = { version = "2.13", features = ["tray-icon"] }
 # Toasts with a click callback (notify.rs), the backend
 # tauri-plugin-notification wraps.
