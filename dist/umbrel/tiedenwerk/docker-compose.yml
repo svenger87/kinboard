@@ -6,7 +6,7 @@ services:
       APP_PORT: 3000
       PROXY_AUTH_WHITELIST: /api/*
   init:
-    image: ghcr.io/svenger87/tiedenwerk:sha-45e1152@sha256:5f3c9e309e1dd65bd6f0b7fd8b6de4e0ec4e3c4084e194c6c7235b424ad1bfb2
+    image: ghcr.io/svenger87/tiedenwerk:sha-a41fb29@sha256:103f1c8acc7fa1f13ed7be9899a0fcbbc0a8d2baa596cc8b0ecd93923aa1c21c
     entrypoint:
       - /bin/sh
       - "-c"
@@ -25,7 +25,7 @@ services:
       - ${APP_DATA_DIR}/data/config:/kinboard
       - ${APP_DATA_DIR}/data/db:/kinboard-db:ro
   db:
-    image: ghcr.io/svenger87/tiedenwerk-postgres:17-sha-45e1152@sha256:78c77ef99ec25b7ef049cc3739f9a1e02b6c5a1c24d222f6a9a97ff607b1e377
+    image: ghcr.io/svenger87/tiedenwerk-postgres:17-sha-a41fb29@sha256:0c829eb28f6d663a8a0529cf9f0dacbd19fa515daf3a5f27bbde1be2afb31b85
     restart: on-failure
     logging:
       driver: json-file
@@ -56,7 +56,7 @@ services:
       - ${APP_DATA_DIR}/data/db:/var/lib/postgresql/data
       - ${APP_DATA_DIR}/data/config:/kinboard:ro
   db-init:
-    image: ghcr.io/svenger87/tiedenwerk:sha-45e1152@sha256:5f3c9e309e1dd65bd6f0b7fd8b6de4e0ec4e3c4084e194c6c7235b424ad1bfb2
+    image: ghcr.io/svenger87/tiedenwerk:sha-a41fb29@sha256:103f1c8acc7fa1f13ed7be9899a0fcbbc0a8d2baa596cc8b0ecd93923aa1c21c
     command:
       - kinboard-db-init
     restart: "no"
@@ -96,7 +96,7 @@ services:
     volumes:
       - ${APP_DATA_DIR}/data/config:/kinboard:ro
   webapp:
-    image: ghcr.io/svenger87/tiedenwerk:sha-45e1152@sha256:5f3c9e309e1dd65bd6f0b7fd8b6de4e0ec4e3c4084e194c6c7235b424ad1bfb2
+    image: ghcr.io/svenger87/tiedenwerk:sha-a41fb29@sha256:103f1c8acc7fa1f13ed7be9899a0fcbbc0a8d2baa596cc8b0ecd93923aa1c21c
     restart: on-failure
     logging:
       driver: json-file

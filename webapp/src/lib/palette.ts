@@ -49,8 +49,11 @@ export const DEFAULT_PALETTE_CLASS = PALETTE_CLASSES[DEFAULT_PALETTE] ?? "";
  */
 export const PALETTE_STORAGE_KEY = "kinboard.palette";
 
-export const PALETTE_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem(${JSON.stringify(
+/** A value as a JavaScript literal inside an inline <script>: JSON, with `<` escaped so no value can close the tag. */
+const scriptLiteral = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
+
+export const PALETTE_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem(${scriptLiteral(
   PALETTE_STORAGE_KEY,
-)}),m=${JSON.stringify(PALETTE_CLASSES)};if(!p||!Object.prototype.hasOwnProperty.call(m,p))return;var h=document.documentElement;${JSON.stringify(
+)}),m=${scriptLiteral(PALETTE_CLASSES)};if(!p||!Object.prototype.hasOwnProperty.call(m,p))return;var h=document.documentElement;${scriptLiteral(
   ALL_PALETTE_CLASSES,
 )}.forEach(function(c){h.classList.remove(c)});if(m[p])h.classList.add(m[p])}catch(e){}})();`;

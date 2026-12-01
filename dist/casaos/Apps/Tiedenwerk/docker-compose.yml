@@ -2,7 +2,7 @@
 name: tiedenwerk
 services:
   init:
-    image: ghcr.io/svenger87/tiedenwerk:sha-45e1152@sha256:5f3c9e309e1dd65bd6f0b7fd8b6de4e0ec4e3c4084e194c6c7235b424ad1bfb2
+    image: ghcr.io/svenger87/tiedenwerk:sha-a41fb29@sha256:103f1c8acc7fa1f13ed7be9899a0fcbbc0a8d2baa596cc8b0ecd93923aa1c21c
     container_name: tiedenwerk-init
     entrypoint:
       - /bin/sh
@@ -27,7 +27,7 @@ services:
     networks:
       - tiedenwerk
   db:
-    image: ghcr.io/svenger87/tiedenwerk-postgres:17-sha-45e1152@sha256:78c77ef99ec25b7ef049cc3739f9a1e02b6c5a1c24d222f6a9a97ff607b1e377
+    image: ghcr.io/svenger87/tiedenwerk-postgres:17-sha-a41fb29@sha256:0c829eb28f6d663a8a0529cf9f0dacbd19fa515daf3a5f27bbde1be2afb31b85
     container_name: tiedenwerk-db
     restart: unless-stopped
     logging:
@@ -66,7 +66,7 @@ services:
     networks:
       - tiedenwerk
   db-init:
-    image: ghcr.io/svenger87/tiedenwerk:sha-45e1152@sha256:5f3c9e309e1dd65bd6f0b7fd8b6de4e0ec4e3c4084e194c6c7235b424ad1bfb2
+    image: ghcr.io/svenger87/tiedenwerk:sha-a41fb29@sha256:103f1c8acc7fa1f13ed7be9899a0fcbbc0a8d2baa596cc8b0ecd93923aa1c21c
     container_name: tiedenwerk-db-init
     command:
       - kinboard-db-init
@@ -116,7 +116,7 @@ services:
     networks:
       - tiedenwerk
   webapp:
-    image: ghcr.io/svenger87/tiedenwerk:sha-45e1152@sha256:5f3c9e309e1dd65bd6f0b7fd8b6de4e0ec4e3c4084e194c6c7235b424ad1bfb2
+    image: ghcr.io/svenger87/tiedenwerk:sha-a41fb29@sha256:103f1c8acc7fa1f13ed7be9899a0fcbbc0a8d2baa596cc8b0ecd93923aa1c21c
     container_name: tiedenwerk-webapp
     restart: unless-stopped
     logging:
@@ -234,7 +234,7 @@ x-casaos:
   architectures:
     - amd64
     - arm64
-  version: 1.18.0-main.45e1152
+  version: 1.18.0-main.a41fb29
   website: https://kinboard.app
   repo: https://github.com/svenger87/kinboard
   support: https://github.com/svenger87/kinboard/discussions

@@ -24,7 +24,8 @@ type Announce = {
 };
 type Me = { instance: string; host: string; port: number; addresses: string[]; txt: Record<string, string | number> };
 
-const load = () => import("../image/announce.mjs") as Promise<Announce>;
+// The module is plain JavaScript; its declared shape is the one above.
+const load = () => import("../image/announce.mjs") as unknown as Promise<Announce>;
 const me: Me = {
   instance: "Tiedenwerk 3fa2c1",
   host: "tiedenwerk-3fa2c1",
