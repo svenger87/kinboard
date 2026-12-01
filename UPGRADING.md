@@ -219,18 +219,33 @@ KINBOARD_STORAGE_DIR=tiedenwerk-storage
 KINBOARD_CONFIG_DIR=tiedenwerk-config
 ```
 
+### Renamed, with the old name working until 2.0
+
+Names that code, scripts and databases match on carry the new name now. Each
+old one keeps working until 2.0, so an install from before needs no change:
+
+| Old | New | The old one, until 2.0 |
+|---|---|---|
+| `KINBOARD_<X>` settings | `TIEDENWERK_<X>` | read whenever the new one is unset; a note in the log names it |
+| the `kinboard` database schema (`schema_migrations`, `server_identity`, `push_key_check`) | `tiedenwerk` | the old names are views and a function that call the new ones, for the previous release after a rollback and for your own queries |
+| live updates: `kinboard_change_feed`, `kinboard_changes` | `tiedenwerk_change_feed`, `tiedenwerk_changes` | every change is announced on both channels |
+| Integration API event types `kinboard_<what>` | `tiedenwerk_<what>` | the event feed sends the old names unless the consumer asks for the new ones with `names=tiedenwerk`; Home Assistant integration 1.x, openHAB rules and scripts keep working |
+| `kinboard-self-update.sh`, `kinboard-entry.sh`, `kinboard-updater.sh`, the Diun hook `kinboard-update` | `tiedenwerk-…` | the old scripts call the new ones; the webhook answers both hook ids |
+| commands and paths in the images (`kinboard export`, `kinboard-init`, `/kinboard`, `kinboard-backup-….tar.gz`, `app.kinboard.*` labels) | `tiedenwerk …` | links, both labels, old mounts and old backups still found |
+| browser storage and cookie names | `tiedenwerk…` | read once and moved, so every screen stays signed in and keeps its settings |
+
 ### Kept on purpose
 
-A few names still say `kinboard` because something outside Tiedenwerk keys
-on them, and renaming them would break an install that already works:
+A few names stay `kinboard`, because something outside Tiedenwerk keys on
+them or because renaming them would rename a running install:
 
 | Name | Where | Why it stays |
 |---|---|---|
-| `kinboard`, the assistant server's machine name | MCP `serverInfo.name` (its title says Tiedenwerk) | Assistants file the server's tools under this name; a new one would look like a different server and drop the tools already set up. |
-| `PRODID:-//Kinboard//Calendar//EN` | the calendar feed | Never shown to anyone, and calendar apps that subscribe to the feed key on it; together with the `@kinboard` event ids it keeps events from showing up twice. |
+| `@kinboard` in each event's id | the calendar feed | Calendar apps that subscribe to the feed key every event on it; a new suffix would show each event twice. Its PRODID says Tiedenwerk. |
 | `kinboard/presence`, `kinboard/display/…`, `kinboard/system/…` | MQTT topics of the Raspberry Pi kiosk | Sensors and displays already set up publish and listen there. |
-| `kinboard-export` | the format id inside a JSON backup | The import checks it, and every backup made so far carries it. The file itself is now saved as `tiedenwerk-export-<date>.json`. |
-| Browser storage and cookie names, the session token's issuer, the live-update channel, the `kinboard` database schema | inside the app and its database | Internal identifiers, unchanged: nobody sees them, and renaming them would sign devices out and reset their settings. |
+| `${PROJECT_NAME:-kinboard}`, the network key `kinboard` | the git install's compose files | An install without `PROJECT_NAME` runs under these names; `setup.sh` now writes the name into its `.env`, so the default can change at 2.0. The network can't be renamed beside a running one. |
+| the service-role key's `iss` | derived from the JWT secret | It is part of the key: changing it would change the key every container derives. |
+
 ## 1.18 — a one-file install, and nothing changes for yours
 
 **Nothing to do**, unless you once copied `docker-compose.diun.yml.example`, or pin `TIEDENWERK_TAG` to an older version with the Diun auto-update (both below). An install made with `git clone`, `setup.sh` or the
@@ -247,7 +262,7 @@ whole stack, attached to every release as
 containers from a Compose UI (OpenMediaVault, Portainer, Unraid's Compose
 Manager, Dockge) or want no git checkout:
 
-- every secret creates itself at the first start (the `kinboard-init` step),
+- every secret creates itself at the first start (the `tiedenwerk-init` step),
   in a config volume, so there is no `.env` and no `setup.sh`;
 - the data lives in three Docker volumes, `kinboard-db`, `kinboard-storage`
   and `kinboard-config`, or in folders you name;

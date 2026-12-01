@@ -92,7 +92,7 @@ its folder (and the three old volumes exist, empty after the move); a new
 install with Docker volumes has them too, empty. Compose
 leaves the old network (`<project>_kinboard`) behind, unused.
 
-The listings follow (`dist/kinboard.yaml`): slug `tiedenwerk`; Portainer's
+The listings follow (`dist/tiedenwerk.yaml`): slug `tiedenwerk`; Portainer's
 stack keeps the old volumes with the move, the folder-based ones start new.
 
 ## Renamed, with the old name working until 2.0
@@ -105,6 +105,26 @@ stack keeps the old volumes with the move, the folder-based ones start new.
 | `kinboard-webapp:local`, `kinboard-webhook:local` | `tiedenwerk-webapp:local`, `tiedenwerk-webhook:local` | `start.sh` recognises a source build under either tag, and still runs an existing `kinboard-webhook:local` when the published webhook can't be fetched. Both overlays build at every `up`, so the new tag appears by itself. |
 | `.git/kinboard-update.lock`, `-state`, `-hashes`, `.tick`, `kinboard-local-copies/`; `/tmp/kinboard-update-tick.lock` | the same with `tiedenwerk-` | Every run takes the old lock first and the new one second, so a run of the script from before the rename still keeps a new one out; a tick writes both markers. The state and an unfinished hashes file are taken over once. |
 | labels `app.kinboard.move` (move-to-aio), `app.kinboard.updater-tick`, `-secrets-read`, `-webhook-refresh`, `-unraid-status` | `app.tiedenwerk.*` | move-to-aio recognises what it created under either label. The others are on short-lived containers nothing looks up by label. |
+
+## Inside the images
+
+The images name their own things `tiedenwerk` too; each old name keeps working
+until 2.0, so a container or a `compose.yml` from before the rename runs the
+newest image unchanged, and the previous image still runs what the new one
+wrote (a rollback):
+
+| Old | New | The old one, until 2.0 |
+|---|---|---|
+| `KINBOARD_<X>` settings | `TIEDENWERK_<X>` | read when the new one is unset (`env-names.sh`, `image/image-env.mjs`, `lib/env.ts`); the all-in-one image sets both |
+| mounts `/kinboard`, `/kinboard-db` | `/tiedenwerk`, `/tiedenwerk-db` | used when only the old one is mounted; `compose.yml` mounts the config at `/kinboard` too, for the updater |
+| `kinboard-init`, `kinboard-db-init`, `kinboard` (export/import); `/app/kinboard-*.{mjs,sh}`; `kinboard-postgres-guard.sh`; `/usr/local/lib/kinboard-aio`, `/etc/kinboard-aio` | `tiedenwerk-…` | links to the new files |
+| labels `app.kinboard.aio`, `app.kinboard.compose-revision` | `app.tiedenwerk.…` | both set: an older updater finds the container by the old one |
+| data markers `KINBOARD_AIO`, `KINBOARD_POSTGRES` | `TIEDENWERK_…` | both written; either one is accepted |
+| `kinboard-backup-…tar.gz`, `kinboard-export` (archive and JSON) | `tiedenwerk-…` | listed, rotated, imported |
+| the all-in-one image's account `kinboard` (PUID) | `tiedenwerk` | only a name for the uid; files keep their owner |
+
+`/tiedenwerk-legacy` (where the one-file install mounts its old volumes for
+the move) was never released as `/kinboard-legacy`, so it has no old name.
 
 ## Left as `kinboard` on purpose
 
@@ -124,6 +144,12 @@ stack keeps the old volumes with the move, the folder-based ones start new.
   copies (which mount the file as it is) and current ones (which rewrite the
   `kinboard-` prefix to `PROJECT_NAME`) need that prefix in it;
 - `diun/diun.yml`, the shipped file (see above);
-- the `kinboard` database schema (`kinboard.schema_migrations`);
+- the database's transaction settings `kinboard.hard_delete`,
+  `kinboard.series_write`, `kinboard.todo_system`, `kinboard.actor_id` and
+  `kinboard.event_source`: only functions that applied migrations define set
+  and read them. (The schema itself is `tiedenwerk` since
+  `migrations/100_tiedenwerk_schema.sql`; `kinboard.schema_migrations`,
+  `kinboard.server_identity` and `kinboard.push_key_check()` stay as views and
+  a wrapper until 2.0, for a rollback.)
 - `UPGRADING.md` and the CHANGELOG, which are about installs that keep
   `kinboard-*`.

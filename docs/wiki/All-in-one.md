@@ -156,8 +156,9 @@ warns when that is inside `/data` or on the same disk.
 
 Each backup is written under a temporary dot-name, read back in full (every
 table's rows, every photo's checksum, every key) and only then given its
-name, `kinboard-backup-<date and time>-<version>-sha-<build>.tar.gz`,
-readable by `PUID` only (mode 0600; a folder Tiedenwerk creates is 0700). A
+name, `tiedenwerk-backup-<date and time>-<version>-sha-<build>.tar.gz`
+(`kinboard-backup-…` for one made before the rename: listed, rotated and
+restored the same way), readable by `PUID` only (mode 0600; a folder Tiedenwerk creates is 0700). A
 backup of an install with no family yet is refused, so a fresh install
 sharing the folder never rotates a household's backups out. Only after that
 are the oldest beyond the number to keep removed. A backup that fails (a full
@@ -187,7 +188,7 @@ backup doesn't start while an update's dump runs.
 
 A backup goes into a **fresh** install of **the same build**, before its
 first family is created. The end of the file name says which: in
-`kinboard-backup-20261128T030000Z-1.18.0-sha-abc1234.tar.gz` that is version
+`tiedenwerk-backup-20261128T030000Z-1.18.0-sha-abc1234.tar.gz` that is version
 1.18.0, image tag `sha-abc1234` (every published all-in-one image has its
 `sha-` tag; a release also has its version tag, `1.18.0`). If the install it
 came from still runs, stop it first.
@@ -206,7 +207,7 @@ came from still runs, stop it first.
 3. Import the backup:
 
    ```bash
-   docker exec -i tiedenwerk kinboard import - < /mnt/other-disk/tiedenwerk-backups/kinboard-backup-20261128T030000Z-1.18.0-sha-abc1234.tar.gz
+   docker exec -i tiedenwerk tiedenwerk import - < /mnt/other-disk/tiedenwerk-backups/tiedenwerk-backup-20261128T030000Z-1.18.0-sha-abc1234.tar.gz
    ```
 
    (On Unraid the container is called `Tiedenwerk`; run it in Unraid's terminal
@@ -465,10 +466,10 @@ other. Both images have the same two commands:
 ```bash
 # on the compose install: one archive with the database, the files and the keys
 # (umask 077: the archive holds the keys that sign every login; only you may read it)
-(umask 077; docker exec kinboard-webapp kinboard export - > kinboard-export.tar.gz)
+(umask 077; docker exec kinboard-webapp tiedenwerk export - > tiedenwerk-export.tar.gz)
 # start the all-in-one image on an empty folder (Start it, above: the
 # container tiedenwerk), wait until it is healthy, then
-docker exec -i tiedenwerk kinboard import - < kinboard-export.tar.gz
+docker exec -i tiedenwerk tiedenwerk import - < tiedenwerk-export.tar.gz
 ```
 
 The container's name is the one you gave it: `tiedenwerk` as in
@@ -496,9 +497,9 @@ for 44 seconds, and its tablets stayed signed in.
 **Names used below**; change them to yours: the old install's containers
 `kinboard-webapp` and `kinboard-cron` (a git install with another
 `PROJECT_NAME` in `.env` calls them `<PROJECT_NAME>-webapp` and so on;
-`docker ps` lists them), the all-in-one container `kinboard`, its folder
-`/srv/kinboard-aio`, go2rtc's folder `/srv/go2rtc`, the address the screens
-open `https://kinboard.example.com`, the old port `3001`, and `proxy`, the
+`docker ps` lists them), the all-in-one container `tiedenwerk`, its folder
+`/srv/tiedenwerk-aio`, go2rtc's folder `/srv/go2rtc`, the address the screens
+open `https://tiedenwerk.example.com`, the old port `3001`, and `proxy`, the
 Docker network your reverse proxy watches.
 
 ### The guided way: `./start.sh move-to-aio`
@@ -547,9 +548,10 @@ those, follow the steps below by hand.
 **The same Tiedenwerk version on both sides, 1.18.0-rc.2 or newer.** The
 import refuses an archive from another version, and before 1.18.0-rc.2 it
 also refused an install that had grown through years of updates (its tables'
-columns in another order than a new install's). `kinboard export` doesn't
-exist before 1.18: on 1.17 `docker exec … kinboard` answers *executable file
-not found*. So first put the old install on the tag the all-in-one image
+columns in another order than a new install's). The command is called
+`kinboard` on a release from before the rename (and still answers to that
+name until 2.0); it doesn't exist before 1.18: on 1.17 `docker exec …
+kinboard` answers *executable file not found*. So first put the old install on the tag the all-in-one image
 runs, `next` for now:
 
 - **git install**: in `webapp/docker/.env`, set `TIEDENWERK_TAG=next`, then
@@ -585,22 +587,22 @@ docker pull alexxit/go2rtc:1.9.14
 new folder needs the photos again and about three times the database. The
 import checks both first and refuses, changing nothing, when they don't fit
 (details in [Room it needs](#room-it-needs)). `df -h` on the disk that will
-hold `/srv/kinboard-aio` and on Docker's own disk.
+hold `/srv/tiedenwerk-aio` and on Docker's own disk.
 
 **Settings that travel by hand.** The archive brings the keys, not your
 settings. From a git install's `webapp/docker/.env`, copy the ones you set
 into a private file for the new container:
 
 ```bash
-(umask 077; grep -E '^(TZ|SITE_URL|INSTANCE_ADMIN_FAMILY_ID|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|GOOGLE_REDIRECT_URI|OPENWEATHERMAP_API_KEY|VAPID_SUBJECT|PHOTON_URL|SCHOOL_HOLIDAY_SYNC|SESSION_RATE_LIMIT_PER_MINUTE)=' ~/kinboard/webapp/docker/.env > ~/kinboard-aio.env)
-cut -d= -f1 ~/kinboard-aio.env
-grep -c '="' ~/kinboard-aio.env
+(umask 077; grep -E '^(TZ|SITE_URL|INSTANCE_ADMIN_FAMILY_ID|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|GOOGLE_REDIRECT_URI|OPENWEATHERMAP_API_KEY|VAPID_SUBJECT|PHOTON_URL|SCHOOL_HOLIDAY_SYNC|SESSION_RATE_LIMIT_PER_MINUTE)=' ~/kinboard/webapp/docker/.env > ~/tiedenwerk-aio.env)
+cut -d= -f1 ~/tiedenwerk-aio.env
+grep -c '="' ~/tiedenwerk-aio.env
 ```
 
 (`~/kinboard` is your clone; for an install made after the rename, `~/tiedenwerk`.) The second line lists the names it found,
 without their values. Docker takes the values literally, quotes included:
 when the third line counts more than `0`, take the quotes off with
-`sed -i 's/^\([A-Z_]*\)="\(.*\)"$/\1=\2/' ~/kinboard-aio.env`. **Don't copy** `JWT_SECRET`,
+`sed -i 's/^\([A-Z_]*\)="\(.*\)"$/\1=\2/' ~/tiedenwerk-aio.env`. **Don't copy** `JWT_SECRET`,
 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET` or
 `PRESENCE_SENSOR_TOKEN`: the import brings them, and a value in the
 container's environment would win over the imported one. Nor
@@ -628,17 +630,17 @@ or reach a camera while it holds a copy of your family), check it, remove it.
 The old install keeps running and doesn't notice.
 
 ```bash
-(umask 077; docker exec kinboard-webapp kinboard export - > kinboard-dryrun.tar.gz); echo "exit $?"
-docker run -d --name kinboard-dryrun --network none --stop-timeout 60 \
-  -v kinboard-dryrun:/data ghcr.io/svenger87/tiedenwerk-aio:next
-timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" kinboard-dryrun)" = healthy ]; do sleep 2; done'; echo "exit $?"
-docker exec -i kinboard-dryrun kinboard import - < kinboard-dryrun.tar.gz; echo "exit $?"
-timeout 120 sh -c 'until docker exec kinboard-dryrun curl -sf -m 5 http://127.0.0.1:3000/api/health | grep -q "\"db\":true"; do sleep 2; done'; echo "exit $?"
-docker exec kinboard-dryrun curl -s -m 5 http://127.0.0.1:3000/api/setup/status; echo
+(umask 077; docker exec kinboard-webapp tiedenwerk export - > tiedenwerk-dryrun.tar.gz); echo "exit $?"
+docker run -d --name tiedenwerk-dryrun --network none --stop-timeout 60 \
+  -v tiedenwerk-dryrun:/data ghcr.io/svenger87/tiedenwerk-aio:next
+timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" tiedenwerk-dryrun)" = healthy ]; do sleep 2; done'; echo "exit $?"
+docker exec -i tiedenwerk-dryrun tiedenwerk import - < tiedenwerk-dryrun.tar.gz; echo "exit $?"
+timeout 120 sh -c 'until docker exec tiedenwerk-dryrun curl -sf -m 5 http://127.0.0.1:3000/api/health | grep -q "\"db\":true"; do sleep 2; done'; echo "exit $?"
+docker exec tiedenwerk-dryrun curl -s -m 5 http://127.0.0.1:3000/api/setup/status; echo
 ```
 
-Expected: `[kinboard] exported Tiedenwerk 1.18.0-rc.2: N tables (M rows), F
-file(s), 5 secret(s).` and `exit 0`; the container healthy within about half
+Expected: `[tiedenwerk] exported Tiedenwerk 1.18.0-rc.2: N tables (M rows), F
+file(s), 5 secret(s).` (`[kinboard]` from a release before the rename) and `exit 0`; the container healthy within about half
 a minute; `imported Tiedenwerk 1.18.0-rc.2 (compose, PostgreSQL 15.…): N
 tables, M rows, every table's count and checksum verified; F file(s); 5
 secret(s).` and `exit 0`; the app back within about ten seconds; and
@@ -646,8 +648,8 @@ secret(s).` and `exit 0`; the app back within about ten seconds; and
 key:
 
 ```bash
-docker rm -f kinboard-dryrun && docker volume rm kinboard-dryrun
-rm kinboard-dryrun.tar.gz
+docker rm -f tiedenwerk-dryrun && docker volume rm tiedenwerk-dryrun
+rm tiedenwerk-dryrun.tar.gz
 ```
 
 **If the import refuses**, it says why and has kept nothing. Don't move:
@@ -662,7 +664,7 @@ in one shell, with these shorthands:
 ```bash
 K=~/kinboard/webapp/docker        # the old install's folder (one-file: the folder with compose.yml)
 CF=$(grep '^COMPOSE_FILES=' $K/.env 2>/dev/null | cut -d= -f2- | tr -d '"')
-H=https://kinboard.example.com    # the address the screens open
+H=https://tiedenwerk.example.com    # the address the screens open
 ```
 
 `CF` is the git install's list of compose files (empty is fine). **Every
@@ -704,13 +706,13 @@ Way back: `docker network connect proxy kinboard-webapp; docker start kinboard-c
 #### 3. Export
 
 ```bash
-mkdir -p -m 700 ~/kinboard-move
-A=~/kinboard-move/kinboard-export.tar.gz
-(umask 077; docker exec kinboard-webapp kinboard export - > $A); echo "exit $?"; ls -l $A
+mkdir -p -m 700 ~/tiedenwerk-move
+A=~/tiedenwerk-move/tiedenwerk-export.tar.gz
+(umask 077; docker exec kinboard-webapp tiedenwerk export - > $A); echo "exit $?"; ls -l $A
 ```
 
-Expected: `[kinboard] exported Tiedenwerk 1.18.0-rc.2: N tables (M rows), F
-file(s), 5 secret(s).`, `exit 0`, and `-rw-------`. Under a second for a
+Expected: `[tiedenwerk] exported Tiedenwerk 1.18.0-rc.2: N tables (M rows), F
+file(s), 5 secret(s).` (`[kinboard]` from a release before the rename), `exit 0`, and `-rw-------`. Under a second for a
 small install; count on seconds per few hundred MB of photos.
 
 Way back: as step 2.
@@ -772,11 +774,11 @@ it signs itself in again only at its next page load after the import, and a
 kitchen screen nobody reloads sits there until someone does.
 
 ```bash
-docker run -d --name kinboard --restart unless-stopped --stop-timeout 60 \
-  --network proxy -p 3002:3000 -v /srv/kinboard-aio:/data \
-  --env-file ~/kinboard-aio.env -e GO2RTC_URL=http://go2rtc:1984 \
+docker run -d --name tiedenwerk --restart unless-stopped --stop-timeout 60 \
+  --network proxy -p 3002:3000 -v /srv/tiedenwerk-aio:/data \
+  --env-file ~/tiedenwerk-aio.env -e GO2RTC_URL=http://go2rtc:1984 \
   ghcr.io/svenger87/tiedenwerk-aio:next
-timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" kinboard)" = healthy ]; do sleep 2; done'; echo "exit $?"
+timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" tiedenwerk)" = healthy ]; do sleep 2; done'; echo "exit $?"
 curl -s -m 5 http://localhost:3002/api/setup/status; echo
 ```
 
@@ -785,13 +787,13 @@ Expected: healthy after about half a minute, then `{"hasFamilies":false}`.
 its first start is then out of the downtime. Without RTSP cameras leave out
 `GO2RTC_URL`. Without a reverse proxy there is no `proxy` network: leave
 out `--network proxy`, or, with go2rtc, give the two a network of their own
-(`docker network create kinboard-net`, and that name in steps 5 to 7). Set `PUID` and `PGID` if the folder belongs to another user
+(`docker network create tiedenwerk-net`, and that name in steps 5 to 7). Set `PUID` and `PGID` if the folder belongs to another user
 than 1000 ([Start it](#start-it)).
 
 Then the import:
 
 ```bash
-docker exec -i kinboard kinboard import - < $A; echo "exit $?"
+docker exec -i tiedenwerk tiedenwerk import - < $A; echo "exit $?"
 timeout 120 sh -c 'until curl -sf -m 5 http://localhost:3002/api/health | grep -q "\"db\":true"; do sleep 2; done'; echo "exit $?"
 curl -s -m 5 http://localhost:3002/api/setup/status; echo
 ```
@@ -811,17 +813,17 @@ it is replaced (Unraid: edit the template, Apply). With Traefik, the labels
 are the ones your old webapp had ([Reverse proxy](#reverse-proxy) below):
 
 ```bash
-docker stop -t 60 kinboard && docker rm kinboard
-docker run -d --name kinboard --restart unless-stopped --stop-timeout 60 \
-  --network proxy -p 3001:3000 -v /srv/kinboard-aio:/data \
-  --env-file ~/kinboard-aio.env -e GO2RTC_URL=http://go2rtc:1984 \
+docker stop -t 60 tiedenwerk && docker rm tiedenwerk
+docker run -d --name tiedenwerk --restart unless-stopped --stop-timeout 60 \
+  --network proxy -p 3001:3000 -v /srv/tiedenwerk-aio:/data \
+  --env-file ~/tiedenwerk-aio.env -e GO2RTC_URL=http://go2rtc:1984 \
   -l traefik.enable=true \
-  -l 'traefik.http.routers.kinboard.rule=Host(`kinboard.example.com`)' \
-  -l traefik.http.routers.kinboard.entrypoints=websecure \
-  -l traefik.http.routers.kinboard.tls.certresolver=letsencrypt \
-  -l traefik.http.services.kinboard.loadbalancer.server.port=3000 \
+  -l 'traefik.http.routers.tiedenwerk.rule=Host(`tiedenwerk.example.com`)' \
+  -l traefik.http.routers.tiedenwerk.entrypoints=websecure \
+  -l traefik.http.routers.tiedenwerk.tls.certresolver=letsencrypt \
+  -l traefik.http.services.tiedenwerk.loadbalancer.server.port=3000 \
   ghcr.io/svenger87/tiedenwerk-aio:next
-timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" kinboard)" = healthy ]; do sleep 2; done'; echo "exit $?"
+timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" tiedenwerk)" = healthy ]; do sleep 2; done'; echo "exit $?"
 timeout 60 sh -c "until curl -s -m 5 $H/api/setup/status | grep -q hasFamilies; do sleep 1; done"; echo "exit $?"
 curl -s -m 5 $H/api/setup/status; echo
 curl -s -m 5 $H/api/health; echo
@@ -844,14 +846,14 @@ Way back: [the way back](#the-way-back).
   picks up the next change within seconds of reconnecting; one reloaded is
   signed in. Add a shopping item on a phone and watch it arrive.
 - **The scheduled jobs**: within a minute,
-  `docker logs kinboard 2>&1 | grep 'Job "process-notifications"' | tail -1`
+  `docker logs tiedenwerk 2>&1 | grep 'Job "process-notifications"' | tail -1`
   shows `failed: false`.
 - **Cameras**: the camera page, a snapshot and live video.
 - **Push**: send one test notification. Subscriptions keep working: the push
   keys came along.
 - **Google Calendar and the weather**: Settings shows the calendar
   connected; the weather loads.
-- `docker logs kinboard 2>&1 | grep -iE "error|refus" | grep -v 'error: none' | tail`
+- `docker logs tiedenwerk 2>&1 | grep -iE "error|refus" | grep -v 'error: none' | tail`
   shows nothing (every finished job logs `error: none`, hence the second
   `grep`).
 
@@ -860,7 +862,7 @@ Way back: [the way back](#the-way-back).
 From step 4 on, about 30 seconds:
 
 ```bash
-docker stop kinboard-updater 2>/dev/null; docker stop -t 60 kinboard; docker stop go2rtc
+docker stop kinboard-updater 2>/dev/null; docker stop -t 60 tiedenwerk; docker stop go2rtc
 cd $K && docker compose $CF up -d
 docker network connect proxy kinboard-webapp
 timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" kinboard-webapp)" = healthy ]; do sleep 2; done'; echo "exit $?"
@@ -883,8 +885,8 @@ the import would refuse (*"this install already has 1 family(ies)"*). So
 first remove them and put the folder aside, then start again at step 1:
 
 ```bash
-docker rm kinboard go2rtc
-sudo mv /srv/kinboard-aio /srv/kinboard-aio.failed-$(date +%Y%m%d-%H%M)
+docker rm tiedenwerk go2rtc
+sudo mv /srv/tiedenwerk-aio /srv/tiedenwerk-aio.failed-$(date +%Y%m%d-%H%M)
 ```
  The
 way back loses everything saved on the new install since step 3; once it
@@ -894,7 +896,7 @@ has run for a while, move back with an export of it instead
 ### Reverse proxy
 
 The rule for any proxy: it must reach the all-in-one container's port
-**3000**, either over a Docker network they share (`http://kinboard:3000`)
+**3000**, either over a Docker network they share (`http://tiedenwerk:3000`)
 or at the port published on the machine (`http://<server>:3001`). Keep the
 **same host name** as before, and the screens stay signed in: a sign-in
 belongs to the host name it was made at.
@@ -947,8 +949,8 @@ The same steps, with the Docker page instead of `docker run`:
   `/data/config` with it (the keys live there now, not in `.env`):
 
   ```bash
-  (umask 077; docker exec kinboard pg_dump -U supabase_admin -F c postgres > kinboard-$(date +%F).pgdump)
-  docker exec -i kinboard pg_restore -l < kinboard-$(date +%F).pgdump | grep -c ' TABLE public families '
+  (umask 077; docker exec tiedenwerk pg_dump -U supabase_admin -F c postgres > tiedenwerk-$(date +%F).pgdump)
+  docker exec -i tiedenwerk pg_restore -l < tiedenwerk-$(date +%F).pgdump | grep -c ' TABLE public families '
   ```
 
   Expected: `1`. The dump holds every family's data: `umask 077` keeps it
@@ -956,8 +958,8 @@ The same steps, with the Docker page instead of `docker run`:
   refuses every dump of the all-in-one image, which has none: check for the
   `families` table instead.
 - **Automatic updates**: [tiedenwerk-updater](#automatic-updates) beside it.
-- **Delete the export archive** once all is well (`rm -r ~/kinboard-move`),
-  and `~/kinboard-aio.env` once the container has its settings: the archive
+- **Delete the export archive** once all is well (`rm -r ~/tiedenwerk-move`),
+  and `~/tiedenwerk-aio.env` once the container has its settings: the archive
   holds every login key.
 - **Keep the old install stopped**, not removed, for a week or so: it is the
   way back. Then, in its folder, `docker compose $CF down`, **without `-v`**
@@ -982,14 +984,14 @@ one. Stop the old install for good once the new one works.
 
 ```bash
 # tiedenwerk: your all-in-one container's name (docker ps)
-(umask 077; docker exec tiedenwerk kinboard export - > kinboard-export.tar.gz)
+(umask 077; docker exec tiedenwerk tiedenwerk export - > tiedenwerk-export.tar.gz)
 # compose.yml's webapp has the config volume read-only, so the import runs in
 # a one-off container with the stack's network and volumes:
 NET=$(docker inspect -f '{{range $net, $_ := .NetworkSettings.Networks}}{{$net}}{{end}}' tiedenwerk-db)
 docker run --rm -i --network "$NET" \
   -e POSTGRES_HOST=db -e FILES_DIR=/var/lib/storage/files \
-  -v tiedenwerk-config:/kinboard -v tiedenwerk-storage:/var/lib/storage \
-  ghcr.io/svenger87/tiedenwerk:next kinboard import - < kinboard-export.tar.gz
+  -v tiedenwerk-config:/tiedenwerk -v tiedenwerk-storage:/var/lib/storage \
+  ghcr.io/svenger87/tiedenwerk:next tiedenwerk import - < tiedenwerk-export.tar.gz
 docker compose restart rest webapp
 ```
 
@@ -1016,7 +1018,7 @@ If the container is stopped or killed, or the power goes, before the import
 finished, nothing of it is kept: the all-in-one image takes out the files
 and keys it had put in place at its next start, before the app runs, and
 says so in its log. Run the import again. On a compose install, the next
-`kinboard import` does the same.
+`tiedenwerk import` does the same.
 
 ## When it refuses to start
 
