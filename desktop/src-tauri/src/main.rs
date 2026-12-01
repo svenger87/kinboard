@@ -205,6 +205,7 @@ fn main() {
             radar::start(app.handle());
             watchdog::start(app.handle());
             notify::start(app.handle());
+            monitor::start(app.handle());
             shell::setup_window(app.handle())?;
             Ok(())
         })
