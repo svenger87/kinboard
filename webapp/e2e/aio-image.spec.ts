@@ -379,7 +379,8 @@ test.describe("init-db: what /data/db holds decides (RFC-024 §4.3, §4.4, §4.7
     const at = (s: string) => { const i = lib.indexOf(s); expect(i, s).toBeGreaterThan(0); return i; };
     const order = [
       "Room for a second copy",
-      "sh /app/tiedenwerk-backup.sh",
+      // The backup script, under its old name in a webapp image from before the rename.
+      'sh "$(if [ -e /app/tiedenwerk-backup.sh ]; then echo /app/tiedenwerk-backup.sh; else echo /app/kinboard-backup.sh; fi)"',
       '"$new_bin/initdb" -D "$DB_NEW"',
       "run_upgrade --check",
       "REINDEX DATABASE postgres",
@@ -1083,7 +1084,10 @@ test.describe("kinboard import: nothing read through a link, and resumable", () 
   test("an import cut off before its commit is undone at the next start of the all-in-one image, before PostgREST and the webapp", () => {
     const ready = read(join(LIB, "db-ready.sh"));
     // As PUID, after the db-init succeeded; db-ready comes before postgrest and the webapp (s6 order above).
-    expect(ready).toMatch(/exec su-exec "\$RUN_UID:\$RUN_GID" sh -c 'sh \/app\/tiedenwerk-db-init\.sh \|\| exit 1\n\s+node \/app\/tiedenwerk-transfer\.mjs resume \|\|/);
+    expect(ready).toMatch(/exec su-exec "\$RUN_UID:\$RUN_GID" sh -c 'sh "\$TW_DB_INIT" \|\| exit 1\n\s+node "\$TW_TRANSFER" resume \|\|/);
+    // Each is the webapp image's file, under its old name in an image from before the rename.
+    expect(ready).toContain('TW_DB_INIT="$(app_file db-init.sh)" TW_TRANSFER="$(app_file transfer.mjs)"');
+    expect(ready).toContain('if [ -e "/app/tiedenwerk-$1" ]; then echo "/app/tiedenwerk-$1"; else echo "/app/kinboard-$1"; fi');
     const src = read(join(IMAGE, "tiedenwerk-transfer.mjs"));
     expect(src).toContain('if (cmd === "resume")');
     const fn = src.slice(src.indexOf("export function resumeAtStart"), src.indexOf("/* ------------------------------------------------------------ free space"));
