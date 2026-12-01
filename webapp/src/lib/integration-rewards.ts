@@ -20,7 +20,7 @@
  * ASKING, NOT APPROVING. `requestReward` makes the same pending request the
  * child's own "Redeem" button makes (request_person_point_redemption), and
  * nothing else: no route under /api/integration decides one. A parent
- * approves or denies it on a Kinboard screen with the settings PIN, as any
+ * approves or denies it on a Tiedenwerk screen with the settings PIN, as any
  * other. The request reaches the parents' phones through the same queue as
  * the child's own (lib/notifications/rewards.ts).
  */
@@ -281,7 +281,7 @@ export interface RewardRequestDeps {
 
 /**
  * Ask for a reward for a child, as the child's own "Redeem" does: a pending
- * request a parent approves or denies on Kinboard with the settings PIN.
+ * request a parent approves or denies on Tiedenwerk with the settings PIN.
  * 201 with the request, or a refusal after which nothing was stored or
  * pushed. Unknown children and rewards are a 400 naming which, never a 404:
  * they are fields of the body, and to a client a 404 says the endpoint is

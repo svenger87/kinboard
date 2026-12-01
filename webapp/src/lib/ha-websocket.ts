@@ -3,7 +3,7 @@ import WebSocket from "ws";
 /**
  * One command over Home Assistant's WebSocket API, then close.
  *
- * Kinboard talks to Home Assistant over REST everywhere else. `browse_media`
+ * Tiedenwerk talks to Home Assistant over REST everywhere else. `browse_media`
  * is the exception: HA exposes it on the WebSocket API **only**, with no REST
  * equivalent, so browsing a speaker's library means speaking that protocol.
  * RFC-003 §5.1 calls this the single largest cost in the media RFC, and this

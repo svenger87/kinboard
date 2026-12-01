@@ -21,7 +21,7 @@ interface UseLocationSearchOptions {
 
 /**
  * The Location field's place search: one request per pause in typing, to
- * Kinboard's own /api/geocode (Photon behind a cache, lib/photon-client.ts).
+ * Tiedenwerk's own /api/geocode (Photon behind a cache, lib/photon-client.ts).
  * Nearby places come first without the rest of the world being left out, so
  * there is no second, worldwide request to make.
  */

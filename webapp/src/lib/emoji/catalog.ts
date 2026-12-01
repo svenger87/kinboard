@@ -4,7 +4,7 @@
  * One file per screen language, generated from Unicode CLDR via the pinned
  * emojibase-data (scripts/generate-emoji-data.mjs), and loaded with a dynamic
  * import only when a picker opens: a separate chunk of 45-75 KB gzipped,
- * served by Kinboard itself (no CDN, so it works offline and on a LAN-only
+ * served by Tiedenwerk itself (no CDN, so it works offline and on a LAN-only
  * install), never part of a page's own bundle. Each language's file also
  * carries the English names and keywords, so the screen's language and
  * English are both searched from one file.

@@ -15,7 +15,7 @@ import {
 } from "@/lib/stale-bundle";
 
 /**
- * Kinboard's main job is an always-on wall display that nobody stands in
+ * Tiedenwerk's main job is an always-on wall display that nobody stands in
  * front of. A card whose only way out is a button press means one transient
  * render error parks the panel on an apology until somebody walks up to it —
  * so we retry on our own, on a backoff, a bounded number of times.

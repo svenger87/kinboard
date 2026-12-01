@@ -79,7 +79,7 @@ test("categories: food by its tags, the rest by the database it came from", () =
   expect(categoryFor(undefined, "products")).toBe("haushalt");
 });
 
-test("the request: the family's language, only the fields used, the barcode escaped, and Kinboard named", () => {
+test("the request: the family's language, only the fields used, the barcode escaped, and Tiedenwerk named", () => {
   const url = new URL(openFactsUrl("https://world.openfoodfacts.org", "4006381333931", "fr"));
   expect(url.pathname).toBe("/api/v2/product/4006381333931");
   expect(url.searchParams.get("lc")).toBe("fr");

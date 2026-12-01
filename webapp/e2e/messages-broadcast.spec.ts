@@ -192,7 +192,7 @@ test.describe("a message reaches the other screens", () => {
       await expect(other.page.getByText(body)).toHaveCount(0, { timeout: 15_000 });
 
       // A notification click for a message somebody has already dealt with
-      // says so, not who — Kinboard has no per-person login, and "seen by
+      // says so, not who — Tiedenwerk has no per-person login, and "seen by
       // Kitchen Panel" tells nobody anything they came to find out.
       await other.page.goto(`/?message=${id}`, { waitUntil: "domcontentloaded" });
       await other.page.waitForSelector(".hero-block", { timeout: 20_000 });

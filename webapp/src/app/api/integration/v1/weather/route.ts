@@ -35,7 +35,7 @@ function liveWeatherIo(familyId: string): WeatherIo {
  * The family's weather: current conditions, a daily forecast on the family's
  * calendar (YYYY-MM-DD in its time zone) with min/max, condition and chance of
  * rain, and today's 3-hour steps — for the location, units and language chosen
- * in Kinboard, from the same provider requests and cache as the Weather widget
+ * in Tiedenwerk, from the same provider requests and cache as the Weather widget
  * (lib/integration-weather.ts). No location chosen or no API key on the server
  * is a 404 with reason `weather_not_configured`, never a 500.
  */

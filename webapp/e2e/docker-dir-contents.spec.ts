@@ -5,10 +5,10 @@ import { join, resolve } from "node:path";
 
 /**
  * webapp/docker is the folder every git install lives in: `cd webapp/docker &&
- * ./start.sh up` is how Kinboard is started and updated. Discussion #539
+ * ./start.sh up` is how Tiedenwerk is started and updated. Discussion #539
  * showed what a self-hoster sees there with `ls`: next to start.sh, a pile of
  * developer and CI files (test rigs, CI checks, a dev overlay), one of which,
- * test-upgrade.sh, he ran to update and got a throwaway copy of Kinboard
+ * test-upgrade.sh, he ran to update and got a throwaway copy of Tiedenwerk
  * instead. The rigs went to scripts/rigs/ (#545, #551); the CI checks went to
  * scripts/ci/, the dev overlay to scripts/dev/, the build's sw.js stamp to
  * webapp/scripts/. What only the published images are built from (the

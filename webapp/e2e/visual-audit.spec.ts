@@ -1,5 +1,5 @@
 /**
- * Visual audit script for the kinboard webapp.
+ * Visual audit script for the Tiedenwerk webapp.
  *
  * Establishes a family session once per worker from FAMILY_CODE, then
  * screenshots every page in a fresh context with those cookies. Screenshots
@@ -19,7 +19,7 @@ const FAMILY_CODE = process.env.FAMILY_CODE ?? "";
 if (!FAMILY_CODE) {
   throw new Error("FAMILY_CODE env var must be set to a 6-character family join code");
 }
-const DEVICE_NAME = "Kinboard Visual Audit";
+const DEVICE_NAME = "Tiedenwerk Visual Audit";
 const SCREENSHOT_DIR = path.join(__dirname, "screenshots");
 
 // Authenticated routes that render without a record ID.

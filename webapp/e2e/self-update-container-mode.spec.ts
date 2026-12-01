@@ -11,7 +11,7 @@ import { CmRig, D2, D3, EXTRA, KB, NET, NEXT, WEB1, WEB2, WEB3, ownConfig, type 
  * stack started from stdin or whose file was deleted has none either.
  *
  * Until this the updater logged "comes with a later release" and changed
- * nothing. Now it recreates the Kinboard containers (init, db-init, the
+ * nothing. Now it recreates the Tiedenwerk containers (init, db-init, the
  * webapp) from their own configuration with only the image changed, in
  * order, with the backup, health wait, smoke check and rollback of #547.
  *
@@ -727,7 +727,7 @@ test.describe("kinboard-updater, container mode (RFC-023 PR 14)", () => {
     }
   });
 
-  test("a container outside Kinboard whose environment cannot be read (go2rtc) changes nothing: the excerpt is stored, redacted", () => {
+  test("a container outside Tiedenwerk whose environment cannot be read (go2rtc) changes nothing: the excerpt is stored, redacted", () => {
     const r = rig();
     try {
       r.edit((s) => {
@@ -749,7 +749,7 @@ test.describe("kinboard-updater, container mode (RFC-023 PR 14)", () => {
     }
   });
 
-  // Every value a UI gave the Kinboard containers is taken out, whatever its
+  // Every value a UI gave the Tiedenwerk containers is taken out, whatever its
   // name, except a short list of settings that are not secret (TZ, ports,
   // paths...). Until this, only names saying SECRET/PASSWORD/TOKEN/KEY/...
   // counted, and only values of 6 characters or more.

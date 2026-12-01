@@ -33,7 +33,7 @@ export type WeekStartsOn = 0 | 1;
 /** What a language implies when nobody has chosen. */
 export function weekStartForLocale(locale: string): WeekStartsOn {
   // `en` is the only interface language whose common convention is Sunday.
-  // (en-GB starts on Monday, but Kinboard's `en` is not region-qualified, and
+  // (en-GB starts on Monday, but Tiedenwerk's `en` is not region-qualified, and
   // guessing a region from a language is how this class of bug starts.)
   return locale.startsWith("en") ? 0 : 1;
 }

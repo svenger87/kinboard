@@ -1,4 +1,4 @@
-// A throwaway PostgreSQL with Kinboard's schema on it, for the type generator
+// A throwaway PostgreSQL with Tiedenwerk's schema on it, for the type generator
 // (RFC-024 §4.6 step 4).
 //
 // The schema a new install gets, built the way a new install builds it:

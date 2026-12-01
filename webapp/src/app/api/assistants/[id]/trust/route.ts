@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  * POST /api/assistants/{id}/trust — `{ trusted: true, pin }` or `{ trusted: false }`
  *
  * "Trust this assistant", per assistant connection ({id} is its
- * integration_tokens row). A session route: a person at a Kinboard screen,
+ * integration_tokens row). A session route: a person at a Tiedenwerk screen,
  * never an Integration API token. On needs the settings PIN in the body,
  * checked with the shared limiter; off needs none. The family is always the
  * session's — another family's id is the same 404 as one that does not

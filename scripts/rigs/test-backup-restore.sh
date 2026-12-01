@@ -2,7 +2,7 @@
 # test-backup-restore.sh — take a database backup, lose everything, put it back.
 #
 # Phase 0 asks for an automated backup/restore test against the *current*
-# schema, and the "current schema" half is the point. Kinboard already has an
+# schema, and the "current schema" half is the point. Tiedenwerk already has an
 # application-level export/import round trip (e2e/restore.spec.ts), which
 # checks that a family's data survives a trip through /api/export and
 # /api/import. That is a different promise from the one a self-hoster actually
@@ -243,7 +243,7 @@ run_cycle() {
   # -- 4. rebuild, then put the data back -----------------------------------
   # Order matters, and this is the part no documentation stated.
   #
-  # Kinboard's schema arrives in two halves: the baseline is mounted into the
+  # Tiedenwerk's schema arrives in two halves: the baseline is mounted into the
   # database image as zz-init.sql and runs at initdb, and the migrations on top
   # of it are applied by the webapp container as it starts. So the full stack
   # has to come up FIRST, or the restore targets a schema that predates soft

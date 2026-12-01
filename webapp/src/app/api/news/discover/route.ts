@@ -40,7 +40,7 @@ const TIMEOUT_MS = 12_000;
  *
  * This used to reject anything larger, which turned out to be the wrong
  * shape entirely: The Walt Disney Company publishes a 3.13 MB feed
- * carrying 100 full-content items, and Kinboard shows at most a few
+ * carrying 100 full-content items, and Tiedenwerk shows at most a few
  * dozen. A perfectly good feed was refused over content that would have
  * been discarded a moment later.
  *

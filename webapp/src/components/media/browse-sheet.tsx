@@ -25,7 +25,7 @@ interface Crumb {
 /**
  * Pick something to play (RFC-003 M3).
  *
- * Until this existed Kinboard could only control what was already playing —
+ * Until this existed Tiedenwerk could only control what was already playing —
  * somebody had to start it from the speaker's own app first. One level is
  * fetched at a time, because Home Assistant returns a level at a time and a
  * household with a large library should not wait for a tree nobody asked for.

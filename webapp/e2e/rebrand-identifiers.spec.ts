@@ -13,8 +13,9 @@ import { buildIcsCalendar } from "../src/lib/ics-export";
  * - the `KINBOARD_*` environment variables: they live in each install's own
  *   `.env`, compose overlay and kiosk, which an upgrade does not rewrite. They
  *   are `TIEDENWERK_*` now, and the old names are still read until 2.0;
- * - the Home Assistant integration's domain, which keys every config entry and
- *   entity there (the integration's own repository pins it too);
+ * - (no longer the Home Assistant domain: since the integration's 2.0 it is
+ *   `tiedenwerk`, and the integration takes an old `kinboard` setup over
+ *   itself; the test below pins that the docs name the new ids);
  * - the PWA's identity: a new manifest id or scope installs a second app.
  *
  * No stack needed.
@@ -68,10 +69,21 @@ test("the old KINBOARD_ environment variables are still read next to the new TIE
   }
 });
 
-test("the Home Assistant domain and the assistant-facing ids stay kinboard", () => {
+test("the docs name the Home Assistant integration's tiedenwerk ids, not the old kinboard ones", () => {
   // The integration lives in its own repository, whose tests pin the domain
-  // itself; here, the spec it is built against names its folder.
-  expect(read("../docs/rfc/001-integration-api.md")).toContain("`custom_components/kinboard/`");
+  // itself (`tiedenwerk` since its 2.0). The app's docs must use the new
+  // entity, action and calendar ids; the old ones exist only in the one
+  // sentence about taking over a setup from before the rename.
+  const docs = ["../README.md", "../docs/wiki/Home-Assistant.md", "../docs/wiki/Creatures-and-Rewards.md"];
+  for (const file of docs) {
+    expect(read(file), file).not.toMatch(/\b(sensor|calendar|todo|binary_sensor)\.kinboard_|`kinboard\.[a-z_]+`/);
+  }
+  expect(read("../README.md")).toContain("sensor.tiedenwerk_school_tomorrow");
+  expect(read("../docs/wiki/Home-Assistant.md")).toContain("calendar.tiedenwerk_family_calendar");
+  expect(read("../docs/wiki/Creatures-and-Rewards.md")).toContain("`tiedenwerk.request_reward`");
+});
+
+test("the assistant-facing ids stay kinboard", () => {
   // The MCP server's machine name (its title is the visible name) and the
   // issuer of the family session token.
   expect(read("src/lib/mcp/server.ts")).toMatch(/name: "kinboard",/);

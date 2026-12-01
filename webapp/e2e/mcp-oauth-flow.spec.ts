@@ -220,7 +220,7 @@ test("an assistant connects, uses a tool, refreshes, and is cut off by revocatio
   const old = await api.post("/api/mcp", { headers: { authorization: `Bearer ${tokens.access_token}` }, data: {} });
   expect(old.status()).toBe(401); // rotated away
 
-  // The connection is listed under the redirect host Kinboard checked, not
+  // The connection is listed under the redirect host Tiedenwerk checked, not
   // only the name the client gave itself.
   expect(psql(`SELECT name FROM integration_tokens WHERE oauth_client_id = '${clientId}'`)).toBe("claude-flow-test (127.0.0.1:53682)");
 

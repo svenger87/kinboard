@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 
 /**
- * Discussion #277. setup.sh asks where the family will open Kinboard and
+ * Discussion #277. setup.sh asks where the family will open Tiedenwerk and
  * suggests an answer — and whatever is accepted becomes API_EXTERNAL_URL,
  * the absolute address every browser data call and the realtime socket go
  * to (window.__ENV.NEXT_PUBLIC_SUPABASE_URL). The page itself can load fine
@@ -19,7 +19,7 @@ import { execFileSync } from "node:child_process";
  * returns the VM's internal 172.x on top, and the same branch fires.
  *
  * The reporter pressed Enter, got past the family-name step (a same-origin
- * Next route) and then "Kinboard-Server nicht erreichbar" on the first
+ * Next route) and then "Tiedenwerk-Server nicht erreichbar" on the first
  * PostgREST call, with live updates permanently paused.
  */
 

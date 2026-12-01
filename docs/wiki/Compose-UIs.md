@@ -452,7 +452,7 @@ file](#moving-a-git-install-to-this-file).
 What goes wrong otherwise, both seen on OMV 8 with plugin 8.2.7:
 
 - **`webapp/docker/.env` disappears.** When the plugin's **Compose Files**
-  folder is one that contains `webapp/docker` (`/kinboard/webapp`, say) and it
+  folder is one that contains `webapp/docker` (`/tiedenwerk/webapp`, say) and it
   has a file named `docker` (the name **Import** gives the git folder), the
   plugin owns `webapp/docker`. Each time OMV applies its compose settings it
   deletes `.env` there and links it to its own `docker.env`; **Delete** on
@@ -667,12 +667,12 @@ The steps, in a terminal on the server:
    the values from step 2 and the backup.
 4. **Set the new stack's variables** (in your tool, or in `.env` next to
    `compose.yml`), with the folders as absolute paths and each secret under
-   its `TIEDENWERK_` name:
+   its `TIEDENWERK_` name (`/path/to/tiedenwerk` is the git folder, `kinboard` on an install from before the rename):
 
    ```
-   TIEDENWERK_DB_DIR=/path/to/kinboard/webapp/docker/data/db
-   TIEDENWERK_STORAGE_DIR=/path/to/kinboard/webapp/docker/data/storage
-   TIEDENWERK_CONFIG_DIR=/path/to/kinboard/webapp/docker/data/config
+   TIEDENWERK_DB_DIR=/path/to/tiedenwerk/webapp/docker/data/db
+   TIEDENWERK_STORAGE_DIR=/path/to/tiedenwerk/webapp/docker/data/storage
+   TIEDENWERK_CONFIG_DIR=/path/to/tiedenwerk/webapp/docker/data/config
    WEBAPP_PORT=3001
    TIEDENWERK_POSTGRES_PASSWORD=<POSTGRES_PASSWORD>
    TIEDENWERK_JWT_SECRET=<JWT_SECRET>

@@ -1,4 +1,4 @@
-# Kinboard - Next.js Production Dockerfile
+# Tiedenwerk - Next.js Production Dockerfile
 # Multi-stage build for optimal size
 
 # ===================

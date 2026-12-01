@@ -11,7 +11,7 @@
  * THERE IS NO AUTODISCOVERY, DELIBERATELY
  *
  * SSDP finds servers by shouting on a UDP multicast group (239.255.255.250).
- * Kinboard runs in a bridge-networked container, which does not receive that
+ * Tiedenwerk runs in a bridge-networked container, which does not receive that
  * traffic, so discovery would find nothing on a normal install and something
  * on a host-networked one — a feature that works for a minority and silently
  * fails for everyone else is worse than no feature. The owner pastes the

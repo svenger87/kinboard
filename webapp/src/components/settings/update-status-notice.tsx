@@ -12,7 +12,7 @@ import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { showsRollbackNotice, type UpdateStatus } from "@/lib/update-status";
 
 /**
- * The top of Settings after an automatic update did not start and Kinboard
+ * The top of Settings after an automatic update did not start and Tiedenwerk
  * went back to the version before (RFC-023 §4.11.4). Shown until someone
  * dismisses it. "Try again now" releases the held-back version; the updater
  * picks that up at its next check.

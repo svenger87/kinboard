@@ -1,4 +1,4 @@
-// Kinboard Service Worker
+// Tiedenwerk Service Worker
 //
 // CACHE_NAME changes with every build: scripts/stamp-sw.sh (run by the
 // Dockerfile before `next build`) replaces __KINBOARD_VERSION__ with the
@@ -34,7 +34,7 @@ const PRECACHE_ASSETS = [
 //
 // This service worker is registered at the root, so it intercepts navigations
 // for both installed apps. Falling back to '/' unconditionally meant the
-// shopping PWA showed Kinboard whenever its own navigation didn't complete —
+// shopping PWA showed Tiedenwerk whenever its own navigation didn't complete —
 // a cold launch, a flaky phone connection — which looks exactly like the
 // shopping app "routing to the main app".
 //

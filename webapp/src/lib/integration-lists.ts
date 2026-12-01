@@ -1,5 +1,5 @@
 /**
- * The two Kinboard lists a Home Assistant to-do entity can drive.
+ * The two Tiedenwerk lists a Home Assistant to-do entity can drive.
  *
  * Shopping and tasks are the same idea to a user — a list of things with a
  * tick box — and two quite different tables underneath. Rather than let each
@@ -14,7 +14,7 @@
  *     trigger stamps `deleted_at` and the row goes to the recycle bin.
  *     shopping_items are not: the shopping list deletes for real on a single
  *     tap, deliberately, because it has Undo in the UI. Deleting from Home
- *     Assistant must behave the same way as deleting in Kinboard, so a task
+ *     Assistant must behave the same way as deleting in Tiedenwerk, so a task
  *     removed from HA is recoverable and a shopping item is not.
  *   - Only todos carry a due date.
  */
@@ -158,7 +158,7 @@ export function itemSummary(value: unknown, max = 300): string | null {
  * A due date, as a plain calendar day.
  *
  * Home Assistant sends either a date or a datetime depending on whether the
- * user set a time. Kinboard's column is a date, so a datetime is truncated
+ * user set a time. Tiedenwerk's column is a date, so a datetime is truncated
  * rather than rejected: losing the time is what the schema means, whereas
  * refusing the item would lose the whole task.
  */

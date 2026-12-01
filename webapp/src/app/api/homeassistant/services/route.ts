@@ -13,7 +13,7 @@ import { familyMatchesSession, requireSession } from "@/lib/require-session";
  *
  * It was 10s, which a real device beats: an LG soundbar asked to switch to a
  * radio source turned on, switched, and took longer than that to say so — and
- * Kinboard told the household it had failed while they watched it work.
+ * Tiedenwerk told the household it had failed while they watched it work.
  *
  * 30s is long enough for a device that has to wake up and change inputs, and
  * still short enough that a genuinely unreachable Home Assistant does not hold

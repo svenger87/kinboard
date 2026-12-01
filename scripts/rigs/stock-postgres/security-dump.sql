@@ -1,4 +1,4 @@
--- The security surface of a Kinboard database, one fact per line, for the
+-- The security surface of a Tiedenwerk database, one fact per line, for the
 -- comparison in test-stock-postgres.sh (RFC-024 §6.5): supabase/postgres 15
 -- against stock 15 (the image's own differences), then stock 15 against
 -- stock 17 (the major version's). Run as the superuser after init.sql and

@@ -405,7 +405,7 @@ test.describe("the language synced names are fetched in", () => {
     expect(await language({ ...region("DE-NI"), locale: "fr" })).toBe("fr");
   });
 
-  test("no region, or a language Kinboard does not ship and no region, is English", async () => {
+  test("no region, or a language Tiedenwerk does not ship and no region, is English", async () => {
     expect(await language({})).toBe("en");
     expect(await language({ locale: "xx" })).toBe("en");
     expect(await language({ holiday_region: { code: "ZZ-99", chosen: true } })).toBe("en");

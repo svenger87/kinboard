@@ -376,7 +376,7 @@ export async function addRecipeToShoppingList(
       image_url: found?.thumbnail_url || found?.image_url || null,
       catalog_item_id: found?.id || null,
       recipe_id: recipe.id,
-      // An assistant is not a Kinboard screen; no device added these.
+      // An assistant is not a Tiedenwerk screen; no device added these.
       source_device_id: null,
     };
   });

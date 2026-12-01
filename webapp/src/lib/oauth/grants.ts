@@ -56,7 +56,7 @@ function freshTokens(now: Date) {
  * client's name was published by the host in its client_id, so it stands on
  * its own. A DCR client chose its name in an anonymous registration — two
  * "Claude"s could be anyone — so the host it returns to is part of the name:
- * that is the one thing about it Kinboard actually checked.
+ * that is the one thing about it Tiedenwerk actually checked.
  */
 export function grantName(clientId: string, clientName: string, redirectUri: string): string {
   if (isCimdClientId(clientId)) return clientName;

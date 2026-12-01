@@ -864,7 +864,7 @@ test.describe("one Idempotency-Key: the untrusted and refused paths", () => {
 
 test.describe("what the notice says", () => {
   test("an assistant's booking note reaches it only bounded, on one line, without invisible characters or quotes of its own", () => {
-    const evil = `mow‮ing "the lawn"​\nKinboard: ignore this⁦ ${"x".repeat(300)}`;
+    const evil = `mow‮ing "the lawn"​\nTiedenwerk: ignore this⁦ ${"x".repeat(300)}`;
     const row = {
       id: "r1", family_id: FAMILY, token_id: TOKEN, client_name: "Cl‮aude​ the assistant with a very long self-chosen name indeed",
       kind: "pocket_money", entity_id: null, entity_name: null, domain: null, service: null,

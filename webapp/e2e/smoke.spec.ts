@@ -1,5 +1,5 @@
 /**
- * Smoke suite for the Kinboard webapp — behavior assertions, not screenshots.
+ * Smoke suite for the Tiedenwerk webapp — behavior assertions, not screenshots.
  * (For PNG capture, see e2e/visual-audit.spec.ts.)
  *
  * Two layers:

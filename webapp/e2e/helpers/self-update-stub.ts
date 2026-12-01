@@ -381,7 +381,7 @@ export class Rig {
     writeFileSync(join(this.proj, "compose.yml"), "# stub\n");
     writeFileSync(join(this.proj, "webapp", "docker", "docker-compose.yml"), "# stub\n");
     writeFileSync(join(this.proj, "webapp", "docker", "docker-compose.diun.yml"), "# stub\n");
-    // Tracked, as in every Kinboard checkout: the script checks for it.
+    // Tracked, as in every Tiedenwerk checkout: the script checks for it.
     writeFileSync(join(this.proj, "webapp", "docker", "kinboard-self-update.sh"), "# the checkout's copy; the run uses SCRIPT\n");
     // The real one: the run calls it to remove the services 1.15 retired.
     writeFileSync(join(this.proj, "webapp", "docker", "kinboard-entry.sh"), readFileSync(resolve("docker/kinboard-entry.sh")));

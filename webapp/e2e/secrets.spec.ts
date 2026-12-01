@@ -20,7 +20,7 @@
  * `waitForTimeout` after `goto()`.
  *
  * Env contract:
- *   PLAYWRIGHT_BASE_URL  — Kinboard webapp origin, e.g. http://100.82.86.114:3001
+ *   PLAYWRIGHT_BASE_URL  — Tiedenwerk webapp origin, e.g. http://100.82.86.114:3001
  *   SUPABASE_URL         — Kong gateway origin, e.g. http://100.82.86.114:8100
  *   SUPABASE_ANON_KEY    — anon key for direct PostgREST calls via Kong
  *   FAMILY_CODE          — join code on the target stack, e.g. DEMO01

@@ -51,7 +51,7 @@ omv_file() {
 
 OMV_TEXT="       OpenMediaVault's Compose plugin manages this folder. It replaces or
        deletes .env here whenever it applies its settings, and its Up and Down
-       act on this Kinboard. Run Tiedenwerk from one of the two: in OMV, delete
+       act on this Tiedenwerk. Run Tiedenwerk from one of the two: in OMV, delete
        its file for this folder while Tiedenwerk is stopped (that removes .env,
        so keep a copy first) and choose a Compose Files folder outside this
        one, or move to the one-file install. Wiki: Compose UIs, \"A git
@@ -404,7 +404,7 @@ wait_for_migrations() {
 # into WSL — drvfs (WSL1) and 9p (WSL2) do not carry the ownership and
 # permission semantics initdb needs. It dies on first start, pg_isready never
 # succeeds, and every other service reports the dependency failure instead of
-# the cause. Nothing anywhere said so; he concluded Kinboard needed a
+# the cause. Nothing anywhere said so; he concluded Tiedenwerk needed a
 # PostgreSQL server, installed one on the host, and lost an evening.
 #
 # DATA_DIR defaults to ./data, inside the project, so wherever somebody clones

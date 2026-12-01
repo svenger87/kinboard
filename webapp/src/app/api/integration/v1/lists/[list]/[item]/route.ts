@@ -268,7 +268,7 @@ export async function DELETE(
       const supabase = createAdminClient({ actor: "integration" });
       // Plain DELETE either way. For tasks the soft-delete trigger turns this
       // into a move to the recycle bin, which is exactly what deleting a task
-      // in Kinboard does — so removing one from Home Assistant is recoverable,
+      // in Tiedenwerk does — so removing one from Home Assistant is recoverable,
       // and removing a shopping item is not, matching each list's own
       // behaviour rather than inventing a third.
       if (def.softDeletes) {

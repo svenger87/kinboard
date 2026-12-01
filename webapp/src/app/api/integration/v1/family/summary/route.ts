@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
  * sensors need, in one call.
  *
  * One endpoint rather than one per sensor, deliberately. Home Assistant polls
- * on a fixed interval, and a self-hosted Kinboard is frequently a Raspberry Pi
+ * on a fixed interval, and a self-hosted Tiedenwerk is frequently a Raspberry Pi
  * sharing a disk with Postgres; eight requests where one would do is eight
  * times the load, forever, for data that is all read at the same moment
  * anyway.
@@ -106,7 +106,7 @@ export interface FamilySummary {
   /**
    * Active saving goals, with progress. A child saving for a Lego set is
    * exactly the sort of thing a family wants on a display, and the data was
-   * only reachable inside Kinboard.
+   * only reachable inside Tiedenwerk.
    */
   saving_goals: {
     person: string;
@@ -460,7 +460,7 @@ export async function GET(request: NextRequest) {
       const attentionItems = (attention.data ?? []) as AttentionRow[];
 
       // Progress is measured against the child's balance, not against a
-      // per-goal pot: Kinboard has one account per child and goals are targets
+      // per-goal pot: Tiedenwerk has one account per child and goals are targets
       // on it, so "saved" is what they have, capped at the target so a child
       // with more than they need reads 100% rather than 340%.
       const balanceByPerson = new Map(pocketMoney.map((p) => [p.person_id, p]));

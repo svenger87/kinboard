@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-one-file.sh — install Kinboard from compose.yml alone, the way a
+# test-one-file.sh — install Tiedenwerk from compose.yml alone, the way a
 # household pastes it into a Compose UI, and prove it holds (RFC-023 §8.1,
 # rehearsals A1 and A3, headless).
 #
@@ -198,7 +198,7 @@ for v in "${VOLUMES[@]}"; do docker volume inspect "$v" >/dev/null 2>&1 && taken
 if [ ${#taken[@]} -gt 0 ]; then
   red "REFUSING: this host already has ${taken[*]}."
   red "compose.yml uses those fixed names on purpose, so this rig would share that install's data."
-  red "Run the rig on a machine (or a CI runner) without a one-file Kinboard, or remove a leftover rig run:"
+  red "Run the rig on a machine (or a CI runner) without a one-file Tiedenwerk, or remove a leftover rig run:"
   red "  docker rm -f ${CONTAINERS[*]}; docker volume rm ${VOLUMES[*]}"
   exit 1
 fi

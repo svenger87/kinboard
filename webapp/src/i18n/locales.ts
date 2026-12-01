@@ -1,4 +1,4 @@
-// Single source of truth for every locale Kinboard ships.
+// Single source of truth for every locale Tiedenwerk ships.
 //
 // To add a locale:
 //   1. Add one entry below.

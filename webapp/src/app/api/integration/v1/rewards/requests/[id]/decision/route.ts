@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  *
  * Asks a parent to confirm a decision on a child's reward request ({id} from
  * GET /rewards' `pending`). Nothing is decided here: the request waits on
- * every Kinboard screen until a family member allows it with the settings
+ * every Tiedenwerk screen until a family member allows it with the settings
  * PIN, denies it, or two minutes pass -- 202 `pending_confirmation`, followed
  * at `GET /actions/{id}`. Allowing it decides the reward on the server as a
  * parent's own Approve or Deny would (lib/home/action-requests.ts). The same

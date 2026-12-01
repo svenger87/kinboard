@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
  * every step is documented in `lib/home/devices.ts`, which holds all of it.
  *
  * Sensitive actions answer 202 `pending_confirmation` and do not run until
- * a family member approves them on a Kinboard screen with the settings PIN
+ * a family member approves them on a Tiedenwerk screen with the settings PIN
  * (RFC-011 §4.3); the assistant follows them at `GET /home/actions/{id}`.
  *
  * Idempotency as in `calendar/events` POST. The entity is part of the

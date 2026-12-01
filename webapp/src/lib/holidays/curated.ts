@@ -1,5 +1,5 @@
 /**
- * What Kinboard adds to date-holidays for the countries it curates
+ * What Tiedenwerk adds to date-holidays for the countries it curates
  * (RFC-014 §4.3 tier table): a translation key and emoji per holiday, the
  * non-public days the calendar marks, and the days the countdown lists.
  * Every table is keyed by date-holidays' English name (`languages: ["en"]`,

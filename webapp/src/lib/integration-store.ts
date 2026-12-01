@@ -61,7 +61,7 @@ export async function findTokenByHash(hash: string): Promise<StoredToken | null>
     .maybeSingle();
 
   // `if (error || !data) return null` collapsed these two, and the collapse had
-  // teeth: during a Kinboard restart the lookup errors for a few seconds, the
+  // teeth: during a Tiedenwerk restart the lookup errors for a few seconds, the
   // caller was told 401, and Home Assistant — correctly believing a 401 — put
   // the integration into "reauthentication required" and STOPPED POLLING until
   // a human intervened. A database hiccup permanently disabled the

@@ -4,7 +4,7 @@ import { localMinutes } from "./engine";
 import { resolveRegion, subdivisionsOf } from "@/lib/holidays/region";
 
 /**
- * The ten rules Kinboard ships with (plan §Phase 3).
+ * The ten rules Tiedenwerk ships with (plan §Phase 3).
  *
  * Every one of them is a pure function of the signals. Two constraints shaped
  * the set:

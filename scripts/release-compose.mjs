@@ -4,7 +4,7 @@
  *
  *   node scripts/release-compose.mjs <tag> <image> [in] [out]
  *     tag    the release's tag, vX.Y.Z or vX.Y.Z-rc.N
- *     image  the Kinboard image without its tag, from docker.yml's REGISTRY
+ *     image  the Tiedenwerk image without its tag, from docker.yml's REGISTRY
  *            and IMAGE_NAME (the one place image names come from)
  *   UPDATER_IMAGE names kinboard-updater's image the same way (docker.yml's
  *   REGISTRY and UPDATER_IMAGE_NAME); without it, the image's name with

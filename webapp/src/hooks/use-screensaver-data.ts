@@ -283,7 +283,7 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
   // Their guidelines: "When your application performs something similar to a
   // download (like when a user chooses the image to include in a blog post,
   // set as a header, etc.), you must send a request to the download endpoint."
-  // Showing one as wallpaper is that event, and Kinboard has never sent it —
+  // Showing one as wallpaper is that event, and Tiedenwerk has never sent it —
   // which is how a photographer's download count reflects the use.
   //
   // Fire and forget, once per photo per session: it reports something that

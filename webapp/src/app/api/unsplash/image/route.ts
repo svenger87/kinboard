@@ -7,7 +7,7 @@ import { familyMatchesSession, requireSession } from "@/lib/require-session";
  *
  * This route used to fetch whatever URL it was handed. No host check, no
  * family check, no authentication — and it returned the response body
- * verbatim. Anything that could reach a Kinboard instance could use it to
+ * verbatim. Anything that could reach a Tiedenwerk instance could use it to
  * fetch arbitrary URLs from inside the network and read the result: other
  * containers, the Supabase gateway, a router's admin page, a cloud metadata
  * endpoint. Pointing it at the app's own origin returned the dashboard's HTML

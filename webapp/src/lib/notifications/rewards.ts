@@ -14,7 +14,7 @@
  * (api/cron/process-notifications) applies each device's quiet hours and its
  * "Rewards" switch exactly as for every other push.
  *
- * WHO "THE PARENTS" ARE. Kinboard has no parent devices as such: the
+ * WHO "THE PARENTS" ARE. Tiedenwerk has no parent devices as such: the
  * approvals that already push (an assistant's pocket-money booking, a door
  * unlock) go to every phone of the family, because a parent is whoever can
  * type the settings PIN. The same rule here, with one refinement that "Belongs

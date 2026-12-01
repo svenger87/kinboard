@@ -1,7 +1,7 @@
 /**
  * Server-side calls to the Bring! API, shared by the session routes under
  * /api/bring, by the Integration API, which adds to a family's Bring!
- * list when an assistant adds to Kinboard's, and by the pull sync
+ * list when an assistant adds to Tiedenwerk's, and by the pull sync
  * (lib/bring-sync.ts).
  */
 

@@ -155,7 +155,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
     currentBlobUrl, previousBlobUrl, aspectAt, currentPhotoMetadata,
   } = data;
   // The screen's own shape, which decides whether a photo is cropped or
-  // letterboxed. Kinboard runs on portrait wall panels as well as landscape
+  // letterboxed. Tiedenwerk runs on portrait wall panels as well as landscape
   // ones, and a tablet gets rotated, so this is measured rather than assumed.
   const [viewportAspect, setViewportAspect] = useState(16 / 9);
   useEffect(() => {

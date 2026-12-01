@@ -92,7 +92,7 @@ const STATUS_WORDS: Record<number, string> = {
  * own `error` is the core of it: written for an external reader, and the
  * only text specific enough to act on ("recurring tasks can't be reopened").
  * Around it: how long to wait when the route said (a rate limit), and for a
- * 5xx that the fault was Kinboard's, so the model does not rewrite valid
+ * 5xx that the fault was Tiedenwerk's, so the model does not rewrite valid
  * arguments chasing an error that was never about them. Without a route
  * message the status is put into words, never left as a bare number — the
  * connector directories reject a generic "Internal Server Error" or "Bad

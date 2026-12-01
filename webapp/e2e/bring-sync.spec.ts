@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 /**
  * #407: Bring! sync only pushed. Items added in the Bring! app never reached
- * Kinboard's shopping list, and items bought there stayed open. The plan
+ * Tiedenwerk's shopping list, and items bought there stayed open. The plan
  * below is the reconcile, as a pure function of the two lists; the network
  * and the database are injected, so none of this needs either.
  */
@@ -32,7 +32,7 @@ const item = (name: string, specification = ""): BringListItem => ({ name, speci
 const patchOf = (plan: ReturnType<typeof planBringSync>, id: string) =>
   plan.updates.find((u) => u.id === id)?.patch;
 
-test.describe("Bring! → Kinboard", () => {
+test.describe("Bring! → Tiedenwerk", () => {
   test("an item added in the Bring! app appears on the shopping list", () => {
     const plan = planBringSync({ purchase: [item("Milch"), item("Äpfel", "1 kg")], rows: [], push: true });
     expect(plan.inserts).toEqual([
@@ -93,7 +93,7 @@ test.describe("Bring! → Kinboard", () => {
     expect(patchOf(plan, milk.id)).toEqual({ bring_item_id: "Milch", bring_checked: false });
   });
 
-  test("a Kinboard item in the family's language matches its Bring! key", () => {
+  test("a Tiedenwerk item in the family's language matches its Bring! key", () => {
     const milk = row({ name: "Milk" });
     const plan = planBringSync({
       purchase: [item("Milch")],
@@ -121,7 +121,7 @@ test.describe("Bring! → Kinboard", () => {
   });
 });
 
-test.describe("Kinboard → Bring!", () => {
+test.describe("Tiedenwerk → Bring!", () => {
   test("an item that never reached Bring! is pushed, under its Bring! key", () => {
     const milk = row({ name: "Milk", quantity: 2, unit: "l" });
     const plan = planBringSync({
@@ -142,14 +142,14 @@ test.describe("Kinboard → Bring!", () => {
     expect(patchOf(plan, milk.id)).toEqual({ bring_checked: true });
   });
 
-  test("an untick in Kinboard puts the item back on Bring!", () => {
+  test("an untick in Tiedenwerk puts the item back on Bring!", () => {
     const milk = row({ name: "Milch", checked: false, bring_item_id: "Milch", bring_checked: true });
     const plan = planBringSync({ purchase: [], rows: [milk], push: true });
     expect(plan.bringAdd).toEqual([{ name: "Milch", specification: undefined }]);
     expect(patchOf(plan, milk.id)).toEqual({ bring_checked: false });
   });
 
-  test("an open item deleted in Kinboard is taken off Bring!, not read back in", () => {
+  test("an open item deleted in Tiedenwerk is taken off Bring!, not read back in", () => {
     const plan = planBringSync({ purchase: [item("Milch")], rows: [], removed: ["Milch"], push: true });
     expect(plan.inserts).toEqual([]);
     expect(plan.bringRemove).toEqual(["Milch"]);
@@ -163,9 +163,9 @@ test.describe("Kinboard → Bring!", () => {
   });
 });
 
-test.describe("two-way sync off: Kinboard mirrors Bring!", () => {
+test.describe("two-way sync off: Tiedenwerk mirrors Bring!", () => {
   test("nothing is pushed, and Bring! wins a disagreement", () => {
-    const local = row({ name: "Kinboard only" });
+    const local = row({ name: "Tiedenwerk only" });
     const ticked = row({ name: "Milch", checked: true, bring_item_id: "Milch", bring_checked: false });
     const plan = planBringSync({ purchase: [item("Milch")], rows: [local, ticked], removed: ["Brot"], push: false });
     expect(plan.bringAdd).toEqual([]);

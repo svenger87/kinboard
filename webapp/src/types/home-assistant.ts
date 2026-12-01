@@ -329,14 +329,14 @@ export interface HomeAssistantSettings {
 
   /**
    * The address a browser opens Home Assistant at, for those tabs. Only set
-   * when it differs from `url`, which is the address Kinboard's server uses
+   * when it differs from `url`, which is the address Tiedenwerk's server uses
    * and may be one a tablet cannot reach (a Docker service name, say).
    */
   embed_url?: string;
 }
 
 /**
- * A Home Assistant dashboard shown inside Kinboard: a tab on the Home
+ * A Home Assistant dashboard shown inside Tiedenwerk: a tab on the Home
  * Automation page holding the dashboard itself, in a frame. Home Assistant
  * draws it, so custom cards and themes look as they do there. Home Assistant
  * has to allow being shown inside another page, and the wall display signs in
@@ -367,7 +367,7 @@ export interface HaEmbeddedDashboard {
   nav_icon?: string | null;
   /**
    * Let the dashboard use the microphone, for a voice-recorder or intercom
-   * card. Off unless switched on; the browser still asks, in Kinboard's name.
+   * card. Off unless switched on; the browser still asks, in Tiedenwerk's name.
    */
   microphone?: boolean;
 }
@@ -661,7 +661,7 @@ export interface CameraConfig {
   /**
    * The Home Assistant doorbell that puts this camera on the wall displays:
    * a `binary_sensor.`, `event.`, `button.` or `input_button.` entity id.
-   * Kinboard never listens to Home Assistant; the Kinboard integration reads
+   * Tiedenwerk never listens to Home Assistant; the Tiedenwerk integration reads
    * this from `GET /api/integration/v1/cameras` and calls `show_camera` when
    * it rings. One bell shows at most one camera (checkCameraDoorbells).
    */

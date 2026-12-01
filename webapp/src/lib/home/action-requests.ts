@@ -6,7 +6,7 @@
  * that needs a person (RFC-012 §3: a pocket-money booking). It is stored as
  * a pending request — as is a parent's decision on a child's reward request
  * (`reward_decision`);
- * every Kinboard screen shows it and every phone is pushed. A family member
+ * every Tiedenwerk screen shows it and every phone is pushed. A family member
  * approves it there with the settings PIN, or denies it — which needs no PIN
  * — and only an approval runs it — with the domain, service, entity and data **as stored**, never
  * anything from the approving request.
@@ -105,7 +105,7 @@ export const APPROVED_STALE_MS = 60_000;
 
 /**
  * Why an approved request did not run, or why its outcome is unknown.
- * `not_available`: Kinboard cannot run this kind of request (yet).
+ * `not_available`: Tiedenwerk cannot run this kind of request (yet).
  * Pocket money: `insufficient_funds` (a withdrawal larger than the balance),
  * `no_account` (the child or their account is gone), `booking_failed` (the
  * database could not be read or refused the booking).
@@ -755,7 +755,7 @@ export function stripInvisible(text: string): string {
  * characters, nothing invisible (`stripInvisible`), and without quotation
  * marks of its own — the sentence puts it
  * in quotes, and a note must not be able to close them and carry on as if
- * Kinboard were speaking. Empty → null.
+ * Tiedenwerk were speaking. Empty → null.
  */
 export function bookingNoteLabel(note: string | null): string | null {
   if (note === null) return null;
@@ -893,8 +893,8 @@ export function rewardDecisionFrom(data: Record<string, unknown> | null | undefi
  * treatment as an assistant's note (`bookingNoteLabel`) — one line, nothing
  * invisible, no quotation marks of its own, at most 80 characters — because
  * the sentence puts it in quotes, and a title must not be able to close them
- * and carry on as if Kinboard were speaking. The title is the family's own
- * text, but it is data here, never words of Kinboard's. Empty → null.
+ * and carry on as if Tiedenwerk were speaking. The title is the family's own
+ * text, but it is data here, never words of Tiedenwerk's. Empty → null.
  */
 export function rewardTitleLabel(title: string): string | null {
   const flat = stripInvisible(title).replace(QUOTES, "'").trim();

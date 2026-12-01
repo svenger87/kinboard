@@ -1,7 +1,7 @@
 export interface Holiday {
   /**
-   * The `holidays` translation key, for countries Kinboard curates (RFC-014
-   * §4.3). Empty when Kinboard has none: `name` is shown instead.
+   * The `holidays` translation key, for countries Tiedenwerk curates (RFC-014
+   * §4.3). Empty when Tiedenwerk has none: `name` is shown instead.
    */
   nameKey: string;
   /**

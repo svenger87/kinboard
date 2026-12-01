@@ -425,7 +425,7 @@ export default function HaDashboardsSettingsPage() {
               </Button>
             </Card>
 
-            {/* The address the wall display opens Home Assistant at, when it is not Kinboard's own */}
+            {/* The address the wall display opens Home Assistant at, when it is not Tiedenwerk's own */}
             <Card className="p-4 flex flex-col gap-2" data-testid="ha-embed-address">
               <Label htmlFor="ha-embed-url">{t("addressLabel")}</Label>
               <Input

@@ -1,8 +1,8 @@
 // Mock Home Assistant — minimum viable HA REST + WebSocket API.
 // Lights, climate, covers, sensors, energy, cameras — enough that all
-// Kinboard surfaces touching HA render with believable state.
+// Tiedenwerk surfaces touching HA render with believable state.
 //
-// Only the routes Kinboard actually hits are implemented. We don't
+// Only the routes Tiedenwerk actually hits are implemented. We don't
 // emulate the full HA spec.
 
 import http from "node:http";
@@ -137,7 +137,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, data);
   }
 
-  // /api/services — list of available services (Kinboard probes this)
+  // /api/services — list of available services (Tiedenwerk probes this)
   if (path === "/api/services" && req.method === "GET") {
     return send(res, 200, [
       { domain: "light", services: { turn_on: { fields: {} }, turn_off: { fields: {} }, toggle: { fields: {} } } },

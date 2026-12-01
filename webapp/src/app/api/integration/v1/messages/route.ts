@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
 /**
  * POST /api/integration/v1/messages
  *
- * Puts text on every Kinboard screen and pushes it to every phone — the
+ * Puts text on every Tiedenwerk screen and pushes it to every phone — the
  * assistant equivalent of a person typing into the message bar
  * (`POST /api/messages`). Both routes share `sendFamilyMessage`
  * (`lib/family-messages.ts`), so the insert and the push are byte-for-byte

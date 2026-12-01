@@ -19,7 +19,7 @@ import type { Database } from "@/types/database";
  *   doesn't carry them already** (supabase-js `fetchWithAuth`). Kept exactly
  *   for the server, whose key is the service role's:
  *   `.setHeader("Authorization", …)` at a call site still wins. With no
- *   auth session — Kinboard never had one — supabase-js sent the key itself
+ *   auth session — Tiedenwerk never had one — supabase-js sent the key itself
  *   as the bearer, as here. The browser has no key since step 3 (`NO_KEY`,
  *   below): PostgREST runs a request without `Authorization` as its
  *   anon role, exactly what the anon key's `role: anon` claim asked for.

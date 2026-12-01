@@ -1,5 +1,5 @@
 /**
- * How long a Kinboard surface may show a state it asked for but has not seen
+ * How long a Tiedenwerk surface may show a state it asked for but has not seen
  * confirmed.
  *
  * Lifted out of `app/home-automation/page.tsx`, where the tiles have used it

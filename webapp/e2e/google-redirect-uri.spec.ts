@@ -16,7 +16,7 @@ import { codeOnly } from "./source-helpers";
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
 const headers = (h: Record<string, string>) => new Headers(h);
 
-test("the redirect URI follows the address Kinboard was opened on", () => {
+test("the redirect URI follows the address Tiedenwerk was opened on", () => {
   expect(googleRedirectUri(headers({ host: "192.168.1.20:3001" }), "http://192.168.1.20:3001", undefined))
     .toBe("http://192.168.1.20:3001/api/google/callback");
   // Behind a TLS proxy: the forwarded scheme and host.

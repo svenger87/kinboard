@@ -1,5 +1,5 @@
 /**
- * The one way Kinboard asks OpenWeatherMap anything.
+ * The one way Tiedenwerk asks OpenWeatherMap anything.
  *
  * `/api/weather`, `/api/weather/forecast` (the Weather widget) and the
  * Integration API's `/weather` (assistants) all fetch through `fetchOpenWeather`

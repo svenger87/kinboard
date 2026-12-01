@@ -96,7 +96,7 @@ From 1.18 `./start.sh` reads `.env` the way Compose does, and both lines work. N
 **Without one,** a new `.env` has new passwords, and the existing database refuses them (`kinboard-db-init` keeps waiting, then *password authentication failed for user "supabase_admin"*). Your data is fine. Plain `./setup.sh` stops here and says so; `--new-passwords` makes the new `.env` anyway. Then give the database its new password before starting the rest:
 
 ```bash
-cd /path/to/kinboard && ./setup.sh --new-passwords
+cd /path/to/tiedenwerk && ./setup.sh --new-passwords    # your install folder: tiedenwerk, or kinboard for an install from before the rename
 cd webapp/docker
 docker compose -f docker-compose.yml up -d db
 until docker exec kinboard-db pg_isready -q; do sleep 2; done
@@ -227,7 +227,7 @@ Until 1.18 the auto-update overlay (`docker-compose.diun.yml`) built its webhook
 From 1.18 nothing is built: the webhook is published as `ghcr.io/svenger87/tiedenwerk-webhook` and pulled under your `TIEDENWERK_TAG`, like the webapp. Update the checkout and start again:
 
 ```bash
-cd /path/to/kinboard
+cd /path/to/tiedenwerk    # your install folder: tiedenwerk, or kinboard for an install from before the rename
 git pull --ff-only origin main
 cd webapp/docker
 ./start.sh up

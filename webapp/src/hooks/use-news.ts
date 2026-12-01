@@ -37,9 +37,9 @@ export interface NewsProviderSummary {
 }
 
 /**
- * Lists every RSS source Kinboard knows about. Used by the picker on
+ * Lists every RSS source Tiedenwerk knows about. Used by the picker on
  * /settings/news. Cached for the session — providers don't change at
- * runtime, only on a Kinboard release.
+ * runtime, only on a Tiedenwerk release.
  */
 export function useNewsProviders() {
   return useQuery({

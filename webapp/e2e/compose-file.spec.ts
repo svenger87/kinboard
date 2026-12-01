@@ -55,7 +55,7 @@ const SOCKET = "/var/run/docker.sock:/var/run/docker.sock";
  * name for a mirror, PUID/PGID for NAS folders (RFC-024 §6.3) and the
  * operator family. The secrets of an install moving to this file (§5.2) are
  * KINBOARD_-prefixed: OMV and Dockge hand every stack a shared global.env,
- * where another app's POSTGRES_PASSWORD would otherwise become Kinboard's.
+ * where another app's POSTGRES_PASSWORD would otherwise become Tiedenwerk's.
  */
 const SECRET_VARIABLES = [
   "POSTGRES_PASSWORD", "JWT_SECRET", "CRON_SECRET", "PRESENCE_SENSOR_TOKEN",
@@ -438,7 +438,7 @@ test.describe("image names from one place, and the legacy file in step", () => {
   const legacy = load(LEGACY);
   const workflow = yaml.load(read(".github/workflows/docker.yml")) as { env: Record<string, string> };
 
-  test("the Kinboard image is named once, as docker.yml publishes it; the updater's too", () => {
+  test("the Tiedenwerk image is named once, as docker.yml publishes it; the updater's too", () => {
     const anchors = COMPOSE.match(/ghcr\.io\/[^}:\s]+/g) ?? [];
     expect(anchors, "one place in the file for each").toHaveLength(2);
     // The owner docker.yml takes from GitHub, as the app's own version check names the repository.

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { establishSession } from "./session";
 
 /**
- * The version line at the foot of Settings links to Kinboard's source code,
+ * The version line at the foot of Settings links to Tiedenwerk's source code,
  * in a new tab, in every language the app ships. Needs FAMILY_CODE (a running
  * stack) for the page itself.
  */
@@ -40,6 +40,6 @@ test("Settings links to the source code beside the version, in a new tab", async
 
   // On the same line as the version, not somewhere else on the page.
   const line = link.locator("xpath=..");
-  await expect(line).toContainText("Kinboard v");
+  await expect(line).toContainText("Tiedenwerk v");
 });
 });

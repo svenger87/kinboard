@@ -4,10 +4,10 @@ import { matchPersonForEvent, type PersonMappingRule } from "@/lib/calendar-pers
 /**
  * Who a synced Google event is for.
  *
- * Kinboard writes the assignee into the event's private extended property
+ * Tiedenwerk writes the assignee into the event's private extended property
  * `person_id` (the screens via /api/google/events, assistants via the
  * Integration API), and sync reads it back. But the property lives in
- * Google, where Kinboard does not control it: anyone who can edit a shared
+ * Google, where Tiedenwerk does not control it: anyone who can edit a shared
  * Google calendar can set it, and two families connected to the same
  * calendar each read what the other wrote. The `events.person_id` foreign
  * key only checks that the person exists *somewhere*, so an unchecked value

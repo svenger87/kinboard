@@ -39,7 +39,7 @@ Find your kind of install. Most rows say "nothing".
 | The Diun auto-update | Nothing. The next update switches over by itself. |
 | Watchtower, or a fixed tag (`latest`, `next`, `1.17`, a version) | Nothing for now. Every release is published under both names with the same tags until 2.0. Switching is one line. |
 | Your own compose file | Change the `image:` line from `ghcr.io/svenger87/kinboard:<tag>` to `ghcr.io/svenger87/tiedenwerk:<tag>`, keep your tag, then `docker compose pull && docker compose up -d`. Settings shows a note about the new name until you also add `TIEDENWERK_IMAGE: tiedenwerk` to the webapp's `environment:`, or hide it. |
-| Home Assistant integration (HACS) | Update it in HACS as usual. Your entities and automations stay as they are. |
+| Home Assistant integration (HACS) | Update it in HACS and restart Home Assistant, then add the Tiedenwerk integration and choose *Take over the Kinboard setup*: your entities keep their history and settings. Entity ids, actions and events now start with `tiedenwerk` instead of `kinboard`; **Settings → Repairs** lists every automation, script and dashboard that still uses an old name. The `kinboard.*` actions are gone, so change those calls to `tiedenwerk.*`. |
 | The app on phones and tablets | Keeps working. Android picks up the new name and icon by itself; on iPhone and iPad, remove the icon from the home screen and add it again from Safari. |
 | Calendar subscriptions (Google, Apple, Outlook) | Nothing. The links stay the same and no event shows up twice. |
 | AI assistants (ChatGPT, Claude) | On your own server: nothing. On the public demo: remove it there and add it again. |
@@ -86,8 +86,6 @@ These are promises:
   name.
 - **Settings named `KINBOARD_*` keep working until 2.0.** Where both the old
   and the new name are set, the new one wins.
-- **The Home Assistant integration keeps the domain `kinboard`**, so entity
-  IDs and automations don't change.
 - **Calendar event IDs don't change**, so subscribed calendars don't fill up
   with duplicates.
 
@@ -151,8 +149,9 @@ und Einstellungen bleiben, niemand muss sich neu anmelden. Wer unsere
 Compose-Dateien oder das Diun-Update nutzt, muss nichts tun. Mit eigener
 Compose-Datei reicht eine Zeile: `ghcr.io/svenger87/kinboard` wird zu
 `ghcr.io/svenger87/tiedenwerk`. Der alte Image-Name und die `KINBOARD_*`-
-Einstellungen funktionieren bis 2.0 weiter, die Home-Assistant-Domain bleibt
-`kinboard`, Kalender-IDs bleiben gleich. Neu ist ab dieser Version die Lizenz
+Einstellungen funktionieren bis 2.0 weiter, Kalender-IDs bleiben gleich. Die
+Home-Assistant-Integration übernimmt eine bestehende Einrichtung mit einem Klick;
+ihre Entitäten heißen danach `tiedenwerk_…`. Neu ist ab dieser Version die Lizenz
 **AGPL-3.0**: Selbst hosten bleibt kostenlos und unverändert; wer Kopien
 weitergibt oder eine veränderte Fassung als Dienst für andere betreibt, muss
 den Quellcode dazu anbieten.

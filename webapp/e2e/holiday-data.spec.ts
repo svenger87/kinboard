@@ -87,7 +87,7 @@ test("the setting is validated, and a bad code reads as no region", () => {
   expect(parseRegionSetting("DE-NI")).toBeNull();
 });
 
-test("OpenHolidays covers every offered country except the two Kinboard listed by hand", () => {
+test("OpenHolidays covers every offered country except the two Tiedenwerk listed by hand", () => {
   expect(hasOpenHolidays("DE")).toBe(true);
   expect(hasOpenHolidays("NL")).toBe(true);
   expect(hasOpenHolidays("GB")).toBe(false);

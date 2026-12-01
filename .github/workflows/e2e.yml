@@ -1,6 +1,6 @@
 name: E2E smoke
 
-# Boots the full Kinboard docker stack with the demo overlay (mock HA /
+# Boots the full Tiedenwerk docker stack with the demo overlay (mock HA /
 # Tesla / weather / cameras), seeds the demo family, and runs the
 # Playwright smoke suite against http://localhost:3001 — the webapp, which
 # serves the app, its API (/rest/v1), uploaded files and live updates at one

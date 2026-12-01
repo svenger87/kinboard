@@ -210,7 +210,7 @@ function providerStatus(error: unknown): number | undefined {
 
 /**
  * The provider half of an edit. The local row is already updated; this
- * pushes its new state. Never throws — the edit has happened in Kinboard
+ * pushes its new state. Never throws — the edit has happened in Tiedenwerk
  * either way, and the caller reports `sync` rather than pretending.
  *
  * Google: `events.patch` on the stored id. A timed event is sent as
@@ -222,7 +222,7 @@ function providerStatus(error: unknown): number | undefined {
  * CalDAV: a PUT of the whole resource built from the row — CalDAV has no
  * partial update — guarded by the stored ETag, exactly as
  * `/api/caldav/events` PATCH does. One occurrence of a repeating event is
- * refused: the series is one calendar object, and Kinboard has nowhere to
+ * refused: the series is one calendar object, and Tiedenwerk has nowhere to
  * keep an override.
  *
  * A Google event never written there answers `not_linked`. A CalDAV event

@@ -968,7 +968,7 @@ test.describe("control_device", () => {
     expect(() => t.inputSchema.parse({ entity_id: "light.kitchen", service: "turn_on", data: "bright" })).toThrow();
   });
 
-  test("says which devices need confirmation on a Kinboard screen with the PIN, and that nothing has happened yet", () => {
+  test("says which devices need confirmation on a Tiedenwerk screen with the PIN, and that nothing has happened yet", () => {
     const { server } = buildServer(["home:control"]);
     const description = (registeredTools(server).control_device as unknown as { description: string }).description;
     for (const word of ["locks", "alarm", "garage doors", "scripts", "buttons", "sirens", "lawn mowers", "PIN", "Tiedenwerk screen", "nothing has happened yet"]) {
@@ -1190,7 +1190,7 @@ test.describe("add_recipe_to_shopping_list", () => {
     ]);
   });
 
-  test("is a create that reaches outside Kinboard, and says Bring! cannot be taken back", () => {
+  test("is a create that reaches outside Tiedenwerk, and says Bring! cannot be taken back", () => {
     const { server } = buildServer(["shopping:write"]);
     const t = tool(server, "add_recipe_to_shopping_list") as unknown as Annotated;
     expect(t.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, openWorldHint: true });
@@ -1452,8 +1452,8 @@ test("every new tool carries a real scope", () => {
   expect(TOOL_SCOPES.list_vehicles).toBe("vehicles:read");
 });
 
-test.describe("tools that act outside Kinboard say so", () => {
-  test("control_device, update_calendar_event and delete_calendar_event are open-world; Kinboard-only edits are not", () => {
+test.describe("tools that act outside Tiedenwerk say so", () => {
+  test("control_device, update_calendar_event and delete_calendar_event are open-world; Tiedenwerk-only edits are not", () => {
     const { server } = buildServer(["calendar:write", "home:control", "tasks:write"]);
     for (const name of ["control_device", "update_calendar_event", "delete_calendar_event"]) {
       const t = tool(server, name) as unknown as { annotations?: Record<string, unknown> };
@@ -1722,7 +1722,7 @@ test.describe("points, creatures and rewards (RFC-017)", () => {
     ]);
   });
 
-  test("its description says it only asks and a parent approves on Kinboard with the PIN", () => {
+  test("its description says it only asks and a parent approves on Tiedenwerk with the PIN", () => {
     const { server } = buildServer(["pocket_money:write"]);
     const text = description(server, "request_reward");
     for (const words of ["it only asks", "a parent approves it on a Tiedenwerk screen with the settings PIN", "may decline", "not that it was granted", "This tool cannot approve or decline", "Points are not money"]) {
@@ -1876,7 +1876,7 @@ test.describe("countdowns, screen messages and attention (RFC-012 task 11)", () 
 
 /**
  * "Come up with a nice dinner for tonight" and "save that recipe to
- * Kinboard": create_recipe saves to the family's collection, and its
+ * Tiedenwerk": create_recipe saves to the family's collection, and its
  * description carries the flow — search first, save an agreed recipe as
  * agreed, ask before duplicating, then plan and shop only as asked.
  */
@@ -2140,7 +2140,7 @@ test.describe("get_week_summary", () => {
     expect(calls).toEqual([]);
   });
 
-  test("a refused range comes back in Kinboard's words", async () => {
+  test("a refused range comes back in Tiedenwerk's words", async () => {
     const { server } = buildServer(["family:read"], () => {
       throw new IntegrationCallError("`end` may not be after today (2026-10-07): a summary looks back", 400, "invalid_request");
     });
@@ -2275,7 +2275,7 @@ test.describe("create_tasks", () => {
     expect(noRead.calls.map((c) => c.path)).toEqual(["/tasks/batch"]);
   });
 
-  test("a refused batch comes back in Kinboard's words, naming the task, with no follow_up", async () => {
+  test("a refused batch comes back in Tiedenwerk's words, naming the task, with no follow_up", async () => {
     const { server } = build(undefined, () => {
       throw new IntegrationCallError('task 2 ("Brush teeth"): no such person in this family. Nothing was created.', 400, "invalid_request");
     });

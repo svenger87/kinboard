@@ -1740,7 +1740,7 @@ test.describe("Home Assistant's own dashboards as tabs", () => {
       await expect((await entries()).filter({ hasText: "Probe energy" })).toHaveCount(0, { timeout: 20_000 });
       if (mobile) await page.keyboard.press("Escape");
 
-      // Taken out of Kinboard: the old link says so instead of an empty frame.
+      // Taken out of Tiedenwerk: the old link says so instead of an empty frame.
       await setDashboardTabs(page, house.familyId, [
         { id: "probe-nav-tab", title: "Probe tab only", path: "lovelace", hide_sidebar: true, hide_header: true },
       ]);

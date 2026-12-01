@@ -412,7 +412,7 @@ fi
 # tunnel outside. SITE_URL is only the address handed to other apps (calendar
 # feed links, OAuth metadata), so it is suggested rather than asked.
 #
-# Until 1.13 this step asked where Kinboard would be opened and baked the
+# Until 1.13 this step asked where Tiedenwerk would be opened and baked the
 # answer into every browser call; a wrong answer loaded the page and then sent
 # every call nowhere (Discussion #277). Until 1.15 it also managed
 # API_EXTERNAL_URL, Kong's address. Kong is gone, and so is that setting: a

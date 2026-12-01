@@ -38,7 +38,7 @@ import { apiError } from "@/lib/api-error";
  * one household, one budget — but it lets a single misbehaving automation
  * starve every other integration the family has: a runaway loop in Home
  * Assistant would lock the Bridge out, and the household would experience that
- * as "Kinboard is broken" with no way to tell which client caused it. Per
+ * as "Tiedenwerk is broken" with no way to tell which client caused it. Per
  * token, the noisy client throttles itself and everything else keeps working,
  * which is both fairer and far easier to diagnose — the token's name is right
  * there in Settings.

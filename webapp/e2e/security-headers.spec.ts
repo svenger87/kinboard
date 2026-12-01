@@ -50,6 +50,6 @@ test("the camera is the app's own (the barcode scanner), geolocation stays off; 
   // card. `*` is needed because a page can't hand a frame a feature it is
   // refused itself; which frame gets it is the iframe's `allow` (frameAllow).
   const policy = config.match(/key: "Permissions-Policy", value: "([^"]*)"/)?.[1];
-  // The camera only for Kinboard's own pages, never a framed dashboard.
+  // The camera only for Tiedenwerk's own pages, never a framed dashboard.
   expect(policy).toBe("camera=(self), microphone=*, geolocation=(), interest-cohort=()");
 });

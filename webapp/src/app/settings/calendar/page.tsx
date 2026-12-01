@@ -16,10 +16,10 @@ import { isLocalCalendar } from "@/lib/local-calendars";
 
 /**
  * Calendar settings landing — unified entry point for the three calendar
- * sources Kinboard supports: Google Calendar (OAuth, read/write), ICS
+ * sources Tiedenwerk supports: Google Calendar (OAuth, read/write), ICS
  * feeds (read-only public URLs, e.g. iCloud Family Sharing) and CalDAV
  * (authenticated, read/write — Nextcloud, Radicale, Fastmail, iCloud) —
- * plus local calendars, which have no source and live only in Kinboard.
+ * plus local calendars, which have no source and live only in Tiedenwerk.
  * Each source has its own detail page reachable via the Manage link; this
  * landing just shows current connection state at a glance.
  *

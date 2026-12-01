@@ -49,7 +49,7 @@ export type State = Record<string, any>;
 
 const PATH_ENV = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 
-/** A Kinboard image as docker.yml labels it, with the ENV lines the image itself sets. */
+/** A Tiedenwerk image as docker.yml labels it, with the ENV lines the image itself sets. */
 export function kinboardImage(id: string, version: string, opts: { revision?: string; digest?: string } = {}) {
   return {
     Id: id,
@@ -67,7 +67,7 @@ export function kinboardImage(id: string, version: string, opts: { revision?: st
         "app.kinboard.compose-revision": opts.revision ?? "1",
         "org.opencontainers.image.version": version,
         "org.opencontainers.image.revision": `rev-${version}`,
-        "org.opencontainers.image.title": "Kinboard",
+        "org.opencontainers.image.title": "Tiedenwerk",
       },
       StopSignal: "",
     },

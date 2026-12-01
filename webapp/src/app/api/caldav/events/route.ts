@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
  *
  * Mirrors /api/google/events: the client mutates its local row first,
  * then calls here to push. That ordering keeps the UI instant and means a
- * server that's briefly unreachable degrades to "the edit is in Kinboard
+ * server that's briefly unreachable degrades to "the edit is in Tiedenwerk
  * but not yet on the server" rather than to a lost edit. The difference
  * from the Google route is that failures here are *reported* rather than
  * swallowed — CalDAV servers are self-hosted and often down, so the hooks
@@ -197,7 +197,7 @@ async function createOnServer(
   }
 }
 
-// POST: push a newly-created Kinboard event to the server.
+// POST: push a newly-created Tiedenwerk event to the server.
 export async function POST(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;

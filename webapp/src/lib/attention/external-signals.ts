@@ -2,7 +2,7 @@ import { createAdminClient } from "@/lib/db/server";
 import type { SignalHome, SignalWeather } from "./types";
 
 /**
- * The two signals that come from outside Kinboard.
+ * The two signals that come from outside Tiedenwerk.
  *
  * Kept apart from signals.ts on purpose. Everything there reads the family's
  * own database and is therefore fast, always available, and impossible to
@@ -61,7 +61,7 @@ async function readSecret(familyId: string, key: string, field: string): Promise
 /**
  * Today's chance of rain, from the same forecast the weather widget shows.
  *
- * Routed through Kinboard's own forecast endpoint rather than OpenWeatherMap
+ * Routed through Tiedenwerk's own forecast endpoint rather than OpenWeatherMap
  * directly, so the board and the widget cannot disagree about the weather —
  * and so the API key stays in exactly one place.
  */

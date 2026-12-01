@@ -19,7 +19,7 @@ function shuffle<T>(items: T[]): T[] {
  *
  * The image URLs are rewritten to point at /api/dlna/image. A DLNA server
  * speaks http, a wall display is often on https, and the browser blocks that
- * mix silently — so the bytes come back through Kinboard.
+ * mix silently — so the bytes come back through Tiedenwerk.
  */
 export async function GET(request: NextRequest) {
   const auth = await requireSession(request);

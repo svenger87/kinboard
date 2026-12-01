@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-fresh-install.sh — install Kinboard from nothing, N times, and prove it
+# test-fresh-install.sh — install Tiedenwerk from nothing, N times, and prove it
 # comes up every time.
 #
 # Phase 0 of the 2026 plan sets this exit criterion literally:

@@ -21,6 +21,8 @@ self-hosted dashboard built for the kitchen wall and every phone in the house.
 
 <sub>Built for an always-on touchscreen. Works on phones, tablets, and desktop browsers too.</sub>
 
+<sub>Tiedenwerk was called Kinboard until December 2026.</sub>
+
 </div>
 
 ---
@@ -197,9 +199,11 @@ paste a token from **Settings → Smart home & connections → Integration token
 |---|---|
 | **20 entities** | next appointment (with the person's name and start time), what's on today, whose birthday is next, which children have school tomorrow, what's for dinner, open and overdue tasks, pocket money per child, saving-goal progress, and **the next bin collection** |
 | **Two real to-do lists** | shopping and tasks as `todo` entities — tick one in Home Assistant and it ticks in Tiedenwerk, add one in Tiedenwerk and it appears there. The To-do card, voice assistants and `todo.*` services all work with no glue |
-| **A calendar** | `calendar.kinboard_family_calendar`, including events that merely overlap the day you're looking at |
+| **A calendar** | `calendar.tiedenwerk_family_calendar`, including events that merely overlap the day you're looking at |
 | **Services** | add a shopping item, create a task, write a note, credit pocket money, dismiss a hint, force a refresh |
 | **Events** | a task ticked, a shopping item added, an appointment created, a device joined, a saving goal reached, the day's context changing |
+
+A setup from before the rename is taken over in one step, with its entities and their history; Home Assistant's Repairs page then lists every automation that still uses a `kinboard` name.
 
 The events come from **database triggers**, not the API layer — so a task ticked
 on the kitchen tablet fires one exactly as an automation does. Delivery is
@@ -213,13 +217,13 @@ resumable: a restart of either system loses nothing.
       at: "19:30:00"
   conditions:
     - condition: template
-      value_template: "{{ states('sensor.kinboard_school_tomorrow') not in ['unknown','unavailable',''] }}"
+      value_template: "{{ states('sensor.tiedenwerk_school_tomorrow') not in ['unknown','unavailable',''] }}"
   actions:
     - action: notify.notify
       data:
         message: >-
-          {{ states('sensor.kinboard_school_tomorrow') }} has school tomorrow —
-          first lesson {{ state_attr('sensor.kinboard_school_tomorrow','first_lesson') }}.
+          {{ states('sensor.tiedenwerk_school_tomorrow') }} has school tomorrow —
+          first lesson {{ state_attr('sensor.tiedenwerk_school_tomorrow','first_lesson') }}.
 ```
 
 Eleven more, ready to paste, in

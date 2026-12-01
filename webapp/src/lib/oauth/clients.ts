@@ -171,7 +171,7 @@ export async function resolveClient(clientId: string, deps: ClientDeps = default
     return client;
   } catch (err) {
     // A bad or unreachable CIMD document is routine — most of the internet
-    // is not a Kinboard client — but logging it means a *persistent* failure
+    // is not a Tiedenwerk client — but logging it means a *persistent* failure
     // (our own egress broken, a client's document newly malformed) is still
     // visible instead of silently turning into "unknown client" for every
     // caller. The outer .catch() in oauth/authorize/route.ts cannot see this

@@ -97,7 +97,7 @@ function fakeCheckout(sb: ReturnType<typeof sandbox>, env: string | null) {
 
 function expectNotAnUpdater(out: string) {
   expect(out).toContain("is a developer test, not an updater");
-  expect(out).toContain("It does not update your Kinboard.");
+  expect(out).toContain("It does not update your Tiedenwerk.");
   expect(out).toContain(UPDATE_CMD);
   expect(out).toContain(WIKI);
 }

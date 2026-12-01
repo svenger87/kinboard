@@ -26,7 +26,7 @@ test("that link is a real navigation, not a client-side one", () => {
   // Chrome's install prompt decide what they are installing from the document
   // as it was loaded, and /einkaufen carries its own manifest scoped to itself.
   // Arriving there by client-side navigation left the browser still offering
-  // the main app, scoped to "/", so people ended up with Kinboard on their home
+  // the main app, scoped to "/", so people ended up with Tiedenwerk on their home
   // screen when they had asked for the shopping list.
   const link = shopping.slice(shopping.indexOf('href="/einkaufen"') - 200);
   expect(link.slice(0, 260)).toContain('<a href="/einkaufen"');
@@ -58,8 +58,8 @@ test("the standalone page still offers a way back", () => {
   expect(src("app", "einkaufen", "page.tsx")).toContain('<Link href={enteredFrom ?? "/"}');
 });
 
-test.describe("entered from an installed Kinboard window (discussion #289)", () => {
-  // The main Kinboard PWA and kiosk fullscreen browsers match display-mode
+test.describe("entered from an installed Tiedenwerk window (discussion #289)", () => {
+  // The main Tiedenwerk PWA and kiosk fullscreen browsers match display-mode
   // standalone just like the installed shopping app does. Hiding the back link
   // on standalone alone stranded wall tablets on /einkaufen with no navigation
   // and no browser chrome.

@@ -172,7 +172,7 @@ export function optionList(value: unknown): string[] {
  * are plenty still running — sets **neither**, while `fan.turn_on` and
  * `fan.turn_off` have always existed as services for it. Gating strictly on the
  * bits therefore hands the household a fan with a speed slider, a preset
- * picker, and no way to switch it off, which reads as a bug in Kinboard rather
+ * picker, and no way to switch it off, which reads as a bug in Tiedenwerk rather
  * than as an honest report of what the fan can do.
  *
  * So: **neither bit set means "old, assume both"**, and both bits set means

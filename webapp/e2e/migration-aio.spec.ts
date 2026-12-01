@@ -5,7 +5,7 @@ import { joinFamilyViaUI } from "./helpers";
 
 /**
  * The browser half of scripts/rigs/test-migration-aio.sh: what a household
- * sees while it moves Kinboard from a compose install to the all-in-one image
+ * sees while it moves Tiedenwerk from a compose install to the all-in-one image
  * (RFC-024 §4.4). It needs a throwaway stack, so it is skipped unless the rig
  * sets KBMIG_PHASE and KBMIG_BASE_URL (the fast suite never does):
  *
@@ -123,7 +123,7 @@ async function newContext(browser: Browser, storageState?: string): Promise<Brow
     baseURL: BASE,
     locale: "en-US",
     timezoneId: "Europe/Berlin",
-    // KBMIG_BLOCK_SW=1: without Kinboard's service worker, to tell its doing from the app's.
+    // KBMIG_BLOCK_SW=1: without Tiedenwerk's service worker, to tell its doing from the app's.
     ...(process.env.KBMIG_BLOCK_SW === "1" ? { serviceWorkers: "block" as const } : {}),
     // KBMIG_IGNORE_HTTPS_ERRORS=1: behind a rig's Traefik, which serves its own certificate (test-move-to-aio.sh).
     ...(process.env.KBMIG_IGNORE_HTTPS_ERRORS === "1" ? { ignoreHTTPSErrors: true } : {}),

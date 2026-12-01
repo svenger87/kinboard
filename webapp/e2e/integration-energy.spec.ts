@@ -13,7 +13,7 @@ import { HomeUpstreamError } from "../src/lib/home/errors";
 import type { HomeAssistantSettings } from "../src/types/home-assistant";
 
 /**
- * `GET /energy/current` (RFC-012 §5.8): every sensor of Kinboard's energy
+ * `GET /energy/current` (RFC-012 §5.8): every sensor of Tiedenwerk's energy
  * settings, only `sensor.*` IDs, one `/api/states` call — and energy today
  * as the change since the family's local midnight from Home Assistant's
  * statistics, never the raw state. Pure logic plus a stub Home Assistant;

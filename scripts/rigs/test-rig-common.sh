@@ -230,7 +230,7 @@ rig_wait_healthy() {
   return 1
 }
 
-# A port already in use produces a compose error that reads like a Kinboard
+# A port already in use produces a compose error that reads like a Tiedenwerk
 # fault. Say plainly which rig or service is squatting instead.
 rig_require_free_ports() {
   local busy=()
@@ -253,7 +253,7 @@ rig_prepare_env() {
   # name, DATA_DIR, ports, subnet — and drops COMPOSE_FILES. In an installed
   # copy that .env is the install's: after #539's run, the next
   # `./start.sh up` would have started the rig's empty copy instead of the
-  # family's Kinboard. So only an .env a rig wrote, or none, is used.
+  # family's Tiedenwerk. So only an .env a rig wrote, or none, is used.
   if [ -f "$DOCKER_DIR/.env" ]; then
     local owner
     owner=$(sed -n 's/^PROJECT_NAME=//p' "$DOCKER_DIR/.env" | tail -1 | tr -d "\"' \r")

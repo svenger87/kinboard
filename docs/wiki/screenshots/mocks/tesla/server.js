@@ -1,4 +1,4 @@
-// Mock Tesla Fleet API — minimum viable to feed Kinboard's Tesla widget
+// Mock Tesla Fleet API — minimum viable to feed Tiedenwerk's Tesla widget
 // and /tesla page with believable data. One generic electric car: no real
 // model name, VIN or location.
 
@@ -111,7 +111,7 @@ const server = http.createServer((req, res) => {
     return send(res, 200, { response: vehicle });
   }
 
-  // /vehicle_data — single combined endpoint Kinboard probably hits
+  // /vehicle_data — single combined endpoint Tiedenwerk probably hits
   if (path === `/api/1/vehicles/${vehicle.id}/vehicle_data`) {
     return send(res, 200, { response: vehicle });
   }

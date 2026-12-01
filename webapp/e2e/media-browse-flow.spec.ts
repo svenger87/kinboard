@@ -3,7 +3,7 @@ import { establishSession } from "./session";
 const FAMILY_CODE = process.env.FAMILY_CODE ?? "";
 
 /*
-  Kinboard registers a PWA service worker, and it answers `fetch` before
+  Tiedenwerk registers a PWA service worker, and it answers `fetch` before
   Playwright's routing sees it — a stubbed endpoint then silently serves the
   real response. It passed in Chromium and failed in WebKit when this was last
   learned the hard way, which is why the block is here and why the browse calls

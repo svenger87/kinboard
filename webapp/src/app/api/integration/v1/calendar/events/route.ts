@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/integration/v1/calendar/events?start=&end=[&query=]
  *
- * Calendar events in a range, for `calendar.kinboard_family`.
+ * Calendar events in a range, for `calendar.tiedenwerk_family_calendar`.
  *
  * With `query` it is a search (RFC-012, `search_calendar_events`): only
  * events whose title, location or description contains the text, at most

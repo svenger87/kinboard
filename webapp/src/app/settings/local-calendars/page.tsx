@@ -73,7 +73,7 @@ const emptyForm = (): FormState => ({
 });
 
 /**
- * Calendars that live only in Kinboard.
+ * Calendars that live only in Tiedenwerk.
  *
  * Every event belongs to a calendar, and the only calendars a household could
  * get were ones it connected: Google, CalDAV or an ICS feed. Without any of

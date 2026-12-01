@@ -4,7 +4,7 @@
   "Path": "/bin/sh",
   "Args": [
     "-c",
-    "if [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi; echo \"This Kinboard image is older than 1.18 and can't run the one-file setup. Set KINBOARD_TAG to 1.18 or newer (or leave it unset).\" >&2; exit 1"
+    "if [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi; echo \"This Tiedenwerk image is older than 1.18 and can't run the one-file setup. Set KINBOARD_TAG to 1.18 or newer (or leave it unset).\" >&2; exit 1"
   ],
   "State": {
     "Status": "exited",
@@ -217,7 +217,7 @@
     "Entrypoint": [
       "/bin/sh",
       "-c",
-      "if [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi; echo \"This Kinboard image is older than 1.18 and can't run the one-file setup. Set KINBOARD_TAG to 1.18 or newer (or leave it unset).\" >&2; exit 1"
+      "if [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi; echo \"This Tiedenwerk image is older than 1.18 and can't run the one-file setup. Set KINBOARD_TAG to 1.18 or newer (or leave it unset).\" >&2; exit 1"
     ],
     "Labels": {
       "app.kinboard.compose-revision": "1",
@@ -238,7 +238,7 @@
       "org.opencontainers.image.licenses": "PolyForm-Noncommercial-1.0.0",
       "org.opencontainers.image.revision": "2e83c9fa91968354673b89b1a98591072d6d2cd9",
       "org.opencontainers.image.source": "https://github.com/svenger87/tiedenwerk",
-      "org.opencontainers.image.title": "Kinboard",
+      "org.opencontainers.image.title": "Tiedenwerk",
       "org.opencontainers.image.url": "https://tiedenwerk.com",
       "org.opencontainers.image.vendor": "svenger87",
       "org.opencontainers.image.version": "1.18.0-u3"

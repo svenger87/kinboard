@@ -76,7 +76,7 @@ import { SettingsCategories, useOpenSettingsCategory, type SettingsCategoryItem 
 import { useInstanceSetup } from "@/hooks/use-instance-setup";
 import { useEnabledPlugins } from "@/hooks/use-enabled-plugins";
 
-/** Where Kinboard's source lives, linked from the version line at the foot of the page. */
+/** Where Tiedenwerk's source lives, linked from the version line at the foot of the page. */
 const SOURCE_CODE_URL = "https://github.com/svenger87/tiedenwerk";
 
 // Diagnostics-only push status row. usePushServerConfigured() fires a fetch

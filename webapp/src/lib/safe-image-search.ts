@@ -7,7 +7,7 @@ import { appUserAgent } from "@/lib/user-agent";
  * Image search for family-facing surfaces (shopping-list item photos,
  * pocket-money goal pictures).
  *
- * Kinboard runs on a kitchen wall that children use unsupervised. The
+ * Tiedenwerk runs on a kitchen wall that children use unsupervised. The
  * job here is not "find the best picture" — it is "never put something
  * on that screen that shouldn't be there, and don't silently degrade
  * into doing so". Everything below follows from that.

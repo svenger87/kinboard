@@ -124,7 +124,7 @@ test.describe("month view event chips", () => {
  * Pinned to year 2026 and English (NEXT_LOCALE cookie) rather than "this
  * month" and the runner's locale, so the assertion stays exact without
  * depending on when or in what language the suite happens to run. October 3
- * is a federal holiday (German Unity Day) in every region Kinboard curates,
+ * is a federal holiday (German Unity Day) in every region Tiedenwerk curates,
  * so it stays stable even if the family's own holiday_region setting
  * changes.
  */

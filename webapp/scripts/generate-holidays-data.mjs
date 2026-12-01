@@ -23,7 +23,7 @@ export const DATA_DIR = join(here, "..", "src", "lib", "holidays", "data");
 /**
  * RFC-014 §4.3: every country date-holidays covers that either has school
  * holidays in OpenHolidays (its /Countries list, read 2026-10-02) or had a
- * hand-written list in Kinboard (GB, US). Change it only with the RFC.
+ * hand-written list in Tiedenwerk (GB, US). Change it only with the RFC.
  */
 export const OFFERED_COUNTRIES = Object.freeze([
   "AD", "AL", "AT", "BE", "BG", "BR", "BY", "CH", "CZ", "DE", "EE", "ES", "FR",
@@ -32,7 +32,7 @@ export const OFFERED_COUNTRIES = Object.freeze([
 ]);
 
 /**
- * Offered because Kinboard listed them by hand before RFC-014, not because
+ * Offered because Tiedenwerk listed them by hand before RFC-014, not because
  * OpenHolidays has their school holidays: it has none for these two.
  */
 const HAND_WRITTEN_ONLY = Object.freeze(["GB", "US"]);

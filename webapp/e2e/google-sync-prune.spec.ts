@@ -40,7 +40,7 @@ test.describe("orphanedEventIds", () => {
   });
 
   test("never touches an event the family created here", () => {
-    // No google_event_id means Kinboard owns it. Google has no say.
+    // No google_event_id means Tiedenwerk owns it. Google has no say.
     const local = [
       { id: "own", google_event_id: null },
       { id: "e2", google_event_id: "gone" },

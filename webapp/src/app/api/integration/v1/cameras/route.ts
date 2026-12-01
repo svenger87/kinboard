@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  *
  * The family's enabled cameras as `show_camera` takes them (#335): id, name,
  * and the Home Assistant doorbell that shows each one (null when none), and
- * nothing else. The Kinboard integration reads the doorbell pairs and calls
+ * nothing else. The Tiedenwerk integration reads the doorbell pairs and calls
  * `show_camera` when a bell rings. A camera's stream URL names the household's
  * network and often carries its credentials, so it never leaves the server;
  * seeing which cameras exist is `family:read`, like the rest of what the

@@ -230,7 +230,7 @@ describe("what a change for every occurrence writes", () => {
   });
 });
 
-test("only Kinboard's own calendars take repeating events", () => {
+test("only Tiedenwerk's own calendars take repeating events", () => {
   const local = { google_calendar_id: null, ics_url: null, caldav_url: null, is_holidays: false, is_waste_collection: false };
   expect(takesRepeatingEvents(local)).toBe(true);
   for (const over of [{ google_calendar_id: "g" }, { caldav_url: "https://dav.example" }, { ics_url: "" }, { is_holidays: true }, { is_waste_collection: true }]) {

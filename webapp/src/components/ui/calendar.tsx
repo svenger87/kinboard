@@ -15,7 +15,7 @@ import { useWeekStart } from "@/hooks/use-week-start"
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
 
-/** react-day-picker's own locale objects, keyed by Kinboard's interface languages. */
+/** react-day-picker's own locale objects, keyed by Tiedenwerk's interface languages. */
 const RDP_LOCALES = { de, en: enUS, fr } as const
 
 function Calendar({

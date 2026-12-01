@@ -10,7 +10,7 @@ import { energySensorIds, homeAssistantBase } from "@/lib/integration-energy";
 export const dynamic = "force-dynamic";
 
 /**
- * Every sensor selected in Kinboard's energy settings — power, energy today
+ * Every sensor selected in Tiedenwerk's energy settings — power, energy today
  * and battery charge — and nothing else: the IDs come only from the settings,
  * only `sensor.*` ones, and one `GET /api/states` is filtered down to them.
  * Energy today is the change since local midnight in the family's time zone,

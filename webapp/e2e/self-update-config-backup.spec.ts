@@ -423,10 +423,10 @@ test.describe("when the update takes the config archive (stub harness)", () => {
 /**
  * The dump check (RFC-024 §4.7): the app-store listings run kinboard-postgres,
  * stock PostgreSQL 17 with no auth, storage or realtime schema, and the
- * Portainer template's updater backs those installs up. A dump is Kinboard's
- * when it has Kinboard's own families table, whichever image wrote it.
+ * Portainer template's updater backs those installs up. A dump is Tiedenwerk's
+ * when it has Tiedenwerk's own families table, whichever image wrote it.
  */
-test.describe("the dump is checked for Kinboard's own tables, not supabase/postgres's", () => {
+test.describe("the dump is checked for Tiedenwerk's own tables, not supabase/postgres's", () => {
   const tables = (n: number) => Array.from({ length: n }, (_, i) => `CREATE TABLE public.t${i} (\n);\n`).join("");
   const STOCK = `CREATE SCHEMA extensions;\nCREATE SCHEMA kinboard;\nCREATE TABLE public.families (\n    id uuid NOT NULL\n);\n${tables(62)}`;
 

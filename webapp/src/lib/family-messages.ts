@@ -6,7 +6,7 @@
  * insert-then-push, so it lives here once rather than twice.
  *
  * The push goes out inline rather than through `scheduled_notifications`.
- * Every other notification in Kinboard is a row a processor picks up every
+ * Every other notification in Tiedenwerk is a row a processor picks up every
  * 30 seconds, which is right for a reminder and wrong for somebody — or
  * something — telling the house something right now. `sendPushToMultiple`
  * already exists, so this is a call, not new plumbing.

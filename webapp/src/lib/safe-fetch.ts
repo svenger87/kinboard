@@ -8,7 +8,7 @@ import {
 
 /**
  * Fetch a URL the user typed, without letting it point back inside the
- * network Kinboard is running on.
+ * network Tiedenwerk is running on.
  *
  * `validateExternalUrl` alone is not enough once a request URL comes
  * straight from the request body, as it does for feed discovery. Its own

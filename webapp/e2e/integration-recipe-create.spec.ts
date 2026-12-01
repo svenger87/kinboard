@@ -16,7 +16,7 @@ import { codeOnly } from "./source-helpers";
 /**
  * POST /api/integration/v1/recipes: an assistant saves a recipe to the
  * family's collection — one it invented ("a nice dinner for tonight") or one
- * the user worked out with it ("save that to Kinboard"). The rows are the
+ * the user worked out with it ("save that to Tiedenwerk"). The rows are the
  * ones the recipe page's useCreateRecipe writes (recipes, recipe_ingredients
  * in order, the tags through the same syncRecipeTags), with the service-role
  * client, so family scoping is the code's job and is tested here.

@@ -87,7 +87,7 @@ export interface FestivalWindow {
 
 /* ---------------------------------------------------------------- the pre-tick table (§3.1) */
 
-/** The 38 countries Kinboard offers (RFC-014), as lib/holidays/data/offered.json lists them. */
+/** The 38 countries Tiedenwerk offers (RFC-014), as lib/holidays/data/offered.json lists them. */
 const EASTER_ORTHODOX = new Set(["RS", "BG", "RO", "MD", "BY"]);
 
 /**

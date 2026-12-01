@@ -182,7 +182,7 @@ export interface ProposedItem {
   /**
    * What the item means, for anything that can choose its own words.
    *
-   * The locale is per device in Kinboard — a cookie, not a family setting — so
+   * The locale is per device in Tiedenwerk — a cookie, not a family setting — so
    * a household can have a German wall tablet and an English phone. Rendering
    * the wording server-side would pick one language for both. The rule
    * therefore states the message and its values, and the surface that displays
