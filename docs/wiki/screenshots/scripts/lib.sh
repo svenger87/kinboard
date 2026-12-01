@@ -36,7 +36,7 @@ load_demo_env() {
 dc() {
   docker compose \
     -f "$DOCKER_DIR/docker-compose.yml" \
-    -f "$DOCKER_DIR/docker-compose.dev.yml" \
+    -f "$REPO_ROOT/scripts/dev/docker-compose.dev.yml" \
     -f "$SCREENSHOT_ROOT/docker-compose.override.yml" \
     --env-file "$SCREENSHOT_ROOT/demo.env" \
     --project-directory "$DOCKER_DIR" \

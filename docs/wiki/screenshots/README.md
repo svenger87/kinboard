@@ -26,6 +26,8 @@ node scripts/4-anonymize.mjs
 node scripts/4b-seed-extras.mjs        # notes, todos, shopping list, rewards (in
                                        # CAPTURE_LANG, default de); festivals,
                                        # weather effects and the screensaver off
+                                       # (the English wiki's shopping shots want
+                                       # CAPTURE_LANG=en: the list is named in it)
 
 # 5. mocks + webapp/.env.development.local, then the checkout's webapp as
 #    `next dev --webpack` on :3201 (foreground; STOP_FILE ends it)

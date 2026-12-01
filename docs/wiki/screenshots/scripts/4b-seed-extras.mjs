@@ -182,15 +182,35 @@ if (todoCols.length === 0) {
   }
 }
 
-// Shopping: prod's list is nearly all ticked off. Put a believable open list
-// on it from the family's own catalogue (names, categories, images).
-const SHOPPING = ["Milch", "Bananen", "Eier", "Kaffeebohnen", "Tomaten", "Spaghetti", "Klopapier",
-  "Apfelsaft", "Käse Gouda", "Salat", "Brokkoli", "Nutella", "Aufbackbrötchen", "Spülmittel"];
-sql.push(`DELETE FROM public.shopping_items WHERE NOT checked AND name IN (${SHOPPING.map(q).join(",")});`);
-sql.push(`INSERT INTO public.shopping_items (family_id, name, category, image_url, catalog_item_id, checked)
-  SELECT ${q(familyId)}, c.name, c.category, c.image_url, c.id, false
-  FROM public.item_catalog c WHERE c.name IN (${SHOPPING.map(q).join(",")})
-    AND c.id = (SELECT id FROM public.item_catalog c2 WHERE c2.name = c.name ORDER BY created_at LIMIT 1);`);
+// Shopping: the list is replaced outright with unbranded fresh goods, named
+// in LANG, a few already ticked off. Nothing comes from the family's
+// catalogue: its pictures are packshots of branded products found by web
+// image search, with no licence anyone can vouch for. Every picture here is
+// an Unsplash photo (Unsplash License, free to use, no attribution required);
+// the comment after each entry is its page, so the licence stays traceable.
+// The page lists newest first, so the first entry is added last: bakery leads,
+// and the phone shot, which shows only the top of the list, has a ticked item.
+const unsplash = (id) => `https://images.unsplash.com/${id}?w=160&h=160&fit=crop&q=70`;
+const SHOPPING = [
+  { en: "Sourdough loaf", de: "Sauerteigbrot", category: "backwaren", image: "photo-1549413468-cd78edb7e75c" }, // unsplash.com/photos/kU7TkW9FIJY (Maria Orlova)
+  { en: "Baguette", de: "Baguette", category: "backwaren", image: "photo-1586765501019-cbe3973ef8fa", checked: true }, // unsplash.com/photos/USg-3Z9T4uY (Tommaso Urli)
+  { en: "Bananas", de: "Bananen", category: "obst_gemuese", image: "photo-1571771894821-ce9b6c11b08e" }, // unsplash.com/photos/fczCr7MdE7U (Giorgio Trovato)
+  { en: "Tomatoes", de: "Tomaten", category: "obst_gemuese", image: "photo-1582284540020-8acbe03f4924" }, // unsplash.com/photos/eb26eV-ys_k (engin akyurt)
+  { en: "Apples", de: "Äpfel", category: "obst_gemuese", image: "photo-1560806887-1e4cd0b6cbd6" }, // unsplash.com/photos/wXuzS9xR49M (Matheus Cenali)
+  { en: "Broccoli", de: "Brokkoli", category: "obst_gemuese", image: "photo-1459411621453-7b03977f4bfc" }, // unsplash.com/photos/m1t-RJ1iCIU (Annie Spratt)
+  { en: "Carrots", de: "Karotten", category: "obst_gemuese", image: "photo-1598170845058-32b9d6a5da37", checked: true }, // unsplash.com/photos/GHRT9j21m2M (K8)
+  { en: "Lemons", de: "Zitronen", category: "obst_gemuese", image: "photo-1598960809231-5504c3b90a6f", checked: true }, // unsplash.com/photos/hr3a-VnCIYY (Elena Baidak)
+  { en: "Eggs", de: "Eier", category: "milchprodukte", image: "photo-1587486913049-53fc88980cfc" }, // unsplash.com/photos/oDJxJb4y5tE (Mockup Graphics)
+  { en: "Salmon fillet", de: "Lachsfilet", category: "fleisch", image: "photo-1499125562588-29fb8a56b5d5" }, // unsplash.com/photos/kC9KUtSiflw (Caroline Attwood)
+  { en: "Coffee beans", de: "Kaffeebohnen", category: "getraenke", image: "photo-1447933601403-0c6688de566e" }, // unsplash.com/photos/TD4DBagg2wE (Mike Kenneally)
+  { en: "Rice", de: "Reis", category: "vorrat", image: "photo-1586201375761-83865001e31c", checked: true }, // unsplash.com/photos/-LdilhDx3sk (Pierre Bamin)
+];
+sql.push(`DELETE FROM public.shopping_items WHERE family_id = ${q(familyId)};`);
+SHOPPING.forEach((s, i) => {
+  sql.push(`INSERT INTO public.shopping_items (family_id, name, category, image_url, checked, created_at)
+    VALUES (${q(familyId)}, ${q(s[LANG])}, ${q(s.category)}, ${q(unsplash(s.image))}, ${s.checked ? "true" : "false"},
+      (DATE '${TODAY}' - 1 + TIME '09:00' - ${i} * INTERVAL '5 minutes')::timestamptz);`);
+});
 
 // Meals: move the plans, whole weeks at a time, so the latest planned week is
 // the week the captures pin the clock to (scripts/capture-date.mjs).
