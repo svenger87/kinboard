@@ -3733,7 +3733,8 @@
           "timers": "Minuteurs",
           "media": "Média",
           "messages": "Messages",
-          "countdown": "Compte à rebours"
+          "countdown": "Compte à rebours",
+          "calendar": "Calendrier"
         },
         "homeWidgetForChild": "{widget} · {name}",
         "homeWidgetForEveryone": "{widget} · tous les enfants",

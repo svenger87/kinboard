@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   format,
@@ -17,6 +17,7 @@ import {
   endOfDay,
   isWithinInterval,
   isWeekend,
+  addDays,
 } from "date-fns";
 import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { toLocalDateKey } from "@/lib/local-date";
@@ -63,9 +64,54 @@ interface WeekViewProps {
   schoolBreaks?: HolidayEntry[];
   /** Person colours with a task due, by local day key; absent when the option is off. */
   taskMarkers?: Map<string, TaskDot[]>;
+  /**
+   * The seven days start on this day instead of at the start of
+   * currentDate's week: a designed Home's Calendar shows today first.
+   */
+  firstDay?: Date;
+  /**
+   * Drawn in a box of a designed Home (RFC-022) instead of on the page: it
+   * fills its parent without a card or a scrollbar, the hours share out the
+   * height there is, and the text takes the box's roles (home-*), so it
+   * follows the box's text size like every Home widget.
+   */
+  fit?: boolean;
 }
 
-const HOUR_HEIGHT = 60; // pixels per hour
+/**
+ * The sizes that differ between the page and a Home box. The page keeps
+ * its rem classes; in a box the text follows the box (globals.css's home-*
+ * roles), a day's header is a 48px target (RFC-022 §3.3), and the hour
+ * column is sized in em.
+ */
+const PAGE_LOOK = {
+  cols: "grid grid-cols-[2.5rem_repeat(7,1fr)] sm:grid-cols-[4rem_repeat(7,1fr)]",
+  dayHead: "py-2",
+  weekday: "text-xs",
+  dayNumber: "text-lg",
+  todayCircle: "size-8",
+  allDayLabel: "text-3xs sm:text-xs",
+  bar: "text-xs",
+  more: "text-xs",
+  hourLabel: "text-3xs sm:text-xs",
+  title: "text-xs",
+  meta: "text-3xs",
+} as const;
+const FIT_LOOK: Record<keyof typeof PAGE_LOOK, string> = {
+  cols: "grid grid-cols-[2.6em_repeat(7,minmax(0,1fr))]",
+  dayHead: "min-h-[48px] py-[0.15em]",
+  weekday: "home-label",
+  dayNumber: "home-body",
+  todayCircle: "size-[1.7em]",
+  allDayLabel: "home-label",
+  bar: "home-label",
+  more: "home-label",
+  hourLabel: "home-label",
+  title: "home-label",
+  meta: "home-label",
+};
+
+const PAGE_HOUR_HEIGHT = 60; // pixels per hour on the page
 const MAX_TASK_DOTS = 4;
 /** Gap between side-by-side events, as a fraction of the day column. */
 const COLUMN_GAP = 0.02;
@@ -79,7 +125,12 @@ export function WeekView({
   holidayMarkers,
   schoolBreaks,
   taskMarkers,
+  firstDay,
+  fit = false,
 }: WeekViewProps) {
+  const look = fit ? FIT_LOOK : PAGE_LOOK;
+  // All-day bars per day before "+n": two in a box, where the hours need the room.
+  const maxAllDay = fit ? 2 : 3;
   const { formatTime, formatHourLabel, use24Hour } = useTimeFormat();
   const { weekStartsOn } = useWeekStart();
   const t = useTranslations("calendar");
@@ -89,8 +140,8 @@ export function WeekView({
   const dateLocale = getDateFnsLocale(locale);
 
   // Get days of the week
-  const weekStart = startOfWeek(currentDate, { weekStartsOn });
-  const weekEnd = endOfWeek(currentDate, { weekStartsOn });
+  const weekStart = firstDay ? startOfDay(firstDay) : startOfWeek(currentDate, { weekStartsOn });
+  const weekEnd = firstDay ? endOfDay(addDays(weekStart, 6)) : endOfWeek(currentDate, { weekStartsOn });
   const weekDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
 
   // Check if event is multi-day
@@ -144,6 +195,34 @@ export function WeekView({
     [startHour, endHour],
   );
 
+  // In a box the hours share out the room under the headers: measured, so
+  // every text size and every engine counts the same, and nothing scrolls
+  // or spills out of the box. A label every `labelEvery` hours when an
+  // hour is shorter than a line of text.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [fitRoom, setFitRoom] = useState<{ height: number; em: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = gridRef.current;
+    if (!fit || !el) return;
+    const read = () => {
+      const height = el.clientHeight;
+      const em = parseFloat(getComputedStyle(el).fontSize) || 16;
+      setFitRoom((prev) => (prev && prev.height === height && prev.em === em ? prev : { height, em }));
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fit]);
+  // Half a line above the first hour, so its label is not cut off at the top.
+  const fitTop = fitRoom ? Math.round(fitRoom.em * 0.5) : 0;
+  const HOUR_HEIGHT = fit
+    ? fitRoom
+      ? Math.max(1, (fitRoom.height - fitTop) / Math.max(1, hours.length))
+      : 0
+    : PAGE_HOUR_HEIGHT;
+  const labelEvery = fit && fitRoom ? Math.max(1, Math.ceil((fitRoom.em * 1.1) / Math.max(1, HOUR_HEIGHT))) : 1;
+
   // Get all-day/multi-day events for a specific day
   const getAllDayEventsForDay = (day: Date) => {
     return allDayAndMultiDayEvents.filter((event) => eventOccursOnDay(event, day));
@@ -157,7 +236,8 @@ export function WeekView({
 
     const top =
       (eventStartHour - startHour) * HOUR_HEIGHT + (startMinute / 60) * HOUR_HEIGHT;
-    const height = Math.max((duration / 60) * HOUR_HEIGHT, 24); // Minimum 24px height
+    // At least 24px, or in a box whose hours are shorter, an hour.
+    const height = Math.max((duration / 60) * HOUR_HEIGHT, fit ? Math.min(24, HOUR_HEIGHT) : 24);
 
     return { top, height };
   };
@@ -171,11 +251,10 @@ export function WeekView({
     return (hour - startHour) * HOUR_HEIGHT + (minute / 60) * HOUR_HEIGHT;
   })();
 
-  return (
-    <Card className="overflow-hidden" data-week-view>
-      <CardContent className="p-4">
+  const body = (
+    <>
       {/* Week Header */}
-      <div className="grid grid-cols-[2.5rem_repeat(7,1fr)] sm:grid-cols-[4rem_repeat(7,1fr)] border-b border-border/30 pb-2 mb-2">
+      <div className={`${look.cols} shrink-0 border-b border-border/30 ${fit ? "pb-[0.3em] mb-[0.3em]" : "pb-2 mb-2"}`}>
         <div /> {/* Time column spacer */}
         {weekDays.map((day) => {
           const isDayToday = isToday(day);
@@ -194,17 +273,17 @@ export function WeekView({
                 taskColors.length ? t("markers.tasksDueCount", { count: taskColors.length }) : "",
               ].filter(Boolean).join(" · ")}
               aria-pressed={isSelected ? true : undefined}
-              className={`text-center py-2 rounded-lg transition-all ${
+              className={`text-center ${look.dayHead} min-w-0 rounded-lg transition-all ${
                 isSelected ? "bg-primary/10" : "hover:bg-accent/50"
               }`}
             >
-              <div className={`text-xs ${isDayToday ? "text-primary font-medium" : "text-muted-foreground"}`}>
+              <div className={`${look.weekday} truncate ${isDayToday ? "text-primary font-medium" : "text-muted-foreground"}`}>
                 {format(day, "EEE", { locale: dateLocale })}
               </div>
               <div
-                className={`text-lg font-medium tabular-nums ${
+                className={`${look.dayNumber} font-medium tabular-nums ${
                   isDayToday
-                    ? "size-8 mx-auto flex items-center justify-center rounded-full bg-primary text-primary-foreground"
+                    ? `${look.todayCircle} mx-auto flex items-center justify-center rounded-full bg-primary text-primary-foreground`
                     : ""
                 }`}
               >
@@ -250,9 +329,10 @@ export function WeekView({
 
       {/* All-day and multi-day events row */}
       {(allDayAndMultiDayEvents.length > 0 || weekHasBreak) && (
-        <div className="grid grid-cols-[2.5rem_repeat(7,1fr)] sm:grid-cols-[4rem_repeat(7,1fr)] border-b border-border/30 pb-2 mb-2">
-          <div className="text-3xs sm:text-xs text-muted-foreground py-1">
-            {t("weekView.allDayLabel")}
+        <div className={`${look.cols} shrink-0 border-b border-border/30 ${fit ? "pb-[0.3em] mb-[0.3em]" : "pb-2 mb-2"}`}>
+          {/* In a box the hour column is too narrow for the word; the bars say it. */}
+          <div className={`${look.allDayLabel} text-muted-foreground py-1`}>
+            <span className={fit ? "sr-only" : undefined}>{t("weekView.allDayLabel")}</span>
           </div>
           {weekDays.map((day, dayIndex) => {
             const dayEvents = getAllDayEventsForDay(day);
@@ -276,7 +356,7 @@ export function WeekView({
                       data-school-break={entry.title}
                       title={`${entry.title} · ${range}`}
                       aria-hidden={named ? undefined : true}
-                      className={`text-xs px-1.5 py-1 sm:py-0.5 truncate font-semibold border-y border-dashed border-amber-400/60 bg-amber-400/15 text-amber-400 ${
+                      className={`${look.bar} px-1.5 py-1 sm:py-0.5 truncate font-semibold border-y border-dashed border-amber-400/60 bg-amber-400/15 text-amber-400 ${
                         first && last ? "rounded border-x" :
                         first ? "rounded-l border-l -mr-0.5" :
                         last ? "rounded-r border-r -ml-0.5" :
@@ -295,7 +375,7 @@ export function WeekView({
                     </div>
                   );
                 })}
-                {dayEvents.slice(0, 3).map((event) => {
+                {dayEvents.slice(0, maxAllDay).map((event) => {
                   const isStart = isSameDay(event.start, day);
                   const isEnd = isSameDay(event.end, day);
                   const isMultiDay = isMultiDayEvent(event);
@@ -314,7 +394,7 @@ export function WeekView({
                               onSelectEvent(event);
                             }
                           }}
-                          className={`text-xs px-1.5 py-1 sm:py-0.5 truncate cursor-pointer hover:opacity-90 font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 outline-none ${
+                          className={`${look.bar} px-1.5 py-1 sm:py-0.5 truncate cursor-pointer hover:opacity-90 font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 outline-none ${
                             isStart && isEnd ? "rounded" :
                             isStart ? "rounded-l -mr-1" :
                             isEnd ? "rounded-r -ml-1" :
@@ -341,9 +421,9 @@ export function WeekView({
                     </Tooltip>
                   );
                 })}
-                {dayEvents.length > 3 && (
-                  <div className="text-xs text-muted-foreground text-center">
-                    +{dayEvents.length - 3}
+                {dayEvents.length > maxAllDay && (
+                  <div className={`${look.more} text-muted-foreground text-center`}>
+                    +{dayEvents.length - maxAllDay}
                   </div>
                 )}
               </div>
@@ -353,23 +433,26 @@ export function WeekView({
       )}
 
       {/* Time Grid */}
-      <ScrollArea className="h-[calc(100vh-400px)]">
-        <div className="grid grid-cols-[2.5rem_repeat(7,1fr)] sm:grid-cols-[4rem_repeat(7,1fr)] relative">
+      {(() => {
+        const grid = (
+        <div className={`${look.cols} relative`} style={fit ? { marginTop: fitTop } : undefined}>
           {/* Time Labels */}
           <div>
-            {hours.map((hour) => (
+            {hours.map((hour, n) => (
               <div
                 key={hour}
-                className="text-xs text-muted-foreground text-right pr-2 relative"
+                className={`${fit ? "" : "text-xs"} text-muted-foreground text-right pr-2 relative`}
                 style={{ height: HOUR_HEIGHT }}
               >
-                <span className="absolute -top-2 right-1 sm:right-2 text-3xs sm:text-xs">
+                {n % labelEvery === 0 && (
+                <span className={`absolute right-1 sm:right-2 ${fit ? "-top-[0.6em] leading-none" : "-top-2"} ${look.hourLabel}`}>
                   {/* On a narrow screen the gutter shows the hour alone; the
                       12-hour form keeps its AM/PM, because "2" above "2" is
                       not a time of day. */}
                   {use24Hour ? hour.toString().padStart(2, "0") : formatHourLabel(hour)}
-                  {use24Hour && <span className="hidden sm:inline">:00</span>}
+                  {use24Hour && !fit && <span className="hidden sm:inline">:00</span>}
                 </span>
+                )}
               </div>
             ))}
           </div>
@@ -455,17 +538,17 @@ export function WeekView({
                             color: personText(event.color),
                           }}
                         >
-                          <p className="text-xs font-semibold truncate leading-tight">
+                          <p className={`${look.title} font-semibold truncate leading-tight`}>
                             {event.title}
                           </p>
                           {height > 40 && !isNarrow && (
-                            <p className="text-3xs tabular-nums opacity-80">
-                              {formatTime(event.start)} -{" "}
-                              {formatTime(event.end)}
+                            <p className={`${look.meta} tabular-nums opacity-80 truncate`}>
+                              {/* A day column in a box has room for the start; the tooltip and the label have both. */}
+                              {fit ? formatTime(event.start) : <>{formatTime(event.start)} - {formatTime(event.end)}</>}
                             </p>
                           )}
                           {height > 60 && !isNarrow && event.location && (
-                            <p className="text-3xs opacity-70 truncate">
+                            <p className={`${look.meta} opacity-70 truncate`}>
                               {event.location}
                             </p>
                           )}
@@ -488,8 +571,28 @@ export function WeekView({
             );
           })}
         </div>
-      </ScrollArea>
-      </CardContent>
+        );
+        return fit ? (
+          <div ref={gridRef} className="relative min-h-0 flex-1 overflow-hidden" data-week-grid>
+            {fitRoom && grid}
+          </div>
+        ) : (
+          <ScrollArea className="h-[calc(100vh-400px)]">{grid}</ScrollArea>
+        );
+      })()}
+    </>
+  );
+
+  if (fit) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col" data-week-view data-fit>
+        {body}
+      </div>
+    );
+  }
+  return (
+    <Card className="overflow-hidden" data-week-view>
+      <CardContent className="p-4">{body}</CardContent>
     </Card>
   );
 }

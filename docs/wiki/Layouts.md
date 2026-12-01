@@ -92,6 +92,7 @@ Home is the face people touch: they tick off a task, start a timer, open an even
 - **One screen, never scrolling.** Everything sits on the grid between the top of the screen and the navigation bar. A list that has more entries than its box shows ends with **"+3 more"**, and tapping that opens the full page (tasks → Tasks, shopping → Shopping), as a card's title does today. Want to see more? Make the box bigger.
 - **The clock block, taken apart.** The block at the top of today's Home is five widgets you place on their own: **clock** (with seconds if you have them on under Settings → Design), **date and week**, **greeting**, **family members** (the avatars with their counts) and **today strip**. A new layout starts with them across the top, where they are today; move them apart, shrink them, or leave one out.
 - **The cards of Settings → Widgets** — weather, upcoming events, schedule, birthdays, holidays, week overview, meal plan, waste collection, notes, tasks, shopping, vehicles, stonks, pocket money, creatures, photos, timers, media player, messages and countdowns.
+- **The calendar.** Only a designed Home has this one: the Calendar page's week, the same view with its hours, all-day row and the day markers you switched on under Settings → Calendar, so it can sit beside Tasks and Shopping on a wall screen. It shows seven days starting today. Tap an event to open it in the calendar, a day to open that day there; it doesn't page through weeks, the Calendar page does that.
 - **One widget per child.** The schedule and pocket money appear in the palette once for each child, so each child's timetable or balance can sit where that child looks.
 
 ### How Home's widgets fill their box
@@ -100,6 +101,7 @@ Home is the face people touch: they tick off a task, start a timer, open an even
 - **Single values** (clock, date, greeting, pocket money) grow to fill their box.
 - **Weather** shows the weather now, and its forecast row only when the box is wide enough.
 - **The others** (week overview, schedule, family members, creatures, vehicles, stonks, media player, photos, timers) arrange themselves to fit. The week overview needs its seven days, so it is at least half the screen wide; the photo fills its box.
+- **The calendar** keeps its seven days and shares the height out between the hours: a taller box gives each hour more room, a shorter one less, and it never scrolls. It needs about half a portrait screen's width, a bit more than a quarter of a landscape one.
 
 Touch keeps working whatever the size: buttons and rows stay at least 48px tall, and a box too small for another row shows one fewer entry rather than smaller buttons. Ticking off a task or a shopping item is still one tap, and dialogs opened from a widget open over the whole screen, not inside its box.
 

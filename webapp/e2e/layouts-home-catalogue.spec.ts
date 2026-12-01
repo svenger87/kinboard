@@ -33,7 +33,8 @@ test.describe("Home catalogue", () => {
     for (const k of Object.keys(DEFAULT_WIDGET_VISIBILITY)) expect(Object.hasOwn(HOME_WIDGETS, k), k).toBe(true);
     const block = Object.entries(HOME_WIDGETS).filter(([, s]) => s.clockBlock).map(([k]) => k);
     expect(block.sort()).toEqual(["clock", "date", "familyMembers", "greeting", "todayStrip"]);
-    expect(Object.keys(HOME_WIDGETS)).toHaveLength(DEFAULT_WIDGET_ORDER.length + 5);
+    // The cards, the clock block's five pieces, and the calendar, which only a designed Home places (#612).
+    expect(Object.keys(HOME_WIDGETS)).toHaveLength(DEFAULT_WIDGET_ORDER.length + 6);
   });
 
   test("kinds follow RFC-022 §3.1 and §3.2", () => {
@@ -43,7 +44,7 @@ test.describe("Home catalogue", () => {
       weather: "value+fixed", upcomingEvents: "list", schedule: "fixed", birthday: "list", holidays: "list",
       weekOverview: "fixed", mealPlan: "list", wasteCollection: "list", notes: "list", tasks: "list",
       shopping: "list", vehicles: "fixed", stonks: "fixed", pocketMoney: "value", creatures: "fixed",
-      photos: "fixed", timers: "fixed", media: "fixed", messages: "list", countdown: "list",
+      photos: "fixed", timers: "fixed", media: "fixed", messages: "list", countdown: "list", calendar: "fixed",
     });
   });
 
@@ -55,7 +56,8 @@ test.describe("Home catalogue", () => {
     for (const text of ["S", "M", "L", "XL"] as const) expect(homeMin("weekOverview", text, width, height).w).toBeGreaterThanOrEqual(24);
     for (const [k, s] of Object.entries(HOME_WIDGETS)) {
       if (k === "weekOverview" || s.clockBlock) continue;
-      expect(homeMin(k as HomeWidgetKey, "M", width, height).w, k).toBeLessThanOrEqual(12);
+      // The calendar's seven days with their hours need more than a quarter of a landscape panel (#612).
+      if (k !== "calendar") expect(homeMin(k as HomeWidgetKey, "M", width, height).w, k).toBeLessThanOrEqual(12);
       expect(homeMin(k as HomeWidgetKey, "M", 1080, 1847).w, k).toBeLessThanOrEqual(24);
     }
   });

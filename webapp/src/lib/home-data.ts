@@ -79,6 +79,7 @@ const WIDGET_NEEDS: Record<string, Partial<HomeDataNeeds>> = {
   upcomingEvents: { events: true, todos: true, people: true },
   wasteCollection: { events: true },
   weekOverview: { events: true, todos: true, birthdays: true },
+  calendar: { events: true, todos: true, people: true },
   birthday: { birthdays: true, people: true },
   tasks: { todos: true, people: true },
   schedule: { people: true },

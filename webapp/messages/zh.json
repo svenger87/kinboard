@@ -3733,7 +3733,8 @@
           "timers": "计时器",
           "media": "媒体",
           "messages": "消息",
-          "countdown": "倒计时"
+          "countdown": "倒计时",
+          "calendar": "日历"
         },
         "homeWidgetForChild": "{widget} · {name}",
         "homeWidgetForEveryone": "{widget} · 所有孩子",

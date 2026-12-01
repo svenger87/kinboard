@@ -187,6 +187,11 @@ export const HOME_WIDGETS: Record<HomeWidgetKey, HomeWidgetSpec> = {
   media: home("fixed", card(13.8, 6.5), { w: 12, h: 8 }),
   messages: home("list", list(2.5), { w: 12, h: 12 }),
   countdown: home("list", list(1.9), { w: 12, h: 8 }),
+  // Only on a designed Home (#612): the Calendar page's week. Its seven days with the hour
+  // column (2.6em) need 26em, half a portrait panel at M; its height is the title row, the days' 48px heads and an hour
+  // grid of about 1em an hour for the usual 6:00-22:00. Dropped as large as Tasks and Shopping
+  // side by side.
+  calendar: home("fixed", card(26, 24), { w: 24, h: 24 }),
 };
 
 /** The catalogue of a surface. */

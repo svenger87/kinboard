@@ -150,28 +150,7 @@ import { useHolidayRegion } from "@/hooks/use-holiday-region";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { useWeekStart } from "@/hooks/use-week-start";
 
-/** A task for nobody in particular, or for a person since removed. */
-const TASK_UNASSIGNED_COLOR = "hsl(var(--muted-foreground))";
-
-// Types
-interface CalendarEvent {
-  id: string;
-  title: string;
-  start: Date;
-  end: Date;
-  allDay: boolean;
-  color: string;
-  location?: string;
-  description?: string;
-  person_id?: string;
-  calendar_name?: string;
-  is_holiday?: boolean;
-  is_waste_collection?: boolean;
-  calendar_id?: string;
-  /** Set on an occurrence of a repeating event, with the repeat as RRULE text. */
-  series_id?: string;
-  recurrence_rule?: string;
-}
+import { TASK_UNASSIGNED_COLOR, toCalendarEvent as rowToCalendarEvent, type CalendarEvent } from "@/lib/calendar-event";
 
 /** Which occurrences of a repeating event a change or a delete is for. */
 type SeriesScope = "this" | "following" | "all";
@@ -481,29 +460,7 @@ export default function CalendarPage() {
   // Maps a raw events-table row (+ joined calendar) to the display shape.
   // Shared by the events memo, the ?event= deep-link resolver, and search
   // results so they all agree on color/person fallbacks.
-  const toCalendarEvent = useCallback((event: EventWithCalendar): CalendarEvent => {
-    // Use event's person_id first, then fall back to calendar's person_id
-    const personId = event.person_id || event.calendar?.person_id;
-    const person = personId ? people?.find((p) => p.id === personId) : undefined;
-    const calendarColor = event.calendar?.color;
-    return {
-      id: event.id,
-      title: event.title,
-      start: new Date(event.start_at),
-      end: new Date(event.end_at),
-      allDay: event.all_day ?? false,
-      color: person?.color || calendarColor || "#3b82f6",
-      location: event.location || undefined,
-      description: event.description || undefined,
-      person_id: personId ?? undefined,
-      calendar_name: event.calendar?.name,
-      is_holiday: event.calendar?.is_holidays ?? false,
-      is_waste_collection: event.calendar?.is_waste_collection ?? false,
-      calendar_id: event.calendar_id,
-      series_id: event.series_id ?? undefined,
-      recurrence_rule: event.recurrence_rule ?? undefined,
-    };
-  }, [people]);
+  const toCalendarEvent = useCallback((event: EventWithCalendar): CalendarEvent => rowToCalendarEvent(event, people), [people]);
 
   // Transform events to display format
   const events: CalendarEvent[] = useMemo(() => {
