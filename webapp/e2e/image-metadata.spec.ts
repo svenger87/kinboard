@@ -42,6 +42,9 @@ const metadata = Object.fromEntries(
 const cleanEnv = (vars: Record<string, string>): NodeJS.ProcessEnv => ({ NODE_ENV: "test", ...vars });
 const metaSteps = (job: string) => workflow.jobs[job].steps.filter((s) => s.uses?.startsWith("docker/metadata-action@"));
 
+/** A metadata step's `images:`: the image's name, then its new name beside it (RENAMED_*). */
+const BOTH_NAMES = (nameVar: string) => `\${{ env.REGISTRY }}/\${{ env.${nameVar} }}\n\${{ env.REGISTRY }}/\${{ env.RENAMED_${nameVar} }}\n`;
+
 test.describe("OCI labels and annotations, from one place", () => {
   test("the metadata block names title, url, documentation and vendor", () => {
     for (const key of ["title", "url", "documentation", "vendor"]) {
@@ -87,7 +90,7 @@ test.describe("OCI labels and annotations, from one place", () => {
     for (const job of ["build", "merge"]) {
       const steps = metaSteps(job);
       expect(steps, job).toHaveLength(1);
-      expect(steps[0].with?.images, job).toBe("${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}");
+      expect(steps[0].with?.images, job).toBe(BOTH_NAMES("IMAGE_NAME"));
       expect(steps[0].with?.tags, job).toBe("${{ env.IMAGE_TAGS }}");
       expect(steps[0].with?.labels, job).toBe("${{ steps.oci.outputs.metadata }}");
       expect(steps[0].with?.annotations, job).toBe("${{ steps.oci.outputs.metadata }}");
@@ -140,7 +143,7 @@ test.describe("kinboard-updater, published beside the webapp (RFC-023 §4.11.3)"
     expect(build?.with?.provenance).toBe("mode=max");
     expect(String(build?.with?.sbom)).toBe("true");
     const meta = step("docker/metadata-action@");
-    expect(meta?.with?.images).toBe("${{ env.REGISTRY }}/${{ env.UPDATER_IMAGE_NAME }}");
+    expect(meta?.with?.images).toBe(BOTH_NAMES("UPDATER_IMAGE_NAME"));
     expect(meta?.with?.tags, "the same tags as the webapp").toBe("${{ env.IMAGE_TAGS }}");
     expect(meta?.with?.labels).toBe("${{ steps.oci.outputs.metadata }}");
     expect(meta?.env?.DOCKER_METADATA_ANNOTATIONS_LEVELS).toBe("manifest,index");
@@ -200,7 +203,7 @@ test.describe("kinboard-webhook, published for the Diun overlay (#539)", () => {
     expect(build?.with?.provenance).toBe("mode=max");
     expect(String(build?.with?.sbom)).toBe("true");
     const meta = step("docker/metadata-action@");
-    expect(meta?.with?.images).toBe("${{ env.REGISTRY }}/${{ env.WEBHOOK_IMAGE_NAME }}");
+    expect(meta?.with?.images).toBe(BOTH_NAMES("WEBHOOK_IMAGE_NAME"));
     // The overlay pulls it under KINBOARD_TAG: it needs every tag the webapp has.
     expect(meta?.with?.tags, "the same tags as the webapp").toBe("${{ env.IMAGE_TAGS }}");
     expect(meta?.with?.flavor).toBe("latest=false");
@@ -747,7 +750,7 @@ test.describe("kinboard-aio, the all-in-one image (RFC-024 §4.5, phase 5)", () 
     expect(b?.with?.provenance).toBe("mode=max");
     expect(b?.with?.sbom).toBe(true);
     expect(b?.with?.labels).toBe("${{ steps.meta.outputs.labels }}");
-    expect(step(build, "docker/metadata-action@")?.with?.images).toBe("${{ env.REGISTRY }}/${{ env.AIO_IMAGE_NAME }}");
+    expect(step(build, "docker/metadata-action@")?.with?.images).toBe(BOTH_NAMES("AIO_IMAGE_NAME"));
   });
 
   test("merged, annotated and checked like the others", () => {
@@ -886,9 +889,14 @@ function tagProblems(wf: Workflow): string[] {
   const seen = new Set<string>();
   for (const [jobName, job] of Object.entries(wf.jobs)) {
     for (const step of job.steps.filter((s) => s.uses?.startsWith("docker/metadata-action@"))) {
-      const nameVar = /\$\{\{ env\.([A-Z_]+) \}\}$/.exec(step.with?.images ?? "")?.[1] ?? "";
+      // Every image under its name and the new one beside it (RENAMED_*).
+      const lines = (step.with?.images ?? "").trim().split("\n").map((l) => l.trim());
+      const nameVar = /\$\{\{ env\.([A-Z_]+) \}\}$/.exec(lines[0] ?? "")?.[1] ?? "";
       const image = IMAGE_OF[nameVar];
       if (!image) { p.push(`${jobName}: metadata step for an unknown image ${step.with?.images}`); continue; }
+      if (lines.length !== 2 || lines[1] !== `\${{ env.REGISTRY }}/\${{ env.RENAMED_${nameVar} }}`) {
+        p.push(`${jobName}: ${image} is not published under its new name too (RENAMED_${nameVar})`);
+      }
       seen.add(image);
       const listVar = /^\$\{\{ env\.([A-Z_]+) \}\}$/.exec(step.with?.tags ?? "")?.[1] ?? "";
       const list = wf.env[listVar];

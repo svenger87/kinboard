@@ -6,6 +6,16 @@ name: Docker image
 # of building locally.
 #
 # Image: ghcr.io/svenger87/kinboard
+#
+# Launch of the new name: every one of the five images is published under a
+# second name as well, from one manifest list, with the same digest
+# (RENAMED_* below): kinboard -> tiedenwerk, kinboard-updater ->
+# tiedenwerk-updater, kinboard-webhook -> tiedenwerk-webhook,
+# kinboard-postgres -> tiedenwerk-postgres, kinboard-aio -> tiedenwerk-aio.
+# Run this workflow by hand with `copy_existing_tags` once, to give every
+# existing tag of each old name to its new one, before anything names the new
+# images. The change that switches the compose files to the new names makes
+# them the primary ones and keeps these as the old names until 2.0.
 # Also: ghcr.io/svenger87/kinboard-updater (the `updater` job), compose.yml's
 # automatic updater (RFC-023 §4.11.3), with the same tags.
 # And: ghcr.io/svenger87/kinboard-webhook (the `webhook` job), the Diun
@@ -38,6 +48,11 @@ on:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      copy_existing_tags:
+        description: "Copy every existing tag of the old image names to the new ones (same digests), and build nothing"
+        type: boolean
+        default: false
 
 # Don't waste minutes if multiple commits land on main quickly — only
 # the latest needs to publish.
@@ -53,20 +68,30 @@ permissions:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository_owner }}/kinboard
+  # The new name, published beside it (the launch of the new name).
+  RENAMED_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk
   # kinboard-updater (RFC-023 §4.11.3): webapp/docker/Dockerfile.webhook,
   # published for compose.yml's `autoupdate` profile. Named here and nowhere
   # else, like IMAGE_NAME; the release's compose.yml takes it from here.
   UPDATER_IMAGE_NAME: ${{ github.repository_owner }}/kinboard-updater
+  # The new name, published beside it (the launch of the new name).
+  RENAMED_UPDATER_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk-updater
   # kinboard-webhook: the same Dockerfile.webhook, published for the Diun
   # overlay's webhook service (docker-compose.diun.yml), which households used
   # to build on their own machine. Named here and nowhere else.
   WEBHOOK_IMAGE_NAME: ${{ github.repository_owner }}/kinboard-webhook
+  # The new name, published beside it (the launch of the new name).
+  RENAMED_WEBHOOK_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk-webhook
   # The database image of new installs on stock PostgreSQL (RFC-024 §4.2.1).
   # Named here and nowhere else; the store listings take it from here (§4.5).
   POSTGRES_IMAGE_NAME: ${{ github.repository_owner }}/kinboard-postgres
+  # The new name, published beside it (the launch of the new name).
+  RENAMED_POSTGRES_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk-postgres
   # The all-in-one image (RFC-024 §4.2, §11.3). Named here and nowhere else;
   # the Unraid template takes it from here (§4.5, §7).
   AIO_IMAGE_NAME: ${{ github.repository_owner }}/kinboard-aio
+  # The new name, published beside it (the launch of the new name).
+  RENAMED_AIO_IMAGE_NAME: ${{ github.repository_owner }}/tiedenwerk-aio
   # OCI labels on each platform image and annotations on the image and on the
   # manifest list. metadata-action adds description (the repository's),
   # source, version, revision and created itself; these override or add.
@@ -169,6 +194,9 @@ jobs:
           fetch-depth: 0
       - id: decide
         run: |
+          if [[ "${{ inputs.copy_existing_tags }}" == "true" ]]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"; echo "copying existing tags only → no build"; exit 0
+          fi
           if [[ "${{ github.ref_type }}" == "tag" || "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             echo "build=true" >> "$GITHUB_OUTPUT"; echo "tag / manual → build"; exit 0
           fi
@@ -258,7 +286,10 @@ jobs:
         env:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # Every name the image is published under; each gets every tag.
+          images: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.RENAMED_IMAGE_NAME }}
           tags: ${{ env.IMAGE_TAGS }}
           # Tags come from the list above and nowhere else: metadata-action's
           # default (latest=auto) would add `latest` to every stable semver tag by
@@ -355,7 +386,10 @@ jobs:
         env:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: index
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # Every name the image is published under; each gets every tag.
+          images: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.RENAMED_IMAGE_NAME }}
           tags: ${{ env.IMAGE_TAGS }}
           # Tags come from the list above and nowhere else: metadata-action's
           # default (latest=auto) would add `latest` to every stable semver tag by
@@ -382,6 +416,21 @@ jobs:
         run: |
           docker buildx imagetools inspect \
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}
+
+      # Every name must carry the same digest; a mismatch fails the job.
+      - name: Both names carry the same manifest
+        run: |
+          version="${{ steps.meta.outputs.version }}"
+          digests=""
+          for ref in $(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON" | grep -F ":$version" | grep -vF ":${version}-"); do
+            d=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest)
+            echo "$ref  $d"
+            digests="$digests $d"
+          done
+          [ "$(tr ' ' '\n' <<< "$digests" | sed '/^$/d' | wc -l)" -ge 2 ] \
+            || { echo "::error::expected the version tag under both names"; exit 1; }
+          [ "$(tr ' ' '\n' <<< "$digests" | sed '/^$/d' | sort -u | wc -l)" = 1 ] \
+            || { echo "::error::the image names carry different digests"; exit 1; }
 
       - name: Check annotations, SBOM and provenance
         run: |
@@ -435,7 +484,10 @@ jobs:
         env:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         with:
-          images: ${{ env.REGISTRY }}/${{ env.UPDATER_IMAGE_NAME }}
+          # Every name the image is published under; each gets every tag.
+          images: |
+            ${{ env.REGISTRY }}/${{ env.UPDATER_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.RENAMED_UPDATER_IMAGE_NAME }}
           tags: ${{ env.IMAGE_TAGS }}
           # Tags come from the list above and nowhere else: metadata-action's
           # default (latest=auto) would add `latest` to every stable semver tag by
@@ -458,6 +510,21 @@ jobs:
           sbom: true
           cache-from: type=gha,scope=updater
           cache-to: type=gha,scope=updater,mode=max
+
+      # Every name must carry the same digest; a mismatch fails the job.
+      - name: Both names carry the same manifest
+        run: |
+          version="${{ steps.meta.outputs.version }}"
+          digests=""
+          for ref in $(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON" | grep -F ":$version" | grep -vF ":${version}-"); do
+            d=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest)
+            echo "$ref  $d"
+            digests="$digests $d"
+          done
+          [ "$(tr ' ' '\n' <<< "$digests" | sed '/^$/d' | wc -l)" -ge 2 ] \
+            || { echo "::error::expected the version tag under both names"; exit 1; }
+          [ "$(tr ' ' '\n' <<< "$digests" | sed '/^$/d' | sort -u | wc -l)" = 1 ] \
+            || { echo "::error::the image names carry different digests"; exit 1; }
 
       - name: Check annotations, SBOM and provenance
         run: |
@@ -517,7 +584,10 @@ jobs:
         env:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         with:
-          images: ${{ env.REGISTRY }}/${{ env.WEBHOOK_IMAGE_NAME }}
+          # Every name the image is published under; each gets every tag.
+          images: |
+            ${{ env.REGISTRY }}/${{ env.WEBHOOK_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.RENAMED_WEBHOOK_IMAGE_NAME }}
           tags: ${{ env.IMAGE_TAGS }}
           # Tags come from the list above and nowhere else: metadata-action's
           # default (latest=auto) would add `latest` to every stable semver tag by
@@ -540,6 +610,21 @@ jobs:
           sbom: true
           cache-from: type=gha,scope=webhook
           cache-to: type=gha,scope=webhook,mode=max
+
+      # Every name must carry the same digest; a mismatch fails the job.
+      - name: Both names carry the same manifest
+        run: |
+          version="${{ steps.meta.outputs.version }}"
+          digests=""
+          for ref in $(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON" | grep -F ":$version" | grep -vF ":${version}-"); do
+            d=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest)
+            echo "$ref  $d"
+            digests="$digests $d"
+          done
+          [ "$(tr ' ' '\n' <<< "$digests" | sed '/^$/d' | wc -l)" -ge 2 ] \
+            || { echo "::error::expected the version tag under both names"; exit 1; }
+          [ "$(tr ' ' '\n' <<< "$digests" | sed '/^$/d' | sort -u | wc -l)" = 1 ] \
+            || { echo "::error::the image names carry different digests"; exit 1; }
 
       - name: Check annotations, SBOM and provenance
         run: |
@@ -602,7 +687,10 @@ jobs:
         env:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest
         with:
-          images: ${{ env.REGISTRY }}/${{ env.POSTGRES_IMAGE_NAME }}
+          # Every name the image is published under; each gets every tag.
+          images: |
+            ${{ env.REGISTRY }}/${{ env.POSTGRES_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.RENAMED_POSTGRES_IMAGE_NAME }}
           tags: ${{ env.POSTGRES_IMAGE_TAGS }}
           # Tags come from the list above and nowhere else: metadata-action's
           # default (latest=auto) would add `latest` to every stable semver tag by
@@ -681,7 +769,10 @@ jobs:
         env:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: index
         with:
-          images: ${{ env.REGISTRY }}/${{ env.POSTGRES_IMAGE_NAME }}
+          # Every name the image is published under; each gets every tag.
+          images: |
+            ${{ env.REGISTRY }}/${{ env.POSTGRES_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.RENAMED_POSTGRES_IMAGE_NAME }}
           tags: ${{ env.POSTGRES_IMAGE_TAGS }}
           # Tags come from the list above and nowhere else: metadata-action's
           # default (latest=auto) would add `latest` to every stable semver tag by
@@ -700,6 +791,21 @@ jobs:
             < <(jq -r '.annotations[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
           for digest in *; do args+=("$REGISTRY/$POSTGRES_IMAGE_NAME@sha256:$digest"); done
           docker buildx imagetools create "${args[@]}"
+
+      # Every name must carry the same digest; a mismatch fails the job.
+      - name: Both names carry the same manifest
+        run: |
+          version="${{ steps.meta.outputs.version }}"
+          digests=""
+          for ref in $(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON" | grep -F ":$version" | grep -vF ":${version}-"); do
+            d=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest)
+            echo "$ref  $d"
+            digests="$digests $d"
+          done
+          [ "$(tr ' ' '\n' <<< "$digests" | sed '/^$/d' | wc -l)" -ge 2 ] \
+            || { echo "::error::expected the version tag under both names"; exit 1; }
+          [ "$(tr ' ' '\n' <<< "$digests" | sed '/^$/d' | sort -u | wc -l)" = 1 ] \
+            || { echo "::error::the image names carry different digests"; exit 1; }
 
       - name: Check annotations, SBOM and provenance
         env:
@@ -778,7 +884,10 @@ jobs:
         env:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest
         with:
-          images: ${{ env.REGISTRY }}/${{ env.AIO_IMAGE_NAME }}
+          # Every name the image is published under; each gets every tag.
+          images: |
+            ${{ env.REGISTRY }}/${{ env.AIO_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.RENAMED_AIO_IMAGE_NAME }}
           tags: ${{ env.AIO_IMAGE_TAGS }}
           # metadata-action's default (latest=auto) adds `latest` to every
           # stable semver tag by itself, whatever AIO_IMAGE_TAGS says: off
@@ -860,7 +969,10 @@ jobs:
         env:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: index
         with:
-          images: ${{ env.REGISTRY }}/${{ env.AIO_IMAGE_NAME }}
+          # Every name the image is published under; each gets every tag.
+          images: |
+            ${{ env.REGISTRY }}/${{ env.AIO_IMAGE_NAME }}
+            ${{ env.REGISTRY }}/${{ env.RENAMED_AIO_IMAGE_NAME }}
           tags: ${{ env.AIO_IMAGE_TAGS }}
           # metadata-action's default (latest=auto) adds `latest` to every
           # stable semver tag by itself, whatever AIO_IMAGE_TAGS says: off
@@ -880,6 +992,21 @@ jobs:
           for digest in *; do args+=("$REGISTRY/$AIO_IMAGE_NAME@sha256:$digest"); done
           docker buildx imagetools create "${args[@]}"
 
+      # Every name must carry the same digest; a mismatch fails the job.
+      - name: Both names carry the same manifest
+        run: |
+          version="${{ steps.meta.outputs.version }}"
+          digests=""
+          for ref in $(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON" | grep -F ":$version" | grep -vF ":${version}-"); do
+            d=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest)
+            echo "$ref  $d"
+            digests="$digests $d"
+          done
+          [ "$(tr ' ' '\n' <<< "$digests" | sed '/^$/d' | wc -l)" -ge 2 ] \
+            || { echo "::error::expected the version tag under both names"; exit 1; }
+          [ "$(tr ' ' '\n' <<< "$digests" | sed '/^$/d' | sort -u | wc -l)" = 1 ] \
+            || { echo "::error::the image names carry different digests"; exit 1; }
+
       # The arm64 SBOM lists the glibc runtime that image's PostgREST brings
       # along (webapp/image/aio/Dockerfile), with versions and licences; the
       # amd64 one, whose PostgREST is static, has no glibc.
@@ -891,6 +1018,60 @@ jobs:
           scripts/ci/check-image-metadata.sh \
             "${{ env.REGISTRY }}/${{ env.AIO_IMAGE_NAME }}:${{ steps.meta.outputs.version }}" \
             <<< "$AIO_IMAGE_METADATA"
+
+  # Releases from before the rename exist only under the old names. This
+  # copies every tag of each old name to its new one, manifest list as it is
+  # (same digest), and leaves a tag the new name already has alone. Run by
+  # hand, once, before the first release whose compose file, template or
+  # listing names the new images; rerunning is harmless. sha-* tags (17-sha-*
+  # for the database image) are left out: nothing pins one for long, and
+  # there are hundreds.
+  copy-existing:
+    name: Copy existing tags to the new name (${{ matrix.new }})
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && inputs.copy_existing_tags
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { old: IMAGE_NAME, new: RENAMED_IMAGE_NAME }
+          - { old: UPDATER_IMAGE_NAME, new: RENAMED_UPDATER_IMAGE_NAME }
+          - { old: WEBHOOK_IMAGE_NAME, new: RENAMED_WEBHOOK_IMAGE_NAME }
+          - { old: POSTGRES_IMAGE_NAME, new: RENAMED_POSTGRES_IMAGE_NAME }
+          - { old: AIO_IMAGE_NAME, new: RENAMED_AIO_IMAGE_NAME }
+    steps:
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Copy tags
+        env:
+          OLD_NAME: ${{ env[matrix.old] }}
+          NEW_NAME: ${{ env[matrix.new] }}
+        run: |
+          old="$REGISTRY/$OLD_NAME"
+          new="$REGISTRY/$NEW_NAME"
+          tags=$(skopeo list-tags --creds "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" "docker://$old" | jq -r '.Tags[]' | grep -vE '(^|-)sha-' || true)
+          have=$(skopeo list-tags --creds "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" "docker://$new" 2>/dev/null | jq -r '.Tags[]' || true)
+          copied=0; skipped=0
+          for tag in $tags; do
+            if grep -qxF "$tag" <<< "$have"; then
+              skipped=$((skipped + 1)); continue
+            fi
+            docker buildx imagetools create -t "$new:$tag" "$old:$tag"
+            a=$(docker buildx imagetools inspect "$old:$tag" --format '{{json .Manifest}}' | jq -r .digest)
+            b=$(docker buildx imagetools inspect "$new:$tag" --format '{{json .Manifest}}' | jq -r .digest)
+            [ "$a" = "$b" ] || { echo "::error::$tag: $a under the old name, $b under the new"; exit 1; }
+            echo "$tag  $a"
+            copied=$((copied + 1))
+          done
+          echo "$NEW_NAME: copied $copied tag(s); $skipped already there"
 
   # The GitHub release for every version tag (RFC-024 §6), by
   # scripts/publish-release.sh: a release candidate is published as a
