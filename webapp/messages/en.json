@@ -1232,6 +1232,9 @@
       "largeTasksLabel": "Show larger tasks on Home",
       "countdownDescription": "Count the days until special events",
       "countdownPreview1": "🎄 Christmas — 92 days to go",
+      "notificationsLabel": "Notifications",
+      "notificationsDescription": "What was sent to this screen in the last 14 days, to look up later",
+      "notificationsPreview1": "🛒 Milk added to the list — 5 min ago",
       "subtitleCount": "{count} of {total} widgets active",
       "intro": "Choose which widgets show on the dashboard.",
       "toggleAria": "{label} {state}",
@@ -3772,7 +3775,8 @@
           "media": "Media",
           "messages": "Messages",
           "countdown": "Countdown",
-          "calendar": "Calendar"
+          "calendar": "Calendar",
+          "notifications": "Notifications"
         },
         "homeWidgetForChild": "{widget} · {name}",
         "homeWidgetForEveryone": "{widget} · all children",
@@ -6374,5 +6378,21 @@
   "creaturesOnHome": {
     "aria": "The children's creatures",
     "tapAria": "{name}'s creature"
+  },
+  "notificationArea": {
+    "title": "Notifications",
+    "tab": "Alerts",
+    "bellAria": "Notifications, {count} unread",
+    "description": "What was sent to this device in the last 14 days.",
+    "markAllRead": "Mark all read",
+    "empty": "Nothing in the last 14 days.",
+    "unread": "Unread",
+    "off": "Notifications are off on this device.",
+    "offWall": "This screen gets no notifications.",
+    "offLink": "Switch them on in Settings → Notifications",
+    "offWallShort": "This screen gets no notifications: Settings → Notifications",
+    "widgetEmpty": "Nothing for this screen in the last 14 days.",
+    "bannerMore": "+{count} more",
+    "bannerClose": "Close"
   }
 }

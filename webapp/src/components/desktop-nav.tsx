@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { isNoNavPath, navEntryLabel } from "@/lib/constants";
 import { useVisibleNavItems } from "@/hooks/use-visible-nav-items";
 import { useNavIconsOnly, useSettingsIconOnly } from "@/hooks/use-hidden-nav-items";
@@ -183,7 +184,9 @@ export function DesktopNav() {
             </Link>
           );
         })}
-        <div className="flex-shrink-0 ml-2">
+        <div className="flex-shrink-0 ml-2 flex items-center gap-1">
+          {/* This device's notifications (RFC-026 §4); renders nothing on a wall screen. */}
+          <NotificationBell variant="icon" />
           <ThemeToggle />
         </div>
       </div>

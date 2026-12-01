@@ -57,7 +57,8 @@ export type HomeWidgetKey =
   | "media"
   | "messages"
   | "countdown"
-  | "calendar";
+  | "calendar"
+  | "notifications";
 
 /** The widget keys of a surface. */
 export type WidgetKeyOf<S extends Surface> = S extends "home" ? HomeWidgetKey : SaverWidgetKey;

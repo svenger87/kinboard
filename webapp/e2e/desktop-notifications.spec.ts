@@ -97,7 +97,7 @@ test.describe("one delivery per device", () => {
     // No VAPID keys in this process: a browser row fails without deactivating.
     const result = await sendPushToMultiple([web(PC), desktop(PC), desktop(KID_PC), web(PHONE)], {
       title: "Milk", body: "added", url: "/einkaufen", tag: "shopping-update",
-    }, outbox);
+    }, outbox, { async record() {}, async sweep() {} });
     expect(queued.map((r) => r.device_id).sort()).toEqual([KID_PC, PC].sort());
     expect(queued.find((r) => r.device_id === PC)).toEqual({
       family_id: FAMILY, device_id: PC, title: "Milk", body: "added", url: "/einkaufen", tag: "shopping-update",

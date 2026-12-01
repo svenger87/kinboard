@@ -87,6 +87,18 @@ BEGIN
 END
 $fill$;
 
+-- From 104 on: what a device was sent (the notification area, RFC-026).
+DO $area$
+BEGIN
+  IF to_regclass('public.device_notifications') IS NOT NULL THEN
+    EXECUTE $i$INSERT INTO public.device_notifications (family_id, device_id, title, body, url, tag, read_at)
+      SELECT d.family_id, d.id, 'Milch', E'Tab\there, a \\ and a ''quote'' – ü', '/shopping', NULL, NULL
+        FROM public.devices d JOIN public.families f ON f.id = d.family_id
+       WHERE f.join_code = 'DEMO01' ORDER BY d.created_at LIMIT 1$i$;
+  END IF;
+END
+$area$;
+
 -- From 095 on, a subscription records the key it was made with, as the app
 -- does when it saves one; an older install's start fills it in (a 1.17 install
 -- gets it at its update). Without it here, the target's start would fill it

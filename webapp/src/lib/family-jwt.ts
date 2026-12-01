@@ -73,9 +73,10 @@ export function mintFamilyToken(familyId: string, deviceId?: string | null): Fam
     role: "authenticated",
     // What current_family_id() reads in every policy.
     family_id: familyId,
-    // Which screen is acting, for the task log (todo_actor() in
-    // migrations/066_todo_turns.sql). Informational only: no policy reads
-    // it, and the database checks it names a device of this family.
+    // Which screen is acting: for the task log (todo_actor() in
+    // migrations/066_todo_turns.sql), and for the notification area, whose
+    // policy shows a device only its own rows (current_device_id() in
+    // migrations/104_device_notifications.sql, always paired with the family).
     ...(deviceId ? { device_id: deviceId } : {}),
     iss: "tiedenwerk",
     iat: issuedAt,

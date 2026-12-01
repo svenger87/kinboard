@@ -1232,6 +1232,9 @@
       "largeTasksLabel": "Aufgaben auf Home größer anzeigen",
       "countdownDescription": "Tage bis zu besonderen Ereignissen zählen",
       "countdownPreview1": "🎄 Weihnachten — noch 92 Tage",
+      "notificationsLabel": "Benachrichtigungen",
+      "notificationsDescription": "Was in den letzten 14 Tagen an diesen Bildschirm ging, zum Nachschauen",
+      "notificationsPreview1": "🛒 Milch auf der Liste — vor 5 Min.",
       "subtitleCount": "{count} von {total} Widgets aktiv",
       "intro": "Wähle aus, welche Widgets auf dem Dashboard angezeigt werden.",
       "toggleAria": "{label} {state}",
@@ -3772,7 +3775,8 @@
           "media": "Medien",
           "messages": "Nachrichten",
           "countdown": "Countdown",
-          "calendar": "Kalender"
+          "calendar": "Kalender",
+          "notifications": "Benachrichtigungen"
         },
         "homeWidgetForChild": "{widget} · {name}",
         "homeWidgetForEveryone": "{widget} · alle Kinder",
@@ -6374,5 +6378,21 @@
   "creaturesOnHome": {
     "aria": "Die Kreaturen der Kinder",
     "tapAria": "Kreatur von {name}"
+  },
+  "notificationArea": {
+    "title": "Benachrichtigungen",
+    "tab": "Hinweise",
+    "bellAria": "Benachrichtigungen, {count} ungelesen",
+    "description": "Was in den letzten 14 Tagen an dieses Gerät ging.",
+    "markAllRead": "Alle gelesen",
+    "empty": "Nichts in den letzten 14 Tagen.",
+    "unread": "Ungelesen",
+    "off": "Benachrichtigungen sind auf diesem Gerät aus.",
+    "offWall": "Dieser Bildschirm bekommt keine Benachrichtigungen.",
+    "offLink": "Einschalten unter Einstellungen → Benachrichtigungen",
+    "offWallShort": "Dieser Bildschirm bekommt keine Benachrichtigungen: Einstellungen → Benachrichtigungen",
+    "widgetEmpty": "Nichts für diesen Bildschirm in den letzten 14 Tagen.",
+    "bannerMore": "+{count} weitere",
+    "bannerClose": "Schließen"
   }
 }

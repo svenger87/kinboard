@@ -11,6 +11,7 @@ import { useVisibleNavItems } from "@/hooks/use-visible-nav-items";
 import { useHiddenNavItems } from "@/hooks/use-hidden-nav-items";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 
 const FIXED_HREFS = new Set(["/", "/calendar", "/shopping"]);
 
@@ -96,6 +97,9 @@ export function MobileNav() {
             </Link>
           );
         })}
+
+        {/* This phone's notifications (RFC-026 §4); renders nothing on a wall screen. */}
+        <NotificationBell variant="tab" />
 
         <button
           type="button"

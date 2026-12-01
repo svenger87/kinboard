@@ -19,13 +19,14 @@ export interface WidgetVisibility {
   media: boolean;
   messages: boolean;
   countdown: boolean;
+  notifications: boolean;
 }
 
 export const DEFAULT_WIDGET_ORDER: (keyof WidgetVisibility)[] = [
   "weather", "upcomingEvents", "schedule", "birthday", "holidays", "weekOverview",
   "mealPlan", "wasteCollection", "tasks", "shopping", "notes",
   "vehicles", "stonks", "pocketMoney", "creatures", "photos", "timers", "media", "messages",
-  "countdown",
+  "countdown", "notifications",
 ];
 
 // Defaults are curated for kiosk glanceability — 6 widgets fill a 4-col landscape grid
@@ -68,6 +69,9 @@ export const DEFAULT_WIDGET_VISIBILITY: WidgetVisibility = {
   // feature switch: RFC-005 §6.
   messages: true,
   countdown: false,
+  // Opt-in (RFC-026 §5.2): a family decides whether a screen shows what was
+  // sent to it, and a screen with notifications off has nothing to show.
+  notifications: false,
 };
 
 // Read-side migration: legacy widget_visibility blobs persisted before
