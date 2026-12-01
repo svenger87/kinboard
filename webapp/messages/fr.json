@@ -1680,7 +1680,18 @@
       "info1": "Les notifications push sont économes en batterie",
       "info2": "Plusieurs éléments sont regroupés dans un seul message",
       "info3": "Vous ne recevez pas de notifications pour vos propres actions",
-      "info4": "iOS : l'application PWA doit être installée sur l'écran d'accueil"
+      "info4": "iOS : l'application PWA doit être installée sur l'écran d'accueil",
+      "desktopLabel": "Notifications sur cet ordinateur",
+      "desktopReceiving": "Tiedenwerk les affiche ici comme notifications du système",
+      "desktopEnable": "Activez-les pour les recevoir ici comme notifications du système",
+      "desktopFailed": "Impossible de changer les notifications. Le serveur est-il joignable ?",
+      "desktopWallScreen": "Cet ordinateur est un écran mural et affiche tout en direct : les notifications y restent désactivées sauf si vous les activez.",
+      "desktopBackgroundTray": "Fermer la fenêtre laisse Tiedenwerk tourner dans la zone de notification, pour que les notifications arrivent. Quittez-le depuis son icône.",
+      "desktopBackgroundDock": "Fermer la fenêtre laisse Tiedenwerk tourner dans le Dock, pour que les notifications arrivent. Quittez-le avec Cmd+Q.",
+      "desktopBackgroundNone": "Les notifications arrivent tant que Tiedenwerk est ouvert, même réduit. Fermer la fenêtre le quitte.",
+      "desktopTrayOpen": "Ouvrir Tiedenwerk",
+      "desktopTrayQuit": "Quitter",
+      "desktopBackgroundToast": "Tiedenwerk continue de tourner ici pour que vos notifications arrivent."
     },
     "bring": {
       "title": "Bring!",

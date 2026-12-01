@@ -6,6 +6,33 @@ export interface LayoutSize {
   height: number;
 }
 
+/** The words the app shows around its notifications, in the family's language. */
+export interface DesktopNotificationTexts {
+  /** The tray menu's and a Linux notification's "Open Tiedenwerk". */
+  open: string;
+  /** The tray menu's "Quit". */
+  quit: string;
+  /** Said once, the first time closing the window leaves the app running. */
+  background: string;
+}
+
+/**
+ * What the app does with notifications: `background` is where it keeps
+ * running when its window is closed (Windows: the notification area; macOS:
+ * the Dock), or `none` when closing quits (Linux, a wall screen).
+ */
+export interface DesktopNotificationsState {
+  enabled: boolean;
+  background: "tray" | "dock" | "none";
+}
+
+/**
+ * The app's event when a notification is clicked: `detail` is the server's
+ * path to open. A listener that opens it calls preventDefault(); otherwise
+ * the app loads the path itself.
+ */
+export const DESKTOP_OPEN_EVENT = "tiedenwerk-desktop-open";
+
 /**
  * The narrow native API injected by the Tiedenwerk desktop app (RFC-025 §4).
  *
@@ -27,6 +54,12 @@ export interface DesktopBridge {
   exitApp?(): Promise<"asked">;
   /** The same, then the wall screen becomes a window until the next start. */
   leaveFullscreen?(): Promise<"asked">;
+  /**
+   * System notifications (RFC-025 §14): whether this device has them on (the
+   * app then fetches them itself), and the words for the tray. Either may be
+   * left out. The server's switch is api/desktop/notifications.
+   */
+  notifications?(options: { enabled?: boolean; texts?: DesktopNotificationTexts }): Promise<DesktopNotificationsState>;
 }
 
 declare global {

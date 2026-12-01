@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Approved 2026-11-29; built from 2026-11-30, shipped with the launch release (Windows, Linux; macOS as a window-only beta). Decided with the owner: §2. Proposed after the builder check: §2a. Open: §12 |
+| **Status** | Approved 2026-11-29; built from 2026-11-30, shipped with the launch release (Windows, Linux; macOS as a window-only beta). Decided with the owner: §2. Proposed after the builder check: §2a. Open: §12. System notifications added 2026-12-01: §14 |
 | **Date** | 2026-11-29 |
 | **Depends on** | [RFC-022](022-home-designer.md) (designed layouts, the kiosk flag, the reported screen size), [RFC-021](021-idle-screen.md) (bedtime, night), RFC-023/024 (the server it connects to). Nothing in them has to change |
 
@@ -564,3 +564,107 @@ start says "update your server for wall-screen features" once.
 - **Mobile apps.** Phones and tablets keep the installed web app (PWA).
 - **Several servers in one app**, kiosk management from afar (screens
   list, remote reload), screenshots of a wall screen in Settings.
+
+## 14. System notifications (added 2026-12-01)
+
+A family member using the app on a PC should get what a phone gets through
+web push. The web views have no Push API (WebView2, WKWebView and WebKitGTK
+offer no push service to an embedded page), so the app delivers them itself.
+
+### 14.1 How a notification reaches the app
+
+- **The pipeline decides, unchanged.** A device that switches notifications
+  on in the app gets a row in `push_subscriptions` like a browser, with the
+  endpoint `tiedenwerk-desktop:<device id>` and no keys (migration 101).
+  Every sender already reads its recipients there, so the family, the person
+  a push is for (reward requests to parents, decisions to the child's own
+  device, no kiosks), the device's switch for each kind of push, quiet hours
+  and birthday lead times apply to it exactly as to a browser, with no second
+  copy of those rules. Where a browser row goes to a push service,
+  `lib/push-sender.ts` writes a desktop row's notification to an outbox
+  (`tiedenwerk.desktop_notifications`, not served by PostgREST).
+- **The app fetches it** with the dashboard's session cookie, after the
+  server proved its identity key, as it already does for the PIN and
+  presence: `GET /api/desktop/notifications/inbox?wait=25`. The device and
+  family come from the session; a revoked session or a removed device gets
+  401. With nothing waiting the server holds the request up to 25 s and
+  answers as soon as a row is queued (a `NOTIFY` on its own channel, so any
+  server process answers), so a notification shows within a second or two
+  without polling.
+- **Once, to exactly that device.** `tiedenwerk.desktop_notifications_claim()`
+  marks what it hands out delivered in the same statement and skips rows
+  another claim holds (`FOR UPDATE SKIP LOCKED`); it hands out only rows of
+  the session's family and device, only while that device's desktop row is
+  on, and only younger than an hour (a push service's TTL here too: a PC
+  that was off overnight is not greeted with yesterday's reminders).
+- **Never twice on one computer.** One delivery per device: switching on in
+  the app switches the device's browser rows off and the other way round, and
+  `sendPushToMultiple` drops a browser row of a device that has a desktop row
+  in the same batch.
+- **Not the live connection.** The `/rest/v1` change feed is family-wide;
+  putting notifications on it would show every device's notifications to the
+  whole family's open pages, and it lives in the page, which a window in the
+  background may throttle. The inbox is per device and native.
+- **Additive.** A new table and function, a new route pair, and
+  `push_key_check` skipping desktop rows (they have no VAPID key to change).
+  No new scope, no new unauthenticated endpoint. The pipeline still needs
+  push configured (VAPID keys), which every install path generates.
+
+### 14.2 When the window is closed or minimised
+
+Minimised, the app runs as before and notifications arrive. Closed, with
+notifications on and the device not a wall screen:
+
+- **Windows:** the window hides and the app stays in the notification area
+  (a tray icon with *Open Tiedenwerk* and *Quit*, in the family's language).
+  The first time, a notification says so.
+- **macOS:** the window hides and the app stays in the Dock, as Mac apps do;
+  a click on the Dock icon brings it back, Cmd+Q quits.
+- **Linux:** closing quits, as before. A tray needs libayatana-appindicator,
+  which a desktop may not have (and which Tauri loads with a panic when it is
+  missing); GNOME doesn't show tray icons without an extension. Notifications
+  arrive while the window is open or minimised.
+
+With notifications off, closing quits everywhere, as before. A second start
+brings the hidden window back. The watchdog (§7.5) does not watch a hidden
+or minimised window: the engine slows its timers down, which would read as a
+hang.
+
+### 14.3 Wall screens
+
+A wall screen shows everything live, so it gets no notifications unless
+someone switches them on for it: the switch is per device and off until then
+(Settings → Notifications says so on a wall screen). Closing to the
+background never applies there.
+
+### 14.4 Clicking one
+
+The window comes back (shown, restored, focused) and opens the
+notification's page in the dashboard: the app fires an event the page's
+router answers (no reload), else it loads the path. Only a path on the
+server is opened, never another site; both the server and the app check it.
+
+### 14.5 Settings → Notifications in the app
+
+The page finds `notifications` on the bridge and shows the same switch, the
+same event choices, quiet hours and *Send test*, without web push's
+requirements (https, an installed PWA, the browser's permission). The switch
+is `PUT`/`DELETE /api/desktop/notifications` plus a word to the app, which
+also answers where it keeps running when closed, for the page to say.
+
+### 14.6 Per platform
+
+- **Windows** (`tauri-winrt-notification`, what `tauri-plugin-notification`
+  wraps): toasts under the AppUserModelID `de.tiedenwerk.desktop`, which
+  Tauri's NSIS installer puts on the Start menu shortcut (and the MSI on its
+  shortcut). A click while the app runs opens the page; a click in the Action
+  Centre after the app ended starts it from the shortcut. A build run from
+  `target/` borrows PowerShell's ID. Focus Assist may hold toasts back over a
+  fullscreen app.
+- **Linux** (`notify-rust` over D-Bus, the desktop's notification daemon; a
+  Cage kiosk has none, and gets none): the click is the notification's
+  default action.
+- **macOS** (`mac-notification-sys`, Notification Center): ad-hoc signed as
+  every release is; macOS asks once whether Tiedenwerk may send
+  notifications. Not verified on a Mac: the release build compiles and the CI
+  smoke test starts it, nothing more.

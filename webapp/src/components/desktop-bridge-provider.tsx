@@ -2,13 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useLayoutDefaults, useLayouts, useOwnDeviceLayout } from "@/hooks/use-layouts";
 import { useViewport } from "@/hooks/use-active-layout";
 import { useFamilyTimeZone } from "@/hooks/use-creature-mood";
 import { useScreensaverSettings } from "@/hooks/use-screensaver-settings";
 import { useSetting } from "@/hooks/use-supabase-queries";
-import { desktopBridge, layoutSizeToMatch, type LayoutSize } from "@/lib/desktop-bridge";
+import { DESKTOP_OPEN_EVENT, desktopBridge, layoutSizeToMatch, type LayoutSize } from "@/lib/desktop-bridge";
+import { safeDesktopPath } from "@/lib/notifications/desktop";
 import { displayPolicyFor, samePolicy, type DisplayPolicy } from "@/lib/desktop-display-policy";
 import { readBedtime } from "@/lib/creature-mood";
 import { resolveLayout } from "@/lib/layouts/resolve";
@@ -82,7 +84,41 @@ export function DesktopBridgeProvider() {
 function WallScreenChain() {
   useDisplayPolicy();
   useMatchLayout();
+  useNotificationClicks();
   return null;
+}
+
+/**
+ * System notifications (RFC-025 §14): a click opens its page here, without
+ * reloading the dashboard, and the app gets the words for its tray in the
+ * family's language. Whether notifications are on is Settings' business
+ * (hooks/use-desktop-notifications.ts).
+ */
+function useNotificationClicks() {
+  const t = useTranslations("settings.notifications");
+  const router = useRouter();
+  const open = t("desktopTrayOpen");
+  const quit = t("desktopTrayQuit");
+  const background = t("desktopBackgroundToast");
+
+  useEffect(() => {
+    const bridge = desktopBridge();
+    if (!bridge || typeof bridge.notifications !== "function") return;
+    bridge.notifications({ texts: { open, quit, background } }).catch((error: unknown) => {
+      console.error("desktop notifications:", error);
+    });
+  }, [open, quit, background]);
+
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (typeof detail !== "string") return;
+      event.preventDefault();
+      router.push(safeDesktopPath(detail));
+    };
+    window.addEventListener(DESKTOP_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(DESKTOP_OPEN_EVENT, onOpen);
+  }, [router]);
 }
 
 /**

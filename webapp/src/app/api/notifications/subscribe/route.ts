@@ -4,6 +4,7 @@ import type { PushSubscription, NotificationPreferences } from "@/types/database
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { getPublicVapidKey } from "@/lib/push-sender";
 import { KEY_CHANGED_ERROR, subscribeKeyVerdict, vapidKeyFingerprint } from "@/lib/push-key";
+import { isDesktopTarget } from "@/lib/notifications/desktop";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,15 @@ export async function POST(request: NextRequest) {
     const { subscription, deviceId, familyId } = body;
 
     if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
+      return NextResponse.json(
+        { error: "Invalid subscription data" },
+        { status: 400 }
+      );
+    }
+
+    // A desktop app's row is made by api/desktop/notifications, for the
+    // session's own device only; a browser never has such an endpoint.
+    if (isDesktopTarget(subscription)) {
       return NextResponse.json(
         { error: "Invalid subscription data" },
         { status: 400 }

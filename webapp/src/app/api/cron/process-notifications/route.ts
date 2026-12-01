@@ -6,6 +6,7 @@ import { getPushTranslator } from "@/lib/notifications/messages";
 import { getFamilyLocale } from "@/lib/family-locale";
 import { recordHeartbeat } from "@/lib/heartbeat";
 import { endedCameraPushes } from "@/lib/camera-takeover";
+import { desktopOutbox } from "@/lib/notifications/desktop-outbox";
 import type { PushSubscription } from "@/types/database";
 import { clockTime, eligibleFromRead, getPreferenceColumn } from "@/lib/notifications/delivery";
 import {
@@ -155,6 +156,12 @@ async function sweepOldNotifications(supabase: ReturnType<typeof createAdminClie
   if (logError) {
     console.error("[process-notifications] Retention sweep (logs) failed:", logError);
   }
+
+  // The desktop app's outbox (RFC-025 §14): a row is handed out within an
+  // hour or never, so a day keeps every one long past its use.
+  await desktopOutbox()
+    .sweep(new Date(now - 24 * 60 * 60 * 1000))
+    .catch((err) => console.error("[process-notifications] Retention sweep (desktop outbox) failed:", err));
 }
 
 export async function POST(request: NextRequest) {

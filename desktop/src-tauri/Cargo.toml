@@ -34,7 +34,21 @@ uuid = { version = "1", features = ["v4"] }
 libc = "0.2"
 # The same version wry uses, for the file-chooser hook (files.rs).
 webkit2gtk = "=3.0.0"
+# System notifications over D-Bus (notify.rs), the backend
+# tauri-plugin-notification wraps; zbus is already in the tree.
+notify-rust = { version = "=4.18.2", default-features = false, features = ["z"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Notification Center (notify.rs), the backend tauri-plugin-notification wraps.
+mac-notification-sys = "=0.6.15"
 
 [target.'cfg(windows)'.dependencies]
+# The notification area icon that keeps the app reachable while its window is
+# closed for notifications (notify.rs). Windows only: Linux would need
+# libayatana-appindicator at runtime, and macOS has its Dock.
+tauri = { version = "2.13", features = ["tray-icon"] }
+# Toasts with a click callback (notify.rs), the backend
+# tauri-plugin-notification wraps.
+tauri-winrt-notification = "=0.8.1"
 # The version Tauri already uses; the execution state (awake.rs).
 windows-sys = { version = "0.61", features = ["Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
