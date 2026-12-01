@@ -36,7 +36,7 @@ export interface ComposeChange {
 
 export interface ComposeRevision {
   revision: number;
-  /** The first release whose compose.yml has this revision, e.g. "1.18.0". */
+  /** The first release whose compose.yml has this revision, e.g. "1.50.0". */
   release: string;
   /** What changed from the revision before; empty for the first. */
   changes: ComposeChange[];
@@ -45,7 +45,7 @@ export interface ComposeRevision {
 /** Every revision of compose.yml, oldest first. */
 export const COMPOSE_REVISIONS: readonly ComposeRevision[] = [
   // The first one-file compose.yml (RFC-023 PR 4).
-  { revision: 1, release: "1.18.0", changes: [] },
+  { revision: 1, release: "1.50.0", changes: [] },
 ];
 
 /** The newest revision this image knows of: the one the repository's compose.yml declares. */

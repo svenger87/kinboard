@@ -104,7 +104,7 @@ compose files only know the old names.
 **Docker Compose 2.3 or newer** is needed from this release on (from March
 2022; `docker compose version` shows yours). The compose files read the new
 name and fall back to the old one, and older versions cannot (2.2 already
-could not read 1.18's Diun overlay). `./start.sh`
+could not read 1.50's Diun overlay). `./start.sh`
 says so if yours is too old.
 
 ### Folder and container names
@@ -246,7 +246,11 @@ them or because renaming them would rename a running install:
 | `${PROJECT_NAME:-kinboard}`, the network key `kinboard` | the git install's compose files | An install without `PROJECT_NAME` runs under these names; `setup.sh` now writes the name into its `.env`, so the default can change at 2.0. The network can't be renamed beside a running one. |
 | the service-role key's `iss` | derived from the JWT secret | It is part of the key: changing it would change the key every container derives. |
 
-## 1.18 — a one-file install, and nothing changes for yours
+## 1.50.0 — a one-file install, and nothing changes for yours
+
+This applies when you update from 1.17 to 1.50.0, together with the rename
+above. 1.50.0 was developed as 1.18 (its release candidates were
+1.18.0-rc.1 to rc.3); there never was a stable 1.18.
 
 **Nothing to do**, unless you once copied `docker-compose.diun.yml.example`, or pin `TIEDENWERK_TAG` to an older version with the Diun auto-update (both below). An install made with `git clone`, `setup.sh` or the
 one-line installer updates exactly as before: `git pull` and `./start.sh up`,
@@ -256,7 +260,7 @@ and its scheduled jobs stay with the `kinboard-cron` container.
 
 ### What is new
 
-1.18 adds a second way to run Tiedenwerk: **`compose.yml`**, one file with the
+1.50 adds a second way to run Tiedenwerk: **`compose.yml`**, one file with the
 whole stack, attached to every release as
 `releases/latest/download/compose.yml`. It is for households that run their
 containers from a Compose UI (OpenMediaVault, Portainer, Unraid's Compose
@@ -270,15 +274,15 @@ Manager, Dockge) or want no git checkout:
   socket;
 - updating is Pull, then Up.
 
-`install.sh --one-file` sets it up from a terminal. From 1.18 on, a new
-install with the one-line installer gets this file. The wiki's
+The one-line installer sets it up from a terminal: from 1.50 on, a new
+install gets this file unless you ask for the git install with `--git`. The wiki's
 [Compose UIs](https://github.com/svenger87/tiedenwerk/wiki/Compose-UIs) page
 has the steps for each tool.
 
 ### If you copied `docker-compose.diun.yml.example`
 
 Earlier wiki pages said to copy `docker-compose.diun.yml.example` over
-`docker-compose.diun.yml`. 1.18 deletes the example and changes the tracked
+`docker-compose.diun.yml`. 1.50 deletes the example and changes the tracked
 file, and git refuses to update a tracked file you changed, even to the same
 content. The 1.17 auto-update then logs `git still behind` and goes on with
 the new image on your old compose files. Once, in your Tiedenwerk folder:
@@ -288,7 +292,7 @@ git checkout -- webapp/docker/docker-compose.diun.yml
 docker exec kinboard-webhook sh -c 'sh "$PROJECT_DIR/webapp/docker/kinboard-self-update.sh"'
 ```
 
-The second line runs the update now instead of at the next release. From 1.18
+The second line runs the update now instead of at the next release. From 1.50
 on the auto-update puts such a copy back by itself.
 
 ### If your Tiedenwerk folder belongs to your own user, not root
@@ -304,7 +308,7 @@ may not have updated itself at all. To check:
 grep -c "dubious ownership" /var/lib/kinboard-update/kinboard-update.log
 ```
 
-Anything above 0 means you're affected. 1.18's auto-update handles such a
+Anything above 0 means you're affected. 1.50's auto-update handles such a
 folder by itself, but the 1.17 one that runs now can't get there on its own,
 so once, in your Tiedenwerk folder, as your own user:
 
@@ -323,16 +327,16 @@ again, Settings says so at the top, with the command that fixes it.
 
 With the Diun auto-update (`docker-compose.diun.yml`), the `webhook`
 container used to be built on your machine at the first `up`
-(`kinboard-webhook:local`). From 1.18 it is a published image,
+(`kinboard-webhook:local`). From 1.50 it is a published image,
 `ghcr.io/svenger87/tiedenwerk-webhook`, that follows your `TIEDENWERK_TAG` like
-the webapp. **Nothing to do:** the first automatic update to 1.18 downloads
+the webapp. **Nothing to do:** the first automatic update to 1.50 downloads
 it and, once that update has finished, switches the webhook over by itself
 (so does your next `./start.sh up`). Afterwards `docker rmi
 kinboard-webhook:local` frees the old local image.
 
 Two special cases:
 
-- `TIEDENWERK_TAG` pinned to a version **before 1.18** (`TIEDENWERK_TAG=1.17.0`):
+- `TIEDENWERK_TAG` pinned to a version **before 1.50** (`TIEDENWERK_TAG=1.17.0`):
   that version has no webhook image. `./start.sh up` then runs another one
   (the published `latest`, the `kinboard-webhook:local` built here before, or
   a published build of main) and says which; the auto-update keeps the
@@ -350,23 +354,23 @@ start the new one; the database, the devices' sign-ins and push keep working.
 The steps:
 [Compose UIs → Moving a git install to this file](https://github.com/svenger87/tiedenwerk/wiki/Compose-UIs#moving-a-git-install-to-this-file).
 
-Stay where you are if you use the Diun auto-update: it needs the git folder,
-and the automatic update doesn't run `compose.yml` yet.
+With the Diun auto-update, the steps say how to hand the updates over to the
+file's own updater after the move.
 
 ### Optional: move to the all-in-one image
 
-1.18 also brings a third shape for release candidates: the **all-in-one
-image**, `ghcr.io/svenger87/tiedenwerk-aio`. It is for households that want
-one container instead of six or seven, updates by its own updater or by the
-NAS (Unraid's Docker page, Portainer), and scheduled backups switched on in
-Settings. Anyone happy with their git install or `compose.yml` stays where
+1.50 also brings a third shape: the **all-in-one image**,
+`ghcr.io/svenger87/tiedenwerk-aio`. It is for households that want one
+container instead of six or seven, updates by its own updater or by the NAS
+(Unraid's Docker page, Portainer), and scheduled backups switched on in
+Settings. It has no `latest` tag yet: it follows the release candidates
+(`:next`), or stays on a version you pin, such as `:1.50.0`. Anyone happy with their git install or `compose.yml` stays where
 they are: both stay supported, and nothing moves on its own.
 
 The move is an export from your install and an import into a new all-in-one
 container, about a minute of downtime, with the screens staying signed in
-when they keep their address. **Both sides must run the same version, at
-least 1.18.0-rc.2**: earlier imports refused an install that had grown
-through years of updates. The guide, with a dry run on your real data before
+when they keep their address. **Both sides must run the same version,
+1.50.0 or newer.** The guide, with a dry run on your real data before
 any downtime and a way back at every step:
 [All-in-one → Moving between the compose file and the all-in-one image](https://github.com/svenger87/tiedenwerk/wiki/All-in-one#moving-between-the-compose-file-and-the-all-in-one-image).
 

@@ -5,8 +5,8 @@ import { join } from "node:path";
 /**
  * The docs of the one-file install (RFC-023 §4.10, PR 7) against what exists:
  *
- *   - the "from 1.18" notes stand exactly as long as compose.yml carries its
- *     PRE-RELEASE line, and RELEASE.md's 1.18 checklist says to remove them;
+ *   - compose.yml is released (1.50.0): no PRE-RELEASE line, and none of the
+ *     "from 1.18" notes that kept people on 1.17 from following the steps;
  *   - every variable compose.yml reads is in the Compose UIs page's table (or
  *     its sentence about the secrets of a moved install), and nothing else;
  *   - the secret files Self-hosting lists are the ones the init step writes;
@@ -34,37 +34,34 @@ const PRE_RELEASE = /^# PRE-RELEASE:/m;
 
 /* ------------------------------------------------------------- the notes */
 
-/** The pre-1.18 notes, and what their absence or presence must match. Empty: in step. */
-function preReleaseProblems(o: { compose: string; release: string; uiPage: string; quick: string }): string[] {
+/** The pre-release notes the 1.50.0 release removed. Empty: none left. */
+function preReleaseProblems(o: { compose: string; release: string; uiPage: string; quick: string; readme: string }): string[] {
   const out: string[] = [];
-  const pre = PRE_RELEASE.test(o.compose);
-  const uiBox = /^> \*\*From Tiedenwerk 1\.18\.\*\*/m.test(o.uiPage);
-  const quickBox = /^> \*\*Needs Tiedenwerk 1\.18 or newer\.\*\*/m.test(o.quick);
-  const item = /^- \[ \] \*\*1\.18\.0 only:\*\* remove the "from 1\.18" notes in the docs/m.test(o.release);
-  if (pre && !uiBox) out.push("compose.yml is pre-release, but Compose-UIs.md has no 'From Tiedenwerk 1.18' box");
-  if (pre && !quickBox) out.push("compose.yml is pre-release, but Quick-start.md has no 'Needs Tiedenwerk 1.18 or newer' box");
-  if (pre && !item) out.push("compose.yml is pre-release, but RELEASE.md has no item to remove the docs' notes");
-  if (!pre && uiBox) out.push("compose.yml is released, but Compose-UIs.md still says 'From Tiedenwerk 1.18'");
-  if (!pre && quickBox) out.push("compose.yml is released, but Quick-start.md still says 'Needs Tiedenwerk 1.18 or newer'");
+  if (PRE_RELEASE.test(o.compose)) out.push("compose.yml still has its PRE-RELEASE line");
+  if (/^> \*\*From Tiedenwerk 1\.18\.\*\*/m.test(o.uiPage)) out.push("Compose-UIs.md still says 'From Tiedenwerk 1.18'");
+  if (/^> \*\*Needs Tiedenwerk 1\.18 or newer\.\*\*/m.test(o.quick)) out.push("Quick-start.md still says 'Needs Tiedenwerk 1.18 or newer'");
+  if (/until 1\.18|from 1\.18/i.test(o.quick + o.uiPage + o.readme)) out.push("Quick-start, Compose-UIs or README still says 'until 1.18' or 'from 1.18'");
+  if (/1\.18\.0 only/.test(o.release)) out.push("RELEASE.md still has a '1.18.0 only' checklist item");
   return out;
 }
 
 test.describe("the 'from 1.18' notes", () => {
-  const current = { compose: COMPOSE, release: RELEASE, uiPage: UI_PAGE, quick: QUICK };
+  const current = { compose: COMPOSE, release: RELEASE, uiPage: UI_PAGE, quick: QUICK, readme: read("README.md") };
 
-  test("stand while compose.yml is pre-release, with a RELEASE.md item to remove them", () => {
+  test("are gone now that compose.yml is released", () => {
     expect(preReleaseProblems(current)).toEqual([]);
   });
 
-  test("a missing box, a missing item, or a box left after the release is caught", () => {
-    expect(preReleaseProblems({ ...current, uiPage: UI_PAGE.replace("> **From Tiedenwerk 1.18.**", "> **Soon.**") })).toHaveLength(1);
-    expect(preReleaseProblems({ ...current, quick: QUICK.replace("> **Needs Tiedenwerk 1.18 or newer.**", "> **Soon.**") })).toHaveLength(1);
-    expect(preReleaseProblems({ ...current, release: RELEASE.replace('remove the "from 1.18" notes', "tidy the docs") })).toHaveLength(1);
-    // The release drops the compose line and forgets the docs.
-    expect(preReleaseProblems({ ...current, compose: COMPOSE.replace(PRE_RELEASE, "# Released:") })).toHaveLength(2);
+  test("a note or a checklist item left behind is caught", () => {
+    expect(preReleaseProblems({ ...current, compose: "# PRE-RELEASE: needs 1.18\n" + COMPOSE })).toHaveLength(1);
+    expect(preReleaseProblems({ ...current, uiPage: "> **From Tiedenwerk 1.18.** Soon.\n" + UI_PAGE })).toHaveLength(1);
+    expect(preReleaseProblems({ ...current, quick: QUICK + "\nUntil 1.18 is out, use the git install." })).toHaveLength(1);
+    expect(preReleaseProblems({ ...current, quick: "> **Needs Tiedenwerk 1.18 or newer.** Soon.\n" + QUICK })).toHaveLength(1);
+    expect(preReleaseProblems({ ...current, readme: "Until 1.18 is released, use the installer." })).toHaveLength(1);
+    expect(preReleaseProblems({ ...current, release: RELEASE + "\n- [ ] **1.18.0 only:** flip it\n" })).toHaveLength(1);
   });
 
-  test("the box quotes what an older image really says", () => {
+  test("the pages quote what an older image really says", () => {
     const quoted = "This Tiedenwerk image is older than 1.50 and can't run this compose.yml";
     expect(COMPOSE).toContain(quoted);
     expect(flat(UI_PAGE)).toContain(quoted);

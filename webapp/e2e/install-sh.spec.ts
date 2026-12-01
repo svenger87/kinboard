@@ -5,13 +5,12 @@ import { tmpdir } from "os";
 import { join, resolve } from "path";
 
 /**
- * install.sh: the git install as it was, and the one-file install behind an
- * opt-in (RFC-023 §4.9, PR 8).
+ * install.sh: the one-file install as the default since 1.50 (RFC-023 §4.9,
+ * PR 8), and the git install as it was behind --git or
+ * TIEDENWERK_INSTALL_MODE=git (KINBOARD_INSTALL_MODE, its old name, too).
  *
- * compose.yml needs an image with kinboard-init, i.e. 1.18, so until the 1.18
- * release flips the default (RELEASE.md) the one-file path runs only with
- * --one-file or TIEDENWERK_INSTALL_MODE=one-file (KINBOARD_INSTALL_MODE, its
- * old name, too), and refuses any image older than 1.18: by the tag when it
+ * compose.yml needs an image with kinboard-init, so the one-file path
+ * refuses any image older than 1.18: by the tag when it
  * is a version, else by the pulled image's version label, else by whether the
  * image carries kinboard-init at all. The current file (tiedenwerk-* names,
  * `x-tiedenwerk-image`) also needs the image's volume move; a release's file
@@ -125,10 +124,14 @@ function expectNothingDone(sb: Sandbox, r: Run) {
   expect(r.calls.filter((c) => /^git /.test(c) || / compose (pull|up)/.test(c))).toEqual([]);
 }
 
-test.describe("without the opt-in: the git install, as before", () => {
-  test("clones, runs setup.sh headless and start.sh up, and never downloads compose.yml", () => {
+test.describe("with --git: the git install, as before", () => {
+  for (const [how, args, env] of [
+    ["--git", ["--git"], {}],
+    ["TIEDENWERK_INSTALL_MODE=git", [], { TIEDENWERK_INSTALL_MODE: "git" }],
+    ["KINBOARD_INSTALL_MODE=git (the old name)", [], { KINBOARD_INSTALL_MODE: "git" }],
+  ] as [string, string[], Record<string, string>][]) test(`${how}: clones, runs setup.sh headless and start.sh up, and never downloads compose.yml`, () => {
     withSandbox((sb) => {
-      const r = run(sb);
+      const r = run(sb, args, env);
       expect(r.code, r.out).toBe(0);
       expect(r.calls).toEqual([
         "docker compose version [in " + sb.dir.split("/").pop() + "]",
@@ -171,7 +174,7 @@ test.describe("without the opt-in: the git install, as before", () => {
         const p = ["/usr/bin", "/bin"].map((d) => join(d, t)).find(existsSync);
         if (p) writeFileSync(join(tools, t), `#!/bin/sh\nexec ${p} "$@"\n`, { mode: 0o755 });
       }
-      const r = run(sb, [], { PATH: `${sb.bin}:${tools}` });
+      const r = run(sb, ["--git"], { PATH: `${sb.bin}:${tools}` });
       expect(r.code).toBe(1);
       expect(r.out).toContain("'openssl' is required");
       expect(r.calls.filter((c) => c.startsWith("git"))).toEqual([]);
@@ -179,8 +182,9 @@ test.describe("without the opt-in: the git install, as before", () => {
   });
 });
 
-test.describe("with the opt-in: compose.yml, no git", () => {
+test.describe("by default: compose.yml, no git", () => {
   for (const [how, args, env] of [
+    ["no option (the default)", [], {}],
     ["--one-file", ["--one-file"], {}],
     ["TIEDENWERK_INSTALL_MODE=one-file", [], { TIEDENWERK_INSTALL_MODE: "one-file" }],
     ["KINBOARD_INSTALL_MODE=one-file (the old name)", [], { KINBOARD_INSTALL_MODE: "one-file" }],
@@ -348,7 +352,7 @@ test.describe("the version refusal: nothing older than 1.18", () => {
         const r = run(sb, args, env);
         expect(r.code).toBe(1);
         expect(r.out).toContain(`Tiedenwerk ${shown} is older than 1.18, the first release with the one-file install`);
-        expect(r.out).toContain("Install it without --one-file");
+        expect(r.out).toContain("Install it with --git");
         expect(r.calls.filter((c) => c.startsWith("curl"))).toEqual([]);
         expectNothingDone(sb, r);
       });
@@ -401,7 +405,7 @@ test.describe("the version refusal: nothing older than 1.18", () => {
       const r = run(sb, ["--one-file"], { STUB_404: "1" });
       expect(r.code).toBe(1);
       expect(r.out).toContain(`couldn't download compose.yml (${LATEST})`);
-      expect(r.out).toContain("needs 1.18 or newer; if the newest release is older, install without --one-file");
+      expect(r.out).toContain("needs 1.18 or newer; if the newest release is older, install with --git");
       expectNothingDone(sb, r);
     });
   });
@@ -444,7 +448,8 @@ test.describe("existing installs are refused, with their own update command", ()
   ];
   for (const [shape, make, says] of shapes) {
     for (const [mode, args] of [
-      ["git mode", []],
+      ["git mode", ["--git"]],
+      ["one-file mode (the default)", []],
       ["one-file mode", ["--one-file"]],
     ] as [string, string[]][]) {
       test(`${shape}, ${mode}`, () => {
@@ -504,9 +509,9 @@ test.describe("existing installs are refused, with their own update command", ()
 test.describe("arguments", () => {
   for (const [args, env, says] of [
     [["--frobnicate"], {}, "unknown option '--frobnicate'"],
-    [["--port", "3002"], {}, "--port belongs to the one-file install. Add --one-file"],
-    [["--data-dir=/srv/kb"], {}, "--data-dir belongs to the one-file install"],
-    [["--version", "1.18.0"], {}, "--version belongs to the one-file install"],
+    [["--git", "--port", "3002"], {}, "--port belongs to the one-file install, not the git install. Leave out --git"],
+    [["--data-dir=/srv/kb", "--git"], {}, "--data-dir belongs to the one-file install"],
+    [["--version", "1.18.0"], { TIEDENWERK_INSTALL_MODE: "git" }, "--version belongs to the one-file install"],
     [[], { TIEDENWERK_INSTALL_MODE: "docker" }, "TIEDENWERK_INSTALL_MODE must be 'git' or 'one-file', not 'docker'"],
     [["--one-file", "--port"], {}, "--port needs a value"],
     [["--one-file", "--port", "abc"], {}, "the port must be a number from 1 to 65535, not 'abc'"],
@@ -529,7 +534,9 @@ test.describe("arguments", () => {
     withSandbox((sb) => {
       const r = run(sb, ["--help"]);
       expect(r.code).toBe(0);
-      expect(r.out).toContain("--one-file             TIEDENWERK_INSTALL_MODE=one-file");
+      expect(r.out).toContain("--one-file             TIEDENWERK_INSTALL_MODE=one-file   (the default)");
+      expect(r.out).toContain("--git                  TIEDENWERK_INSTALL_MODE=git");
+      expect(r.out).toContain("docker compose pull && docker compose up -d");
       expect(r.calls).toEqual([]);
     });
   });
@@ -556,12 +563,8 @@ test.describe("after the start", () => {
   });
 });
 
-test("RELEASE.md's 1.18 checklist flips the default to the one-file install", () => {
+test("the one-file install is the default, and RELEASE.md no longer asks to flip it", () => {
+  expect(readFileSync(INSTALL, "utf8")).toContain('INSTALL_MODE="${TIEDENWERK_INSTALL_MODE:-${KINBOARD_INSTALL_MODE:-one-file}}"');
   const release = readFileSync(join(REPO, "RELEASE.md"), "utf8");
-  const item = release.split("\n").find((l) => l.includes("1.18.0 only") && l.includes("install.sh"));
-  expect(item, "a 1.18.0-only checklist item for install.sh").toBeTruthy();
-  expect(item).toContain("TIEDENWERK_INSTALL_MODE");
-  // The default it names is the one install.sh has today.
-  expect(readFileSync(INSTALL, "utf8")).toContain('INSTALL_MODE="${TIEDENWERK_INSTALL_MODE:-${KINBOARD_INSTALL_MODE:-git}}"');
-  expect(item).toContain('INSTALL_MODE="${TIEDENWERK_INSTALL_MODE:-${KINBOARD_INSTALL_MODE:-git}}"');
+  expect(release).not.toContain("1.18.0 only");
 });

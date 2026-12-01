@@ -1,12 +1,5 @@
 # Compose UIs
 
-> **From Tiedenwerk 1.18.** Everything on this page needs Tiedenwerk 1.18 or
-> newer, the first release with `compose.yml`. Until 1.18 is out, the download
-> link below answers "Not Found", and an older image stops at the `init` step
-> with *"This Tiedenwerk image is older than 1.50 and can't run this
-> compose.yml"* (the file needs the image that moves the data from the
-> `kinboard-*` volumes, below). Until then, install with [Quick-start](Quick-start).
-
 Tiedenwerk is one file, `compose.yml`. Paste it into the Compose tool you
 already use, start it, and open the page. There is no git checkout, no
 `setup.sh` and no terminal: the passwords and keys create themselves on the
@@ -26,9 +19,15 @@ https://github.com/svenger87/tiedenwerk/releases/latest/download/compose.yml
 ```
 
 Open that link, copy everything, and paste it into your tool. A particular
-version's file is at `releases/download/v1.18.0/compose.yml` (with that
+version's file is at `releases/download/v1.50.0/compose.yml` (with that
 version's number). Don't take the file from the repository's main branch:
 it can be ahead of the newest release.
+
+The file needs Tiedenwerk 1.50 or newer, the first release with
+`compose.yml`. With `TIEDENWERK_TAG` set to an older version, the `init` step
+stops with *"This Tiedenwerk image is older than 1.50 and can't run this
+compose.yml"* (the file needs the image that moves the data from the
+`kinboard-*` volumes, below).
 
 Don't edit the file. Everything you might want to change is a variable
 (below), so the next file can replace this one without losing anything.
@@ -124,7 +123,7 @@ in a terminal they go into a file called `.env` next to `compose.yml`.
 |---|---|---|
 | `WEBAPP_PORT` | `3001` | the port families open |
 | `TZ` | `Europe/Berlin` | your time zone, such as `America/New_York` |
-| `TIEDENWERK_TAG` | `latest` | `latest` follows releases; `next` follows release candidates; a version such as `1.18.0` stays on it |
+| `TIEDENWERK_TAG` | `latest` | `latest` follows releases; `next` follows release candidates; a version such as `1.50.0` stays on it |
 | `TIEDENWERK_DB_DIR`, `TIEDENWERK_STORAGE_DIR`, `TIEDENWERK_CONFIG_DIR` | Docker volumes | absolute folders for the data, see [Where is my data?](#where-is-my-data) |
 | `SITE_URL` | empty | the address Tiedenwerk puts into links for other apps (the calendar feed). Empty uses the address you opened it at |
 | `WEBRTC_LAN_IP` | empty | this server's LAN address, for cameras over WebRTC ([Cameras](Cameras)) |
@@ -225,7 +224,7 @@ default) has a newer Tiedenwerk image. When it has:
 **The first check only looks.** It notes what runs and changes nothing; the
 one after it is the first that can update.
 
-**A version number never moves.** With `TIEDENWERK_TAG=1.18.0` the updater
+**A version number never moves.** With `TIEDENWERK_TAG=1.50.0` the updater
 never even asks the registry. If you change `TIEDENWERK_TAG` (back to `latest`,
 say) and press Up, Up already did it; if you change it without Up, the next
 check applies it, with the backup first.
@@ -485,7 +484,7 @@ Portainer CE, a stack from the **Web editor**.
   The stack page keeps listing all of them, and the stack's own file still
   says what you pasted: with `TIEDENWERK_TAG` left at `latest` (or `next`) that
   is exactly what runs, and a later **Update the stack** finds nothing to
-  change. A pinned version (`TIEDENWERK_TAG=1.18.0`) is never updated
+  change. A pinned version (`TIEDENWERK_TAG=1.50.0`) is never updated
   automatically; you change the pin in the editor yourself. While a
   container is being replaced, the old one shows for a moment as
   `tiedenwerk-webapp-before-update`; it goes once the new version is healthy,
@@ -614,8 +613,8 @@ Traefik](Self-hosting#behind-traefik) has the Traefik side.
 ## Moving a git install to this file
 
 Optional, and nothing does it on its own: an install made with `git clone`
-and `setup.sh` keeps working exactly as before, 1.18 included. Move only if
-you want to manage Tiedenwerk from a Compose UI. It needs Tiedenwerk 1.18 or
+and `setup.sh` keeps working exactly as before, 1.50 included. Move only if
+you want to manage Tiedenwerk from a Compose UI. It needs Tiedenwerk 1.50 or
 newer.
 
 To go to one container instead, from a git install or from this file, see
