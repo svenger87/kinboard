@@ -224,7 +224,7 @@ test("--i-am-testing is taken out of the arguments the rig parses", () => {
   try {
     const root = fakeCheckout(sb, "PROJECT_NAME=kinboard\n");
     const r = run(sb, join(root, "scripts/rigs/test-upgrade.sh"), ["--i-am-testing", "--rollback", "1.16.0"]);
-    expect(r.out).toContain("Kinboard rollback test");
+    expect(r.out).toContain("Tiedenwerk rollback test");
     expect(r.out).toContain("->  1.16.0");
   } finally {
     rmSync(sb.dir, { recursive: true, force: true });

@@ -185,7 +185,7 @@ trap 'exit 143' TERM
 
 # ---------------------------------------------------------------- preflight
 
-say "Kinboard stock PostgreSQL gates (RFC-024 §6.5)"
+say "Tiedenwerk stock PostgreSQL gates (RFC-024 §6.5)"
 for tool in docker curl jq openssl sha256sum; do command -v "$tool" >/dev/null || { red "needs $tool"; exit 1; }; done
 [ -n "$SUPABASE_IMAGE" ] && [ -n "$POSTGREST_IMAGE" ] || { red "could not read the db and rest images from compose.yml"; exit 1; }
 if docker ps -a --format '{{.Names}}' | grep -qE '^kbspg-'; then red "kbspg-* containers exist: another run of this rig?"; exit 1; fi

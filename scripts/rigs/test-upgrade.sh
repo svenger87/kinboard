@@ -590,7 +590,7 @@ YAML
 # ---------------------------------------------------------------- main
 
 if [ "$MODE" = "rollback" ]; then
-  say "Kinboard rollback test"
+  say "Tiedenwerk rollback test"
   step "HEAD ($(cd "$REPO_ROOT" && git rev-parse --short HEAD))  ->  $ROLLBACK_TO"
 else
   say "Tiedenwerk upgrade-path test"

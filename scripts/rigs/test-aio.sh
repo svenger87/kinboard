@@ -130,7 +130,7 @@ trap 'exit 143' TERM
 
 # ---------------------------------------------------------------- preflight
 
-say "Kinboard all-in-one image (RFC-024 phase 5)"
+say "Tiedenwerk all-in-one image (RFC-024 phase 5)"
 for tool in docker curl jq openssl sha256sum bc; do command -v "$tool" >/dev/null || { red "needs $tool"; exit 1; }; done
 # `grep -q < <(…)`, never `… | grep -q`: under pipefail, -q's early exit kills
 # the writer with SIGPIPE and a match reads as "not found" (it did, in CI).

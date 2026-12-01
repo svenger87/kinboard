@@ -186,7 +186,7 @@ trap 'exit 143' TERM
 
 # --------------------------------------------------------------- preflight
 
-say "Kinboard one-file rig (RFC-023 §8.1)"
+say "Tiedenwerk one-file rig (RFC-023 §8.1)"
 [ -f "$RIG_COMPOSE" ] || { red "no compose file at $RIG_COMPOSE"; exit 1; }
 for tool in docker curl jq sha256sum; do
   command -v "$tool" >/dev/null || { red "needs $tool"; exit 1; }

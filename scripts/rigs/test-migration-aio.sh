@@ -181,7 +181,7 @@ trap 'exit 143' TERM
 
 # ---------------------------------------------------------------- preflight
 
-say "Moving Kinboard to the all-in-one image, and back (RFC-024 §4.4)"
+say "Moving Tiedenwerk to the all-in-one image, and back (RFC-024 §4.4)"
 for tool in docker curl jq git bc sha256sum ss; do command -v "$tool" >/dev/null || { red "needs $tool"; exit 1; }; done
 [ -n "$SEED_SQL" ] || { red "no seed-demo.sql found"; exit 1; }
 [ -x "$WEBAPP/node_modules/.bin/playwright" ] || { red "needs the webapp's node_modules (npm ci in webapp/)"; exit 1; }
