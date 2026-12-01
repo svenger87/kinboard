@@ -5,9 +5,5 @@
 # expected-supabase15-vs-stock15.txt. Each line must still match something:
 # once FROM_IMAGE carries the migration, the rig says so and the line goes.
 
-# 101_desktop_notifications.sql: the desktop app's outbox, a table in the
-# server-only tiedenwerk schema without RLS, like server_identity there:
-# PostgREST does not serve the schema, and no role but its owner has a grant
-# on the table or on the claim function (desktop-notifications-db.spec.ts).
-# (100_tiedenwerk_schema.sql's lines went: ghcr.io/…/tiedenwerk:main carries it.)
-> ^rls\|tiedenwerk\.desktop_notifications\|f\|f$
+# (Nothing at the moment. 101_desktop_notifications.sql's line went once
+# ghcr.io/…/tiedenwerk:main carried it, as 100_tiedenwerk_schema.sql's did.)
