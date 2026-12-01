@@ -135,7 +135,7 @@ Check what compose actually resolved:
 docker compose $COMPOSE_FILES config | grep -A1 "^  webapp:"
 ```
 
-Since 1.15 `docker-compose.yml` runs the published image (`image: ghcr.io/svenger87/tiedenwerk:...`) on its own. If you see `image: kinboard-webapp:local` and a `build:` section instead, `docker-compose.build.yml` is in your `COMPOSE_FILES`, and compose is **building the webapp from the source checkout in that directory**. A checkout that hasn't been `git pull`ed rebuilds the version it was already on, so the upgrade appears to do nothing. Drop that file from `COMPOSE_FILES` to run the published image again.
+Since 1.15 `docker-compose.yml` runs the published image (`image: ghcr.io/svenger87/tiedenwerk:...`) on its own. If you see `image: tiedenwerk-webapp:local` (or `kinboard-webapp:local`) and a `build:` section instead, `docker-compose.build.yml` is in your `COMPOSE_FILES`, and compose is **building the webapp from the source checkout in that directory**. A checkout that hasn't been `git pull`ed rebuilds the version it was already on, so the upgrade appears to do nothing. Drop that file from `COMPOSE_FILES` to run the published image again.
 
 If you genuinely want to build from source, that's fine — just `git pull --ff-only origin main` first, or you will rebuild the version you already have.
 

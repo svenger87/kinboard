@@ -6,7 +6,7 @@
 # before restoring, so a re-run gives a clean copy.
 #
 # The schema comes from migrate.sh (the one runner since 1.15, recording
-# kinboard.schema_migrations; one pass is enough). The data-only dump is then
+# tiedenwerk.schema_migrations; one pass is enough). The data-only dump is then
 # loaded as supabase_admin with session_replication_role=replica, so triggers
 # (the change feed, soft-delete bookkeeping) and foreign-key checks stay out
 # of the way of the dump's table order.
@@ -30,6 +30,8 @@ SET client_min_messages = warning;
 -- data-only dump includes; give its INSERTs somewhere harmless to land.
 CREATE TABLE IF NOT EXISTS public.schema_migrations (version TEXT PRIMARY KEY);
 -- Real data is coming in: the database is no longer anonymized.
+DROP TABLE IF EXISTS tiedenwerk.screenshot_demo;
+-- The mark's name before the rename, so no old mark survives a restore.
 DROP TABLE IF EXISTS kinboard.screenshot_demo;
 DO $$
 DECLARE r record;

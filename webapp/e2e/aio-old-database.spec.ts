@@ -23,7 +23,7 @@ import { deleteOldDatabaseRequest, type OldDatabaseDeleteDeps } from "../src/lib
  */
 
 const ROOT = join(__dirname, "..", "..");
-const LIB = join(__dirname, "..", "image", "aio", "rootfs", "usr", "local", "lib", "kinboard-aio");
+const LIB = join(__dirname, "..", "image", "aio", "rootfs", "usr", "local", "lib", "tiedenwerk-aio");
 const read = (p: string) => readFileSync(p, "utf8");
 const NOW = new Date("2026-11-27T12:00:00Z");
 const nowS = Math.floor(NOW.getTime() / 1000);
@@ -79,7 +79,9 @@ test.describe("the record Settings reads", () => {
     expect(rollbackWindow(rec(`${base}switched_epoch=${nowS - 7200}\n`), NOW, { KINBOARD_PG_ROLLBACK_WINDOW: "3600" }).automatic, "the image's window setting").toBe(false);
     expect(rollbackWindow(rec(`${base}switched_epoch=${nowS - 7200}\n`), NOW, { KINBOARD_PG_ROLLBACK_WINDOW: "99999999999" }).automatic, "any number, as the shell takes it").toBe(true);
     // The same default as pg-lib.sh.
-    expect(read(join(LIB, "pg-lib.sh"))).toContain('window="${KINBOARD_PG_ROLLBACK_WINDOW:-86400}"');
+    expect(read(join(LIB, "pg-lib.sh"))).toContain('window="${TIEDENWERK_PG_ROLLBACK_WINDOW:-86400}"');
+    // Under the new name too; the lines above set the old one (a container from before the rename).
+    expect(rollbackWindow(rec(`${base}switched_epoch=${nowS - 7200}\n`), NOW, { TIEDENWERK_PG_ROLLBACK_WINDOW: "3600" }).automatic).toBe(false);
   });
 
   test("inside the window: kept, until when, and the version to go back to from last-good", async () => {
@@ -184,8 +186,8 @@ test.describe("a compose install never sees it", () => {
     } finally { f.done(); }
   });
 
-  test("only the all-in-one Dockerfile sets KINBOARD_AIO; no compose file, listing or the webapp image does", () => {
-    expect(read(join(__dirname, "..", "image", "aio", "Dockerfile"))).toMatch(/^ENV KINBOARD_AIO=1 \\$/m);
+  test("only the all-in-one Dockerfile sets TIEDENWERK_AIO (and KINBOARD_AIO); no compose file, listing or the webapp image does", () => {
+    expect(read(join(__dirname, "..", "image", "aio", "Dockerfile"))).toMatch(/^ENV TIEDENWERK_AIO=1 KINBOARD_AIO=1 \\$/m);
     const files = [
       join(ROOT, "compose.yml"),
       join(__dirname, "..", "image", "Dockerfile"),
@@ -193,7 +195,7 @@ test.describe("a compose install never sees it", () => {
       ...readdirSync(join(ROOT, "dist")).filter((n) => /\.(ya?ml|json|xml)$/.test(n)).map((n) => join(ROOT, "dist", n)),
     ].filter((p) => existsSync(p));
     expect(files.length).toBeGreaterThan(3);
-    for (const p of files) expect(read(p), p).not.toMatch(/KINBOARD_AIO\s*[:=]/);
+    for (const p of files) expect(read(p), p).not.toMatch(/(?:TIEDENWERK|KINBOARD)_AIO\s*[:=]/);
   });
 
   test("the route answers null before it asks who is the operator, and 404s a delete", () => {
@@ -413,7 +415,7 @@ test.describe("going back after db.old was deleted", () => {
       // The previous image (17) on an 18 database whose record was never
       // confirmed, forced past the window: the old folder is gone.
       f.state(`phase=switched\nfrom=17\nto=18\ndump=/data/backups/pre-pg18-upgrade-x.sql.gz\nswitched_epoch=${Math.floor(Date.now() / 1000) - 90000}\nconfirmed_at=\n`);
-      const env = { ...process.env, KINBOARD_DATA: f.data, KINBOARD_AIO_BUILD: build, KINBOARD_PG_ROLLBACK: "1",
+      const env = { ...process.env, TW_ENV_NAMES: join(__dirname, "..", "docker", "env-names.sh"), KINBOARD_DATA: f.data, KINBOARD_AIO_BUILD: build, KINBOARD_PG_ROLLBACK: "1",
         PUID: String(process.getuid?.() ?? 1000), PGID: String(process.getgid?.() ?? 1000) };
       const r = spawnSync("sh", [join(LIB, "init-db.sh")], { encoding: "utf8", env });
       expect(r.status).toBe(1);

@@ -109,7 +109,7 @@ async function openSettings(page: Page, path = "/settings", stubs: Stubs = { ope
   await establishSession(page, familyCode!, DEVICE);
   const base = test.info().project.use.baseURL!;
   await page.context().addCookies([{ name: "NEXT_LOCALE", value: "en", url: base }]);
-  await page.addInitScript(() => sessionStorage.removeItem("kinboard_settings_search"));
+  await page.addInitScript(() => sessionStorage.removeItem("tiedenwerk_settings_search"));
   const hits = await stub(page, stubs);
   await page.goto(path, { waitUntil: "domcontentloaded" });
   // A dev server compiles the page on its first visit.

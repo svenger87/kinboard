@@ -85,7 +85,7 @@ What keeps that bridge for your server only:
   connected to. Other sites open in a separate sheet without it.
 - **The server's identity key.** Over plain http on a LAN, anything that
   answers at the server's address would otherwise get the bridge. So the
-  server holds an Ed25519 key pair (in its database, `kinboard.server_identity`,
+  server holds an Ed25519 key pair (in its database, `tiedenwerk.server_identity`,
   readable only by the owner role) and signs a fresh challenge from the
   app (`/api/desktop/identity`). The app keeps the public key from its first
   connection and checks it on every start, page load and reconnect. A

@@ -1,14 +1,14 @@
-# kinboard-postgres: stock PostgreSQL plus pg-safeupdate (RFC-024 §4.2.1).
+# tiedenwerk-postgres: stock PostgreSQL plus pg-safeupdate (RFC-024 §4.2.1).
 #
 # The database of a NEW install on stock PostgreSQL. Existing compose installs
 # keep supabase/postgres 15 (RFC-024 §11.4) and never run this image: a data
-# directory written by another image is refused at start (kinboard-postgres-guard.sh).
+# directory written by another image is refused at start (tiedenwerk-postgres-guard.sh).
 #
 # What it adds to postgres:17-alpine, and nothing else:
 #   - safeupdate.so, built from source at a pinned release and checksum, so
 #     every session through PostgREST's `authenticator` refuses an UPDATE or
 #     DELETE without a WHERE clause, as supabase/postgres does today. The role
-#     bootstrap in kinboard-db-init preloads it for that role only.
+#     bootstrap in tiedenwerk-db-init preloads it for that role only.
 #   - POSTGRES_USER=supabase_admin, so the image's own superuser has the name
 #     backups, restores and the slot cleanup already connect as.
 #   - the guard in front of the official entrypoint, and the marker it checks.
@@ -40,10 +40,14 @@ RUN set -eux; \
 FROM ${BASE}
 COPY --from=safeupdate /out/safeupdate.so /usr/local/lib/postgresql/safeupdate.so
 COPY --from=safeupdate /out/LICENSE /usr/local/share/licenses/pg-safeupdate/LICENSE
-COPY kinboard-postgres-guard.sh /usr/local/bin/kinboard-postgres-guard.sh
-COPY 00-kinboard-marker.sh /docker-entrypoint-initdb.d/00-kinboard-marker.sh
-RUN chmod 0755 /usr/local/bin/kinboard-postgres-guard.sh \
- && chmod 0644 /docker-entrypoint-initdb.d/00-kinboard-marker.sh \
+COPY tiedenwerk-postgres-guard.sh /usr/local/bin/tiedenwerk-postgres-guard.sh
+COPY 00-tiedenwerk-marker.sh /docker-entrypoint-initdb.d/00-tiedenwerk-marker.sh
+# The guard's name before the rename, until 2.0: compose files from before it
+# (`command -v kinboard-postgres-guard.sh` in compose.yml's db) and containers
+# created from an older image (their entrypoint) call it by that name.
+RUN chmod 0755 /usr/local/bin/tiedenwerk-postgres-guard.sh \
+ && ln -s tiedenwerk-postgres-guard.sh /usr/local/bin/kinboard-postgres-guard.sh \
+ && chmod 0644 /docker-entrypoint-initdb.d/00-tiedenwerk-marker.sh \
  # Fail the build, not a household's first start, if the library is missing.
  && test -f "$(pg_config --pkglibdir)/safeupdate.so"
 
@@ -52,5 +56,5 @@ ENV POSTGRES_USER=supabase_admin
 # Over the socket, as the image's own superuser. Compose files may set their own.
 HEALTHCHECK --interval=5s --timeout=5s --retries=10 CMD pg_isready -U "$POSTGRES_USER" -d postgres || exit 1
 
-ENTRYPOINT ["kinboard-postgres-guard.sh"]
+ENTRYPOINT ["tiedenwerk-postgres-guard.sh"]
 CMD ["postgres"]

@@ -463,7 +463,7 @@ test.describe("kinboard-updater, container mode (RFC-023 PR 14)", () => {
       publish2(r);
       const res = r.run();
       expect(res.status).toBe(1);
-      expect(res.log).toContain("declares no KINBOARD_COMPOSE_REVISION");
+      expect(res.log).toContain("declares no TIEDENWERK_COMPOSE_REVISION (or KINBOARD_COMPOSE_REVISION)");
       expect(res.calls.filter((c) => c.startsWith("api POST"))).toEqual([]);
     } finally {
       r.cleanup();
@@ -481,7 +481,7 @@ test.describe("kinboard-updater, container mode (RFC-023 PR 14)", () => {
       });
       const res = r.run();
       expect(res.status).toBe(1);
-      expect(res.log).toContain("kinboard-updater updates a stack started from compose.yml");
+      expect(res.log).toContain("tiedenwerk-updater updates a stack started from compose.yml");
       expect(res.log).not.toContain("container mode:");
     } finally {
       r.cleanup();
@@ -494,7 +494,7 @@ test.describe("kinboard-updater, container mode (RFC-023 PR 14)", () => {
     const r = rig();
     try {
       baseline(r);
-      const runs = readFileSync(join(r.stub, "runs"), "utf8").split("\n").filter((l) => l.includes("app.kinboard.updater-tick=1"));
+      const runs = readFileSync(join(r.stub, "runs"), "utf8").split("\n").filter((l) => l.includes("app.tiedenwerk.updater-tick=1"));
       expect(runs).toHaveLength(2);
       expect(runs[0]).toContain("--mount type=bind,source=/data/compose/3,target=/data/compose/3,readonly");
       expect(runs[1]).not.toContain("--mount");
@@ -720,7 +720,7 @@ test.describe("kinboard-updater, container mode (RFC-023 PR 14)", () => {
       expect(res.record?.status, res.out).toBe("rolled_back");
       expect(res.record?.log).toContain("push key [redacted] rejected");
       expect(JSON.stringify(res.record)).not.toContain("Zx3_kQ9");
-      const read = res.calls.find((c) => c.includes("app.kinboard.secrets-read=1"));
+      const read = res.calls.find((c) => c.includes("app.tiedenwerk.secrets-read=1"));
       expect(read).toMatch(/--network none .*--volumes-from [0-9a-f]{64}:ro .*KINBOARD_SECRETS_DIR=\/kinboard\/secrets/);
     } finally {
       r.cleanup();

@@ -86,7 +86,7 @@ test.describe("keys in Settings", () => {
       // ── Presence: the card appears once a screen has a sensor.
       await page.evaluate(async () => {
         const { token, device } = await (await fetch("/api/session/token", { cache: "no-store" })).json();
-        const id = device?.id ?? JSON.parse(decodeURIComponent(document.cookie.split("family-calendar-storage=")[1].split(";")[0])).state.device.id;
+        const id = device?.id ?? JSON.parse(decodeURIComponent(document.cookie.split("tiedenwerk-family=")[1].split(";")[0])).state.device.id;
         const r = await fetch(`/rest/v1/devices?id=eq.${id}`, {
           method: "PATCH",
           headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -108,7 +108,7 @@ test.describe("keys in Settings", () => {
 
       // The sensor's report with it is taken; with the server's token, no longer.
       const deviceId = await page.evaluate(
-        () => JSON.parse(decodeURIComponent(document.cookie.split("family-calendar-storage=")[1].split(";")[0])).state.device.id as string,
+        () => JSON.parse(decodeURIComponent(document.cookie.split("tiedenwerk-family=")[1].split(";")[0])).state.device.id as string,
       );
       const report = (bearer: string) =>
         page.request.post("/api/presence", {

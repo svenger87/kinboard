@@ -297,13 +297,13 @@ async function signIn(page: Page) {
   expect(joined.ok(), await joined.text()).toBe(true);
   const data = await joined.json();
   await page.context().addCookies([{
-    name: "family-calendar-storage",
+    name: "tiedenwerk-family",
     value: encodeURIComponent(JSON.stringify({ state: { family: data.family, device: data.device }, version: 0 })),
     url: BASE,
   }]);
   // The settings PIN screen, already passed on this tab.
   await page.addInitScript((familyId) => {
-    sessionStorage.setItem("kinboard_settings_unlock", JSON.stringify({ familyId, at: Date.now() }));
+    sessionStorage.setItem("tiedenwerk_settings_unlock", JSON.stringify({ familyId, at: Date.now() }));
   }, FAMILY);
 }
 

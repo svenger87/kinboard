@@ -15,12 +15,12 @@ import { envOf } from "@/lib/env";
  * Until the new version has run healthy for a minute (healthwatch sets
  * confirmed_at), starting the previous image puts db.old back
  * (rollback_unconfirmed): on its own for a day after the switch
- * (KINBOARD_PG_ROLLBACK_WINDOW), after that with KINBOARD_PG_ROLLBACK=1. That
+ * (TIEDENWERK_PG_ROLLBACK_WINDOW), after that with TIEDENWERK_PG_ROLLBACK=1. That
  * is the rollback window this module mirrors: inside it the folder is the way
  * back and is never deleted; after it, it is a second copy of the database
  * that nothing reads.
  *
- * Only in the all-in-one image (KINBOARD_AIO=1, set by its Dockerfile and by
+ * Only in the all-in-one image (TIEDENWERK_AIO=1, set by its Dockerfile and by
  * nothing a compose install runs). Everything else gets null.
  *
  * The webapp runs as PUID:PGID, the user init-db ran the upgrade as, so
@@ -39,7 +39,11 @@ const NEW_DIR = "db.new";
 const LIVE_DIR = "db";
 const STATE_FILE = join("config", "updater", "pg-upgrade");
 const LAST_GOOD_FILE = join("config", "updater", "last-good");
-const MARKER = "KINBOARD_AIO";
+/**
+ * The marker the image writes in a cluster's folder: TIEDENWERK_AIO, and
+ * KINBOARD_AIO beside it (only that one in a cluster from before the rename).
+ */
+const MARKERS = ["TIEDENWERK_AIO", "KINBOARD_AIO"];
 const DEFAULT_WINDOW_S = 86400;
 
 export interface UpgradeRecord {
@@ -63,7 +67,7 @@ export interface OldDatabaseStatus {
   /**
    * Going back is still possible: the upgrade has not been confirmed by a
    * healthy minute. The previous image puts the folder back on its own until
-   * `rollbackUntil`, and after that with KINBOARD_PG_ROLLBACK=1. It is kept,
+   * `rollbackUntil`, and after that with TIEDENWERK_PG_ROLLBACK=1. It is kept,
    * and Delete is refused.
    */
   rollbackOpen: boolean;
@@ -75,17 +79,21 @@ export interface OldDatabaseStatus {
   interrupted: boolean;
 }
 
+/** The image's settings this reads, each under its new name or (until 2.0) its old one. */
 export interface AioEnv {
+  TIEDENWERK_AIO?: string;
   KINBOARD_AIO?: string;
+  TIEDENWERK_DATA?: string;
   KINBOARD_DATA?: string;
   PG_MAJOR?: string;
+  TIEDENWERK_PG_ROLLBACK_WINDOW?: string;
   KINBOARD_PG_ROLLBACK_WINDOW?: string;
 }
 
 /** The data folder, only in the all-in-one image. */
 export function aioDataDir(env: AioEnv = process.env as AioEnv): string | null {
-  if (envOf(env, "KINBOARD_AIO") !== "1") return null;
-  const dir = envOf(env, "KINBOARD_DATA")?.trim() || "/data";
+  if (envOf(env, "TIEDENWERK_AIO") !== "1") return null;
+  const dir = envOf(env, "TIEDENWERK_DATA")?.trim() || "/data";
   return dir.startsWith("/") ? dir : null;
 }
 
@@ -115,7 +123,7 @@ export function parseUpgradeRecord(text: string): UpgradeRecord {
 }
 
 function windowSeconds(env: AioEnv): number {
-  const raw = envOf(env, "KINBOARD_PG_ROLLBACK_WINDOW") ?? "";
+  const raw = envOf(env, "TIEDENWERK_PG_ROLLBACK_WINDOW") ?? "";
   // Any number, as the shell's `-gt "$window"` takes it.
   return /^\d+$/.test(raw) ? Number(raw) : DEFAULT_WINDOW_S;
 }
@@ -126,7 +134,7 @@ function windowSeconds(env: AioEnv): number {
  * healthy minute: on its own (`automatic`) no more than the window after the
  * switch (a record without the switch's time, or one in the future after a
  * clock went backwards, is outside it there, and so here), and after that
- * with KINBOARD_PG_ROLLBACK=1 on the previous image. The folder is kept, and
+ * with TIEDENWERK_PG_ROLLBACK=1 (KINBOARD_PG_ROLLBACK=1 on an image from before the rename) on the previous image. The folder is kept, and
  * Delete refused, while going back is possible at all: an install whose new
  * version never ran healthy for a minute must keep its way back, even past a
  * day. Once confirmed, the previous image refuses to go back whatever is set.
@@ -189,7 +197,11 @@ export async function checkOldCluster(
   if (!partial) {
     const version = (await readPlainFile(join(path, "PG_VERSION")))?.trim();
     if (!version || version !== from) return { ok: false, reason: "not_the_recorded_cluster" };
-    const marker = await readPlainFile(join(path, MARKER));
+    let marker: string | null = null;
+    for (const name of MARKERS) {
+      marker = await readPlainFile(join(path, name));
+      if (marker) break;
+    }
     if (!marker || !marker.split("\n").includes(`major=${from}`)) return { ok: false, reason: "not_the_recorded_cluster" };
   }
   return { ok: true, dev: st.dev, ino: st.ino };

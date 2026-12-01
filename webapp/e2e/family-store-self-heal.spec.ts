@@ -6,7 +6,7 @@ import { storedRowIsStale } from "../src/lib/stored-row";
 /**
  * A device's stored family and device rows repair themselves.
  *
- * The family store (`family-calendar-storage`) is written at sign-in and then
+ * The family store (`tiedenwerk-family`) is written at sign-in and then
  * kept for as long as the session lives. #271 stopped /api/session/resume
  * from answering with `families(id, name)` and a `{ id, name }` device, but
  * that only changed what *future* resumes return: a device that had already
@@ -119,7 +119,7 @@ test.describe("against a running instance", () => {
     // Rewrite the store cookie the way a pre-#271 resume left it: the
     // family as `{ id, name }`, the device as `{ id, name }`.
     const cookies = await context.cookies();
-    const store = cookies.find((c) => c.name === "family-calendar-storage");
+    const store = cookies.find((c) => c.name === "tiedenwerk-family");
     expect(store, "establishSession did not leave a store cookie").toBeTruthy();
     const parsed = JSON.parse(decodeURIComponent(store!.value)) as {
       state: { family: { id: string; name: string }; device: { id: string; name: string } };
@@ -146,7 +146,7 @@ test.describe("against a running instance", () => {
     // And the cookie itself was repaired, not just the screen.
     await expect
       .poll(async () => {
-        const c = (await context.cookies()).find((x) => x.name === "family-calendar-storage");
+        const c = (await context.cookies()).find((x) => x.name === "tiedenwerk-family");
         const s = JSON.parse(decodeURIComponent(c!.value)) as {
           state: { family: Record<string, unknown>; device: Record<string, unknown> };
         };

@@ -22,11 +22,16 @@ const ROOT = join(__dirname, "..", "..");
 const DOCKER = join(__dirname, "..", "docker");
 const IMAGE = join(__dirname, "..", "image");
 const AIO = join(IMAGE, "aio");
-const LIB = join(AIO, "rootfs", "usr", "local", "lib", "kinboard-aio");
+const LIB = join(AIO, "rootfs", "usr", "local", "lib", "tiedenwerk-aio");
 const S6 = join(AIO, "rootfs", "etc", "s6-overlay", "s6-rc.d");
 const read = (p: string) => readFileSync(p, "utf8");
+// The image's copy of env-names.sh is /usr/local/lib/env-names.sh; outside
+// the image the scripts take the repository's through TW_ENV_NAMES. Some
+// tests below set the settings under their KINBOARD_ names, as a container
+// from before the rename has them, so they hold the fallback too.
+const ENV_NAMES = join(DOCKER, "env-names.sh");
 const run = (cmd: string, args: string[], env: Record<string, string> = {}, input?: string) =>
-  spawnSync(cmd, args, { encoding: "utf8", env: { ...process.env, ...env }, input });
+  spawnSync(cmd, args, { encoding: "utf8", env: { ...process.env, TW_ENV_NAMES: ENV_NAMES, ...env }, input });
 
 test.describe("one build, two shapes (RFC-024 §2, §4.5)", () => {
   const dockerfile = read(join(AIO, "Dockerfile"));
@@ -55,8 +60,8 @@ test.describe("one build, two shapes (RFC-024 §2, §4.5)", () => {
     const [tag, digest] = arg.split("@");
     expect(tag).toBe(pinned);
     expect(digest).toMatch(/^sha256:[0-9a-f]{64}$/);
-    const listed = read(join(ROOT, "dist", "kinboard.yaml")).match(new RegExp(`^\\s+${pinned!.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}: (sha256:\\S+)$`, "m"))?.[1];
-    if (listed) expect(digest, "the digest dist/kinboard.yaml records for this tag").toBe(listed);
+    const listed = read(join(ROOT, "dist", "tiedenwerk.yaml")).match(new RegExp(`^\\s+${pinned!.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}: (sha256:\\S+)$`, "m"))?.[1];
+    if (listed) expect(digest, "the digest dist/tiedenwerk.yaml records for this tag").toBe(listed);
     // The image is not the same build on both architectures: a static binary on amd64, a glibc one on arm64,
     // which needs its loader and libraries from the same image (on musl it exits 127 without them).
     expect(dockerfile).toMatch(/^FROM postgrest-\$\{TARGETARCH\} AS postgrest$/m);
@@ -94,9 +99,19 @@ test.describe("one build, two shapes (RFC-024 §2, §4.5)", () => {
     const grace = Number(dockerfile.match(/S6_KILL_GRACETIME=(\d+)/)?.[1]);
     expect(grace).toBeLessThanOrEqual(10000);
     // The start guarantees (§4.7) are switched on here, and only here.
-    expect(dockerfile).toMatch(/KINBOARD_MIGRATE_BACKUP_DIR=\/data\/backups/);
-    expect(dockerfile).toMatch(/KINBOARD_START_STATE_DIR=\/data\/config\/updater/);
-    expect(dockerfile).toMatch(/KINBOARD_SCHEDULER=internal/);
+    // Under both names (until 2.0): the updater carries a container's own
+    // settings over to the next one minus the old image's ENV, so the image
+    // sets them, and a process that still reads the old name finds it.
+    // The label an updater finds the container by: both, so an updater from
+    // before the rename (filtering on app.kinboard.aio) still finds a
+    // container running this image.
+    expect(dockerfile).toMatch(/^LABEL app\.tiedenwerk\.aio="1" \\\n\s+app\.kinboard\.aio="1"$/m);
+    expect(read(join(DOCKER, "tiedenwerk-self-update.sh"))).toContain("app.kinboard.aio");
+    for (const prefix of ["TIEDENWERK_", "KINBOARD_"]) {
+      expect(dockerfile).toMatch(new RegExp(`${prefix}MIGRATE_BACKUP_DIR=/data/backups`));
+      expect(dockerfile).toMatch(new RegExp(`${prefix}START_STATE_DIR=/data/config/updater`));
+      expect(dockerfile).toMatch(new RegExp(`${prefix}SCHEDULER=internal`));
+    }
   });
 });
 
@@ -174,7 +189,7 @@ function fakeData(pgMajor = "17") {
     writeFileSync(join(data, name, "base.dat"), `cluster ${major}`);
     if (marker) writeFileSync(join(data, name, "KINBOARD_AIO"), `kinboard-aio\nmajor=${major}\n`);
   };
-  const env = { KINBOARD_DATA: data, KINBOARD_AIO_BUILD: join(dir, "build"), PUID: String(process.getuid?.() ?? 1000), PGID: String(process.getgid?.() ?? 1000) };
+  const env = { TIEDENWERK_DATA: data, TIEDENWERK_AIO_BUILD: join(dir, "build"), PUID: String(process.getuid?.() ?? 1000), PGID: String(process.getgid?.() ?? 1000) };
   const initDb = () => run("sh", [join(LIB, "init-db.sh")], env);
   const lib = (script: string) => run("sh", ["-c", `. "${join(LIB, "common.sh")}"; . "${join(LIB, "pg-lib.sh")}"; ${script}`], env);
   const ls = () => readdirSync(data).sort();
@@ -201,7 +216,7 @@ test.describe("init-db: what /data/db holds decides (RFC-024 §4.3, §4.4, §4.7
       const r = f.initDb();
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("that this image did not create");
-      expect(r.stderr).toContain("kinboard export");
+      expect(r.stderr).toContain("tiedenwerk export");
       expect(f.version("db")).toBe("15");
       // Red: the same folder WITH a marker of this major would start. The refusal is the marker's absence.
       writeFileSync(join(f.data, "db", "PG_VERSION"), "17\n");
@@ -226,7 +241,7 @@ test.describe("init-db: what /data/db holds decides (RFC-024 §4.3, §4.4, §4.7
       const r = run("sh", [join(LIB, "init-perms.sh")], env);
       expect(r.status, r.stdout + r.stderr).toBe(1);
       expect(r.stderr).toContain("that this image did not create");
-      expect(r.stderr).toContain("kinboard export");
+      expect(r.stderr).toContain("tiedenwerk export");
       expect(r.stderr).toContain("Nothing in");
       expect(f.ls(), "nothing created beside the compose install's folders").toEqual(["db", "storage"]);
       expect(statSync(join(f.data, "db")).mode & 0o777, "the cluster's mode untouched").toBe(0o750);
@@ -364,7 +379,8 @@ test.describe("init-db: what /data/db holds decides (RFC-024 §4.3, §4.4, §4.7
     const at = (s: string) => { const i = lib.indexOf(s); expect(i, s).toBeGreaterThan(0); return i; };
     const order = [
       "Room for a second copy",
-      "sh /app/kinboard-backup.sh",
+      // The backup script, under its old name in a webapp image from before the rename.
+      'sh "$(if [ -e /app/tiedenwerk-backup.sh ]; then echo /app/tiedenwerk-backup.sh; else echo /app/kinboard-backup.sh; fi)"',
       '"$new_bin/initdb" -D "$DB_NEW"',
       "run_upgrade --check",
       "REINDEX DATABASE postgres",
@@ -392,7 +408,7 @@ test.describe("kinboard-backup.sh: a verified dump or nothing (RFC-024 §4.7)", 
   test("a good dump: verified, 0600, under its final name, its path printed", () => {
     const dir = mkdtempSync(join(tmpdir(), "kb-bk-"));
     try {
-      const r = run("sh", [join(IMAGE, "kinboard-backup.sh"), join(dir, "out"), "pre-migrate"], { PG_DUMPALL: stub(dir, good) });
+      const r = run("sh", [join(IMAGE, "tiedenwerk-backup.sh"), join(dir, "out"), "pre-migrate"], { PG_DUMPALL: stub(dir, good) });
       expect(r.status, r.stderr).toBe(0);
       const file = r.stdout.trim();
       expect(file).toMatch(/\/pre-migrate-\d{8}T\d{6}Z\.sql\.gz$/);
@@ -411,7 +427,7 @@ test.describe("kinboard-backup.sh: a verified dump or nothing (RFC-024 §4.7)", 
     test(`red: ${label} -> no file, non-zero`, () => {
       const dir = mkdtempSync(join(tmpdir(), "kb-bk-"));
       try {
-        const r = run("sh", [join(IMAGE, "kinboard-backup.sh"), join(dir, "out"), "pre-migrate"], { PG_DUMPALL: stub(dir, body) });
+        const r = run("sh", [join(IMAGE, "tiedenwerk-backup.sh"), join(dir, "out"), "pre-migrate"], { PG_DUMPALL: stub(dir, body) });
         expect(r.status).toBe(1);
         expect(r.stderr).toContain(why);
         expect(r.stdout).toBe("");
@@ -424,12 +440,12 @@ test.describe("kinboard-backup.sh: a verified dump or nothing (RFC-024 §4.7)", 
     const dir = mkdtempSync(join(tmpdir(), "kb-bk-"));
     try {
       writeFileSync(join(dir, "file"), "x");
-      expect(run("sh", [join(IMAGE, "kinboard-backup.sh"), join(dir, "file"), "pre-migrate"], { PG_DUMPALL: stub(dir, good) }).status).toBe(1);
+      expect(run("sh", [join(IMAGE, "tiedenwerk-backup.sh"), join(dir, "file"), "pre-migrate"], { PG_DUMPALL: stub(dir, good) }).status).toBe(1);
       const out = join(dir, "out");
       mkdirSync(out);
       for (let i = 0; i < 6; i++) writeFileSync(join(out, `pre-migrate-2020010${i}T000000Z.sql.gz`), "old");
       writeFileSync(join(out, "pre-pg18-upgrade-20200101T000000Z.sql.gz"), "another prefix");
-      expect(run("sh", [join(IMAGE, "kinboard-backup.sh"), out, "pre-migrate"], { PG_DUMPALL: stub(dir, good) }).status).toBe(0);
+      expect(run("sh", [join(IMAGE, "tiedenwerk-backup.sh"), out, "pre-migrate"], { PG_DUMPALL: stub(dir, good) }).status).toBe(0);
       const left = readdirSync(out).sort();
       expect(left.filter((n) => n.startsWith("pre-migrate-"))).toHaveLength(5);
       expect(left).toContain("pre-pg18-upgrade-20200101T000000Z.sql.gz");
@@ -463,7 +479,8 @@ test.describe("migrate.sh --pending: what would apply, applying nothing (RFC-024
       expect(r.stdout).toBe("002_two.sql\n");
       const fed = read(join(s.dir, "fed"));
       expect(fed).not.toContain("TWO_APPLIED");
-      expect(fed).not.toContain("INSERT INTO kinboard.schema_migrations");
+      expect(fed).not.toContain("INSERT INTO tiedenwerk.schema_migrations (name, checksum) VALUES");
+      expect(fed).not.toContain("INSERT INTO kinboard.schema_migrations (name, checksum) VALUES");
     } finally { rmSync(s.dir, { recursive: true, force: true }); }
   });
 
@@ -493,13 +510,13 @@ test.describe("the entrypoint's start guarantees (RFC-024 §4.7), off for compos
   const entry = read(join(IMAGE, "webapp-entrypoint.sh"));
 
   test("a verified dump before the migrations run, or exit 100", () => {
-    const gate = entry.indexOf('if [ -n "${KINBOARD_MIGRATE_BACKUP_DIR:-}" ]');
+    const gate = entry.indexOf('if [ -n "${TIEDENWERK_MIGRATE_BACKUP_DIR:-}" ]');
     const loop = entry.indexOf('MIGRATE_FAILED_FILE="$failed_note" sh /app/migrate.sh; do');
     expect(gate).toBeGreaterThan(0);
     expect(loop).toBeGreaterThan(gate);
     const block = entry.slice(gate, loop);
     expect(block).toContain("sh /app/migrate.sh --pending");
-    expect(block).toContain("sh /app/kinboard-backup.sh");
+    expect(block).toContain("sh /app/tiedenwerk-backup.sh");
     expect(block).toMatch(/REFUSING to migrate without a verified backup[^\n]*\n\s+exit 100/);
     // The dump is reused only by a retry of the same version on the same pending files, and
     // forgotten once they applied: a later pending migration always gets a dump of its own.
@@ -517,16 +534,20 @@ test.describe("the entrypoint's start guarantees (RFC-024 §4.7), off for compos
   test("no compose file sets them, so existing installs run exactly as before", () => {
     for (const f of ["compose.yml", "webapp/docker/docker-compose.yml", "webapp/docker/.env.example", "dist/portainer/compose.yml"]) {
       const text = read(join(ROOT, f));
-      expect(text, f).not.toContain("KINBOARD_MIGRATE_BACKUP_DIR");
-      expect(text, f).not.toContain("KINBOARD_START_STATE_DIR");
+      for (const prefix of ["TIEDENWERK_", "KINBOARD_"]) {
+        expect(text, f).not.toContain(`${prefix}MIGRATE_BACKUP_DIR`);
+        expect(text, f).not.toContain(`${prefix}START_STATE_DIR`);
+      }
     }
   });
 
-  test("`kinboard` passes through the entrypoint like the one-shot steps", () => {
-    expect(entry).toMatch(/kinboard-init \| kinboard-db-init \| kinboard \| tiedenwerk\)/);
+  test("`tiedenwerk` (and `kinboard`, its name before the rename) passes through the entrypoint like the one-shot steps", () => {
+    expect(entry).toMatch(/tiedenwerk-init \| tiedenwerk-db-init \| tiedenwerk \| kinboard-init \| kinboard-db-init \| kinboard\)/);
     const df = read(join(IMAGE, "Dockerfile"));
-    expect(df).toContain("exec node /app/kinboard-transfer.mjs");
-    expect(df).toContain("COPY image/kinboard-transfer.mjs image/kinboard-backup.sh image/storage-api-move.sh image/kinboard-scheduled-backup.mjs image/announce.mjs ./");
+    expect(df).toContain("exec node /app/tiedenwerk-transfer.mjs");
+    // The old command names are links to the new ones.
+    expect(df).toContain("ln -s tiedenwerk /usr/local/bin/kinboard");
+    expect(df).toContain("COPY image/tiedenwerk-transfer.mjs image/tiedenwerk-backup.sh image/storage-api-move.sh image/tiedenwerk-scheduled-backup.mjs image/announce.mjs ./");
   });
 });
 
@@ -545,13 +566,14 @@ interface TransferModule {
   literal(s: string): string;
   TRANSFERRED_SECRETS: string[];
   FORMAT: string;
+  sourceOf(m: unknown): unknown;
 }
-const transferMod = import("../image/kinboard-transfer.mjs") as unknown as Promise<TransferModule>;
+const transferMod = import("../image/tiedenwerk-transfer.mjs") as unknown as Promise<TransferModule>;
 
 const manifest = () => ({
-  format: "kinboard-export",
+  format: "tiedenwerk-export",
   formatVersion: 1,
-  kinboard: { version: "1.18.0" },
+  tiedenwerk: { version: "1.18.0" },
   migrations: [{ name: "001_base.sql", checksum: "a" }, { name: "002_x.sql", checksum: "b" }],
   tables: [{ schema: "public", table: "families", columns: ["id", "name"], rows: 2, checksum: "0123456789abcdef0123456789abcdef", file: "data/0001.copy" }],
   sequences: [{ schema: "public", name: "s", last_value: "12" }],
@@ -571,6 +593,17 @@ test.describe("kinboard export / import (RFC-024 §4.4)", () => {
     const t = await transferMod;
     expect(t.manifestProblems(manifest())).toEqual([]);
     expect(t.targetProblems(manifest(), target())).toEqual([]);
+  });
+
+  test("an archive exported before the rename (format kinboard-export, its version under `kinboard`) imports the same way", async () => {
+    const t = await transferMod;
+    expect(t.FORMAT).toBe("tiedenwerk-export");
+    const { format: _f, tiedenwerk: _t, ...rest } = manifest();
+    const old = { ...rest, format: "kinboard-export", kinboard: { version: "1.18.0" } };
+    expect(t.manifestProblems(old)).toEqual([]);
+    expect(t.targetProblems(old, target())).toEqual([]);
+    expect(t.sourceOf(old)).toEqual({ version: "1.18.0" });
+    expect(t.manifestProblems({ ...rest, format: "something-else", tiedenwerk: { version: "1.18.0" } }).join(), "any other format is still refused").not.toBe("");
   });
 
   test("never the database password: the target keeps its own", async () => {
@@ -677,14 +710,14 @@ test.describe("kinboard export / import (RFC-024 §4.4)", () => {
   });
 
   test("export: every tar invocation has one -C (busybox tar honours only the last one)", () => {
-    const src = read(join(IMAGE, "kinboard-transfer.mjs"));
+    const src = read(join(IMAGE, "tiedenwerk-transfer.mjs"));
     const calls = [...src.matchAll(/\[("-czf"[^\]]*)\]/g)].map((m) => m[1]);
     expect(calls.length).toBeGreaterThanOrEqual(2);
     for (const c of calls) expect(c.split('"-C"').length - 1, c).toBe(1);
   });
 
   test("the import runs nothing from the archive as SQL: rows only through COPY into the target's own catalog", () => {
-    const src = read(join(IMAGE, "kinboard-transfer.mjs"));
+    const src = read(join(IMAGE, "tiedenwerk-transfer.mjs"));
     const imp = src.slice(src.indexOf("export function importArchive"));
     expect(imp).toContain("SET LOCAL session_replication_role = replica;");
     expect(imp).toMatch(/\\\\copy \$\{qualified\(h\)\} \(\$\{h\.columns\.map\(ident\)/);
@@ -703,7 +736,7 @@ interface InitModule {
   PRIVATE_MODES: { dir: number; file: number; postgrest: boolean };
   SHARED_MODES: { dir: number; file: number; postgrest: boolean };
 }
-const initMod = import("../image/kinboard-init.mjs") as unknown as Promise<InitModule>;
+const initMod = import("../image/tiedenwerk-init.mjs") as unknown as Promise<InitModule>;
 
 test.describe("kinboard-init in the all-in-one image: 0600 secrets in a 0700 folder (RFC-024 §6.3)", () => {
   for (const kind of ["PRIVATE_MODES", "SHARED_MODES"] as const) {
@@ -793,7 +826,7 @@ test.describe("no write through a planted symlink", () => {
 
   test("the entrypoint's records: written by the run user through a new name and a rename, never `>` as root", () => {
     const entry = read(join(IMAGE, "webapp-entrypoint.sh"));
-    const block = entry.slice(entry.indexOf("as_run_user() {"), entry.indexOf("if [ -n \"${KINBOARD_MIGRATE_BACKUP_DIR:-}\" ]"));
+    const block = entry.slice(entry.indexOf("as_run_user() {"), entry.indexOf("if [ -n \"${TIEDENWERK_MIGRATE_BACKUP_DIR:-}\" ]"));
     // Nothing redirects into, moves within or removes from START_STATE except these helpers.
     const rest = entry.replace(block, "");
     expect(rest).not.toMatch(/>\s*"\$START_STATE/);
@@ -840,7 +873,7 @@ test.describe("no write through a planted symlink", () => {
       link(files, join(sb.dir, "linked-files"));
       expect(() => t.asOwnerOf(join(sb.dir, "linked-files"), () => writeFileSync(join(sb.dir, "linked-files", "x"), "x"))).toThrow(/not a plain folder/);
       expect(existsSync(join(files, "x"))).toBe(false);
-      const src = read(join(IMAGE, "kinboard-transfer.mjs"));
+      const src = read(join(IMAGE, "tiedenwerk-transfer.mjs"));
       const imp = src.slice(src.indexOf("export function importArchive"));
       expect(imp).toContain("...oddEntries(filesDir), ...oddEntries(secretsDir)");
       expect(imp).toContain('writeFileSync(dst, bytes, { flag: "wx", mode: 0o644 })');
@@ -949,7 +982,7 @@ test.describe("kinboard import: nothing read through a link, and resumable", () 
       expect(() => t.readPlain(join(dir, "swapped"), "utf8")).toThrow();
       expect(() => t.readPlain(join(dir, "hard"), "utf8")).toThrow(/hard link/);
     // The hashing of uploaded files (root, in a folder its owner can change) opens the same way.
-    expect(read(join(IMAGE, "kinboard-transfer.mjs"))).toMatch(/function sha256File\(path\) \{\n[^}]*openSync\(path, constants\.O_RDONLY \| constants\.O_NOFOLLOW\)/);
+    expect(read(join(IMAGE, "tiedenwerk-transfer.mjs"))).toMatch(/function sha256File\(path\) \{\n[^}]*openSync\(path, constants\.O_RDONLY \| constants\.O_NOFOLLOW\)/);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
@@ -970,7 +1003,7 @@ test.describe("kinboard import: nothing read through a link, and resumable", () 
         expect(statSync(x).mode & 0o777).toBe(0o700);
       } finally { rmSync(dir, { recursive: true, force: true }); }
     }
-    const src = read(join(IMAGE, "kinboard-transfer.mjs"));
+    const src = read(join(IMAGE, "tiedenwerk-transfer.mjs"));
     const imp = src.slice(src.indexOf("export function importArchive"));
     // root's every read of the archive goes through readPlain, after takeOver.
     expect(imp.indexOf("takeOver(x);")).toBeLessThan(imp.indexOf('readPlain(join(x, "manifest.json")'));
@@ -998,7 +1031,7 @@ test.describe("kinboard import: nothing read through a link, and resumable", () 
       expect(read(join(secrets, "jwt_secret"))).toBe("original");
       expect(existsSync(join(secrets, "vapid_public_key"))).toBe(false);
     } finally { rmSync(dir, { recursive: true, force: true }); }
-    const src = read(join(IMAGE, "kinboard-transfer.mjs"));
+    const src = read(join(IMAGE, "tiedenwerk-transfer.mjs"));
     const imp = src.slice(src.indexOf("export function importArchive"));
     const at = (needle: string) => { const i = imp.indexOf(needle); expect(i, needle).toBeGreaterThan(0); return i; };
     // The record first, then the files and secrets, then the commit, then the record goes.
@@ -1036,7 +1069,7 @@ test.describe("kinboard import: nothing read through a link, and resumable", () 
     expect(t.listedBytes("-rw------- 0/0 1200 2026-11-27 10:00:00 manifest.json\ndrwx------ 0/0 0 2026-11-27 10:00:00 data/\n-rw-r--r-- 0/0 34 2026-11-27 10:00:00 files/a b.jpg\n")).toBe(1234);
     // Wired in before anything is placed: the tmp check before extraction, the
     // /data check before the files' staging folder.
-    const src = read(join(IMAGE, "kinboard-transfer.mjs"));
+    const src = read(join(IMAGE, "tiedenwerk-transfer.mjs"));
     const imp = src.slice(src.indexOf("export function importArchive"));
     expect(imp.indexOf("listedBytes(list.stdout)")).toBeLessThan(imp.indexOf('spawnSync("tar", ["-xzof"'));
     expect(imp.indexOf("const sp = spaceProblems(needs)")).toBeLessThan(imp.indexOf("stage = asOwnerOf(filesDir"));
@@ -1051,16 +1084,22 @@ test.describe("kinboard import: nothing read through a link, and resumable", () 
   test("an import cut off before its commit is undone at the next start of the all-in-one image, before PostgREST and the webapp", () => {
     const ready = read(join(LIB, "db-ready.sh"));
     // As PUID, after the db-init succeeded; db-ready comes before postgrest and the webapp (s6 order above).
-    expect(ready).toMatch(/exec su-exec "\$RUN_UID:\$RUN_GID" sh -c 'sh \/app\/kinboard-db-init\.sh \|\| exit 1\n\s+node \/app\/kinboard-transfer\.mjs resume \|\|/);
-    const src = read(join(IMAGE, "kinboard-transfer.mjs"));
+    expect(ready).toMatch(/exec su-exec "\$RUN_UID:\$RUN_GID" sh -c 'sh "\$TW_DB_INIT" \|\| exit 1\n\s+node "\$TW_TRANSFER" resume \|\|/);
+    // Each is the webapp image's file, under its old name in an image from before the rename.
+    expect(ready).toContain('TW_DB_INIT="$(app_file db-init.sh)" TW_TRANSFER="$(app_file transfer.mjs)"');
+    expect(ready).toContain('if [ -e "/app/tiedenwerk-$1" ]; then echo "/app/tiedenwerk-$1"; else echo "/app/kinboard-$1"; fi');
+    const src = read(join(IMAGE, "tiedenwerk-transfer.mjs"));
     expect(src).toContain('if (cmd === "resume")');
     const fn = src.slice(src.indexOf("export function resumeAtStart"), src.indexOf("/* ------------------------------------------------------------ free space"));
     expect(fn).toContain("resumeLeftover({ filesDir, secretsDir, families, dbNonce: readNonce(pg) })");
-    expect(fn).toContain('.startsWith(".kinboard-import-")');
+    // Its staging folders under both names: one cut off by an image from
+    // before the rename is cleared away by this one.
+    expect(src).toContain('export const STAGE_PREFIXES = Object.freeze([STAGE_PREFIX, ".kinboard-import-"]);');
+    expect(fn).toContain(".filter(isStage)");
   });
 
   test("export: no child is spawned while the effective user is dropped (it could not take a gid)", () => {
-    const src = read(join(IMAGE, "kinboard-transfer.mjs"));
+    const src = read(join(IMAGE, "tiedenwerk-transfer.mjs"));
     const exp = src.slice(src.indexOf("export function exportArchive"), src.indexOf("export function archiveEntryProblems"));
     expect(exp).not.toMatch(/asOwnerOf\([^;]*\(ids\) =>/);
     expect(exp).toContain("const as = ownerIds(parent);");
@@ -1181,7 +1220,7 @@ test.describe("third review: the import's record, the secrets reader", () => {
     const perms = read(join(LIB, "init-perms.sh"));
     expect(perms).toContain('as_user chmod 0700 "$DATA/db" "$DATA/config"');
     expect(perms).not.toMatch(/^chmod 0700 "\$DATA/m);
-    const src = read(join(IMAGE, "kinboard-transfer.mjs"));
+    const src = read(join(IMAGE, "tiedenwerk-transfer.mjs"));
     const to = src.slice(src.indexOf("export function takeOver"));
     expect(to.indexOf("checkExtracted(x);")).toBeLessThan(to.indexOf('"chown"'));
   });

@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 /**
- * One scheduled backup of the all-in-one image: a `kinboard export` archive,
+ * One scheduled backup of the all-in-one image: a `tiedenwerk export` archive,
  * read back and checked, then given its real name, then the oldest beyond
  * the kept number removed. Run by the webapp's backup scheduler
  * (src/lib/scheduled-backup/), as PUID, under the backup lock
- * (KINBOARD_BACKUP_LOCK, which kinboard-backup.sh takes too):
+ * (TIEDENWERK_BACKUP_LOCK, which tiedenwerk-backup.sh takes too):
  *
- *   node kinboard-scheduled-backup.mjs --dir <folder> --keep <n>
+ *   node tiedenwerk-scheduled-backup.mjs --dir <folder> --keep <n>
  *
  * Why an export archive and not a dump plus the files: the archive already
- * is the database (every table of `public` and `kinboard`, with each table's
+ * is the database (every table of `public` and `tiedenwerk`, with each table's
  * row count and checksum), the uploaded files (with each one's SHA-256) and
  * the keys that must travel (the login key, the push keys, the cron secret,
- * the presence token), in one file, and `kinboard import` restores it into a
+ * the presence token), in one file, and `tiedenwerk import` restores it into a
  * fresh install, verifying every table before it commits. That restore path
  * is tested end to end (scripts/rigs/test-migration-aio.sh), and it is the
  * one the wiki already documents. A pg_dumpall would add a second, untested
@@ -21,7 +21,7 @@
  * keeps the one its cluster was created with.
  *
  * What makes it safe to keep:
- *   - written under a dot-name (`.kinboard-backup-<stamp>.partial`), created
+ *   - written under a dot-name (`.tiedenwerk-backup-<stamp>.partial`), created
  *     new (O_EXCL, O_NOFOLLOW), 0600 in a folder this run made 0700;
  *   - read back in full before it is named: every entry a plain file or
  *     folder under the four names an export has, the manifest well-formed,
@@ -30,12 +30,17 @@
  *     listed secret present. Read from the archive's bytes, so a file changed
  *     while it was being archived, or a write cut short by a full disk, is
  *     found here and not by a restore;
- *   - fsynced, renamed to `kinboard-backup-<stamp>-<version>.tar.gz`, the
+ *   - fsynced, renamed to `tiedenwerk-backup-<stamp>-<version>.tar.gz`, the
  *     folder fsynced;
  *   - only then are older ones removed, newest first kept; a failed run
  *     removes only its own dot-file, so the last good backup stays;
  *   - a run cut off (the container stopped) leaves only a dot-file, which
  *     never counts as a backup, and the next run removes.
+ *
+ * Backups written before the rename are called `kinboard-backup-…` (and
+ * their dot-files `.kinboard-backup-…`). They are listed, counted towards
+ * the kept number, removed in their turn and restored like the new ones:
+ * by their time stamp, whatever their prefix, until 2.0.
  *
  * The last line on stdout is one JSON object: { ok, file, bytes, ... } or
  * { ok: false, error }. Exit 0 when a verified backup was written, 1 when not.
@@ -46,14 +51,33 @@ import { createGunzip } from "node:zlib";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { manifestProblems, safeRelative } from "./kinboard-transfer.mjs";
+import { buildFile, isMain } from "./image-env.mjs";
+import { manifestProblems, safeRelative, sourceOf } from "./tiedenwerk-transfer.mjs";
 
 const TAG = "[backup]";
 
-/** A finished, verified scheduled backup. The stamp sorts by time; the version says which image restores it. */
-export const BACKUP_NAME = /^kinboard-backup-(\d{8}T\d{6}Z)(?:-([0-9A-Za-z][0-9A-Za-z.+-]{0,63}))?\.tar\.gz$/;
-/** A run's own file before it is verified. Never a backup. */
-export const PARTIAL_NAME = /^\.kinboard-backup-\d{8}T\d{6}Z(?:-\d+)?\.partial$/;
+/** What this writes a backup's name with; `kinboard` before the rename. */
+export const BACKUP_PREFIX = "tiedenwerk-backup-";
+/**
+ * A finished, verified scheduled backup, under the new prefix or the one from
+ * before the rename. The stamp sorts by time; the version says which image
+ * restores it.
+ */
+export const BACKUP_NAME = /^(?:tiedenwerk|kinboard)-backup-(\d{8}T\d{6}Z)(?:-([0-9A-Za-z][0-9A-Za-z.+-]{0,63}))?\.tar\.gz$/;
+/** A run's own file before it is verified, either prefix. Never a backup. */
+export const PARTIAL_NAME = /^\.(?:tiedenwerk|kinboard)-backup-\d{8}T\d{6}Z(?:-\d+)?\.partial$/;
+
+/**
+ * Newest first by the time in the name, whatever its prefix (a name with
+ * the new prefix would otherwise sort after every old one by its letters
+ * alone); the whole name decides between two of the same second.
+ */
+export function newestFirst(a, b) {
+  const sa = BACKUP_NAME.exec(a)?.[1] ?? "";
+  const sb = BACKUP_NAME.exec(b)?.[1] ?? "";
+  if (sa !== sb) return sa < sb ? 1 : -1;
+  return a < b ? 1 : a > b ? -1 : 0;
+}
 
 export const DEFAULT_KEEP = 7;
 export const MAX_KEEP = 365;
@@ -71,7 +95,7 @@ export function listBackups(dir) {
     if (!st.isFile()) continue;
     out.push({ name, stamp: m[1], version: m[2] ?? null, bytes: st.size, mtimeMs: st.mtimeMs });
   }
-  return out.sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
+  return out.sort((a, b) => newestFirst(a.name, b.name));
 }
 
 /**
@@ -84,7 +108,7 @@ export function listBackups(dir) {
 export function pruneList(names, keep, current = null) {
   const n = Number(keep);
   const k = Math.max(1, Math.floor(Number.isFinite(n) ? n : DEFAULT_KEEP));
-  const sorted = names.filter((x) => BACKUP_NAME.test(x) && x !== current).sort().reverse();
+  const sorted = names.filter((x) => BACKUP_NAME.test(x) && x !== current).sort(newestFirst);
   return sorted.slice(current ? k - 1 : k);
 }
 
@@ -241,7 +265,7 @@ export async function verifyArchive(path) {
         problems.push(`${clean}: not a plain file or folder (tar type ${JSON.stringify(type)})`);
         return;
       }
-      // As kinboard import's own listing check (archiveEntryProblems): what it would refuse, this does too.
+      // As tiedenwerk import's own listing check (archiveEntryProblems): what it would refuse, this does too.
       if (/[\u0000-\u001f\u007f]/.test(clean)) {
         problems.push(`${JSON.stringify(clean)}: a control character in a name`);
         return;
@@ -332,7 +356,7 @@ export function prepareFolder(dir) {
   } else {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
   }
-  const probe = join(dir, `.kinboard-backup-probe-${process.pid}`);
+  const probe = join(dir, `.tiedenwerk-backup-probe-${process.pid}`);
   try {
     closeSync(openSync(probe, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600));
   } catch (err) {
@@ -367,11 +391,11 @@ export function removeLeftovers(dir) {
 }
 
 /**
- * What an export cut off before its end leaves (kinboard-transfer.mjs,
+ * What an export cut off before its end leaves (tiedenwerk-transfer.mjs,
  * exportArchive): its work folder in the temporary folder (the table data
  * and the keys) and its staging folder beside the uploaded files (a hard
  * link to every photo, so a photo deleted since lives on there). Only ours,
- * by name, and only older than `olderThanMs`: a `kinboard export` someone
+ * by name (either prefix), and only older than `olderThanMs`: a `tiedenwerk export` someone
  * runs by hand beside a scheduled backup is not taken from under it.
  */
 export function removeExportLeftovers({ filesDir, tmp = tmpdir(), olderThanMs = 6 * 3600_000, now = Date.now() }) {
@@ -396,8 +420,8 @@ export function removeExportLeftovers({ filesDir, tmp = tmpdir(), olderThanMs = 
       }
     }
   };
-  sweep(tmp, /^kinboard-export-[A-Za-z0-9]{6}$/);
-  if (filesDir) sweep(dirname(filesDir), /^\.kinboard-export-[A-Za-z0-9]{6}$/);
+  sweep(tmp, /^(?:tiedenwerk|kinboard)-export-[A-Za-z0-9]{6}$/);
+  if (filesDir) sweep(dirname(filesDir), /^\.(?:tiedenwerk|kinboard)-export-[A-Za-z0-9]{6}$/);
   return removed;
 }
 
@@ -413,7 +437,7 @@ function fsyncPath(path, flags = constants.O_RDONLY) {
 }
 
 /**
- * One backup. `exportTo(path)` writes the archive (kinboard-transfer.mjs's
+ * One backup. `exportTo(path)` writes the archive (tiedenwerk-transfer.mjs's
  * exportArchive in the image; a fake in the specs). Returns the result
  * object; never throws.
  */
@@ -442,7 +466,7 @@ export async function runBackup({ dir, keep = DEFAULT_KEEP, version = "", now = 
     const stamp = stampOf(at);
     let n = 0;
     for (;;) {
-      partial = join(dir, `.kinboard-backup-${stamp}${n ? `-${n}` : ""}.partial`);
+      partial = join(dir, `.${BACKUP_PREFIX}${stamp}${n ? `-${n}` : ""}.partial`);
       if (!lstatExists(partial)) break;
       if (++n > 50) throw new Error("could not find a free temporary name");
     }
@@ -455,9 +479,9 @@ export async function runBackup({ dir, keep = DEFAULT_KEEP, version = "", now = 
     if (problems.length) throw new Error(`the archive did not verify: ${problems.slice(0, 5).join("; ")}${problems.length > 5 ? ` (and ${problems.length - 5} more)` : ""}`);
 
     // The version, and the build (`sha-<revision>`, a tag every published image has): the image a restore starts.
-    const v = String(version || manifest.kinboard.version || "").replace(/[^0-9A-Za-z.+-]/g, "").slice(0, 64);
-    let finalName = `kinboard-backup-${stamp}${v ? `-${v}` : ""}.tar.gz`;
-    if (lstatExists(join(dir, finalName))) finalName = `kinboard-backup-${stampOf(new Date(at.getTime() + 1000))}${v ? `-${v}` : ""}.tar.gz`;
+    const v = String(version || sourceOf(manifest).version || "").replace(/[^0-9A-Za-z.+-]/g, "").slice(0, 64);
+    let finalName = `${BACKUP_PREFIX}${stamp}${v ? `-${v}` : ""}.tar.gz`;
+    if (lstatExists(join(dir, finalName))) finalName = `${BACKUP_PREFIX}${stampOf(new Date(at.getTime() + 1000))}${v ? `-${v}` : ""}.tar.gz`;
     if (!BACKUP_NAME.test(finalName)) throw new Error(`internal: ${finalName} is not a backup name`);
     const final = join(dir, finalName);
     if (lstatExists(final)) throw new Error(`${final} already exists`);
@@ -483,7 +507,7 @@ export async function runBackup({ dir, keep = DEFAULT_KEEP, version = "", now = 
       file: finalName,
       dir,
       bytes: lstatSync(final).size,
-      version: manifest.kinboard.version,
+      version: sourceOf(manifest).version,
       tables: manifest.tables.length,
       rows,
       files: manifest.files.length,
@@ -530,7 +554,7 @@ async function main(argv) {
   const dir = argValue(argv, "--dir");
   const keep = Number(argValue(argv, "--keep") ?? DEFAULT_KEEP);
   if (!dir || !Number.isSafeInteger(keep) || keep < 1 || keep > MAX_KEEP) {
-    process.stderr.write("usage: kinboard-scheduled-backup.mjs --dir <absolute folder> --keep <1-365>\n");
+    process.stderr.write("usage: tiedenwerk-scheduled-backup.mjs --dir <absolute folder> --keep <1-365>\n");
     return 2;
   }
   const here = dirname(fileURLToPath(import.meta.url));
@@ -541,12 +565,12 @@ async function main(argv) {
     /* the manifest's version is used */
   }
   try {
-    const rev = /^revision=([0-9a-f]{7,40})$/m.exec(readFileSync(process.env.KINBOARD_AIO_BUILD || "/etc/kinboard-aio/build", "utf8"))?.[1];
+    const rev = /^revision=([0-9a-f]{7,40})$/m.exec(readFileSync(buildFile(), "utf8"))?.[1];
     if (rev && version) version = `${version}-sha-${rev.slice(0, 7)}`;
   } catch {
     /* not the all-in-one image: the version alone */
   }
-  const { exportArchive } = await import("./kinboard-transfer.mjs");
+  const { exportArchive } = await import("./tiedenwerk-transfer.mjs");
   const result = await runBackup({
     dir: resolve(dir),
     keep,
@@ -560,7 +584,7 @@ async function main(argv) {
   return result.ok ? 0 : 1;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   main(process.argv.slice(2)).then((code) => process.exit(code), (err) => {
     process.stdout.write(`${JSON.stringify({ ok: false, error: err?.message ?? String(err) })}\n`);
     process.exit(1);

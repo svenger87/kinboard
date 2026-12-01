@@ -2760,7 +2760,7 @@
       "addButton": "Ajouter un calendrier",
       "emptyTitle": "Aucun calendrier local",
       "emptyDescription": "Un calendrier local ne demande ni compte ni flux. Ses événements restent dans Tiedenwerk et s'affichent sur tous les appareils de la famille.",
-      "onlyInKinboard": "Uniquement dans Tiedenwerk, synchronisé nulle part",
+      "onlyInTiedenwerk": "Uniquement dans Tiedenwerk, synchronisé nulle part",
       "dialogAddTitle": "Ajouter un calendrier local",
       "dialogEditTitle": "Modifier le calendrier local",
       "nameLabel": "Nom",

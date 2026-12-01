@@ -27,7 +27,13 @@
  *      and so is the database's move step in front of its entrypoint
  *      (compose.yml's `entrypoint: [<move>, …, "--", <image's own>]`), which
  *      for those stores becomes the stock database image's own entrypoint and
- *      command again (`postgresImage`, from its Dockerfile).
+ *      command again (`postgresImage`, from its Dockerfile). The same for the
+ *      other things compose.yml keeps under the old name until 2.0, for an
+ *      updater that looks for them there: a new volume mounted a second
+ *      time at the old mount point (/<prefix>, the config's) and a variable
+ *      under the old prefix (<PREFIX>_COMPOSE_REVISION beside the new one).
+ *      A store that was never offered under the old name has no such updater
+ *      and gets neither.
  */
 
 /** The one host path a listing may mount, in an opt-in service only. */
@@ -96,6 +102,9 @@ export function serviceModel(src, store) {
   const slug = meta.slug;
   const legacy = meta.legacy_volumes;
   const keepsLegacy = !!legacy?.stores?.includes(store.name);
+  // The old name's mount point and variable prefix (5. above).
+  const oldMountPoint = (target) => !!legacy && (target === `/${legacy.prefix}` || target.startsWith(`/${legacy.prefix}/`));
+  const oldVariable = (name) => !!legacy && name.startsWith(`${legacy.prefix.toUpperCase()}_`);
   if (!store.name) throw new Error("serviceModel: which store?");
   const omitted = (service) => meta.omit_services?.[service]?.[store.name] !== undefined;
   const appImage = compose[`x-${slug}-image`];
@@ -137,6 +146,7 @@ export function serviceModel(src, store) {
     }
     const environment = {};
     for (const [k, v] of Object.entries(svc.environment ?? {})) {
+      if (oldVariable(k) && !keepsLegacy) continue;
       const reads = variablesIn(v);
       const value = interpolate(v, lookup);
       // A variable the store doesn't offer, whose compose.yml default is
@@ -155,6 +165,7 @@ export function serviceModel(src, store) {
         if (!volume) throw new Error(`compose.yml service ${name}: ${entry} is mounted under ${legacy.mount_root} but is not one of the old ${legacy.prefix}-* volumes`);
         return keepsLegacy ? [{ volume, target, readOnly, legacy: true }] : [];
       }
+      if (oldMountPoint(target) && !keepsLegacy) return [];
       const volume = logicalVolume(source);
       if (!volume) throw new Error(`compose.yml service ${name}: volume ${entry} is not one of the metadata's volumes`);
       return [{ volume, target, readOnly }];

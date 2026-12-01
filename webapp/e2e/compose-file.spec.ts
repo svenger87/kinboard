@@ -72,14 +72,14 @@ const DIR_VARIABLES: Record<string, string> = {
   KINBOARD_DB_DIR: "tiedenwerk-db",
   KINBOARD_STORAGE_DIR: "tiedenwerk-storage",
   KINBOARD_CONFIG_DIR: "tiedenwerk-config",
-  // The volumes from before the rename, mounted under /kinboard-legacy/ for
+  // The volumes from before the rename, mounted under /tiedenwerk-legacy/ for
   // the one-time move (until 2.0); read here as LEGACY_<X> (below).
   LEGACY_DB_DIR: "kinboard-db",
   LEGACY_STORAGE_DIR: "kinboard-storage",
   LEGACY_CONFIG_DIR: "kinboard-config",
 };
 /** Where compose.yml mounts the old volumes; nothing else may be mounted there. */
-const LEGACY_ROOT = "/kinboard-legacy/";
+const LEGACY_ROOT = "/tiedenwerk-legacy/";
 
 /**
  * What every UI in §4.6 can run: the problems in a compose file, or none.
@@ -107,11 +107,11 @@ function pasteProblems(input: string): string[] {
   // later read it; the listings get the new name alone, see
   // scripts/stores/lib/sources.mjs.)
   // The old volumes' mounts read the old folder variable alone,
-  // `${KINBOARD_X_DIR:-kinboard-x}`, under /kinboard-legacy/: a folder set
+  // `${KINBOARD_X_DIR:-kinboard-x}`, under /tiedenwerk-legacy/: a folder set
   // under the old name is that folder twice (nothing to move), and setting
   // only the new name moves the old volume's data into it. Read here as
   // LEGACY_X_DIR, so the rules below tell them from the new ones.
-  const unlegacy = input.replace(/\$\{KINBOARD_([A-Z0-9_]+_DIR):-([^}$]*)\}(:\/kinboard-legacy\/[^\s]*)/g, (_all, a: string, d: string, target: string) => `\${LEGACY_${a}:-${d}}${target}`);
+  const unlegacy = input.replace(/\$\{KINBOARD_([A-Z0-9_]+_DIR):-([^}$]*)\}(:\/tiedenwerk-legacy\/[^\s]*)/g, (_all, a: string, d: string, target: string) => `\${LEGACY_${a}:-${d}}${target}`);
   const text = unlegacy.replace(/\$\{TIEDENWERK_([A-Z0-9_]+):-\$\{KINBOARD_([A-Z0-9_]+):-([^}$]*)\}\}/g, (all, a: string, b: string, d: string) => {
     if (a !== b) problems.push(`${all}: the new and the old name differ`);
     return `\${KINBOARD_${b}:-${d}}`;
@@ -192,10 +192,10 @@ test.describe("compose.yml pastes into every Compose UI (RFC-023 §4.6)", () => 
     ["a volume without a fixed name", (s) => s.replace("    name: tiedenwerk-storage\n", ""), /tiedenwerk-storage: needs name/],
     ["an old volume without its fixed name", (s) => s.replace("    name: kinboard-storage\n", ""), /kinboard-storage: needs name/],
     ["a container still called kinboard-*", (s) => s.replace("container_name: tiedenwerk-rest", "container_name: kinboard-rest"), /rest: needs a fixed container_name tiedenwerk-\*/],
-    ["an old volume mounted where the new one goes", (s) => s.replace("${KINBOARD_STORAGE_DIR:-kinboard-storage}:/kinboard-legacy/storage", "${KINBOARD_STORAGE_DIR:-kinboard-storage}:/var/lib/storage/old"), /KINBOARD_STORAGE_DIR must default to the volume tiedenwerk-storage/],
-    ["an old volume falling back to the new folder (data in the old volume would be ignored)", (s) => s.replace("${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-legacy/db\n", "${KINBOARD_DB_DIR:-${TIEDENWERK_DB_DIR:-kinboard-db}}:/kinboard-legacy/db\n"), /only \$\{VAR:-default\} works|not one of the file's optional variables/],
-    ["the new volume under the old volumes' folder", (s) => s.replace("${TIEDENWERK_STORAGE_DIR:-${KINBOARD_STORAGE_DIR:-tiedenwerk-storage}}:/var/lib/storage", "${TIEDENWERK_STORAGE_DIR:-${KINBOARD_STORAGE_DIR:-tiedenwerk-storage}}:/kinboard-legacy/x"), /an old volume belongs under/],
-    ["an old volume defaulting to the new one", (s) => s.replace("${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-legacy/db\n", "${KINBOARD_DB_DIR:-tiedenwerk-db}:/kinboard-legacy/db\n"), /LEGACY_DB_DIR must default to the volume kinboard-db/],
+    ["an old volume mounted where the new one goes", (s) => s.replace("${KINBOARD_STORAGE_DIR:-kinboard-storage}:/tiedenwerk-legacy/storage", "${KINBOARD_STORAGE_DIR:-kinboard-storage}:/var/lib/storage/old"), /KINBOARD_STORAGE_DIR must default to the volume tiedenwerk-storage/],
+    ["an old volume falling back to the new folder (data in the old volume would be ignored)", (s) => s.replace("${KINBOARD_DB_DIR:-kinboard-db}:/tiedenwerk-legacy/db\n", "${KINBOARD_DB_DIR:-${TIEDENWERK_DB_DIR:-kinboard-db}}:/tiedenwerk-legacy/db\n"), /only \$\{VAR:-default\} works|not one of the file's optional variables/],
+    ["the new volume under the old volumes' folder", (s) => s.replace("${TIEDENWERK_STORAGE_DIR:-${KINBOARD_STORAGE_DIR:-tiedenwerk-storage}}:/var/lib/storage", "${TIEDENWERK_STORAGE_DIR:-${KINBOARD_STORAGE_DIR:-tiedenwerk-storage}}:/tiedenwerk-legacy/x"), /an old volume belongs under/],
+    ["an old volume defaulting to the new one", (s) => s.replace("${KINBOARD_DB_DIR:-kinboard-db}:/tiedenwerk-legacy/db\n", "${KINBOARD_DB_DIR:-tiedenwerk-db}:/tiedenwerk-legacy/db\n"), /LEGACY_DB_DIR must default to the volume kinboard-db/],
     ["a published database port", (s) => s.replace("    container_name: tiedenwerk-db\n", "    container_name: tiedenwerk-db\n    ports: [\"5432:5432\"]\n"), /db: no published port/],
     ["a fixed subnet", (s) => s.replace("  tiedenwerk: {}", "  tiedenwerk:\n    ipam:\n      config:\n        - subnet: 10.200.0.0/24"), /fixed subnet/],
     ["a folder variable defaulting to a path", (s) => s.replace("${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/var/lib", "${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-./db}}:/var/lib"), /KINBOARD_DB_DIR must default/],
@@ -247,7 +247,7 @@ test.describe("compose.yml pastes into every Compose UI (RFC-023 §4.6)", () => 
       }));
       expect(bound.services.db.volumes[0]).toMatchObject({ type: "bind", source: "/srv/kinboard/db", target: "/var/lib/postgresql/data" });
       // The old name for a folder is that folder under both mounts (the move then skips it).
-      const legacyOf = (c: any) => c.services.db.volumes.find((v: any) => v.target === "/kinboard-legacy/db");
+      const legacyOf = (c: any) => c.services.db.volumes.find((v: any) => v.target === "/tiedenwerk-legacy/db");
       expect(legacyOf(bound)).toMatchObject({ type: "bind", source: "/srv/kinboard/db" });
       // The new name alone: the old volume is still looked at, so its data moves into the folder.
       const boundNew = JSON.parse(execFileSync("docker", ["compose", "-f", "-", "config", "--format", "json"], {
@@ -321,20 +321,20 @@ test.describe("compose.yml is wired as the RFC says", () => {
       expect(s[name].restart, name).toBe("no");
       expect(s[name].healthcheck, `${name}: the image's health check means nothing for a one-shot`).toEqual({ disable: true });
     }
-    // init goes through the image's entrypoint to kinboard-init, or says the image is too old.
+    // init goes through the image's entrypoint to tiedenwerk-init, or says the image is too old.
     expect(s.init.command).toBeUndefined();
     expect(s.init.entrypoint.slice(0, 2)).toEqual(["/bin/sh", "-c"]);
-    expect(s.init.entrypoint[2]).toContain("if [ -x /usr/local/bin/tiedenwerk-volume-move ] && [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi;");
+    expect(s.init.entrypoint[2]).toContain("if [ -x /usr/local/bin/tiedenwerk-volume-move ] && [ -x /usr/local/bin/tiedenwerk-init ]; then exec /app/webapp-entrypoint.sh tiedenwerk-init; fi;");
     expect(s.init.entrypoint[2]).toMatch(/older than 1\.50 [\s\S]*empty volumes[\s\S]*TIEDENWERK_TAG[\s\S]*exit 1$/);
-    expect(s["db-init"].command).toEqual(["kinboard-db-init"]);
+    expect(s["db-init"].command).toEqual(["tiedenwerk-db-init"]);
     for (const name of ["db", "rest", "webapp", "go2rtc"]) expect(s[name].restart, name).toBe("unless-stopped");
   });
 
   test("the secrets come from the store: _FILE for the database, @file for PostgREST, nothing in the webapp's environment", () => {
-    expect(s.db.environment.POSTGRES_PASSWORD_FILE).toBe("/kinboard/secrets/postgres_password");
+    expect(s.db.environment.POSTGRES_PASSWORD_FILE).toBe("/tiedenwerk/secrets/postgres_password");
     expect(s.db.environment, "both set make the database refuse to start").not.toHaveProperty("POSTGRES_PASSWORD");
-    expect(s.rest.environment.PGRST_DB_URI).toBe("@/kinboard/secrets/db_uri");
-    expect(s.rest.environment.PGRST_JWT_SECRET).toBe("@/kinboard/secrets/jwt_secret");
+    expect(s.rest.environment.PGRST_DB_URI).toBe("@/tiedenwerk/secrets/db_uri");
+    expect(s.rest.environment.PGRST_JWT_SECRET).toBe("@/tiedenwerk/secrets/jwt_secret");
     for (const name of ["POSTGRES_PASSWORD", "JWT_SECRET", "CRON_SECRET", "VAPID_PRIVATE_KEY", "PRESENCE_SENSOR_TOKEN"]) {
       expect(s.webapp.environment, `webapp: ${name}`).not.toHaveProperty(name);
       expect(s.init.environment[name], `init: ${name} only from an existing install, under a TIEDENWERK_ name (or its old KINBOARD_ one)`).toBe(`\${TIEDENWERK_${name}:-\${KINBOARD_${name}:-}}`);
@@ -343,24 +343,36 @@ test.describe("compose.yml is wired as the RFC says", () => {
 
   test("the config volume: read-write in init only, read-only elsewhere, absent from go2rtc (§6.1)", () => {
     const mounts = (svc: Service) => (svc.volumes ?? []).filter((v: string) => v.startsWith("${TIEDENWERK_CONFIG_DIR"));
-    expect(mounts(s.init)).toEqual(["${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard"]);
+    expect(mounts(s.init)).toEqual(["${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk"]);
     // The old config volume: read-write in init alone, which moves it.
     for (const [name, svc] of Object.entries(s)) {
       const old = (svc.volumes ?? []).filter((v: string) => v.includes("kinboard-config}"));
-      expect(old, name).toEqual(name === "init" ? ["${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard-legacy/config"] : []);
+      expect(old, name).toEqual(name === "init" ? ["${KINBOARD_CONFIG_DIR:-kinboard-config}:/tiedenwerk-legacy/config"] : []);
     }
     // The updater's state and log (updater/), only with the autoupdate profile.
     expect(mounts(s.updater)).toEqual(["${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard"]);
-    for (const name of ["db", "db-init", "rest", "webapp"]) {
-      expect(mounts(s[name]), name).toEqual(["${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro"]);
+    for (const name of ["db", "db-init", "rest"]) {
+      expect(mounts(s[name]), name).toEqual(["${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro"]);
     }
+    // The webapp's also at /kinboard, its mount point before the rename,
+    // read-only too: where the updater (which still looks there, until 2.0)
+    // finds the install's config for its backup and its log's redaction.
+    expect(mounts(s.webapp)).toEqual([
+      "${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro",
+      "${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro",
+    ]);
+    expect(read("webapp/docker/tiedenwerk-self-update.sh"), "the updater still looks for it there").toContain("mount_source webapp /kinboard");
     expect(s.go2rtc.volumes).toBeUndefined();
-    expect(s.init.volumes).toContain("${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/kinboard-db:ro");
+    expect(s.init.volumes).toContain("${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/tiedenwerk-db:ro");
   });
 
   test("the webapp schedules its own jobs and declares the file's revision", () => {
-    expect(s.webapp.environment.KINBOARD_SCHEDULER).toBe("internal");
+    expect(s.webapp.environment.TIEDENWERK_SCHEDULER).toBe("internal");
+    expect(s.webapp.environment.TIEDENWERK_COMPOSE_REVISION).toBe(String(LATEST_COMPOSE_REVISION));
+    // And under the old name, the same value: the updater reads that one off
+    // the running container (until 2.0).
     expect(s.webapp.environment.KINBOARD_COMPOSE_REVISION).toBe(String(LATEST_COMPOSE_REVISION));
+    expect(read("webapp/docker/tiedenwerk-self-update.sh")).toContain("KINBOARD_COMPOSE_REVISION");
   });
 
   test("go2rtc runs on its inline config (§4.3)", () => {
@@ -383,17 +395,20 @@ test.describe("compose.yml is wired as the RFC says", () => {
     // fixed supabase start skipped the stock image's guard: on an old folder
     // it failed on /etc/postgresql instead of refusing with the reason.
     const launcher = s.db.entrypoint[8] as string;
-    const run = (withGuard: boolean) => {
+    const run = (withGuard: "new" | "old" | false) => {
       const bin = mkdtempSync(join(tmpdir(), "db-start-"));
       try {
         writeFileSync(join(bin, "docker-entrypoint.sh"), '#!/bin/sh\necho "SUPABASE $*"\n', { mode: 0o755 });
-        if (withGuard) writeFileSync(join(bin, "kinboard-postgres-guard.sh"), '#!/bin/sh\necho "GUARD $*"\n', { mode: 0o755 });
+        if (withGuard === "new") writeFileSync(join(bin, "tiedenwerk-postgres-guard.sh"), '#!/bin/sh\necho "GUARD $*"\n', { mode: 0o755 });
+        // A tiedenwerk-postgres image from before the rename has only the old name.
+        if (withGuard === "old") writeFileSync(join(bin, "kinboard-postgres-guard.sh"), '#!/bin/sh\necho "OLD GUARD $*"\n', { mode: 0o755 });
         return execFileSync("/bin/sh", ["-c", launcher], { env: { ...process.env, PATH: `${bin}:/usr/bin:/bin` }, encoding: "utf8" }).trim();
       } finally {
         rmSync(bin, { recursive: true, force: true });
       }
     };
-    expect(run(true)).toBe("GUARD postgres");
+    expect(run("new")).toBe("GUARD postgres");
+    expect(run("old")).toBe("OLD GUARD postgres");
     // supabase/postgres's own ENTRYPOINT and CMD, exactly.
     expect(run(false)).toBe("SUPABASE postgres -D /etc/postgresql");
     // Compose would otherwise expand a $ in the launcher.
@@ -403,15 +418,15 @@ test.describe("compose.yml is wired as the RFC says", () => {
   test("the move from the kinboard-* volumes: each where nothing writes the old data, and the image checked first", () => {
     // Every new volume has its old one beside it, in the service that moves it.
     // init writable on the old database too: its check for a running PostgreSQL sets the lock file's access time.
-    expect(s.init.volumes).toContain("${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-legacy/db");
-    expect(s.db.volumes).toContain("${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-legacy/db");
-    expect(s.webapp.volumes).toContain("${KINBOARD_STORAGE_DIR:-kinboard-storage}:/kinboard-legacy/storage");
+    expect(s.init.volumes).toContain("${KINBOARD_DB_DIR:-kinboard-db}:/tiedenwerk-legacy/db");
+    expect(s.db.volumes).toContain("${KINBOARD_DB_DIR:-kinboard-db}:/tiedenwerk-legacy/db");
+    expect(s.webapp.volumes).toContain("${KINBOARD_STORAGE_DIR:-kinboard-storage}:/tiedenwerk-legacy/storage");
     for (const name of ["db-init", "rest", "go2rtc", "updater"]) {
-      expect(JSON.stringify(s[name].volumes ?? []), name).not.toContain("kinboard-legacy");
+      expect(JSON.stringify(s[name].volumes ?? []), name).not.toContain("tiedenwerk-legacy");
     }
     // The database: the move first (from the config volume, where init put
     // it), then the image's own start (the next test).
-    expect(s.db.entrypoint.slice(0, 9)).toEqual(["sh", "/kinboard/bin/tiedenwerk-volume-move", "db", "/var/lib/postgresql/data", "/kinboard-legacy/db", "--", "sh", "-c", s.db.entrypoint[8]]);
+    expect(s.db.entrypoint.slice(0, 9)).toEqual(["sh", "/tiedenwerk/bin/tiedenwerk-volume-move", "db", "/var/lib/postgresql/data", "/tiedenwerk-legacy/db", "--", "sh", "-c", s.db.entrypoint[8]]);
     expect(s.db.entrypoint).toHaveLength(9);
     expect(s.db.command).toEqual([]);
     // A copy can take a while: no "unhealthy" while it runs.
@@ -422,7 +437,7 @@ test.describe("compose.yml is wired as the RFC says", () => {
     }
     const entry = readFileSync(join(WEBAPP, "image/webapp-entrypoint.sh"), "utf8");
     // init: the check for a running database first, then the config, then the script into the config volume for db.
-    const init = entry.slice(entry.indexOf("  kinboard-init)"), entry.indexOf(";;", entry.indexOf("  kinboard-init)")));
+    const init = entry.slice(entry.indexOf("  tiedenwerk-init | kinboard-init)"), entry.indexOf(";;", entry.indexOf("  tiedenwerk-init | kinboard-init)")));
     expect(init.indexOf('db-precheck')).toBeGreaterThan(0);
     expect(init.indexOf('db-precheck')).toBeLessThan(init.indexOf('sh "$VOLUME_MOVE" config'));
     expect(init.indexOf('sh "$VOLUME_MOVE" config')).toBeLessThan(init.indexOf("tiedenwerk-volume-move.tmp"));
@@ -485,7 +500,7 @@ test.describe("image names from one place, and the legacy file in step", () => {
   });
 });
 
-test.describe("KINBOARD_COMPOSE_REVISION", () => {
+test.describe("TIEDENWERK_COMPOSE_REVISION", () => {
   const fixture: ComposeRevision[] = [
     { revision: 1, release: "1.18.0", changes: [] },
     { revision: 2, release: "1.19.0", changes: [{ id: "postgrestPin", service: "rest", from: "image: postgrest/postgrest:v14.16", to: "image: postgrest/postgrest:v14.20" }] },
@@ -505,14 +520,16 @@ test.describe("KINBOARD_COMPOSE_REVISION", () => {
     expect(composeRevisionStatus("")).toBeNull();
   });
 
-  test("the image says which revision it ships, for kinboard-updater (§4.11.3): the newest, the file's", () => {
-    const labels = [...read("webapp/image/Dockerfile").matchAll(/^LABEL app\.kinboard\.compose-revision="([^"]*)"$/gm)];
-    expect(labels, "one label, in the final stage").toHaveLength(1);
+  test("the image says which revision it ships, for the updater (§4.11.3): the newest, the file's", () => {
+    // Under the new label and the old one, the same value: the updater reads the old one (until 2.0).
+    const labels = [...read("webapp/image/Dockerfile").matchAll(/^LABEL app\.tiedenwerk\.compose-revision="([^"]*)" \\\n\s+app\.kinboard\.compose-revision="([^"]*)"$/gm)];
+    expect(labels, "one label line, in the final stage").toHaveLength(1);
     expect(labels[0][1]).toBe(String(LATEST_COMPOSE_REVISION));
+    expect(labels[0][2]).toBe(String(LATEST_COMPOSE_REVISION));
     const dockerfile = read("webapp/image/Dockerfile");
-    expect(dockerfile.indexOf("app.kinboard.compose-revision")).toBeGreaterThan(dockerfile.lastIndexOf("\nFROM "));
+    expect(dockerfile.indexOf("app.tiedenwerk.compose-revision")).toBeGreaterThan(dockerfile.lastIndexOf("\nFROM "));
     // The script reads that label, under that name.
-    expect(read("webapp/docker/kinboard-self-update.sh")).toContain('{{index .Config.Labels "app.kinboard.compose-revision"}}');
+    expect(read("webapp/docker/tiedenwerk-self-update.sh")).toContain('{{index .Config.Labels "app.kinboard.compose-revision"}}');
   });
 
   test("the file in the repository is what this image wants", () => {
@@ -632,7 +649,10 @@ test.describe("the release asset (scripts/release-compose.mjs)", () => {
     expect(make("v1.18.0", COMPOSE, "ghcr.io/Owner/kinboard").text, "an owner with capitals").toContain("${TIEDENWERK_IMAGE:-${KINBOARD_IMAGE:-ghcr.io/owner/kinboard}}");
     expect(() => make("v1.18.0", COMPOSE.replace(/^x-tiedenwerk-image:.*$/m, ""))).toThrow(/found 0/);
     expect(() => make("v1.18.0", COMPOSE.replace(/^(x-tiedenwerk-image:.*)$/m, "$1\n$1"))).toThrow(/found 2/);
-    expect(() => make("v1.18.0", COMPOSE.replace(/^\s+KINBOARD_COMPOSE_REVISION:.*\n/m, ""))).toThrow(/REVISION exactly once; found 0/);
+    expect(() => make("v1.18.0", COMPOSE.replace(/^\s+TIEDENWERK_COMPOSE_REVISION:.*\n/m, ""))).toThrow(/TIEDENWERK_COMPOSE_REVISION exactly once; found 0/);
+    // The old name's copy may be left out, but never says another revision.
+    expect(make("v1.18.0", COMPOSE.replace(/^\s+KINBOARD_COMPOSE_REVISION:.*\n/m, "")).revision).toBe(LATEST_COMPOSE_REVISION);
+    expect(() => make("v1.18.0", COMPOSE.replace(/^(\s+KINBOARD_COMPOSE_REVISION: )"\d+"$/m, '$1"99"'))).toThrow(/KINBOARD_COMPOSE_REVISION \(99\) differs/);
     expect(() => make("v1.18.0", COMPOSE.replace(/^x-tiedenwerk-updater-image:.*$/m, ""))).toThrow(/updater's image on exactly one x-tiedenwerk-updater-image line; found 0/);
     expect(
       releaseCompose(COMPOSE, { tag: "v1.18.0-rc.1", image: "ghcr.io/o/kinboard", updaterImage: "ghcr.io/o/updater" }).text,

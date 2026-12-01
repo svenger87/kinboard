@@ -111,7 +111,7 @@ test.describe("browsing a player's library", () => {
       const raw = decodeURIComponent(
         document.cookie
           .split("; ")
-          .find((c) => c.startsWith("family-calendar-storage="))!
+          .find((c) => c.startsWith("tiedenwerk-family="))!
           .split("=")[1],
       );
       return JSON.parse(raw).state.family.id as string;

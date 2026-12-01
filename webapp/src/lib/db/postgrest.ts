@@ -55,7 +55,7 @@ export type BrowserDbClient = DbClient;
 export interface PostgrestClientOptions {
   /** The fetch every request goes through, after `apikey`/`Authorization` are set. */
   fetch?: typeof fetch;
-  /** Extra headers on every request, e.g. `x-kinboard-actor`. */
+  /** Extra headers on every request, e.g. `x-tiedenwerk-actor`. */
   headers?: Record<string, string>;
 }
 

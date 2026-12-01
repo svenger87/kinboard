@@ -22,14 +22,17 @@ INITDB_OPTS="--username=supabase_admin --auth-local=trust --auth-host=scram-sha-
 pg_version_of() { tr -d '[:space:]' <"$1/PG_VERSION" 2>/dev/null; }
 
 write_marker() {
-  {
-    echo "kinboard-aio"
-    echo "major=$2"
-    echo "libc=musl"
-    echo "locale_provider=builtin"
-    echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  } >"$1/$MARKER_NAME"
-  chmod 0600 "$1/$MARKER_NAME"
+  for _m in "$MARKER_NAME" "$LEGACY_MARKER_NAME"; do
+    {
+      echo "tiedenwerk-aio"
+      echo "major=$2"
+      echo "libc=musl"
+      echo "locale_provider=builtin"
+      echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    } >"$1/$_m"
+    chmod 0600 "$1/$_m"
+  done
+  unset _m
 }
 
 # A switch the upgrade did not finish (a power cut between its two renames):
@@ -51,7 +54,7 @@ recover_switch() {
 }
 
 # A temporary server on a private socket, no TCP: only this script reaches it.
-TMP_SOCK=/run/kinboard-upgrade
+TMP_SOCK=/run/tiedenwerk-upgrade
 tmp_start() {  # tmp_start <bin dir> <data dir> <port>
   "$1/pg_ctl" -D "$2" -w -t 600 -s \
     -o "-c listen_addresses='' -c unix_socket_directories=$TMP_SOCK -c port=$3 -c log_line_prefix='[pg-upgrade %m] '" start
@@ -64,10 +67,14 @@ tmp_psql() {  # tmp_psql <bin dir> <port> <sql>
 }
 
 # What must be the same before and after: tables, families, recorded
-# migrations, and the roles isolation depends on.
-FINGERPRINT_SQL="SELECT 'tables=' || (SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'kinboard'))
+# migrations, and the roles isolation depends on. The cluster may be from
+# before the schema was renamed (its record still a table in kinboard) or
+# after (a table in tiedenwerk, a view in kinboard): the tables are counted
+# in both schemas, and the record is read wherever its table is.
+FINGERPRINT_SQL="SELECT 'tables=' || (SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'tiedenwerk', 'kinboard'))
   || ' families=' || (SELECT count(*) FROM public.families)
-  || ' migrations=' || (SELECT count(*) FROM kinboard.schema_migrations)
+  || ' migrations=' || (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %s',
+       coalesce(to_regclass('tiedenwerk.schema_migrations'), to_regclass('kinboard.schema_migrations'))), false, true, '')))[1]::text
   || ' roles=' || (SELECT string_agg(rolname || ':'
        || CASE WHEN rolsuper THEN 'S' ELSE 's' END || CASE WHEN rolbypassrls THEN 'B' ELSE 'b' END
        || CASE WHEN rolinherit THEN 'I' ELSE 'i' END || CASE WHEN rolcanlogin THEN 'L' ELSE 'l' END, ',' ORDER BY rolname)
@@ -113,7 +120,7 @@ upgrade_cluster() {
   tmp_running="$old_bin"
   if ! before="$(tmp_psql "$old_bin" 50432 "$FINGERPRINT_SQL")"; then upgrade_failed "could not read the database before the upgrade"; return 1; fi
   if ! dump="$(PGHOST="$TMP_SOCK" PGPORT=50432 PGUSER=supabase_admin PGDATABASE=postgres PG_DUMPALL="$new_bin/pg_dumpall" \
-               sh /app/kinboard-backup.sh "$BACKUPS" "pre-pg$to-upgrade")"; then
+               sh "$(if [ -e /app/tiedenwerk-backup.sh ]; then echo /app/tiedenwerk-backup.sh; else echo /app/kinboard-backup.sh; fi)" "$BACKUPS" "pre-pg$to-upgrade")"; then
     dump=""
     upgrade_failed "no verified dump, so no upgrade (the reason is above)"
     return 1
@@ -210,7 +217,7 @@ rollback_unconfirmed() {
     return 1
   fi
   [ "$(pg_version_of "$DB_OLD")" = "$CUR_MAJOR" ] || return 1
-  [ -f "$DB_OLD/$MARKER_NAME" ] || return 1
+  has_marker "$DB_OLD" || return 1
   # Only soon after the switch. "Never healthy for a minute" is the RFC's
   # sign that the new version never really ran (§4.3 step 4), but a version
   # that serves families while its health check fails would keep writing for
@@ -221,9 +228,9 @@ rollback_unconfirmed() {
   # A clock that went backwards (a Raspberry Pi without a real-time clock,
   # before NTP) gives a negative age: outside the window, not inside it.
   if [ -n "$switched" ] && [ "$(date +%s)" -lt "$switched" ]; then switched=""; fi
-  window="${KINBOARD_PG_ROLLBACK_WINDOW:-86400}"
-  if [ "${KINBOARD_PG_ROLLBACK:-}" != 1 ] && { [ -z "$switched" ] || [ $(( $(date +%s) - switched )) -gt "$window" ]; }; then
-    warn "the upgrade to PostgreSQL $found was never confirmed, but it is more than $((window / 3600)) hours old: Tiedenwerk may have written to it since. Not going back on its own; set KINBOARD_PG_ROLLBACK=1 to put $DB_OLD back anyway (the PostgreSQL $found cluster is kept aside, not deleted)."
+  window="${TIEDENWERK_PG_ROLLBACK_WINDOW:-86400}"
+  if [ "${TIEDENWERK_PG_ROLLBACK:-}" != 1 ] && { [ -z "$switched" ] || [ $(( $(date +%s) - switched )) -gt "$window" ]; }; then
+    warn "the upgrade to PostgreSQL $found was never confirmed, but it is more than $((window / 3600)) hours old: Tiedenwerk may have written to it since. Not going back on its own; set TIEDENWERK_PG_ROLLBACK=1 to put $DB_OLD back anyway (the PostgreSQL $found cluster is kept aside, not deleted)."
     return 1
   fi
   aside="$DATA/db.failed-pg$found-$(stamp)"

@@ -13,9 +13,9 @@ set -eu
 route="${1:?usage: cron-call.sh <route>}"
 secret="${CRON_SECRET:-}"
 if [ -z "$secret" ]; then
-  secret="$(node "${KINBOARD_SECRETS_READER:-/app/secrets-store.mjs}" --get CRON_SECRET)" || {
+  secret="$(node "${TIEDENWERK_SECRETS_READER:-${KINBOARD_SECRETS_READER:-/app/secrets-store.mjs}}" --get CRON_SECRET)" || {
     echo "cron-call: no CRON_SECRET in the environment or the secrets store; not calling $route" >&2
     exit 1
   }
 fi
-exec curl -sS -X POST -H "Authorization: Bearer $secret" "${KINBOARD_CRON_BASE:-http://localhost:3000}/api/cron/$route"
+exec curl -sS -X POST -H "Authorization: Bearer $secret" "${TIEDENWERK_CRON_BASE:-${KINBOARD_CRON_BASE:-http://localhost:3000}}/api/cron/$route"

@@ -1,2 +1,2 @@
 #!/bin/sh
-exec /usr/local/lib/kinboard-aio/webapp-run.sh
+exec /usr/local/lib/tiedenwerk-aio/webapp-run.sh

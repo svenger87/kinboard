@@ -1,12 +1,12 @@
 # Auto-update overlay — Diun image-update notifier + webhook executor
-# of kinboard-self-update.sh. Replaces the deprecated Watchtower overlay
+# of tiedenwerk-self-update.sh. Replaces the deprecated Watchtower overlay
 # (containrrr/watchtower was archived in 2024 and only updates images,
 # not the surrounding compose files, migrations and setup.sh steps that
 # real Tiedenwerk releases need).
 #
 # What this stack does, end-to-end:
 #
-#   ghcr.io ──new digest──▶ Diun ──webhook + HMAC token──▶ webhook ──exec──▶ kinboard-self-update.sh
+#   ghcr.io ──new digest──▶ Diun ──webhook + HMAC token──▶ webhook ──exec──▶ tiedenwerk-self-update.sh
 #                                                                                       │
 #                                                                                       ├── git pull (compose files / migrations)      
 #                                                                                       ├── setup.sh --non-interactive (new .env keys)        
@@ -38,25 +38,29 @@
 #
 # A git install that runs the root compose.yml (RFC-023 §5.2) uses this
 # overlay too, with absolute paths, from the checkout's root, and with
-# KINBOARD_PROJECT_DIR and DIUN_WEBHOOK_SECRET in the root's .env:
+# TIEDENWERK_PROJECT_DIR and DIUN_WEBHOOK_SECRET in the root's .env:
 #
 #   docker compose -f compose.yml -f "$PWD/webapp/docker/docker-compose.diun.yml" up -d
 #
-# The webhook's image is pulled (ghcr.io/svenger87/kinboard-webhook, under
-# KINBOARD_TAG), never built. To build it on this machine instead, add
+# The webhook's image is pulled (ghcr.io/svenger87/tiedenwerk-webhook, under
+# TIEDENWERK_TAG), never built. To build it on this machine instead, add
 # docker-compose.webhook-build.yml after this file in COMPOSE_FILES.
 #
 # The self-update reads which files the stack was started with from its
 # containers' Compose labels, so COMPOSE_FILES needs no change for it.
 #
 # Tail the update log:
-#   sudo tail -f /var/lib/kinboard-update/kinboard-update.log   (root only: mode 0600)
+#   sudo tail -f /var/lib/tiedenwerk-update/tiedenwerk-update.log   (root only: mode 0600)
+# (A webhook created before the rename logs to
+# /var/lib/kinboard-update/kinboard-update.log until it is recreated, which
+# the self-update does when its image changes; the older history stays there.)
 #
-# Trigger a manual update (bypassing Diun):
-#   docker exec kinboard-webhook sh -c 'sh "$PROJECT_DIR/webapp/docker/kinboard-self-update.sh"'
+# Trigger a manual update (bypassing Diun; kinboard-webhook on an install
+# from before the rename):
+#   docker exec tiedenwerk-webhook sh -c 'sh "$PROJECT_DIR/webapp/docker/tiedenwerk-self-update.sh"'
 
 services:
-  # The kinboard-webapp service in the base compose gains a label so
+  # The webapp service in the base compose gains a label so
   # Diun knows to watch its image. (`diun.enable=true` on a service
   # that's also using `image: ghcr.io/...` is the only thing Diun needs
   # to start watching.)
@@ -118,7 +122,7 @@ services:
 
   # Receives Diun's webhook, validates the HMAC token in the
   # X-Diun-Token header against DIUN_WEBHOOK_SECRET, and executes
-  # the checkout's webapp/docker/kinboard-self-update.sh inside this container. The script
+  # the checkout's webapp/docker/tiedenwerk-self-update.sh inside this container. The script
   # talks to the host's docker daemon via the bind-mounted socket.
   #
   # Not exposed externally — only Diun (on the same network) reaches it.
@@ -133,7 +137,7 @@ services:
         max-file: "3"
     # Published ready-made (docker.yml's `webhook` job, from
     # Dockerfile.webhook): upstream almir/webhook ships only the webhook
-    # binary (no git, no docker CLI), and kinboard-self-update.sh needs both.
+    # binary (no git, no docker CLI), and tiedenwerk-self-update.sh needs both.
     # It used to be built here, on the household's machine, at the first
     # `up`; that needs Alpine's mirrors and a Docker that can build, and on
     # one host dockerd crashed in the build's network hook, so the automatic
@@ -142,9 +146,9 @@ services:
     # docker-compose.webhook-build.yml puts it back for whoever needs to.
     #
     # The webapp's tag, so the webhook follows the same channel or pin
-    # (KINBOARD_TAG=next, =sha-…). KINBOARD_WEBHOOK_TAG overrides it, for a
+    # (TIEDENWERK_TAG=next, =sha-…). TIEDENWERK_WEBHOOK_TAG overrides it, for a
     # pin older than this image (a version before it was published has no
-    # kinboard-webhook of its own); KINBOARD_WEBHOOK_IMAGE names a mirror.
+    # webhook image of its own); TIEDENWERK_WEBHOOK_IMAGE names a mirror.
     # When the image named here can't be fetched (until the first stable
     # release that publishes it, a git install on main runs `latest`, which
     # does not exist yet), ./start.sh up runs another published one for that
@@ -152,7 +156,7 @@ services:
     # onto this one once it can pull it. A plain `docker compose up` doesn't.
     #
     # Which version of the image runs matters little: the hook and the tick
-    # run the checkout's kinboard-self-update.sh (see entrypoint and
+    # run the checkout's tiedenwerk-self-update.sh (see entrypoint and
     # diun/hooks.yaml), never the copy inside the image, so a `git pull`
     # brings newer update logic whatever the image. The self-update pulls
     # this image with the others and recreates the webhook after its run
@@ -171,16 +175,16 @@ services:
     # network.
     container_name: ${PROJECT_NAME:-kinboard}-webhook
     restart: unless-stopped
-    # Starts the 30-minute reconciliation tick (kinboard-self-update.sh
+    # Starts the 30-minute reconciliation tick (tiedenwerk-self-update.sh
     # --tick-loop, RFC-023 §4.11.5) beside the webhook, then becomes the
-    # webhook. The tick catches a KINBOARD_TAG changed in .env, which Diun
+    # webhook. The tick catches a TIEDENWERK_TAG changed in .env, which Diun
     # cannot see. The script is read through the project mount, so a `git
     # pull` updates it; `$$` is Compose's escape for a literal `$`.
-    # KINBOARD_UPDATE_TICK=off in .env switches the tick off.
+    # TIEDENWERK_UPDATE_TICK=off in .env switches the tick off.
     entrypoint:
       - /bin/sh
       - -c
-      - 'sh "$$PROJECT_DIR/webapp/docker/kinboard-self-update.sh" --tick-loop </dev/null >/dev/null 2>&1 & exec /usr/local/bin/webhook "$$@"'
+      - 'sh "$$PROJECT_DIR/webapp/docker/tiedenwerk-self-update.sh" --tick-loop </dev/null >/dev/null 2>&1 & exec /usr/local/bin/webhook "$$@"'
       - webhook
     command:
       - -hooks=/etc/webhook/hooks.yaml
@@ -198,7 +202,7 @@ services:
       DIUN_WEBHOOK_SECRET: ${DIUN_WEBHOOK_SECRET}
       # Mount + use the same path inside as outside. Required because
       # the webhook runs `docker compose` against the host's daemon —
-      # if the project lived at /project inside but /opt/kinboard on
+      # if the project lived at /project inside but /opt/tiedenwerk on
       # the host, the daemon would try to bind-mount /project/...
       # paths that only exist inside the webhook container. Setting
       # TIEDENWERK_PROJECT_DIR in .env (host absolute path) keeps both
@@ -211,11 +215,11 @@ services:
       # see `compose "-f` as a single token). Set COMPOSE_FILES in .env
       # to whatever overlay set you bring up.
       COMPOSE_FILES: ${COMPOSE_FILES:--f docker-compose.yml -f docker-compose.image.yml -f docker-compose.diun.yml}
-      LOG_FILE: /var/log/kinboard-update.log
+      LOG_FILE: /var/log/tiedenwerk-update.log
     working_dir: ${TIEDENWERK_PROJECT_DIR:-${KINBOARD_PROJECT_DIR}}
     volumes:
       # The diun/ DIRECTORY, not hooks.yaml on its own, and no separate
-      # mount of kinboard-self-update.sh at all — the hook runs the script
+      # mount of tiedenwerk-self-update.sh at all — the hook runs the script
       # through the project mount below (see diun/hooks.yaml).
       #
       # Both used to be single-file bind mounts, and a single-file bind mount
@@ -235,7 +239,7 @@ services:
           create_host_path: true
       # Bind-mount the project root at THE SAME PATH inside as outside.
       # Set TIEDENWERK_PROJECT_DIR=/absolute/host/path in .env (e.g.
-      # /opt/kinboard, /root/kinboard, /mnt/user/appdata/kinboard).
+      # /opt/tiedenwerk, /root/tiedenwerk, /mnt/user/appdata/tiedenwerk).
       # Long syntax: Compose 2.2-2.5 cannot read a nested default inside the
       # short `src:dst:rw` form. create_host_path matches what the short form
       # did, so the resolved mount is the same as before.
@@ -246,7 +250,9 @@ services:
           create_host_path: true
       # Talks to the host docker daemon for pull / up / restart.
       - /var/run/docker.sock:/var/run/docker.sock:rw
-      # Persist the update log on the host so you can tail it.
-      - /var/lib/kinboard-update:/var/log
+      # Persist the update log on the host so you can tail it. Until the
+      # rename this was /var/lib/kinboard-update, which keeps the log of
+      # every run before this container was recreated.
+      - /var/lib/tiedenwerk-update:/var/log
     networks:
       - kinboard

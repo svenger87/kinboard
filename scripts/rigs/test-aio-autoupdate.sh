@@ -313,7 +313,7 @@ if want migrate; then
   D2="$(push kbaup-aio:v2)"
   tick; rc=$?
   check "migrate: the tick succeeded" [ "$rc" = 0 ]
-  [ "$(echo "SELECT count(*) FROM kinboard.schema_migrations WHERE name = '990_kbaup_note.sql'" | apsql "$AIO")" = 1 ] \
+  [ "$(echo "SELECT count(*) FROM tiedenwerk.schema_migrations WHERE name = '990_kbaup_note.sql'" | apsql "$AIO")" = 1 ] \
     && [ "$(echo "SELECT count(*) FROM public.families WHERE kbaup_note = 'migrated'" | apsql "$AIO")" -ge 1 ] \
     && pass "migrate: applied once and recorded; the new column holds what it wrote" || fail "migrate: not applied"
   check "migrate: the image took its own pre-migrate dump too" bash -c "ls '$WORK/data/backups'/pre-migrate-*.sql.gz >/dev/null 2>&1"
@@ -353,7 +353,7 @@ if want newer-schema; then
   check "newer-schema: rolled back to the original (same id, same image), running" \
     bash -c "[ $rc != 0 ] && grep -q 'ROLLED BACK' '$WORK/tick.out' && [ \"\$(docker inspect -f '{{.Id}} {{.Image}} {{.State.Running}}' $AIO)\" = '$IDN $IMGN true' ]"
   check "newer-schema: the original passed its health and smoke check on it" bash -c "awk '/rolling back/ { r = 1 } r && /smoke check passed/ { ok = 1 } END { exit !ok }' '$WORK/tick.out'"
-  [ "$(echo "SELECT count(*) FROM kinboard.schema_migrations WHERE name = '992_kbaup_extra.sql'" | apsql "$AIO")" = 1 ] \
+  [ "$(echo "SELECT count(*) FROM tiedenwerk.schema_migrations WHERE name = '992_kbaup_extra.sql'" | apsql "$AIO")" = 1 ] \
     && [ "$(echo "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'families' AND column_name = 'kbaup_more'" | apsql "$AIO")" = 1 ] \
     && [ "$(echo "SELECT to_regclass('public.kbaup_extra') IS NOT NULL" | apsql "$AIO")" = t ] \
     && pass "newer-schema: the schema is the new one's (992 recorded, its table and column there)" || fail "newer-schema: the new schema is not there"

@@ -32,7 +32,7 @@ export function PluginDiscoverCard({
   ctaHref,
 }: PluginDiscoverCardProps) {
   const t = useTranslations("dashboard.pluginDiscover");
-  const storageKey = `kinboard:plugin_discover_dismissed:${pluginId}`;
+  const storageKey = `tiedenwerk:plugin_discover_dismissed:${pluginId}`;
   // Start hidden until localStorage is read so the card doesn't flash in
   // during hydration before we know whether it was dismissed.
   const [dismissed, setDismissed] = useState(true);

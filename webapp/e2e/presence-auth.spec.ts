@@ -60,15 +60,17 @@ test("the device's own session reports for its own device only; a bearer request
       headers,
       body: JSON.stringify(body),
     });
-    const own = { cookie: "kinboard_session=GOOD" };
+    const own = { cookie: "tiedenwerk_session=GOOD" };
     // Its own device, named or left out (the app does not know its id).
     expect((await POST(request(own, { presence: true, distance: 120 }))).status).toBe(200);
+    // A desktop app signed in before the rename sends the old cookie name (until 2.0).
+    expect((await POST(request({ cookie: "kinboard_session=GOOD" }, { presence: true }))).status).toBe(200);
     expect((await POST(request(own, { device_id: OWN, presence: false }))).status).toBe(200);
     // Another device of the family: refused like a bad token.
     expect((await POST(request(own, { device_id: OTHER, presence: true }))).status).toBe(401);
     expect((await POST(request(own, { presence: "yes" }))).status).toBe(400);
     // A session nobody issued.
-    expect((await POST(request({ cookie: "kinboard_session=not-a-session" }, { presence: true }))).status).toBe(401);
+    expect((await POST(request({ cookie: "tiedenwerk_session=not-a-session" }, { presence: true }))).status).toBe(401);
     // A bearer request is the sensor's, whatever cookies it carries: unchanged.
     const both = { ...own, authorization: "Bearer test-sensor-secret" };
     expect((await POST(request(both, { device_id: OTHER, presence: true }))).status).toBe(200);

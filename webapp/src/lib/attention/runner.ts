@@ -2,6 +2,10 @@ import { createAdminClient } from "@/lib/db/server";
 import { collectSignals, resetSignalCaches, type CollectOptions } from "./signals";
 import { answerStillHolds, evaluate, resolveDayContext, type EvaluatedItem, type FamilyRuleState } from "./engine";
 import { RULES, RULES_BY_ID } from "./rules";
+import { storedEventType } from "@/lib/event-names";
+
+/** Stored under its old name until 2.0, like the triggers' events (lib/event-names.ts). */
+const CONTEXT_CHANGED = storedEventType("tiedenwerk_context_changed");
 
 /**
  * Running the Heute-Motor and reconciling what it says with what is stored.
@@ -219,7 +223,7 @@ export async function runAttentionForFamily(
 }
 
 /**
- * Fire kinboard_context_changed when the part of the day turns over.
+ * Fire tiedenwerk_context_changed when the part of the day turns over.
  *
  * Every other domain event comes from a database trigger, because every other
  * event is a row changing. This one is a *time* passing — there is no row to
@@ -247,7 +251,7 @@ async function emitContextChange(
       .from("domain_events")
       .select("payload")
       .eq("family_id", familyId)
-      .eq("event_type", "kinboard_context_changed")
+      .eq("event_type", CONTEXT_CHANGED)
       .order("id", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -257,7 +261,7 @@ async function emitContextChange(
 
     await (supabase as any).from("domain_events").insert({
       family_id: familyId,
-      event_type: "kinboard_context_changed",
+      event_type: CONTEXT_CHANGED,
       payload: { context, previous },
       source: "heute-motor",
     });

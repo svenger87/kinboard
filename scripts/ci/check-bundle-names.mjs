@@ -10,9 +10,6 @@
 // Kept on purpose:
 //   - the one note about the rename itself: settings.legacyImage.title,
 //     "Kinboard is now called Tiedenwerk", in each language;
-//   - identifiers nobody reads: the message key onlyInKinboard, the calendar
-//     feed's PRODID (calendar apps key on it), the CJK font face's name, the
-//     MCP server factory's name;
 //   - User-Agent headers: how the app introduces itself to the services it
 //     calls. They change on launch day with the links they carry
 //     (launch/url-sweep, "introduce the app as Tiedenwerk"), not before.
@@ -28,10 +25,6 @@ const dir = resolve(process.argv[2] ?? join(root, "webapp", ".next"));
 /** Each kept kind: a pattern whose match contains the name, and why. An occurrence is kept only inside such a match. */
 const KEPT = [
   [/"title":\s*"Kinboard [^"]*Tiedenwerk"|title:"Kinboard [^"]*Tiedenwerk"/g, "the rename note (settings.legacyImage.title)"],
-  [/onlyInKinboard/g, "a message key"],
-  [/PRODID:-\/\/Kinboard\/\/Calendar\/\/EN/g, "the calendar feed's PRODID"],
-  [/Kinboard CJK System/g, "the CJK font face's name"],
-  [/createKinboardMcpServer/g, "a function name"],
   // User-Agents: the header's value, or one of the strings the app builds it from.
   [/"User-Agent":\s*"[^"]*Kinboard[^"]*"/g, "a User-Agent (launch day)"],
   [/"Kinboard\/[^"\s]+[^"]*"/g, "a User-Agent (launch day)"],

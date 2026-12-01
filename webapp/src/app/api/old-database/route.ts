@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * (RFC-024 §4.3 step 4, §4.7), for the notice in Settings.
  *
  * GET → { oldDatabase: OldDatabaseStatus | null }. Null on a compose install
- * (no KINBOARD_AIO), with no folder to talk about, and for every family but
+ * (no TIEDENWERK_AIO), with no folder to talk about, and for every family but
  * the install's operator: the folder belongs to the install.
  *
  * POST { pin } deletes it: the install's operator, with the settings PIN

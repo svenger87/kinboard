@@ -5,8 +5,8 @@ import type { WidgetVisibility } from "@/types/widgets";
 
 export type WidgetKey = keyof WidgetVisibility;
 
-const KEY = "kinboard.widget-order";
-const EVENT = "kinboard:widget-order-change";
+const KEY = "tiedenwerk.widget-order";
+const EVENT = "tiedenwerk:widget-order-change";
 
 function readOrder(): WidgetKey[] {
   if (typeof window === "undefined") return [];

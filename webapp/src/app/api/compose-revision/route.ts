@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
-  const status = composeRevisionStatus(env("KINBOARD_COMPOSE_REVISION"));
+  const status = composeRevisionStatus(env("TIEDENWERK_COMPOSE_REVISION"));
   if (!status) return NextResponse.json({ revision: null });
   try {
     if (!(await isInstallOperator(auth.session.familyId))) return NextResponse.json({ revision: null });

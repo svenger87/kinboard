@@ -10,7 +10,7 @@ import { restorableAvatarStyle } from "@/lib/pocket-money/creatures/styles";
 import { restorableLook } from "@/lib/pocket-money/creatures/look";
 import { backupHasCreatures, personForOldRedemptions } from "@/lib/creatures/backup";
 
-// POST /api/import — restore a family from a Tiedenwerk backup file
+// POST /api/import — restore a family from a Tiedenwerk backup file (or a Kinboard one)
 // (Milestone D Task 3; inverts GET /api/export).
 //
 // Deliberately reachable without a session, and the one route in the
@@ -249,13 +249,17 @@ function validatePayload(body: unknown): { payload: ExportPayload } | { error: s
   // also means a future additive bump doesn't lock users out of their own
   // backups until they upgrade.
   const SUPPORTED_VERSIONS = [1, 2];
+  // "tiedenwerk-export" since the rename; a file saved before it says
+  // "kinboard-export" and restores the same way.
+  const SUPPORTED_FORMATS = ["tiedenwerk-export", "kinboard-export"];
   if (
-    body.format !== "kinboard-export" ||
+    typeof body.format !== "string" ||
+    !SUPPORTED_FORMATS.includes(body.format) ||
     typeof body.version !== "number" ||
     !SUPPORTED_VERSIONS.includes(body.version)
   ) {
     return {
-      error: `Not a Tiedenwerk export (expected format="kinboard-export", version ${SUPPORTED_VERSIONS.join(" or ")})`,
+      error: `Not a Tiedenwerk export (expected format="tiedenwerk-export", version ${SUPPORTED_VERSIONS.join(" or ")})`,
       status: 400,
     };
   }

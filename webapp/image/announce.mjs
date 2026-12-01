@@ -18,8 +18,8 @@
 import dgram from "node:dgram";
 import os from "node:os";
 import crypto from "node:crypto";
-
-const env = (name) => process.env[`TIEDENWERK_${name}`] ?? process.env[`KINBOARD_${name}`];
+// TIEDENWERK_<X>, else the old KINBOARD_<X> (until 2.0), as every script of the image reads them.
+import { env } from "./image-env.mjs";
 const GROUP = "224.0.0.251";
 const MDNS_PORT = 5353;
 const SERVICE = "_tiedenwerk._tcp.local";

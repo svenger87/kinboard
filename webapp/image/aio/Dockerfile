@@ -1,4 +1,4 @@
-# kinboard-aio: the whole app in one container (RFC-024 §4.2, phase 5).
+# tiedenwerk-aio: the whole app in one container (RFC-024 §4.2, phase 5).
 #
 # Built FROM the webapp image itself (APP_IMAGE: the runner stage of
 # webapp/image/Dockerfile, by digest in CI), so the all-in-one image and the
@@ -26,7 +26,7 @@
 
 ARG APP_IMAGE=ghcr.io/svenger87/tiedenwerk:main
 # The same PostgREST compose.yml pins, by its multi-arch index digest (the one
-# dist/kinboard.yaml records for the store listings); e2e/aio-image.spec.ts
+# dist/tiedenwerk.yaml records for the store listings); e2e/aio-image.spec.ts
 # holds the tag and the digest equal.
 ARG POSTGREST_IMAGE=postgrest/postgrest:v14.16@sha256:bea1c76a856fa39d1e542d25911cf95d02fe2bf971992d033044ff209f1504b8
 
@@ -167,36 +167,50 @@ RUN set -eux; \
     /usr/local/bin/postgrest --version; \
     test "$(/usr/local/bin/postgrest --version)" = "PostgREST $v"
 
+# The folders' names from before the rename, /usr/local/lib/kinboard-aio and
+# /etc/kinboard-aio, are links to the new ones until 2.0, for anything that
+# names them from outside (a script run with `docker exec`, an older rig).
 COPY rootfs/ /
 RUN set -eux; \
-    chmod 0755 /usr/local/lib/kinboard-aio/*.sh; \
+    chmod 0755 /usr/local/lib/tiedenwerk-aio/*.sh; \
     find /etc/s6-overlay/s6-rc.d -type f \( -name run -o -name finish \) -exec chmod 0755 {} +; \
-    mkdir -p /etc/kinboard-aio /data; \
+    mkdir -p /etc/tiedenwerk-aio /data; \
     { \
       echo "version=$(node -p 'require("/app/package.json").version')"; \
       echo "revision=${BUILD_REVISION}"; \
       echo "pg_major=${PG_MAJOR}"; \
       echo "pg_previous_majors=${PG_PREVIOUS_MAJORS}"; \
-    } > /etc/kinboard-aio/build; \
+    } > /etc/tiedenwerk-aio/build; \
+    ln -s tiedenwerk-aio /usr/local/lib/kinboard-aio; \
+    ln -s tiedenwerk-aio /etc/kinboard-aio; \
     cat /etc/kinboard-aio/build
 
 # Where everything is. These are the image's own wiring, not settings: the
-# s6 services, `docker exec … kinboard export` and the webapp read the same
+# s6 services, `docker exec … tiedenwerk export` and the webapp read the same
 # values. Nothing must be set to start (§3).
-ENV KINBOARD_AIO=1 \
-    KINBOARD_DATA=/data \
+#
+# Each TIEDENWERK_ one also under its KINBOARD_ name, with the same value,
+# until 2.0: an updater from before the rename finds this container by
+# KINBOARD_AIO=1 when the label is missing, and reads KINBOARD_SECRETS_DIR
+# and KINBOARD_MIGRATE_BACKUP_DIR from its configuration before an update
+# (its `docker exec` sees these, not the entrypoint's). Everything in the
+# image reads the TIEDENWERK_ name first, so a KINBOARD_ one a household
+# carried over from an older container (an updater keeps a container's own
+# settings, never the image's) still counts only where no new one is set.
+ENV TIEDENWERK_AIO=1 KINBOARD_AIO=1 \
+    TIEDENWERK_DATA=/data KINBOARD_DATA=/data \
     PG_MAJOR=${PG_MAJOR} \
     POSTGRES_HOST=127.0.0.1 \
     POSTGRES_PORT=5432 \
     POSTGRES_USER=postgres \
     POSTGRES_DB=postgres \
-    KINBOARD_SECRETS_DIR=/data/config/secrets \
-    KINBOARD_MIGRATE_BACKUP_DIR=/data/backups \
-    KINBOARD_BACKUP_LOCK=/data/backups/.kinboard-backup.lock \
-    KINBOARD_START_STATE_DIR=/data/config/updater \
+    TIEDENWERK_SECRETS_DIR=/data/config/secrets KINBOARD_SECRETS_DIR=/data/config/secrets \
+    TIEDENWERK_MIGRATE_BACKUP_DIR=/data/backups KINBOARD_MIGRATE_BACKUP_DIR=/data/backups \
+    TIEDENWERK_BACKUP_LOCK=/data/backups/.tiedenwerk-backup.lock KINBOARD_BACKUP_LOCK=/data/backups/.tiedenwerk-backup.lock \
+    TIEDENWERK_START_STATE_DIR=/data/config/updater KINBOARD_START_STATE_DIR=/data/config/updater \
     FILES_DIR=/data/storage/files \
     POSTGREST_URL=http://127.0.0.1:3010 \
-    KINBOARD_SCHEDULER=internal \
+    TIEDENWERK_SCHEDULER=internal KINBOARD_SCHEDULER=internal \
     TZ=Europe/Berlin \
     PUID=1000 \
     PGID=1000 \
@@ -223,10 +237,12 @@ ENV S6_BEHAVIOUR_IF_STAGE2_FAILS=2 \
 VOLUME ["/data"]
 EXPOSE 3000
 
-# What kinboard-updater looks for to find the all-in-one container on a
-# Docker host (kinboard-self-update.sh, "The all-in-one image"). An image
-# published before this label is found by its KINBOARD_AIO=1 above.
-LABEL app.kinboard.aio="1"
+# What the updater looks for to find the all-in-one container on a Docker
+# host (the self-update's "The all-in-one image"). Under both names until
+# 2.0: an updater from before the rename filters on app.kinboard.aio. An
+# image published before this label is found by its KINBOARD_AIO=1 above.
+LABEL app.tiedenwerk.aio="1" \
+      app.kinboard.aio="1"
 
 # One probe for all three processes: /api/health checks the database with a
 # timeout, and the webapp answers only once PostgREST and PostgreSQL are up

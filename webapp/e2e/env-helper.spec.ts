@@ -33,7 +33,7 @@ interface StoreModule {
 const store: Promise<StoreModule> = import("../image/secrets-store.mjs");
 
 /** RFC-024 §4.6's order, written out here rather than taken from the module under test. */
-const RFC_NAMES = ["KINBOARD_SERVICE_ROLE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SERVICE_ROLE_KEY"];
+const RFC_NAMES = ["TIEDENWERK_SERVICE_ROLE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SERVICE_ROLE_KEY"];
 
 const SRC = join(__dirname, "..", "src");
 const E2E = __dirname;
@@ -128,7 +128,7 @@ test.describe("serviceRoleKey(): KINBOARD_, then SUPABASE_, then SERVICE_ROLE_KE
       serviceRoleKey({ SUPABASE_SERVICE_ROLE_KEY: "legacy-key-value" });
       serviceRoleKey({ SUPABASE_SERVICE_ROLE_KEY: "legacy-key-value" });
     });
-    expect(lines).toEqual(["[env] KINBOARD_SERVICE_ROLE_KEY is not set; using SUPABASE_SERVICE_ROLE_KEY, its older name. Both keep working."]);
+    expect(lines).toEqual(["[env] TIEDENWERK_SERVICE_ROLE_KEY is not set; using SUPABASE_SERVICE_ROLE_KEY, its older name. Both keep working."]);
   });
 
   test("the error for no key names no value", () => {
@@ -149,7 +149,7 @@ test.describe("the app and the entrypoint agree", () => {
     // over under the name the app reads without an old-name notice.
     expect(service && [service.env, ...service.older]).toEqual(expandEnvNames(RFC_NAMES));
     expect(service?.env).toBe("TIEDENWERK_SERVICE_ROLE_KEY");
-    expect([...KEY_NAMES]).toEqual(RFC_NAMES);
+    expect([...KEY_NAMES]).toEqual(expandEnvNames(RFC_NAMES));
   });
 
   test("the same derived key, byte for byte", async () => {
@@ -164,7 +164,7 @@ test.describe("the app and the entrypoint agree", () => {
 });
 
 test.describe("createAdminClient sends the key serviceRoleKey picks", () => {
-  const NAMES = [...RFC_NAMES, "JWT_SECRET", "PGRST_JWT_SECRET", "POSTGREST_URL", "SUPABASE_URL"];
+  const NAMES = [...expandEnvNames(RFC_NAMES), "JWT_SECRET", "PGRST_JWT_SECRET", "POSTGREST_URL", "SUPABASE_URL"];
   let prior: Record<string, string | undefined> = {};
   const realFetch = globalThis.fetch;
   const bearers: string[] = [];
@@ -189,7 +189,8 @@ test.describe("createAdminClient sends the key serviceRoleKey picks", () => {
   });
 
   const cases: [string, Record<string, string>, () => string][] = [
-    ["the new name", { KINBOARD_SERVICE_ROLE_KEY: "k-new", SUPABASE_SERVICE_ROLE_KEY: "k-old" }, () => "k-new"],
+    ["the new name", { TIEDENWERK_SERVICE_ROLE_KEY: "k-new", KINBOARD_SERVICE_ROLE_KEY: "k-kb", SUPABASE_SERVICE_ROLE_KEY: "k-old" }, () => "k-new"],
+    ["the name from before the rename, until 2.0", { KINBOARD_SERVICE_ROLE_KEY: "k-kb", SUPABASE_SERVICE_ROLE_KEY: "k-old" }, () => "k-kb"],
     ["a legacy compose file's SUPABASE_SERVICE_ROLE_KEY", { SUPABASE_SERVICE_ROLE_KEY: "k-old", SERVICE_ROLE_KEY: "k-env" }, () => "k-old"],
     [".env's SERVICE_ROLE_KEY", { SERVICE_ROLE_KEY: "k-env" }, () => "k-env"],
     ["only JWT_SECRET", { JWT_SECRET: "jwt" }, () => deriveServiceRoleKey("jwt")],

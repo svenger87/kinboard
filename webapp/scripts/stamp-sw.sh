@@ -2,7 +2,7 @@
 # Stamps the service worker with this build's identity before `next build`.
 #   sh scripts/stamp-sw.sh <path/to/sw.js> <version> [revision]
 #
-# sw.js names its cache 'kinboard-__KINBOARD_VERSION__-__KINBOARD_REVISION__'.
+# sw.js names its cache 'tiedenwerk-__TIEDENWERK_VERSION__-__TIEDENWERK_REVISION__'.
 # Both parts matter. A browser only notices a new build when the bytes of
 # sw.js change (that is what fires `updatefound`, which use-pwa.ts listens
 # for and pwa-provider.tsx applies on kiosks). With the version alone, every
@@ -24,11 +24,11 @@ fi
 version=$(printf '%s' "$version" | tr -cd 'A-Za-z0-9._+-')
 [ -n "$version" ] || { echo "stamp-sw: empty version" >&2; exit 1; }
 
-sed -i -e "s/__KINBOARD_VERSION__/${version}/g" \
-       -e "s/__KINBOARD_REVISION__/${rev}/g" "$file"
+sed -i -e "s/__TIEDENWERK_VERSION__/${version}/g" \
+       -e "s/__TIEDENWERK_REVISION__/${rev}/g" "$file"
 
-if grep -q '__KINBOARD_' "$file"; then
+if grep -q '__TIEDENWERK_' "$file"; then
   echo "stamp-sw: a placeholder is left in $file" >&2
   exit 1
 fi
-echo "stamp-sw: CACHE_NAME = kinboard-${version}-${rev}"
+echo "stamp-sw: CACHE_NAME = tiedenwerk-${version}-${rev}"

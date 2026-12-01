@@ -27,17 +27,17 @@ import { env, envFrom } from "@/lib/env";
 
 /**
  * Runs the all-in-one image's scheduled backups (./schedule.ts has the
- * rules, image/kinboard-scheduled-backup.mjs does the work). Started by the
+ * rules, image/tiedenwerk-scheduled-backup.mjs does the work). Started by the
  * internal scheduler (lib/schedule/start.ts) in the all-in-one image only.
  *
  * Every few minutes it reads the schedule (the server's variables, or what
  * Settings stored) and the state in /data/config/scheduled-backup.json, and
  * when a backup is due it starts one in a child process as the server's own
- * user (PUID): `node /app/kinboard-scheduled-backup.mjs --dir … --keep …`,
- * under the backup lock. The lock (KINBOARD_BACKUP_LOCK, a flock) is the one
- * kinboard-backup.sh takes for the dump before an update, a migration or a
+ * user (PUID): `node /app/tiedenwerk-scheduled-backup.mjs --dir … --keep …`,
+ * under the backup lock. The lock (TIEDENWERK_BACKUP_LOCK, a flock) is the one
+ * tiedenwerk-backup.sh takes for the dump before an update, a migration or a
  * PostgreSQL upgrade: a scheduled backup does not start while one of those
- * runs (it is tried again at the next look), and kinboard-updater's dump
+ * runs (it is tried again at the next look), and the updater's dump
  * waits for a scheduled backup to finish before the update stops the
  * container. A backup the container's stop cuts off anyway leaves only a
  * dot-file, never counted as a backup; the next start records it as cut off
@@ -52,8 +52,8 @@ export const FIRST_CHECK_MS = 5 * 60_000;
 
 /**
  * For the rehearsal (scripts/rigs/test-aio-backups.sh), which cannot wait
- * five minutes per look: KINBOARD_BACKUP_CHECK_SECONDS and
- * KINBOARD_BACKUP_FIRST_CHECK_SECONDS, 5 seconds at least. Nothing sets them.
+ * five minutes per look: TIEDENWERK_BACKUP_CHECK_SECONDS and
+ * TIEDENWERK_BACKUP_FIRST_CHECK_SECONDS, 5 seconds at least. Nothing sets them.
  */
 export function intervalMs(name: string, fallback: number, source: Record<string, string | undefined> = process.env): number {
   const v = envFrom(source, name);
@@ -63,7 +63,7 @@ export function intervalMs(name: string, fallback: number, source: Record<string
 /** A backup that takes longer is stopped (a hung disk); the next look tries again. */
 export const RUN_TIMEOUT_MS = 6 * 60 * 60_000;
 
-const RUNNER = () => env("KINBOARD_BACKUP_RUNNER") || "/app/kinboard-scheduled-backup.mjs";
+const RUNNER = () => env("TIEDENWERK_BACKUP_RUNNER") || "/app/tiedenwerk-scheduled-backup.mjs";
 /** fd 9 on the lock file, flock'd without waiting: 75 when another backup holds it. */
 export const LOCKED = 'exec 9>>"$0" || exit 74; flock -n 9 || exit 75; exec "$@"';
 
@@ -80,7 +80,7 @@ interface Shared {
 }
 
 // Route handlers and instrumentation are separate bundles in one process: one shared record.
-const KEY = Symbol.for("kinboard.scheduled-backup");
+const KEY = Symbol.for("tiedenwerk.scheduled-backup");
 function shared(): Shared {
   const g = globalThis as { [KEY]?: Shared };
   g[KEY] ??= { current: null, timer: null, started: false };
@@ -127,7 +127,7 @@ export interface ChildResult {
 
 export function runChild(dir: string, keep: number): Promise<ChildResult> {
   const args = [RUNNER(), "--dir", dir, "--keep", String(keep)];
-  const lock = env("KINBOARD_BACKUP_LOCK");
+  const lock = env("TIEDENWERK_BACKUP_LOCK");
   const [cmd, argv] = lock ? ["sh", ["-c", LOCKED, lock, process.execPath, ...args]] : [process.execPath, args];
   return new Promise((resolve) => {
     const child = spawn(cmd, argv as string[], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } });
@@ -209,7 +209,7 @@ export function runBackup(
     }
     const error =
       r.result?.error ||
-      (r.code === 74 ? `could not open the backup lock ${env("KINBOARD_BACKUP_LOCK")}` : "") ||
+      (r.code === 74 ? `could not open the backup lock ${env("TIEDENWERK_BACKUP_LOCK")}` : "") ||
       r.stderrTail.split("\n").pop() ||
       `the backup exited with ${r.code ?? "an error"}`;
     state = finished(state, deps.now(), { ok: false, error });
@@ -240,7 +240,7 @@ export async function checkOnce(deps: RunDeps = realDeps, cfgIn?: ResolvedConfig
 
 function describe(cfg: ResolvedConfig, loc: BackupLocation): string {
   if (cfg.error) return `off: ${cfg.error}`;
-  if (cfg.frequency === "off") return `off (${cfg.source === "server" ? "KINBOARD_BACKUP_SCHEDULE=off" : "switch it on in Settings → Data & safety"})`;
+  if (cfg.frequency === "off") return `off (${cfg.source === "server" ? "TIEDENWERK_BACKUP_SCHEDULE=off" : "switch it on in Settings → Data & safety"})`;
   const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const when = cfg.frequency === "daily" ? `daily at ${cfg.time}` : `weekly on ${days[cfg.day]} at ${cfg.time}`;
   return `${when} (${timeZone()}), keeping ${cfg.keep}, into ${loc.dir}${cfg.source === "server" ? " (set by the server)" : ""}`;
@@ -259,7 +259,7 @@ export function startBackupScheduler(): void {
     } catch (err) {
       log(`could not check whether a backup is due: ${err instanceof Error ? err.message : String(err)}`);
     }
-    s.timer = setTimeout(loop, intervalMs("KINBOARD_BACKUP_CHECK_SECONDS", CHECK_EVERY_MS));
+    s.timer = setTimeout(loop, intervalMs("TIEDENWERK_BACKUP_CHECK_SECONDS", CHECK_EVERY_MS));
     s.timer.unref?.();
   };
   void (async () => {
@@ -279,7 +279,7 @@ export function startBackupScheduler(): void {
       /* the database is not up yet: the first look reads it */
     }
   })();
-  s.timer = setTimeout(loop, intervalMs("KINBOARD_BACKUP_FIRST_CHECK_SECONDS", FIRST_CHECK_MS));
+  s.timer = setTimeout(loop, intervalMs("TIEDENWERK_BACKUP_FIRST_CHECK_SECONDS", FIRST_CHECK_MS));
   s.timer.unref?.();
 }
 

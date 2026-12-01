@@ -118,7 +118,7 @@ cd webapp/docker
 COMPOSE_FILES="-f docker-compose.yml -f docker-compose.build.yml" ./start.sh up
 ```
 
-`docker-compose.build.yml` builds the webapp from this checkout and tags it `kinboard-webapp:local`, so it is never confused with a pulled image. Build from a clean checkout: a `webapp/.env.local` on the build machine ends up baked into the bundle.
+`docker-compose.build.yml` builds the webapp from this checkout and tags it `tiedenwerk-webapp:local`, so it is never confused with a pulled image. Build from a clean checkout: a `webapp/.env.local` on the build machine ends up baked into the bundle.
 
 The first build takes **~5–10 min** and peaks at **~4 GB RAM** during type-check + static-page generation. On a 4 GB VM you'll need swap (`fallocate -l 8G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile`) or you'll hit OOM. Subsequent `up` calls reuse the cached image — fast.
 

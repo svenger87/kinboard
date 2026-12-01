@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- Generated from dist/kinboard.yaml, compose.yml and docker.yml by scripts/stores/build-store-listings.mjs. Do not edit by hand. -->
+<!-- Generated from dist/tiedenwerk.yaml, compose.yml and docker.yml by scripts/stores/build-store-listings.mjs. Do not edit by hand. -->
 <Container version="2">
   <Name>tiedenwerk-updater</Name>
   <Repository>ghcr.io/svenger87/tiedenwerk-updater:next</Repository>

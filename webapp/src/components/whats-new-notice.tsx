@@ -7,7 +7,7 @@ import { Sparkles } from "lucide-react";
 import { useVersionCheck } from "@/hooks/use-version-check";
 import { WhatsNewDialog } from "@/components/whats-new-dialog";
 
-const LAST_SEEN_VERSION_KEY = "kinboard_last_seen_version";
+const LAST_SEEN_VERSION_KEY = "tiedenwerk_last_seen_version";
 
 /**
  * Mounted once at the providers level (next to the Toaster). Watches the

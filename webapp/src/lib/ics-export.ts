@@ -201,7 +201,7 @@ export function wrapVCalendar(componentLines: string[], calendarName?: string): 
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Kinboard//Calendar//EN",
+    "PRODID:-//Tiedenwerk//Calendar//EN",
     "CALSCALE:GREGORIAN",
   ];
   if (calendarName) lines.push(`X-WR-CALNAME:${icsEscape(calendarName)}`);
@@ -223,6 +223,9 @@ export function buildIcsCalendar(
 ): string {
   const dtstamp = icsDtstamp(timeZone);
   const componentLines = events.flatMap((event) =>
+    // `@kinboard` for good, not only until 2.0: every calendar app subscribed
+    // to the feed keys its copy of an event on the UID, so another suffix
+    // would show every event twice. It names nothing a person reads.
     buildVEventLines(event, `${event.id}@kinboard`, dtstamp, timeZone)
   );
   return wrapVCalendar(componentLines, calendarName);

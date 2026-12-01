@@ -315,7 +315,7 @@ test("the screen shows who asked, the child, the reward, the points and the deci
   expect(joined.ok(), await joined.text()).toBe(true);
   const data = await joined.json();
   await page.context().addCookies([{
-    name: "family-calendar-storage",
+    name: "tiedenwerk-family",
     value: encodeURIComponent(JSON.stringify({ state: { family: data.family, device: data.device }, version: 0 })),
     url: BASE,
   }]);

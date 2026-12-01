@@ -10,7 +10,7 @@
 #               with PostgreSQL's clean shutdown, the next start without WAL
 #               recovery, the family and its join code still there
 #   gates       RFC-024 §6.5 on the all-in-one image: the security dump
-#               compared along supabase/postgres 15 -> kinboard-postgres on
+#               compared along supabase/postgres 15 -> tiedenwerk-postgres on
 #               15 -> on 17 -> the all-in-one image (only reviewed lines may
 #               differ, and none between the last two); e2e/rls-matrix.spec.ts
 #               against it; filterless UPDATE/DELETE straight to its PostgREST
@@ -18,8 +18,8 @@
 #               must fail the comparison, the matrix, and the filterless check
 #   puid        PUID=99 PGID=100 on a bind-mounted /data: every file 99:100,
 #               the processes 99, healthy, a family created
-#   transfer    `kinboard export` from a compose.yml stack (supabase/postgres
-#               15) -> `kinboard import` into a fresh all-in-one -> every
+#   transfer    `tiedenwerk export` from a compose.yml stack (supabase/postgres
+#               15) -> `tiedenwerk import` into a fresh all-in-one -> every
 #               table's rows and checksum, every file and the secrets equal;
 #               then the other way, into a fresh compose stack. The source is
 #               made to look like an install that grew through the migrations
@@ -343,7 +343,7 @@ if [ "$MAIN_UP" = 1 ] && want gates; then
     [ "$(docker logs "$db" 2>&1 | grep -c "init process complete")" -gt 0 ] || step "$db: no 'init process complete' within 240 s"
   done
   for db in kbaio-supa15 kbaio-pg15 kbaio-pg17; do
-    if timeout 300 docker run --rm --network "$NET" -e POSTGRES_HOST="$db" -e POSTGRES_PASSWORD="$PW" "$RIG_IMAGE" kinboard-db-init >"$WORK/$db.init.log" 2>&1 \
+    if timeout 300 docker run --rm --network "$NET" -e POSTGRES_HOST="$db" -e POSTGRES_PASSWORD="$PW" "$RIG_IMAGE" tiedenwerk-db-init >"$WORK/$db.init.log" 2>&1 \
        && timeout 600 docker run --rm --network "$NET" -e POSTGRES_HOST="$db" -e POSTGRES_USER=postgres -e PGPASSWORD="$PW" --entrypoint sh "$RIG_IMAGE" /app/migrate.sh >"$WORK/$db.mig.log" 2>&1; then
       dump_container "$db" >"$WORK/$db.dump"
     else
@@ -422,7 +422,7 @@ SQL
   apsql "$MAIN" -c "DELETE FROM todos WHERE title LIKE 'filterless %'; SELECT delete_family('00000000-0000-4000-8000-0000000000fb');" >/dev/null
   # db-init's own check on every start refuses the same sabotage.
   apsql "$MAIN" -c "ALTER ROLE authenticated BYPASSRLS;" >/dev/null
-  if docker exec "$MAIN" su-exec 1000:1000 sh /app/kinboard-db-init.sh >"$WORK/dbinit-red.log" 2>&1; then fail "gates red: db-init accepted authenticated with BYPASSRLS"
+  if docker exec "$MAIN" su-exec 1000:1000 sh /app/tiedenwerk-db-init.sh >"$WORK/dbinit-red.log" 2>&1; then fail "gates red: db-init accepted authenticated with BYPASSRLS"
   else check "gates red: db-init refuses authenticated with BYPASSRLS" grep -q "authenticated bypasses row-level security" "$WORK/dbinit-red.log"; fi
   apsql "$MAIN" -c "ALTER ROLE authenticated NOBYPASSRLS;" >/dev/null
 
@@ -456,12 +456,13 @@ if want puid; then
     [ -z "$others" ] || printf '%s\n' "$others" | sed 's/^/     /'
     check "puid: on the host too: $(stat -c %u:%g "$WORK/puid-data")" test "$(stat -c %u:%g "$WORK/puid-data")" = 99:100
     procs="$(docker exec kbaio-puid ps -o user,args)"
-    # busybox ps prints the account's name: init-perms names uid 99 `kinboard`.
-    check "puid: the account for uid 99 is kinboard ($(docker exec kbaio-puid awk -F: '$3 == 99' /etc/passwd))" \
-      bash -c "docker exec kbaio-puid awk -F: '\$3 == 99 { print \$1 }' /etc/passwd | grep -qx kinboard"
+    # busybox ps prints the account's name: init-perms names uid 99 `tiedenwerk`.
+    check "puid: the account for uid 99 is tiedenwerk ($(docker exec kbaio-puid awk -F: '$3 == 99' /etc/passwd))" \
+      bash -c "docker exec kbaio-puid awk -F: '\$3 == 99 { print \$1 }' /etc/passwd | grep -qx tiedenwerk"
     for p in /usr/libexec/postgresql17/postgres /usr/local/bin/postgrest next-server; do
       user="$(proc_user "$procs" "$p")"
-      check "puid: $p runs as 99 ($user)" test "$user" = kinboard
+      # busybox ps cuts a name to 8 characters: tiedenwerk shows as tiedenwe.
+      check "puid: $p runs as 99 ($user)" test "$user" = tiedenwe
     done
     check "puid: a family created and joined" family_and_join "http://127.0.0.1:$P_PUID" puid
   else
@@ -521,9 +522,16 @@ VOLATILE='^(public\.system_heartbeats|public\.instance_settings) '
 # Left out by the import on purpose (LEFTOVER_TABLES): taken out of the source
 # side only, so a target that still had it would differ.
 LEFTOVER='^public\.schema_migrations '
+# The server's identity key is made by the webapp the first time it is asked
+# (the announcer asks a few seconds after each start). It travels with an
+# export, so a source that has one must arrive identical; a source that has
+# none yet leaves the target free to make its own, at a moment the rig does
+# not control, and then the table is not compared.
+NO_IDENTITY='^(tiedenwerk|kinboard)\.server_identity 0 '
 same_data() {  # same_data <label> <archive a> <archive b>
-  local a="$WORK/$1.a" b="$WORK/$1.b"
-  tables_of "$2" | grep -vE "$VOLATILE|$LEFTOVER" >"$a"; tables_of "$3" | grep -vE "$VOLATILE" >"$b"
+  local a="$WORK/$1.a" b="$WORK/$1.b" skip="$VOLATILE"
+  tables_of "$2" | grep -qE "$NO_IDENTITY" && skip="$VOLATILE|^(tiedenwerk|kinboard)\.server_identity "
+  tables_of "$2" | grep -vE "$skip|$LEFTOVER" >"$a"; tables_of "$3" | grep -vE "$skip" >"$b"
   if diff "$a" "$b" >"$WORK/$1.diff"; then
     pass "$1: every table identical, rows and checksums ($(wc -l <"$a") tables, $(awk '{n += $2} END {print n}' "$a") rows)"
     step "written by the running app itself after the import, so not compared: $(tables_of "$2" | grep -E "$VOLATILE" | awk '{print $1 " " $2}' | tr '\n' ' ')-> $(tables_of "$3" | grep -E "$VOLATILE" | awk '{print $2}' | tr '\n' ' ')rows"
@@ -585,8 +593,8 @@ SQL
     order_of() { apsql "$1" -c "SELECT string_agg(attname, ',' ORDER BY attnum) FROM pg_attribute WHERE attrelid = 'public.$2'::regclass AND attnum > 0 AND NOT attisdropped"; }
     sorted_cols() { tr ',' '\n' | LC_ALL=C sort | tr '\n' ' '; }
     other_order() { [ -n "$1" ] && [ "$1" != "$2" ] && [ "$(sorted_cols <<<"$1")" = "$(sorted_cols <<<"$2")" ]; }
-    docker exec kbaio-cmp-webapp kinboard export - >"$WORK/from-compose.tar.gz" 2>"$WORK/export1.log"
-    check "transfer: kinboard export from compose ($(du -h "$WORK/from-compose.tar.gz" | cut -f1); $(tail -n2 "$WORK/export1.log" | head -n1 | sed 's/^\[kinboard\] //'))" \
+    docker exec kbaio-cmp-webapp tiedenwerk export - >"$WORK/from-compose.tar.gz" 2>"$WORK/export1.log"
+    check "transfer: tiedenwerk export from compose ($(du -h "$WORK/from-compose.tar.gz" | cut -f1); $(tail -n2 "$WORK/export1.log" | head -n1 | sed 's/^\[tiedenwerk\] //'))" \
       bash -c "tar -tzf '$WORK/from-compose.tar.gz' | grep -qx 'manifest.json'"
     check "transfer: the archive carries no database password" bash -c "! tar -tzf '$WORK/from-compose.tar.gz' | grep -q postgres_password"
 
@@ -597,18 +605,19 @@ SQL
         a="$(order_of kbaio-cmp-db "$t")"; b="$(order_of kbaio-imp "$t")"
         check "transfer: the grown source's $t has the fresh install's columns in another order" other_order "$a" "$b"
       done
-      docker exec -i kbaio-imp kinboard import - <"$WORK/from-compose.tar.gz" >"$WORK/import1.log" 2>&1
+      docker exec -i kbaio-imp tiedenwerk import - <"$WORK/from-compose.tar.gz" >"$WORK/import1.log" 2>&1
       check "transfer: the old public.schema_migrations is left out, and said so" grep -q 'leaving out public.schema_migrations (3 row(s))' "$WORK/import1.log"
       check "transfer: ... and is not created on the all-in-one" test "$(apsql kbaio-imp -c "SELECT to_regclass('public.schema_migrations') IS NULL")" = t
-      check "transfer: kinboard import into a fresh all-in-one ($(grep -m1 'imported' "$WORK/import1.log" | sed 's/^\[kinboard\] //' | cut -c1-150))" grep -q 'every table.s count and checksum verified' "$WORK/import1.log"
+      check "transfer: tiedenwerk import into a fresh all-in-one ($(grep -m1 'imported' "$WORK/import1.log" | sed 's/^\[tiedenwerk\] //' | cut -c1-150))" grep -q 'every table.s count and checksum verified' "$WORK/import1.log"
       sleep 5; wait_http "http://127.0.0.1:$P_SIDE" || fail "transfer: not answering after the import's restart"
-      docker exec kbaio-imp kinboard export - >"$WORK/aio-after.tar.gz" 2>/dev/null
+      docker exec kbaio-imp tiedenwerk export - >"$WORK/aio-after.tar.gz" 2>/dev/null
       same_data "transfer compose->aio" "$WORK/from-compose.tar.gz" "$WORK/aio-after.tar.gz"
       check "transfer: the compose family's join code works on the all-in-one" joins "http://127.0.0.1:$P_SIDE" "${CMP_CODE:-none}" imp-join
       check "transfer: the demo family's join code (DEMO01) too" joins "http://127.0.0.1:$P_SIDE" DEMO01 imp-demo
       check "transfer: the photo is served by the all-in-one (owned by PUID)" test "$(docker exec kbaio-imp stat -c %u:%g /data/storage/files/family-photos/a/photo.jpg)" = 1000:1000
 
       say "transfer, red: what an import must refuse"
+      # Under the command's name from before the rename (a link, until 2.0).
       docker exec -i kbaio-imp kinboard import - <"$WORK/from-compose.tar.gz" >"$WORK/import-again.log" 2>&1
       check "transfer red: a second import into the now non-empty install is refused" grep -q "already has .* family" "$WORK/import-again.log"
       # Another version: one migration's checksum changed in the manifest.
@@ -617,7 +626,7 @@ SQL
       tar -czf "$WORK/other-version.tar.gz" -C "$WORK/tamper" .
       aio_run kbaio-imp2 "$P_PUID" kbaio-imp2-data
       if wait_healthy kbaio-imp2; then
-        docker exec -i kbaio-imp2 kinboard import - <"$WORK/other-version.tar.gz" >"$WORK/import-ver.log" 2>&1
+        docker exec -i kbaio-imp2 tiedenwerk import - <"$WORK/other-version.tar.gz" >"$WORK/import-ver.log" 2>&1
         check "transfer red: an archive from another version is refused" grep -q "another version" "$WORK/import-ver.log"
         # A tampered table: one row of todos changed after the export.
         rm -rf "$WORK/tamper"; mkdir -p "$WORK/tamper" && tar -xzf "$WORK/from-compose.tar.gz" -C "$WORK/tamper"
@@ -627,7 +636,7 @@ SQL
         col="$(jq -r '.tables[] | select(.table == "todos") | .columns | index("title") + 1' "$WORK/tamper/manifest.json")"
         awk -v c="$col" 'BEGIN { FS = OFS = "\t" } NR == 1 { $c = "TAMPERED" } { print }' "$WORK/tamper/$f" >"$WORK/tamper/t" && cat "$WORK/tamper/t" >"$WORK/tamper/$f" && rm "$WORK/tamper/t"
         tar -czf "$WORK/tampered.tar.gz" -C "$WORK/tamper" .
-        docker exec -i kbaio-imp2 kinboard import --no-restart - <"$WORK/tampered.tar.gz" >"$WORK/import-tamper.log" 2>&1
+        docker exec -i kbaio-imp2 tiedenwerk import --no-restart - <"$WORK/tampered.tar.gz" >"$WORK/import-tamper.log" 2>&1
         check "transfer red: a tampered table is caught by the checksum and rolled back" grep -q "table public.todos differs after the import" "$WORK/import-tamper.log"
         check "transfer red: after it, still no family, no imported file, the secrets as before" bash -c \
           "[ \"\$(docker exec -i kbaio-imp2 psql -X -U supabase_admin -d postgres -tAc 'SELECT count(*) FROM families')\" = 0 ] && [ -z \"\$(docker exec kbaio-imp2 find /data/storage/files -type f)\" ] && ! docker exec kbaio-imp2 sh -c 'ls /data/config/secrets' | grep -q previous"
@@ -640,7 +649,7 @@ with tarfile.open(sys.argv[2], "w:gz") as t:
     info = tarfile.TarInfo("files/../../escaped"); info.size = len(data)
     t.addfile(info, io.BytesIO(data))
 PY
-        docker exec -i kbaio-imp2 kinboard import - <"$WORK/evil.tar.gz" >"$WORK/import-evil.log" 2>&1
+        docker exec -i kbaio-imp2 tiedenwerk import - <"$WORK/evil.tar.gz" >"$WORK/import-evil.log" 2>&1
         check "transfer red: an archive with a path outside its folders is refused before extraction" grep -qE "refusing this archive|not a plain relative path|unexpected entry" "$WORK/import-evil.log"
         # A hard link to a file of the container's (busybox lists it as a plain file "a -> target").
         python3 -I - "$WORK/tamper/manifest.json" "$WORK/hardlink.tar.gz" <<'PY'
@@ -651,7 +660,7 @@ with tarfile.open(sys.argv[2], "w:gz") as t:
     t.addfile(info)
 PY
         before_mode="$(docker exec kbaio-imp2 stat -c '%a %u' /etc/passwd)"
-        docker exec -i kbaio-imp2 kinboard import - <"$WORK/hardlink.tar.gz" >"$WORK/import-hard.log" 2>&1
+        docker exec -i kbaio-imp2 tiedenwerk import - <"$WORK/hardlink.tar.gz" >"$WORK/import-hard.log" 2>&1
         check "transfer red: an archive with a hard link is refused, /etc/passwd untouched" bash -c \
           "grep -qE 'refusing this archive' '$WORK/import-hard.log' && [ \"\$(docker exec kbaio-imp2 stat -c '%a %u' /etc/passwd)\" = '$before_mode' ]"
       fi
@@ -660,14 +669,16 @@ PY
       say "transfer: back, all-in-one -> a fresh compose.yml stack"
       if cmp_up kbaio-cmp2 "$P_CMP2" && wait_healthy kbaio-cmp2-webapp; then
         # compose.yml's webapp mounts the config read-only: the import runs in
-        # a one-off container with the stack's network and volumes (the wiki's recipe).
+        # a one-off container with the stack's network and volumes (the wiki's
+        # recipe), the config at its mount point from before the rename, which
+        # the image still finds (until 2.0).
         docker run --rm -i --network kbaio-cmp2_tiedenwerk -e POSTGRES_HOST=db -e FILES_DIR=/var/lib/storage/files \
-          -v kbaio-cmp2-config:/kinboard -v kbaio-cmp2-storage:/var/lib/storage "$RIG_IMAGE" kinboard import - \
+          -v kbaio-cmp2-config:/kinboard -v kbaio-cmp2-storage:/var/lib/storage "$RIG_IMAGE" tiedenwerk import - \
           <"$WORK/aio-after.tar.gz" >"$WORK/import2.log" 2>&1
-        check "transfer: kinboard import into a fresh compose stack ($(grep -m1 'imported' "$WORK/import2.log" | sed 's/^\[kinboard\] //' | cut -c1-120))" grep -q 'verified' "$WORK/import2.log"
+        check "transfer: tiedenwerk import into a fresh compose stack ($(grep -m1 'imported' "$WORK/import2.log" | sed 's/^\[tiedenwerk\] //' | cut -c1-120))" grep -q 'verified' "$WORK/import2.log"
         cmp_restart kbaio-cmp2 "$P_CMP2"
         sleep 5; wait_http "http://127.0.0.1:$P_CMP2" || fail "transfer: compose not answering after the restart"
-        docker exec kbaio-cmp2-webapp kinboard export - >"$WORK/compose-after.tar.gz" 2>/dev/null
+        docker exec kbaio-cmp2-webapp tiedenwerk export - >"$WORK/compose-after.tar.gz" 2>/dev/null
         same_data "transfer aio->compose" "$WORK/aio-after.tar.gz" "$WORK/compose-after.tar.gz"
         same_data "transfer compose->aio->compose" "$WORK/from-compose.tar.gz" "$WORK/compose-after.tar.gz"
         check "transfer: the join code works on the compose stack again" joins "http://127.0.0.1:$P_CMP2" "${CMP_CODE:-none}" cmp2-join
@@ -693,8 +704,8 @@ if [ "$MAIN_UP" = 1 ] && want migrate; then
   copy_volume "$MAIN_VOL" kbaio-mig-data
   aio_run kbaio-mig "$P_SIDE" kbaio-mig-data
   wait_healthy kbaio-mig || fail "migrate: the copy did not start"
-  last="$(apsql kbaio-mig -c "SELECT name FROM kinboard.schema_migrations ORDER BY name DESC LIMIT 1")"
-  apsql kbaio-mig -c "DELETE FROM kinboard.schema_migrations WHERE name = '$last'" >/dev/null
+  last="$(apsql kbaio-mig -c "SELECT name FROM tiedenwerk.schema_migrations ORDER BY name DESC LIMIT 1")"
+  apsql kbaio-mig -c "DELETE FROM tiedenwerk.schema_migrations WHERE name = '$last'" >/dev/null
   docker restart kbaio-mig >/dev/null
   if wait_healthy kbaio-mig; then
     check "migrate: $last pending -> a verified dump first ($(logs kbaio-mig | grep -m1 -o 'verified: [^ ]*' ))" bash -c \
@@ -706,7 +717,7 @@ if [ "$MAIN_UP" = 1 ] && want migrate; then
   # Red: a dump that fails its verification -> no migration, no start. (A
   # backup folder made unusable is healed by init-perms before this point, so
   # the dump is made to fail its own check: at least 9999 tables.)
-  apsql kbaio-mig -c "DELETE FROM kinboard.schema_migrations WHERE name = '$last'" >/dev/null
+  apsql kbaio-mig -c "DELETE FROM tiedenwerk.schema_migrations WHERE name = '$last'" >/dev/null
   docker rm -f kbaio-mig >/dev/null
   aio_run kbaio-mig "$P_SIDE" kbaio-mig-data -e KINBOARD_BACKUP_MIN_TABLES=9999
   wait_exit kbaio-mig 300
@@ -716,11 +727,11 @@ if [ "$MAIN_UP" = 1 ] && want migrate; then
   docker rm -f kbaio-mig >/dev/null
   aio_run kbaio-mig "$P_SIDE" kbaio-mig-data
   wait_healthy kbaio-mig && check "migrate: with the folder back, the dump and then the migration ($last recorded again)" \
-    test "$(apsql kbaio-mig -c "SELECT count(*) FROM kinboard.schema_migrations WHERE name = '$last'")" = 1
+    test "$(apsql kbaio-mig -c "SELECT count(*) FROM tiedenwerk.schema_migrations WHERE name = '$last'")" = 1
 
   # A newer version whose migration fails: it stops and names the version to go back to.
   say "migrate: a version whose migration fails, then the previous one again"
-  printf 'FROM %s\nRUN echo "SELECT 1/0;" > /app/migrations/999_rig_fails.sql && sed -i "s/\\"version\\": \\"[^\\"]*\\"/\\"version\\": \\"9.9.9-rig\\"/" /app/package.json && sed -i "s/^version=.*/version=9.9.9-rig/" /etc/kinboard-aio/build\n' "$AIO_IMAGE" \
+  printf 'FROM %s\nRUN echo "SELECT 1/0;" > /app/migrations/999_rig_fails.sql && sed -i "s/\\"version\\": \\"[^\\"]*\\"/\\"version\\": \\"9.9.9-rig\\"/" /app/package.json && sed -i "s/^version=.*/version=9.9.9-rig/" /etc/tiedenwerk-aio/build\n' "$AIO_IMAGE" \
     | docker build -q -t "kbaio-rig-aio:broken-$rev" - >/dev/null && BUILT+=("kbaio-rig-aio:broken-$rev")
   docker rm -f kbaio-mig >/dev/null
   aio_run kbaio-mig "$P_SIDE" kbaio-mig-data --image "kbaio-rig-aio:broken-$rev" -e MIGRATION_ATTEMPTS=1
@@ -844,8 +855,8 @@ if [ "$MAIN_UP" = 1 ] && want symlinks; then
   # off half-way (so recover_switch runs), a root-owned canary and folder, and
   # links owned by the run user (1000) at every name a root step wrote to.
   aio_run kbaio-sym "$P_SIDE" kbaio-sym-data; wait_healthy kbaio-sym
-  last="$(apsql kbaio-sym -c "SELECT name FROM kinboard.schema_migrations ORDER BY name DESC LIMIT 1")"
-  apsql kbaio-sym -c "DELETE FROM kinboard.schema_migrations WHERE name = '$last'" >/dev/null
+  last="$(apsql kbaio-sym -c "SELECT name FROM tiedenwerk.schema_migrations ORDER BY name DESC LIMIT 1")"
+  apsql kbaio-sym -c "DELETE FROM tiedenwerk.schema_migrations WHERE name = '$last'" >/dev/null
   docker stop kbaio-sym >/dev/null; docker rm kbaio-sym >/dev/null
   in_volume kbaio-sym-data '
     set -e
@@ -872,12 +883,12 @@ to=18
   # An import as root into a files folder with a linked subfolder pointing at a root-owned folder.
   if [ -s "$WORK/from-compose.tar.gz" ]; then archive="$WORK/from-compose.tar.gz"; else
     docker exec kbaio-sym sh -c 'mkdir -p /data/storage/files/family-photos && echo x > /data/storage/files/family-photos/p.jpg && chown -R 1000:1000 /data/storage/files'
-    docker exec kbaio-sym kinboard export - >"$WORK/sym-export.tar.gz" 2>/dev/null; archive="$WORK/sym-export.tar.gz"
+    docker exec kbaio-sym tiedenwerk export - >"$WORK/sym-export.tar.gz" 2>/dev/null; archive="$WORK/sym-export.tar.gz"
   fi
   docker rm -f kbaio-sym2 >/dev/null 2>&1
   aio_run kbaio-sym2 "$P_PUID" kbaio-sym2-data; wait_healthy kbaio-sym2
   docker exec kbaio-sym2 sh -c 'mkdir -m 0755 /data/rootdir && su-exec 1000:1000 ln -s /data/rootdir /data/storage/files/family-photos'
-  docker exec -i kbaio-sym2 kinboard import --no-restart - <"$archive" >"$WORK/sym-import.log" 2>&1
+  docker exec -i kbaio-sym2 tiedenwerk import --no-restart - <"$archive" >"$WORK/sym-import.log" 2>&1
   check "symlinks: an import into a files folder holding a link is refused, and the root-owned folder stays empty" bash -c \
     "grep -q 'not plain files or folders' '$WORK/sym-import.log' && [ -z \"\$(docker exec kbaio-sym2 ls -A /data/rootdir)\" ]"
   docker rm -f kbaio-sym kbaio-sym2 >/dev/null 2>&1

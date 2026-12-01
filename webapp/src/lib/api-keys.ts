@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { SESSION_COOKIE, verifySession } from "@/lib/session";
+import { sessionTokenFrom, verifySession } from "@/lib/session";
 import { deleteSecrets, upsertSecrets } from "@/lib/integration-secrets";
 import {
   API_KEY_FIELDS,
@@ -87,7 +87,7 @@ export async function resolveOpenWeatherKey(familyId: string | null, deps?: Reso
  */
 export async function openWeatherKeyForRequest(request: NextRequest, deps?: ResolveDeps): Promise<string | undefined> {
   let familyId: string | null = null;
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const token = sessionTokenFrom(request.cookies);
   if (token) {
     try {
       familyId = (await verifySession(token))?.familyId ?? null;

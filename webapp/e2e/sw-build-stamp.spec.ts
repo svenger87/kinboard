@@ -63,15 +63,15 @@ test.describe("sw.js is stamped per build", () => {
     const a = stamp("2b98b7a");
     const b = stamp("bb015e9");
     expect(a).not.toBe(b);
-    expect(cacheName(a)).toBe("kinboard-1.17.0-rc.3-2b98b7a");
-    expect(cacheName(b)).toBe("kinboard-1.17.0-rc.3-bb015e9");
+    expect(cacheName(a)).toBe("tiedenwerk-1.17.0-rc.3-2b98b7a");
+    expect(cacheName(b)).toBe("tiedenwerk-1.17.0-rc.3-bb015e9");
   });
 
   test("a build without a revision still gets its own, non-empty one", () => {
     const a = stamp(undefined);
     const b = stamp("");
-    expect(a).not.toContain("__KINBOARD_");
-    expect(cacheName(a)).toMatch(/^kinboard-1\.17\.0-rc\.3-[A-Za-z0-9._-]+$/);
+    expect(a).not.toContain("__TIEDENWERK_");
+    expect(cacheName(a)).toMatch(/^tiedenwerk-1\.17\.0-rc\.3-[A-Za-z0-9._-]+$/);
     expect(a).not.toBe(b);
   });
 
@@ -88,7 +88,7 @@ test.describe("sw.js is stamped per build", () => {
 
   test("dev mode keeps a literal placeholder name", () => {
     const raw = readFileSync(join(WEBAPP, "public", "sw.js"), "utf8");
-    expect(cacheName(raw)).toBe("kinboard-__KINBOARD_VERSION__-__KINBOARD_REVISION__");
+    expect(cacheName(raw)).toBe("tiedenwerk-__TIEDENWERK_VERSION__-__TIEDENWERK_REVISION__");
   });
 
   test("activating a new build still deletes the previous build's cache", async () => {
@@ -102,7 +102,8 @@ test.describe("sw.js is stamped per build", () => {
       },
       location: { origin: "http://kiosk.local" },
       caches: {
-        keys: () => Promise.resolve(["kinboard-1.17.0-rc.3-2b98b7a", "kinboard-1.17.0-rc.3-bb015e9"]),
+        // The first one is a cache from before the rename: it goes like any other build's.
+        keys: () => Promise.resolve(["kinboard-1.17.0-rc.3-6ca5123", "tiedenwerk-1.17.0-rc.3-2b98b7a", "tiedenwerk-1.17.0-rc.3-bb015e9"]),
         delete: (n: string) => (deleted.push(n), Promise.resolve(true)),
         open: () => Promise.resolve({ put: () => {}, addAll: () => Promise.resolve() }),
         match: () => Promise.resolve(undefined),
@@ -114,7 +115,7 @@ test.describe("sw.js is stamped per build", () => {
     });
     handlers.activate({ waitUntil: (p: Promise<unknown>) => pending.push(p) });
     await Promise.all(pending);
-    expect(deleted).toEqual(["kinboard-1.17.0-rc.3-2b98b7a"]);
+    expect(deleted).toEqual(["kinboard-1.17.0-rc.3-6ca5123", "tiedenwerk-1.17.0-rc.3-2b98b7a"]);
   });
 });
 

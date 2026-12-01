@@ -21,15 +21,15 @@ import {
   type BackupState,
   type ResolvedConfig,
 } from "../src/lib/scheduled-backup/schedule";
-import { isMountPoint, resolveBackupDir, listBackupFiles } from "../src/lib/scheduled-backup/store";
+import { isMountPoint, resolveBackupDir, listBackupFiles, BACKUP_NAME } from "../src/lib/scheduled-backup/store";
 import { issueTicket, redeemTicket, scheduledBackupRequest, DOWNLOAD_TTL_MS, type BackupRequestDeps } from "../src/lib/scheduled-backup/request";
 import { LOCKED, runBackup as runScheduled, type ChildResult, type RunDeps } from "../src/lib/scheduled-backup/runner";
 
 /**
  * The all-in-one image's scheduled backups: the schedule and its env
  * override (lib/scheduled-backup/schedule.ts), retention, the files' modes,
- * atomicity and the read-back check (image/kinboard-scheduled-backup.mjs),
- * the lock shared with kinboard-backup.sh, and the gates of the Settings
+ * atomicity and the read-back check (image/tiedenwerk-scheduled-backup.mjs),
+ * the lock shared with tiedenwerk-backup.sh, and the gates of the Settings
  * route (lib/scheduled-backup/request.ts). Real folders and real tar
  * archives in a temp dir; fakes for the operator, the PIN and the clock.
  */
@@ -37,7 +37,7 @@ import { LOCKED, runBackup as runScheduled, type ChildResult, type RunDeps } fro
 const WEBAPP = join(__dirname, "..");
 const ROOT = join(WEBAPP, "..");
 const IMAGE = join(WEBAPP, "image");
-const ENGINE = join(IMAGE, "kinboard-scheduled-backup.mjs");
+const ENGINE = join(IMAGE, "tiedenwerk-scheduled-backup.mjs");
 const read = (p: string) => readFileSync(p, "utf8");
 
 interface Engine {
@@ -48,7 +48,7 @@ interface Engine {
   removeExportLeftovers(o: { filesDir: string; tmp?: string; olderThanMs?: number; now?: number }): string[];
   BACKUP_NAME: RegExp;
 }
-const engine = import("../image/kinboard-scheduled-backup.mjs") as unknown as Promise<Engine>;
+const engine = import("../image/tiedenwerk-scheduled-backup.mjs") as unknown as Promise<Engine>;
 
 const BERLIN = "Europe/Berlin";
 const at = (iso: string) => Date.parse(iso);
@@ -61,10 +61,11 @@ function tmp(prefix: string) {
 }
 
 /**
- * Writes an export archive the way `kinboard export` lays it out, at `out`.
- * `tamper` breaks one thing after the manifest is written.
+ * Writes an export archive the way `tiedenwerk export` lays it out, at `out`.
+ * `tamper` breaks one thing after the manifest is written; `legacy` writes
+ * the manifest as an export from before the rename does (`kinboard-export`).
  */
-function makeArchive(out: string, opts: { rows?: number; photo?: Buffer; tamper?: "rows" | "file" | "no-families" | "extra-entry" | "control-char" } = {}) {
+function makeArchive(out: string, opts: { rows?: number; photo?: Buffer; tamper?: "rows" | "file" | "no-families" | "extra-entry" | "control-char"; legacy?: boolean } = {}) {
   const w = tmp("kb-sb-arch-");
   try {
     mkdirSync(join(w, "data"));
@@ -77,9 +78,9 @@ function makeArchive(out: string, opts: { rows?: number; photo?: Buffer; tamper?
     const photo = opts.photo ?? Buffer.from("not really a jpeg");
     writeFileSync(join(w, "files", "family-photos", "a.jpg"), photo);
     const manifest = {
-      format: "kinboard-export",
-      formatVersion: 1,
-      kinboard: { version: "1.18.0" },
+      ...(opts.legacy
+        ? { format: "kinboard-export", formatVersion: 1, kinboard: { version: "1.18.0" } }
+        : { format: "tiedenwerk-export", formatVersion: 1, tiedenwerk: { version: "1.18.0" } }),
       migrations: [{ name: "001_base.sql", checksum: "a" }],
       tables: [
         { schema: "public", table: opts.tamper === "no-families" ? "people" : "families", columns: ["id", "name"], rows, checksum: "", file: "data/0001.copy" },
@@ -121,6 +122,16 @@ test.describe("the schedule: settings, the server's variables, and the times", (
     expect(resolveConfig({}, JSON.stringify({ frequency: "hourly", time: "03:00", day: 0, keep: 7 })).frequency).toBe("off");
   });
 
+  test("TIEDENWERK_BACKUP_*: the new names, which win over the old ones; each read under its old name when the new one is unset or empty", () => {
+    const stored = JSON.stringify({ frequency: "weekly", time: "05:00", day: 2, keep: 3 });
+    expect(resolveConfig({ TIEDENWERK_BACKUP_SCHEDULE: "daily", TIEDENWERK_BACKUP_TIME: "01:30" }, stored)).toMatchObject({ frequency: "daily", time: "01:30", source: "server" });
+    expect(resolveConfig({ TIEDENWERK_BACKUP_SCHEDULE: "off", KINBOARD_BACKUP_SCHEDULE: "daily" }, stored)).toMatchObject({ frequency: "off", source: "server" });
+    expect(resolveConfig({ TIEDENWERK_BACKUP_SCHEDULE: "", KINBOARD_BACKUP_SCHEDULE: "daily", TIEDENWERK_BACKUP_KEEP: "4", KINBOARD_BACKUP_KEEP: "9" }, stored)).toMatchObject({ frequency: "daily", keep: 4 });
+    // A message names the variable as it was set.
+    expect(resolveConfig({ TIEDENWERK_BACKUP_SCHEDULE: "daily", TIEDENWERK_BACKUP_TIME: "25:00" }, null).error).toContain('TIEDENWERK_BACKUP_TIME="25:00"');
+  });
+
+  // These set the old names alone, as a container from before the rename has them.
   test("KINBOARD_BACKUP_SCHEDULE, when set, wins over Settings; empty is unset (Unraid passes empty fields)", () => {
     const stored = JSON.stringify({ frequency: "weekly", time: "05:00", day: 2, keep: 3 });
     expect(resolveConfig({ KINBOARD_BACKUP_SCHEDULE: "daily" }, stored)).toEqual({ frequency: "daily", time: "03:00", day: 0, keep: 7, source: "server", error: null });
@@ -271,7 +282,7 @@ test.describe("one backup: verified, atomic, private, pruned", () => {
       const dir = join(root, "scheduled");
       const r = await e.runBackup({ dir, keep: 7, version: "1.18.0", now: tick, exportTo: exportOk(), log: () => {} });
       expect(r.ok, r.error).toBe(true);
-      expect(r.file).toMatch(/^kinboard-backup-\d{8}T\d{6}Z-1\.18\.0\.tar\.gz$/);
+      expect(r.file).toMatch(/^tiedenwerk-backup-\d{8}T\d{6}Z-1\.18\.0\.tar\.gz$/);
       expect(statSync(dir).mode & 0o777).toBe(0o700);
       expect(statSync(join(dir, r.file!)).mode & 0o777).toBe(0o600);
       expect(readdirSync(dir)).toEqual([r.file]);
@@ -318,6 +329,33 @@ test.describe("one backup: verified, atomic, private, pruned", () => {
     const future = "kinboard-backup-20991231T000000Z-1.18.0.tar.gz";
     expect(e.pruneList([n("1"), n("2"), future], 1, n("2"))).toEqual([future, n("1")]);
     expect(e.pruneList([n("1"), n("2"), future], 2, n("2"))).toEqual([n("1")]);
+  });
+
+  test("backups from before the rename (kinboard-backup-…) are listed, rotated and verified with the new ones, by their time", async () => {
+    const e = await engine;
+    const o = (d: string) => `kinboard-backup-2026112${d}T030000Z-1.18.0.tar.gz`;
+    const t = (d: string) => `tiedenwerk-backup-2026112${d}T030000Z-1.18.0.tar.gz`;
+    // By the stamp, not by the letters (every "t…" name sorts after every "k…" one).
+    expect(e.pruneList([t("3"), o("1"), o("4"), t("2")], 2)).toEqual([t("2"), o("1")]);
+    expect(e.pruneList([o("1"), o("2")], 1), "old names alone").toEqual([o("1")]);
+    expect(e.pruneList([o("1"), ".kinboard-backup-20261121T030000Z.partial", ".tiedenwerk-backup-20261121T030000Z.partial"], 1)).toEqual([]);
+    const dir = tmp("kb-sb-old-");
+    try {
+      makeArchive(join(dir, o("1")), { legacy: true });
+      makeArchive(join(dir, o("4")), { legacy: true });
+      makeArchive(join(dir, t("2")));
+      expect(e.listBackups(dir).map((b) => b.name)).toEqual([o("4"), t("2"), o("1")]);
+      expect((await listBackupFiles(dir)).map((b) => b.name), "Settings lists the same, in the same order").toEqual([o("4"), t("2"), o("1")]);
+      expect(BACKUP_NAME.test(o("1")) && BACKUP_NAME.test(t("2")), "the download offers both").toBe(true);
+      expect((await e.verifyArchive(join(dir, o("1")))).problems, "an old backup still reads as one").toEqual([]);
+      // The next run writes the new name and rotates the old ones out with the rest.
+      const r = await e.runBackup({ dir, keep: 2, version: "1.18.0", now: () => new Date("2026-11-30T03:00:00Z"), exportTo: exportOk(), log: () => {} });
+      expect(r.ok, r.error).toBe(true);
+      expect(r.file).toMatch(/^tiedenwerk-backup-20261130T/);
+      expect(readdirSync(dir).sort()).toEqual([o("4"), r.file!].sort());
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("an archive that doesn't verify is never named a backup, and the last good one stays", async () => {
@@ -367,7 +405,7 @@ test.describe("one backup: verified, atomic, private, pruned", () => {
       await new Promise((r) => child!.on("exit", r));
       rmSync(script, { force: true });
       const left = readdirSync(dir);
-      expect(left.filter((n) => n.startsWith(".kinboard-backup-")), "its unfinished file").toHaveLength(1);
+      expect(left.filter((n) => n.startsWith(".tiedenwerk-backup-")), "its unfinished file").toHaveLength(1);
       expect(e.listBackups(dir).map((b) => b.name), "counted: only the good one").toEqual([good.file]);
       expect((await listBackupFiles(dir)).map((b) => b.name), "Settings counts the same").toEqual([good.file]);
       const next = await e.runBackup({ dir, keep: 7, now: tick, exportTo: exportOk(), log: () => {} });
@@ -385,15 +423,16 @@ test.describe("one backup: verified, atomic, private, pruned", () => {
     try {
       const t = join(root, "tmp");
       const storage = join(root, "storage");
-      for (const d of [join(t, "kinboard-export-abc123"), join(t, "kinboard-export-new456"), join(t, "kinboard-import-xyz789"), join(storage, ".kinboard-export-Q1w2E3"), join(storage, "files")]) mkdirSync(d, { recursive: true });
-      writeFileSync(join(t, "kinboard-export-abc123", "jwt_secret"), "k");
+      // Under both names: an export cut off by an image from before the rename left kinboard-…
+      for (const d of [join(t, "tiedenwerk-export-abc123"), join(t, "kinboard-export-old789"), join(t, "tiedenwerk-export-new456"), join(t, "tiedenwerk-import-xyz789"), join(storage, ".tiedenwerk-export-Q1w2E3"), join(storage, ".kinboard-export-R4t5Y6"), join(storage, "files")]) mkdirSync(d, { recursive: true });
+      writeFileSync(join(t, "tiedenwerk-export-abc123", "jwt_secret"), "k");
       const old = Date.now() - 7 * 3600_000;
-      spawnSync("touch", ["-d", new Date(old).toISOString(), join(t, "kinboard-export-abc123"), join(storage, ".kinboard-export-Q1w2E3")]);
+      spawnSync("touch", ["-d", new Date(old).toISOString(), join(t, "tiedenwerk-export-abc123"), join(t, "kinboard-export-old789"), join(storage, ".tiedenwerk-export-Q1w2E3"), join(storage, ".kinboard-export-R4t5Y6")]);
       const removed = e.removeExportLeftovers({ filesDir: join(storage, "files"), tmp: t });
-      expect(removed.sort()).toEqual([join(storage, ".kinboard-export-Q1w2E3"), join(t, "kinboard-export-abc123")].sort());
-      expect(readdirSync(t).sort(), "a recent one (an export running by hand) and an import's are left").toEqual(["kinboard-export-new456", "kinboard-import-xyz789"]);
+      expect(removed.sort()).toEqual([join(storage, ".tiedenwerk-export-Q1w2E3"), join(storage, ".kinboard-export-R4t5Y6"), join(t, "tiedenwerk-export-abc123"), join(t, "kinboard-export-old789")].sort());
+      expect(readdirSync(t).sort(), "a recent one (an export running by hand) and an import's are left").toEqual(["tiedenwerk-export-new456", "tiedenwerk-import-xyz789"]);
       expect(readdirSync(storage)).toEqual(["files"]);
-      expect(e.removeExportLeftovers({ filesDir: join(storage, "files"), tmp: t, olderThanMs: 0 }), "at the start: any age").toEqual([join(t, "kinboard-export-new456")]);
+      expect(e.removeExportLeftovers({ filesDir: join(storage, "files"), tmp: t, olderThanMs: 0 }), "at the start: any age").toEqual([join(t, "tiedenwerk-export-new456")]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -437,7 +476,7 @@ test.describe("one backup at a time: the lock kinboard-backup.sh shares", () => 
     return bin;
   }
   const backupSh = (root: string, env: Record<string, string>) =>
-    spawnSync("sh", [join(IMAGE, "kinboard-backup.sh"), join(root, "out"), "pre-update"], { env: { ...process.env, PG_DUMPALL: fakeDumpall(root), ...env }, encoding: "utf8" });
+    spawnSync("sh", [join(IMAGE, "tiedenwerk-backup.sh"), join(root, "out"), "pre-update"], { env: { ...process.env, PG_DUMPALL: fakeDumpall(root), ...env }, encoding: "utf8" });
 
   test("the scheduled backup's wrapper says busy (75) while the update's dump holds the lock, and runs when it is free", () => {
     const root = tmp("kb-sb-lock-");
@@ -627,18 +666,22 @@ test.describe("the image", () => {
   test("ships the engine, sets the lock, and leaves compose installs as they are", () => {
     const df = read(join(IMAGE, "Dockerfile"));
     // On the one COPY line of the image's own scripts (announce.mjs, the desktop app's, came after it).
-    expect(df).toMatch(/^COPY [^\n]*\bimage\/kinboard-scheduled-backup\.mjs\b[^\n]* \.\/$/m);
+    expect(df).toMatch(/^COPY [^\n]*\bimage\/tiedenwerk-scheduled-backup\.mjs\b[^\n]* \.\/$/m);
+    // The old name is a link to it (an older webapp in the same container, until 2.0).
+    expect(df).toMatch(/for f in [^\n]*\bscheduled-backup\.mjs\b[^\n]*; do ln -s "tiedenwerk-\$f" "\/app\/kinboard-\$f"; done/);
     const aio = read(join(IMAGE, "aio", "Dockerfile"));
-    expect(aio).toContain("KINBOARD_BACKUP_LOCK=/data/backups/.kinboard-backup.lock");
+    // One lock, under both names of the setting.
+    expect(aio).toContain("TIEDENWERK_BACKUP_LOCK=/data/backups/.tiedenwerk-backup.lock");
+    expect(aio).toContain("KINBOARD_BACKUP_LOCK=/data/backups/.tiedenwerk-backup.lock");
     for (const f of ["compose.yml", "webapp/docker/docker-compose.yml", "dist/portainer/compose.yml"]) {
-      expect(read(join(ROOT, f)), f).not.toMatch(/KINBOARD_BACKUP_(SCHEDULE|LOCK|PATH)/);
+      expect(read(join(ROOT, f)), f).not.toMatch(/(?:TIEDENWERK|KINBOARD)_BACKUP_(SCHEDULE|LOCK|PATH)/);
     }
     const start = read(join(WEBAPP, "src/lib/schedule/start.ts"));
-    expect(start).toMatch(/if \(readEnv\("KINBOARD_AIO"\) === "1"\) \{\s*void import\("\.\.\/scheduled-backup\/runner"\)/);
+    expect(start).toMatch(/if \(readEnv\("TIEDENWERK_AIO"\) === "1"\) \{\s*void import\("\.\.\/scheduled-backup\/runner"\)/);
   });
 
   test("init-perms hands an empty, root-owned backup mount to PUID, and nothing else", () => {
-    const src = read(join(IMAGE, "aio/rootfs/usr/local/lib/kinboard-aio/init-perms.sh"));
+    const src = read(join(IMAGE, "aio/rootfs/usr/local/lib/tiedenwerk-aio/init-perms.sh"));
     const block = src.slice(src.indexOf("for b in /backups"), src.indexOf("\ndone\n", src.indexOf("for b in /backups")));
     expect(block).toContain("/proc/self/mountinfo");
     expect(block).toContain('= "0:0" ] && [ -z "$(ls -A "$b"');

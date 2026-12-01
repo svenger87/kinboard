@@ -175,7 +175,7 @@ catalogue in `CAPTURE_LANG`; and that no birthday
 or birth date, no private event's weekday + start time and no timetable start
 time is still the original one; it exits 1 on any hit
 (`VERIFY_ONLY=1` runs just that check — on a fresh restore it fails, as it
-should). Only a clean run marks the database (`kinboard.screenshot_demo`);
+should). Only a clean run marks the database (`tiedenwerk.screenshot_demo`);
 `5-bringup-app.sh` refuses to start without the mark and `3-restore.sh` drops
 it. **Still look at every image before committing it.**
 

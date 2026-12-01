@@ -19,8 +19,11 @@ use tauri::{AppHandle, Manager};
 const HASH_FILE: &str = "settings-pin-hash";
 /// What the server last said: `set` or `none`.
 const STATE_FILE: &str = "settings-pin-state";
-/// The session cookie the dashboard's page signed in with (webapp/src/lib/session.ts).
-const SESSION_COOKIE: &str = "kinboard_session";
+/// The session cookie the dashboard's page signed in with (webapp/src/lib/session-cookie.ts).
+const SESSION_COOKIE: &str = "tiedenwerk_session";
+/// Its name before the rename, for a page that hasn't been answered by an
+/// updated server yet (which re-issues it under the new name). Until 2.0.
+const LEGACY_SESSION_COOKIES: [&str; 1] = ["kinboard_session"];
 
 /// Wrong PINs here, the server's limits (webapp/src/lib/settings-pin.ts):
 /// five a minute and twenty an hour. They matter for the offline hash, which
@@ -97,8 +100,12 @@ async fn server_session(app: &AppHandle) -> Result<(url::Url, String), NotAsked>
     let page = app.get_webview(shell::PAGE).ok_or(NotAsked::Refused)?;
     // Not on the event loop: reading cookies there deadlocks on Windows.
     let cookies = page.cookies_for_url(url.clone()).map_err(|_| NotAsked::Refused)?;
-    let session = cookies.iter().find(|c| c.name() == SESSION_COOKIE).ok_or(NotAsked::Refused)?;
-    Ok((url, format!("{}={}", SESSION_COOKIE, session.value())))
+    let session = cookies
+        .iter()
+        .find(|c| c.name() == SESSION_COOKIE)
+        .or_else(|| cookies.iter().find(|c| LEGACY_SESSION_COOKIES.contains(&c.name())))
+        .ok_or(NotAsked::Refused)?;
+    Ok((url, format!("{}={}", session.name(), session.value())))
 }
 
 /// For other reports to the server (radar.rs): the same proof first.

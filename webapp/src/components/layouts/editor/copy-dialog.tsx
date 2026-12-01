@@ -13,7 +13,7 @@ import { LayoutRequestError, useCreateLayout } from "@/hooks/use-layouts";
 import { personOf } from "@/lib/layouts/validate";
 import type { Layout, LayoutItem } from "@/lib/layouts/types";
 
-const droppedKey = (id: string) => `kinboard_layout_dropped:${id}`;
+const droppedKey = (id: string) => `tiedenwerk_layout_dropped:${id}`;
 
 /**
  * The handed-over lists this page has taken out of storage, by layout id,

@@ -5,7 +5,7 @@ import postgres from "postgres";
  * fanned out to every open `/api/realtime` stream of the family a change
  * belongs to.
  *
- * The database announces each row change on the `kinboard_changes` channel
+ * The database announces each row change on the `tiedenwerk_changes` channel (and, for an older webapp, `kinboard_changes`, until 2.0)
  * (migrations/084_change_feed.sql). Postgres delivers a NOTIFY only to a
  * session that is listening at the moment it commits; there is no replay. So
  * whenever the connection is lost and comes back, every subscriber is told to
@@ -16,7 +16,7 @@ import postgres from "postgres";
  * module, reuses the one connection instead of opening another per edit.
  */
 
-export const CHANGE_CHANNEL = "kinboard_changes";
+export const CHANGE_CHANNEL = "tiedenwerk_changes";
 
 export type ChangeOp = "INSERT" | "UPDATE" | "DELETE";
 
@@ -265,14 +265,14 @@ export class RealtimeHub {
   }
 }
 
-const globalForHub = globalThis as unknown as { __kinboardRealtimeHub?: RealtimeHub };
+const globalForHub = globalThis as unknown as { __tiedenwerkRealtimeHub?: RealtimeHub };
 
 /** The process's hub. */
 export function getRealtimeHub(): RealtimeHub {
-  if (!globalForHub.__kinboardRealtimeHub) {
-    globalForHub.__kinboardRealtimeHub = new RealtimeHub();
+  if (!globalForHub.__tiedenwerkRealtimeHub) {
+    globalForHub.__tiedenwerkRealtimeHub = new RealtimeHub();
   }
-  return globalForHub.__kinboardRealtimeHub;
+  return globalForHub.__tiedenwerkRealtimeHub;
 }
 
 /**
@@ -281,7 +281,7 @@ export function getRealtimeHub(): RealtimeHub {
  * LISTEN connection is up.
  */
 export function realtimeHealth(): boolean | null {
-  const hub = globalForHub.__kinboardRealtimeHub;
+  const hub = globalForHub.__tiedenwerkRealtimeHub;
   if (!hub || hub.getStatus() === "idle") return null;
   return hub.getStatus() === "listening";
 }

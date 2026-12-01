@@ -40,22 +40,12 @@ import { usePendingAssistantActions } from "@/hooks/use-assistant-actions";
 import { useAssistantActionNotices } from "@/stores/assistant-action-notices";
 import { AssistantActionPrompt } from "@/components/assistant-action-prompt";
 import { DesktopBridgeProvider } from "@/components/desktop-bridge-provider";
+import { FAMILY_STORE_COOKIE, LEGACY_FAMILY_STORE_COOKIES, getCookie, setCookie } from "@/lib/family-store-cookie";
 
-// Helper functions for cookie migration
-function getCookie(name: string): string | null {
-  if (typeof document === "undefined") return null;
-  const match = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
-  return match ? decodeURIComponent(match[2]) : null;
-}
-
-function setCookie(name: string, value: string, days: number = 365): void {
-  if (typeof document === "undefined") return;
-  const expires = new Date();
-  expires.setTime(expires.getTime() + days * 24 * 60 * 60 * 1000);
-  document.cookie = `${name}=${encodeURIComponent(value)};expires=${expires.toUTCString()};path=/;SameSite=Lax`;
-}
-
-// Migrate localStorage to cookies for cross-PWA sharing
+// Migrate localStorage to cookies for cross-PWA sharing. That old copy is
+// still keyed `family-calendar-storage` in localStorage; the cookie it moves
+// to has the current name, and one under the old cookie name counts as
+// already moved (lib/family-store-cookie.ts reads it; until 2.0).
 function useMigrateStorage() {
   useEffect(() => {
     const STORAGE_KEY = "family-calendar-storage";
@@ -67,11 +57,12 @@ function useMigrateStorage() {
 
     // Check if there's data in localStorage but not in cookies
     const localData = localStorage.getItem(STORAGE_KEY);
-    const cookieData = getCookie(STORAGE_KEY);
+    const cookieData =
+      getCookie(FAMILY_STORE_COOKIE) ?? LEGACY_FAMILY_STORE_COOKIES.map((n) => getCookie(n)).find((v) => v !== null) ?? null;
 
     if (localData && !cookieData) {
       // Migrate localStorage to cookies
-      setCookie(STORAGE_KEY, localData);
+      setCookie(FAMILY_STORE_COOKIE, localData);
       console.log("Migrated family-calendar storage from localStorage to cookies");
     }
 

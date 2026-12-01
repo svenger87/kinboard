@@ -38,8 +38,8 @@ test.afterAll(({}, testInfo) => {
 });
 
 async function deviceIdOf(page: Page): Promise<{ familyId: string; deviceId: string }> {
-  const cookie = (await page.context().cookies()).find((c) => c.name === "family-calendar-storage");
-  expect(cookie, "no family-calendar-storage cookie").toBeTruthy();
+  const cookie = (await page.context().cookies()).find((c) => c.name === "tiedenwerk-family");
+  expect(cookie, "no tiedenwerk-family cookie").toBeTruthy();
   const state = JSON.parse(decodeURIComponent(cookie!.value)).state;
   return { familyId: state.family.id, deviceId: state.device.id };
 }

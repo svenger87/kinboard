@@ -120,7 +120,7 @@ test.describe("creatures and the weather on Home", () => {
       await expect(page.locator(`[data-testid="home-creature"][data-person="${who}"]`)).not.toHaveAttribute("data-sun", "true");
 
       // Calm: the Preview over, nothing of it left.
-      await page.evaluate(() => sessionStorage.removeItem("kinboard.weatherPreview"));
+      await page.evaluate(() => sessionStorage.removeItem("tiedenwerk.weatherPreview"));
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await expect(page.getByTestId("home-creatures")).toHaveAttribute("data-count", String(kids.length), { timeout: 30_000 });
       await expect(page.getByTestId("home-creatures")).toHaveAttribute("data-weather", "");

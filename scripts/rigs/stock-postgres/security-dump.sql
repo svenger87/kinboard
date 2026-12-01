@@ -26,12 +26,12 @@ CREATE TEMP VIEW kb_roles AS
 SELECT 'policy', schemaname || '.' || tablename, policyname, permissive,
        array_to_string(ARRAY(SELECT unnest(roles) ORDER BY 1), ','), cmd, qual, with_check
   FROM pg_policies
- WHERE schemaname IN ('public', 'kinboard', 'extensions');
+ WHERE schemaname IN ('public', 'tiedenwerk', 'kinboard', 'extensions');
 
 -- RLS enabled / forced, for every table in public.
 SELECT 'rls', n.nspname || '.' || c.relname, c.relrowsecurity, c.relforcerowsecurity
   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
- WHERE n.nspname IN ('public', 'kinboard') AND c.relkind IN ('r', 'p');
+ WHERE n.nspname IN ('public', 'tiedenwerk', 'kinboard') AND c.relkind IN ('r', 'p');
 
 -- Table, view and sequence privileges for the API roles and PUBLIC.
 SELECT 'relacl', c.relkind, n.nspname || '.' || c.relname, a.rolname, x.privilege_type, x.is_grantable
@@ -39,7 +39,7 @@ SELECT 'relacl', c.relkind, n.nspname || '.' || c.relname, a.rolname, x.privileg
   JOIN pg_namespace n ON n.oid = c.relnamespace
   CROSS JOIN LATERAL aclexplode(coalesce(c.relacl, acldefault(CASE WHEN c.relkind = 'S' THEN 's' ELSE 'r' END::"char", c.relowner))) x
   JOIN api_roles a ON a.oid = x.grantee
- WHERE n.nspname IN ('public', 'kinboard', 'extensions') AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S');
+ WHERE n.nspname IN ('public', 'tiedenwerk', 'kinboard', 'extensions') AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S');
 
 -- Column privileges (a REVOKE on a table with a column grant left behind).
 SELECT 'colacl', n.nspname || '.' || c.relname || '.' || at.attname, a.rolname, x.privilege_type, x.is_grantable
@@ -48,7 +48,7 @@ SELECT 'colacl', n.nspname || '.' || c.relname || '.' || at.attname, a.rolname, 
   JOIN pg_namespace n ON n.oid = c.relnamespace
   CROSS JOIN LATERAL aclexplode(at.attacl) x
   JOIN api_roles a ON a.oid = x.grantee
- WHERE n.nspname IN ('public', 'kinboard', 'extensions') AND at.attacl IS NOT NULL;
+ WHERE n.nspname IN ('public', 'tiedenwerk', 'kinboard', 'extensions') AND at.attacl IS NOT NULL;
 
 -- Function privileges: what PostgREST's /rpc and the policies can call.
 SELECT 'procacl', n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
@@ -57,7 +57,7 @@ SELECT 'procacl', n.nspname || '.' || p.proname || '(' || pg_get_function_identi
   JOIN pg_namespace n ON n.oid = p.pronamespace
   CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x
   JOIN api_roles a ON a.oid = x.grantee
- WHERE n.nspname IN ('public', 'kinboard', 'extensions');
+ WHERE n.nspname IN ('public', 'tiedenwerk', 'kinboard', 'extensions');
 
 -- Which schemas the API roles may enter, all of them.
 SELECT 'nspacl', n.nspname, a.rolname, x.privilege_type, x.is_grantable
@@ -67,7 +67,7 @@ SELECT 'nspacl', n.nspname, a.rolname, x.privilege_type, x.is_grantable
  WHERE n.nspname NOT LIKE 'pg\_%' AND n.nspname <> 'information_schema';
 
 SELECT 'nspowner', n.nspname, pg_get_userbyid(n.nspowner)
-  FROM pg_namespace n WHERE n.nspname IN ('public', 'extensions', 'kinboard');
+  FROM pg_namespace n WHERE n.nspname IN ('public', 'extensions', 'tiedenwerk', 'kinboard');
 
 -- Role attributes.
 SELECT 'role', rolname, 'super=' || rolsuper, 'inherit=' || rolinherit, 'createrole=' || rolcreaterole,
@@ -109,7 +109,10 @@ SELECT 'publication-table', pubname, schemaname || '.' || tablename FROM pg_publ
 
 SELECT 'database-owner', datname, pg_get_userbyid(datdba) FROM pg_database WHERE datname = current_database();
 
-SELECT 'migrations-recorded', count(*) FROM kinboard.schema_migrations;
+-- Wherever the record's table is: tiedenwerk, or kinboard on a database from
+-- before the schema's rename (the legacy phase dumps one).
+SELECT 'migrations-recorded', (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %s',
+       coalesce(to_regclass('tiedenwerk.schema_migrations'), to_regclass('kinboard.schema_migrations'))), false, true, '')))[1]::text;
 
 -- Last, so a dump cut short by an error can't compare equal to another cut
 -- short at the same place: compare-dumps.sh requires this line.

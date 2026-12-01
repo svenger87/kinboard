@@ -160,7 +160,7 @@ export const resetLegacyEnvWarnings = forgetEnvNotices;
  * `.env`'s `SERVICE_ROLE_KEY`, and stays read for as long as that file is in
  * use; `SERVICE_ROLE_KEY` is the `.env` name itself.
  */
-export const SERVICE_ROLE_KEY_NAMES = ["KINBOARD_SERVICE_ROLE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SERVICE_ROLE_KEY"] as const;
+export const SERVICE_ROLE_KEY_NAMES = ["TIEDENWERK_SERVICE_ROLE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SERVICE_ROLE_KEY"] as const;
 
 /**
  * The service-role key minted from the JWT secret: HS256 over a fixed payload,

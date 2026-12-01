@@ -51,7 +51,7 @@ export async function createThrowawayFamily(page: Page, familyName: string): Pro
         // the route itself, and the client store `AuthGuard` gates on.
         const state = { state: { family: data.family, device: data.device }, version: 0 };
         document.cookie =
-          "family-calendar-storage=" +
+          "tiedenwerk-family=" +
           encodeURIComponent(JSON.stringify(state)) +
           "; path=/; max-age=86400";
         return { id: data.family.id as string };

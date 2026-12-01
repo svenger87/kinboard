@@ -205,12 +205,12 @@ test.describe("creatures on Home", () => {
       await page.emulateMedia({ reducedMotion: "no-preference" });
 
       // Animations off on this screen: none.
-      await page.evaluate(() => localStorage.setItem("kinboard_motion", "off"));
+      await page.evaluate(() => localStorage.setItem("tiedenwerk_motion", "off"));
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(page.locator("main")).toBeAttached();
       await page.waitForTimeout(3_000);
       await expect(floor(page)).toHaveCount(0);
-      await page.evaluate(() => localStorage.removeItem("kinboard_motion"));
+      await page.evaluate(() => localStorage.removeItem("tiedenwerk_motion"));
 
       // Switched off: none.
       await putSetting(page, familyId, "creatures_on_home", false);

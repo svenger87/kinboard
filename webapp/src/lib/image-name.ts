@@ -34,7 +34,7 @@ export const AIO_MARKER_VARIABLE = "TIEDENWERK_IMAGE=tiedenwerk";
 export type LegacyImageKind = "compose" | "aio";
 
 /**
- * Which note Settings shows, or null. The all-in-one image (KINBOARD_AIO=1,
+ * Which note Settings shows, or null. The all-in-one image (TIEDENWERK_AIO=1 or KINBOARD_AIO=1,
  * or its new name) gets its own words: there is no compose file, only the
  * container's image (on Unraid the template's Repository field) and its
  * variables.

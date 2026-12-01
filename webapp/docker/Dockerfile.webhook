@@ -1,5 +1,5 @@
 # Webhook executor image — `webhook` binary from adnanh/webhook plus
-# git + docker CLI so kinboard-self-update.sh can run end-to-end inside
+# git + docker CLI so tiedenwerk-self-update.sh can run end-to-end inside
 # the container.
 #
 # Published-image alternative (almir/webhook) ships with only the
@@ -8,16 +8,17 @@
 #
 # Two uses of one image, both published multi-arch by docker.yml:
 #
-#   - kinboard-webhook: the Diun overlay's webhook on a git install
+#   - tiedenwerk-webhook: the Diun overlay's webhook on a git install
 #     (docker-compose.diun.yml), pulled under the webapp's tag. Households
 #     used to build it here on their first `compose up` (kinboard-webhook:local;
-#     docker-compose.webhook-build.yml still does, for whoever needs to). The
-#     webhook runs the checkout's own kinboard-self-update.sh through the
-#     project mount, never the copy below, so a `git pull` updates it.
-#   - kinboard-updater (RFC-023
+#     docker-compose.webhook-build.yml still does, as tiedenwerk-webhook:local,
+#     for whoever needs to). The webhook runs the checkout's own
+#     tiedenwerk-self-update.sh through the project mount, never the copy
+#     below, so a `git pull` updates it.
+#   - tiedenwerk-updater (RFC-023
 #     §4.11.3): compose.yml's `updater` service, under the `autoupdate`
 #     profile, for an install with no git checkout. That has no script of
-#     its own on disk, so the image carries it, and `kinboard-updater` runs
+#     its own on disk, so the image carries it, and `tiedenwerk-updater` runs
 #     its loop. jq is for its container mode (Portainer's web-editor
 #     stacks), which rebuilds each container's create request from Docker's
 #     own description of it.
@@ -48,22 +49,31 @@ RUN curl -fsSL "https://github.com/adnanh/webhook/releases/download/${WEBHOOK_VE
  && chmod +x /usr/local/bin/webhook \
  && rm -rf /tmp/webhook-linux-${TARGETARCH}
 
-# The script, for kinboard-updater. A git install's webhook never runs this
+# The script, for tiedenwerk-updater. A git install's webhook never runs this
 # copy: its hook and its tick run the checkout's (diun/hooks.yaml, the
 # overlay's entrypoint), which `git pull` keeps current, whichever release
 # the image itself comes from.
-# kinboard-updater is the command: the loop as the container's main process,
+# tiedenwerk-updater is the command: the loop as the container's main process,
 # --check-now, --help (see the file).
+COPY tiedenwerk-self-update.sh /usr/local/bin/tiedenwerk-self-update.sh
+COPY tiedenwerk-updater.sh /usr/local/bin/tiedenwerk-updater
+# The old names, until 2.0: each hands over to the new one beside it. Every
+# compose.yml, Unraid template and `docker run` from before the rename starts
+# the updater as kinboard-updater, and `docker exec <updater>
+# kinboard-self-update.sh` is in people's notes.
 COPY kinboard-self-update.sh /usr/local/bin/kinboard-self-update.sh
 COPY kinboard-updater.sh /usr/local/bin/kinboard-updater
 # The renamed settings, sourced by the script from its own folder.
 COPY env-names.sh /usr/local/bin/env-names.sh
-RUN chmod 0755 /usr/local/bin/kinboard-self-update.sh /usr/local/bin/kinboard-updater
+RUN chmod 0755 /usr/local/bin/tiedenwerk-self-update.sh /usr/local/bin/tiedenwerk-updater \
+      /usr/local/bin/kinboard-self-update.sh /usr/local/bin/kinboard-updater
 
 # Healthy while its loop (the updater) or the webhook (a git install) runs.
-# `[.]` keeps the pattern from matching this check's own command line.
+# `[.]` keeps the pattern from matching this check's own command line. No
+# name in front: the loop runs as tiedenwerk-self-update.sh, and as
+# kinboard-self-update.sh when an older script started it.
 HEALTHCHECK --interval=5m --timeout=10s --start-period=1m --retries=2 \
-  CMD pgrep -f 'kinboard-self-update[.]sh --tick-loop' >/dev/null || pgrep -x webhook >/dev/null || exit 1
+  CMD pgrep -f 'self-update[.]sh --tick-loop' >/dev/null || pgrep -x webhook >/dev/null || exit 1
 
 EXPOSE 9000
 

@@ -99,7 +99,7 @@ export async function establishSession(
         const data = await res.json();
         const state = { state: { family: data.family, device: data.device }, version: 0 };
         document.cookie =
-          "family-calendar-storage=" +
+          "tiedenwerk-family=" +
           encodeURIComponent(JSON.stringify(state)) +
           "; path=/; max-age=86400";
         return { retryAfter: 0, error: null };

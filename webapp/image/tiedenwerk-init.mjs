@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 /**
- * kinboard-init: the one-shot step that fills in the secrets store before
+ * tiedenwerk-init: the one-shot step that fills in the secrets store before
  * anything else starts (RFC-023 §4.1). Run from the webapp image as
- * `command: ["kinboard-init"]`; `db` waits for it to complete successfully,
+ * `command: ["tiedenwerk-init"]` (`kinboard-init` in a compose.yml from
+ * before the rename, which still works until 2.0); `db` waits for it to complete successfully,
  * so a refusal here stops the stack before the database opens.
  *
  * Mounts it expects:
- *   /kinboard      the config volume, read-write. Secrets go to /kinboard/secrets.
- *   /kinboard-db   the database volume, read-only. Only looked at: whether a
+ *   /tiedenwerk    the config volume, read-write. Secrets go to /tiedenwerk/secrets.
+ *   /tiedenwerk-db the database volume, read-only. Only looked at: whether a
  *                  cluster exists (PG_VERSION), and what filesystem it is on.
- *   /kinboard-legacy/db  the kinboard-db volume of an install from before the
+ *                  A compose.yml from before the rename mounts the two at
+ *                  /kinboard and /kinboard-db: when only those exist, they
+ *                  are used (image-env.mjs).
+ *   /tiedenwerk-legacy/db  the kinboard-db volume of an install from before the
  *                  rename (compose.yml), read-only, when mounted: a cluster
  *                  there counts as an existing one until `db` has moved it.
  *
@@ -32,7 +36,7 @@
  *   5. Set the directory to 0750 and every file to 0640, owner root:0
  *      (PostgREST runs as uid 1000, gid 0), and read them back; a share that
  *      ignores chmod gets a warning naming the files (RFC-023 §6.3). In the
- *      all-in-one image (KINBOARD_SECRETS_PRIVATE=1, run as PUID:PGID, not
+ *      all-in-one image (TIEDENWERK_SECRETS_PRIVATE=1, run as PUID:PGID, not
  *      root) 0700 and 0600 instead, owned by that user (RFC-024 §6.3).
  *
  * One log line per secret; never a value. A second run with nothing changed
@@ -44,7 +48,7 @@ import {
   readdirSync, readFileSync, renameSync, rmSync, statSync, writeSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { configRoot, dbMount, env, isMain } from "./image-env.mjs";
 import { STORED, fileValue } from "./secrets-store.mjs";
 
 export const DIR_MODE = 0o750;
@@ -52,7 +56,8 @@ export const FILE_MODE = 0o640;
 /**
  * The all-in-one image (RFC-024 §6.3): one user runs every process, PostgREST
  * included, so nothing needs the group bit, and the secrets are 0600 in a 0700
- * folder, owned by that user. Chosen with KINBOARD_SECRETS_PRIVATE=1.
+ * folder, owned by that user. Chosen with TIEDENWERK_SECRETS_PRIVATE=1 (or
+ * the old name, KINBOARD_SECRETS_PRIVATE=1, until 2.0).
  */
 export const PRIVATE_MODES = Object.freeze({ dir: 0o700, file: 0o600, postgrest: false });
 export const SHARED_MODES = Object.freeze({ dir: DIR_MODE, file: FILE_MODE, postgrest: true });
@@ -118,9 +123,13 @@ export function mountOf(path, mounts) {
   return best;
 }
 
-function fsMessage(kind, what, path, fsType) {
+export function fsMessage(kind, what, path, fsType) {
   const where = `${path} is on ${fsType}`;
-  const variable = what === "database" ? "KINBOARD_DB_DIR" : "KINBOARD_CONFIG_DIR";
+  // The variable the household's compose file reads for this folder: a
+  // compose.yml from before the rename mounts it at /kinboard… and reads
+  // only the old name there.
+  const prefix = /^\/kinboard(?:-db)?(?:\/|$)/.test(path) ? "KINBOARD_" : "TIEDENWERK_";
+  const variable = `${prefix}${what === "database" ? "DB_DIR" : "CONFIG_DIR"}`;
   switch (kind) {
     case "fat":
       return `PostgreSQL can't keep its data on a FAT filesystem (a USB flash drive?): ${where}. ` +
@@ -190,7 +199,7 @@ export function dbUri(password, host = DEFAULT_DB_HOST) {
 
 /**
  * The database's host for db_uri: POSTGRES_HOST, as the webapp and
- * kinboard-db-init read it, or `db`. Umbrel runs every app on one shared
+ * tiedenwerk-db-init read it, or `db`. Umbrel runs every app on one shared
  * network, where `db` can answer from another app's database, so its listing
  * names the container (RFC-024 §5.4). Returns { host } or { error }.
  */
@@ -268,7 +277,7 @@ export function planSecrets({ env, current, cluster, gen = { hex: randomHex, vap
         errors.push(
           "POSTGRES_PASSWORD in the environment (.env, or the Compose UI's variables) differs from the " +
           `stored secrets/${file}. The database took its password at its first start and never reads it ` +
-          "again, so one of the two is wrong, and kinboard-init will not guess which. If the database was " +
+          "again, so one of the two is wrong, and tiedenwerk-init will not guess which. If the database was " +
           `created with the stored file, remove POSTGRES_PASSWORD from .env. If it was created with the .env value, ` +
           `delete secrets/${file} in the config volume and start again. Nothing was changed.`,
         );
@@ -467,8 +476,8 @@ function readSecret(path) {
  */
 export function runInit({
   env = process.env,
-  configDir = "/kinboard",
-  dbDir = "/kinboard-db",
+  configDir = "/tiedenwerk",
+  dbDir = "/tiedenwerk-db",
   legacyDbDir = null,
   mountinfo = null,
   now = new Date(),
@@ -501,7 +510,7 @@ export function runInit({
     if (!cluster && legacyDbDir) cluster = readIfPresent(join(legacyDbDir, "PG_VERSION")) !== null;
   } catch (err) {
     if (err && err.code === "ENOENT") {
-      return fail([`The database volume is not mounted at ${dbDir}. kinboard-init needs it (read-only) to tell a new install from an existing one.`]);
+      return fail([`The database volume is not mounted at ${dbDir}. tiedenwerk-init needs it (read-only) to tell a new install from an existing one.`]);
     }
     return fail([`Cannot tell whether ${dbDir} already holds a database (${err?.code ?? err}). Nothing was changed.`]);
   }
@@ -586,14 +595,14 @@ export function runInit({
 }
 
 function main() {
-  const tag = "[kinboard-init]";
+  const tag = "[tiedenwerk-init]";
   let result;
   try {
     result = runInit({
-      configDir: process.env.KINBOARD_CONFIG_ROOT || "/kinboard",
-      dbDir: process.env.KINBOARD_DB_MOUNT || "/kinboard-db",
-      legacyDbDir: process.env.KINBOARD_LEGACY_DB_MOUNT || "/kinboard-legacy/db",
-      modes: process.env.KINBOARD_SECRETS_PRIVATE === "1" ? PRIVATE_MODES : SHARED_MODES,
+      configDir: configRoot(),
+      dbDir: dbMount(),
+      legacyDbDir: env("LEGACY_DB_MOUNT") || "/tiedenwerk-legacy/db",
+      modes: env("SECRETS_PRIVATE") === "1" ? PRIVATE_MODES : SHARED_MODES,
     });
   } catch (err) {
     process.stderr.write(`${tag} failed: ${err?.message ?? err}\n`);
@@ -609,4 +618,4 @@ function main() {
   process.stdout.write(`${tag} done\n`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main();
+if (isMain(import.meta.url)) main();

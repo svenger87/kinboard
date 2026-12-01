@@ -1,7 +1,7 @@
-const KEY = "kinboard.hidden-nav-items";
-const SETTINGS_ICON_KEY = "kinboard.settings-icon-only";
-const ICONS_ONLY_KEY = "kinboard.nav-icons-only";
-export const NAV_VISIBILITY_EVENT = "kinboard:nav-visibility-change";
+const KEY = "tiedenwerk.hidden-nav-items";
+const SETTINGS_ICON_KEY = "tiedenwerk.settings-icon-only";
+const ICONS_ONLY_KEY = "tiedenwerk.nav-icons-only";
+export const NAV_VISIBILITY_EVENT = "tiedenwerk:nav-visibility-change";
 
 /**
  * Never hideable. A device with no way Home and no way into Settings cannot

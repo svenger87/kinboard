@@ -128,14 +128,14 @@ test.describe("compose names", () => {
 });
 
 test("no shipped script addresses a container by a fixed kinboard- name", () => {
-  const scripts = ["docker/start.sh", "docker/kinboard-self-update.sh", "docker/kinboard-entry.sh", "docker/migrate.sh", "image/webapp-entrypoint.sh", "docker/move-to-aio.sh", "docker/migrate-env.sh", "docker/kinboard-updater.sh", "../setup.sh", "../install.sh"];
+  const scripts = ["docker/start.sh", "docker/tiedenwerk-self-update.sh", "docker/tiedenwerk-entry.sh", "docker/migrate.sh", "image/webapp-entrypoint.sh", "docker/move-to-aio.sh", "docker/migrate-env.sh", "docker/kinboard-updater.sh", "../setup.sh", "../install.sh"];
   const fixed = /docker\s+(exec|restart|logs|inspect|rm|stop|start|kill)\b[^\n]*\bkinboard-(db|db-init|rest|webapp|cron|go2rtc|diun|webhook)\b/;
   for (const f of scripts) {
     const code = read(f).split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
     expect(code, f).not.toMatch(fixed);
   }
   // The self-update restarts Diun as a compose service.
-  expect(read("docker/kinboard-self-update.sh")).toContain("docker compose $COMPOSE_FILES restart diun");
+  expect(read("docker/tiedenwerk-self-update.sh")).toContain("docker compose $COMPOSE_FILES restart diun");
 });
 
 test.describe("setup.sh", () => {
@@ -161,27 +161,60 @@ test.describe("setup.sh", () => {
   }
   const lines = (env: string, key: string) => env.split("\n").filter((l) => l.startsWith(`${key}=`));
 
-  test("a new install is written with tiedenwerk, and Diun is pointed at the webhook service", () => {
+  test("a new install is written with tiedenwerk, and Diun is pointed at the webhook service and the hook's new id", () => {
     const root = sandbox(null);
     try {
       const env = run(root, []);
       expect(lines(env, "PROJECT_NAME")).toEqual(["PROJECT_NAME=tiedenwerk"]);
       expect(lines(env, "COMPOSE_PROJECT_NAME")).toEqual(["COMPOSE_PROJECT_NAME=tiedenwerk"]);
       const diun = readFileSync(join(root, "webapp/docker/diun/diun.yml"), "utf8");
-      expect(diun).toContain("endpoint: http://webhook:9000/hooks/kinboard-update");
+      expect(diun).toContain("endpoint: http://webhook:9000/hooks/tiedenwerk-update");
       expect(diun).not.toContain("REPLACE_WITH_DIUN_WEBHOOK_SECRET");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
   });
 
-  test("a re-run never adds the names to an existing .env", () => {
+  test("an install whose diun.yml already has its secret keeps calling the old hook id, which the webhook still serves", () => {
+    const root = sandbox(oldEnv("kinboard", null));
+    try {
+      const yml = join(root, "webapp/docker/diun/diun.yml");
+      const before = readFileSync(yml, "utf8").replace("REPLACE_WITH_DIUN_WEBHOOK_SECRET", "oldsecret");
+      writeFileSync(yml, before);
+      run(root, []);
+      expect(readFileSync(yml, "utf8")).toBe(before);
+      expect(before).toContain("/hooks/kinboard-update");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a re-run writes down the name an .env without PROJECT_NAME runs under (kinboard), and nothing else of the names", () => {
+    test.skip(!hasCompose, "needs docker compose");
     // A whole .env from before the names were in it (setup.sh needs its keys).
-    const root = sandbox(oldEnv(null, null));
+    const before = oldEnv(null, null);
+    const root = sandbox(before);
     try {
       const env = run(root, []);
-      expect(lines(env, "PROJECT_NAME")).toEqual([]);
+      expect(lines(env, "PROJECT_NAME")).toEqual(["PROJECT_NAME=kinboard"]);
       expect(lines(env, "COMPOSE_PROJECT_NAME")).toEqual([]);
+      // Added at the end, after a note; no other line of the names changed.
+      expect(env.trimEnd().split("\n").pop()).toBe("PROJECT_NAME=kinboard");
+      // And compose resolves the same names as before.
+      const files = ["docker-compose.yml", "docker-compose.diun.yml"];
+      expect(names(resolveCompose(env, files))).toEqual(names(resolveCompose(before, files)));
+      // A second run adds nothing more.
+      expect(run(root, [])).toBe(env);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("an empty PROJECT_NAME= line is given the name in place, not a second line", () => {
+    const root = sandbox(oldEnv("", null));
+    try {
+      const env = run(root, []);
+      expect(lines(env, "PROJECT_NAME")).toEqual(["PROJECT_NAME=kinboard"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

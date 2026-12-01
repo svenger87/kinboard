@@ -178,7 +178,7 @@ test.describe("festivals on Home", () => {
         off: { snow: false, visitors: 0 },
       };
       for (const [motion, expected] of Object.entries(levels)) {
-        await page.evaluate((m) => localStorage.setItem("kinboard_motion", m), motion);
+        await page.evaluate((m) => localStorage.setItem("tiedenwerk_motion", m), motion);
         await gotoAfterJoin(page, "/?festival-preview=christmas");
         await expect(page.locator("html")).toHaveAttribute("data-festival", "christmas", { timeout: 30_000 });
         await expect(page.locator(".festival-grid > div").first()).toBeVisible({ timeout: 30_000 });
@@ -222,7 +222,7 @@ test.describe("festivals on Home", () => {
       const familyId = await createThrowawayFamily(page, familyName);
       try {
         // Reduced: the dressing without a visitor flying over the measurements.
-        await page.evaluate(() => localStorage.setItem("kinboard_motion", "reduced"));
+        await page.evaluate(() => localStorage.setItem("tiedenwerk_motion", "reduced"));
         // Drafts too: they preview, and the owner reviews them on the household.
         for (const id of DRAWN_FESTIVALS.filter((f) => FESTIVAL_KITS[f]?.dressing)) {
           for (const stage of FESTIVAL_KITS[id]?.stages ?? [null]) {

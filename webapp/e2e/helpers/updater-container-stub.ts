@@ -20,7 +20,7 @@ import { join, resolve } from "node:path";
  * household's own) so that every field the copy must keep is there to lose.
  */
 
-export const SCRIPT = resolve("docker/kinboard-self-update.sh");
+export const SCRIPT = resolve("docker/tiedenwerk-self-update.sh");
 const DAEMON = resolve("e2e/helpers/docker-stub-daemon.cjs");
 const daemon = createRequire(join(process.cwd(), "package.json"))(DAEMON) as {
   create: (s: State, name: string, body: unknown) => [number, { Id: string }];

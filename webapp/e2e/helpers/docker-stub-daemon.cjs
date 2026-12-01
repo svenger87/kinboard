@@ -652,7 +652,7 @@ function docker(argv) {
   if (cmd === "run") {
     const line = argv.join(" ");
     fs.appendFileSync(path.join(stubDir(), "runs"), line + "\n");
-    if (line.includes("app.kinboard.updater-tick=1")) {
+    if (line.includes("app.tiedenwerk.updater-tick=1")) {
       if (argv.includes("--mount")) {
         if (s.hop === "missing") return done(125, "", 'docker: Error response from daemon: invalid mount config for type "bind": bind source path does not exist: /data/compose/3\n');
         return done(Number(s.hopRc || 0));
@@ -684,7 +684,7 @@ function docker(argv) {
     }
     // The secrets store, read beside a database (all-in-one) container that
     // will not run an exec: its mounts, read-only, in a container of its image.
-    if (line.includes("app.kinboard.secrets-read=1")) {
+    if (line.includes("app.tiedenwerk.secrets-read=1")) {
       const from = argv[argv.indexOf("--volumes-from") + 1] || "";
       const c = findContainer(s, from.replace(/:ro$/, ""));
       if (!c) return done(125, "", `docker: Error response from daemon: No such container: ${from}\n`);

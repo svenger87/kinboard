@@ -6,7 +6,7 @@ import { getDemoJoinCode } from "./helpers";
  * storageState.json, so every other project is already signed in.
  *
  * Two cookies are needed: the session cookie POST /api/session/join sets,
- * and `family-calendar-storage`, the client store AuthGuard gates on
+ * and `tiedenwerk-family`, the client store AuthGuard gates on
  * ({state:{family,device},version:0}, URL-encoded). The device carries a
  * `wiki-shots-` hardware id, so a re-run is recognised rather than added.
  *
@@ -30,7 +30,7 @@ test("join the demo family and persist storage state", async () => {
   const host = new URL(BASE).hostname;
   state.cookies.push(
     {
-      name: "family-calendar-storage",
+      name: "tiedenwerk-family",
       value: encodeURIComponent(JSON.stringify({ state: { family: body.family, device: body.device }, version: 0 })),
       domain: host, path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax",
     },

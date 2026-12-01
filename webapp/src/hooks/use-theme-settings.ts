@@ -101,8 +101,8 @@ export function useThemeSettings() {
 // localStorage per device instead of Supabase.
 // ---------------------------------------------------------------------------
 
-const TEXT_SCALE_STORAGE_KEY = "kinboard_text_scale";
-const TEXT_SCALE_CHANGE_EVENT = "kinboard:text-scale-change";
+const TEXT_SCALE_STORAGE_KEY = "tiedenwerk_text_scale";
+const TEXT_SCALE_CHANGE_EVENT = "tiedenwerk:text-scale-change";
 
 export type TextScale = 1 | 1.15 | 1.3;
 

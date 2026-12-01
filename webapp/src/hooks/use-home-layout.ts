@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 
 export type HomeLayout = "classic" | "compact";
 
-const KEY = "kinboard.home-layout";
-const EVENT = "kinboard:home-layout-change";
+const KEY = "tiedenwerk.home-layout";
+const EVENT = "tiedenwerk:home-layout-change";
 
 function readLayout(): HomeLayout {
   if (typeof window === "undefined") return "classic";

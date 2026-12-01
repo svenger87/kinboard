@@ -16,7 +16,7 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { useSetupState } from "@/hooks";
 
-const COLLAPSED_KEY = "kinboard:getting_started_collapsed";
+const COLLAPSED_KEY = "tiedenwerk:getting_started_collapsed";
 
 // Replaces the one-shot, dismiss-forever SetupBanner: a live checklist of the
 // onboarding steps driven by /api/setup/state. Items tick off as the family

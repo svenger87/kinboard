@@ -8,8 +8,10 @@
  *      existing install sets every secret there (docker-compose.yml passes
  *      them from .env), so for them nothing changes;
  *   2. otherwise the file of the same name in the secrets store,
- *      /kinboard/secrets/<name> (the `kinboard-config` volume, mounted
- *      read-only). One value per file; a trailing newline is not part of it;
+ *      /tiedenwerk/secrets/<name> (the `tiedenwerk-config` volume, mounted
+ *      read-only; /kinboard/secrets in a container created from a compose.yml
+ *      from before the rename, image-env.mjs `secretsDir`). One value per
+ *      file; a trailing newline is not part of it;
  *   3. otherwise, for the anon and service-role keys only: minted from
  *      JWT_SECRET. Those two are never stored (§4.1, "Not stored").
  *
@@ -31,10 +33,14 @@
 import { createHmac } from "node:crypto";
 import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain, secretsDir } from "./image-env.mjs";
 
-/** Where the config volume's secrets are mounted in the webapp container. */
-export const DEFAULT_SECRETS_DIR = "/kinboard/secrets";
+/**
+ * Where the config volume's secrets are mounted in the webapp container.
+ * Before the rename it was /kinboard/secrets, which is still read when only
+ * it is there (image-env.mjs `secretsDir`).
+ */
+export const DEFAULT_SECRETS_DIR = "/tiedenwerk/secrets";
 
 /** The stored secrets the webapp reads: variable, file, and whether it can run without it. */
 export const STORED = [
@@ -106,7 +112,7 @@ export function fileValue(content) {
 /** Reads a file, or returns null when it is not there. Any other failure is thrown. */
 /**
  * Reads a file, or returns null when it is not there. Any other failure is
- * thrown, a symlink included: the entrypoint and `kinboard export` read the
+ * thrown, a symlink included: the entrypoint and `tiedenwerk export` read the
  * secrets as root, in a folder that in the all-in-one image belongs to the
  * server's user, who must not be able to point a secret's name at a file
  * only root may read (opened with O_NOFOLLOW, checked on the descriptor).
@@ -202,7 +208,7 @@ export function shellQuote(value) {
  * secret that exists only in the store would otherwise be empty there.
  */
 function get(name) {
-  const dir = process.env.KINBOARD_SECRETS_DIR || DEFAULT_SECRETS_DIR;
+  const dir = secretsDir();
   const { values } = resolveSecrets(process.env, { dir });
   if (!present(values[name])) {
     process.stderr.write(`${name} is not set, in the environment or in ${dir}\n`);
@@ -213,7 +219,7 @@ function get(name) {
 
 function main() {
   if (process.argv[2] === "--get") return get(process.argv[3] ?? "");
-  const dir = process.env.KINBOARD_SECRETS_DIR || DEFAULT_SECRETS_DIR;
+  const dir = secretsDir();
   const { exports, log, errors } = resolveSecrets(process.env, { dir });
   for (const line of log) process.stderr.write(`[entrypoint] secret ${line}\n`);
   if (errors.length > 0) {
@@ -226,4 +232,4 @@ function main() {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+if (isMain(import.meta.url)) main();

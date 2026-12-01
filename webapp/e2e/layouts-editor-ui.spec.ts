@@ -71,14 +71,14 @@ async function openEditor(
   });
   await ctx.addCookies([
     {
-      name: "family-calendar-storage",
+      name: "tiedenwerk-family",
       value: encodeURIComponent(JSON.stringify({ state: { family: familyJson, device: deviceJson }, version: 0 })),
       url: BASE,
     },
   ]);
   const page = await ctx.newPage();
   await page.addInitScript(({ familyId, session }) => {
-    sessionStorage.setItem("kinboard_settings_unlock", JSON.stringify({ familyId, at: Date.now() }));
+    sessionStorage.setItem("tiedenwerk_settings_unlock", JSON.stringify({ familyId, at: Date.now() }));
     for (const [k, v] of Object.entries(session)) sessionStorage.setItem(k, v);
     const hide = () => {
       const el = document.createElement("style");
@@ -859,8 +859,8 @@ test("unsaved changes survive the settings locking again", async ({ browser }) =
   await expect.poll(async () => (await boxOf(date)).x).toBe(before.x + 1);
   // What a 403 pin_required does (relockSettings): drop the unlock, tell PinGuard.
   await page.evaluate(() => {
-    sessionStorage.removeItem("kinboard_settings_unlock");
-    window.dispatchEvent(new Event("kinboard:settings-relock"));
+    sessionStorage.removeItem("tiedenwerk_settings_unlock");
+    window.dispatchEvent(new Event("tiedenwerk:settings-relock"));
   });
   await expect(page.getByTestId("editor-canvas")).toHaveCount(0);
   await page.locator("input").first().waitFor();
@@ -882,7 +882,7 @@ test("a draft left by the editor from before the steps (counted in cells) is not
   // What the 12-column editor kept: its key, the same stamp (087 keeps updated_at), positions in cells.
   const cells = layout.screensaver.map((i) => ({ ...i, x: Math.floor(i.x / 4), y: Math.floor(i.y / 4), w: Math.max(1, Math.floor(i.w / 4)), h: Math.max(1, Math.floor(i.h / 4)) }));
   const page = await openEditor(browser, layoutId, {
-    session: { [`kinboard_layout_draft:${layoutId}`]: JSON.stringify({ items: cells, stamp: layout.updated_at }) },
+    session: { [`tiedenwerk_layout_draft:${layoutId}`]: JSON.stringify({ items: cells, stamp: layout.updated_at }) },
   });
   await expect(page.getByTestId("layout-editor")).toHaveAttribute("data-dirty", "false");
   await expect(page.getByTestId("editor-draft-notice")).toHaveCount(0);
@@ -1038,7 +1038,7 @@ test("a grid_changed reload whose leave prompt is cancelled leaves the editor an
   // Still this page, still usable, the changes still kept for the tab.
   await expect(page.getByTestId("editor-reload")).toBeEnabled();
   await expect(page.getByTestId("layout-editor")).toHaveAttribute("data-dirty", "true");
-  expect(await page.evaluate((id) => sessionStorage.getItem(`kinboard_layout_draft:48:${id}`), layoutId)).not.toBeNull();
+  expect(await page.evaluate((id) => sessionStorage.getItem(`tiedenwerk_layout_draft:48:${id}`), layoutId)).not.toBeNull();
   await date.click();
   await page.keyboard.press("ArrowRight");
   await expect.poll(async () => (await boxOf(date)).x).toBe(before.x + 2);

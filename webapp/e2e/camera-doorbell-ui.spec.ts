@@ -209,7 +209,7 @@ test("without Home Assistant the field is there, greyed out, and says why", asyn
 test("the server stores the bell with the camera and refuses a doubled or malformed one", async ({ page }, testInfo) => {
   await establishSession(page, familyCode!, DEVICE(testInfo.project.name));
   await page.goto("/join", { waitUntil: "domcontentloaded" });
-  const cookie = (await page.context().cookies()).find((c) => c.name === "family-calendar-storage");
+  const cookie = (await page.context().cookies()).find((c) => c.name === "tiedenwerk-family");
   const familyId = JSON.parse(decodeURIComponent(cookie!.value)).state.family.id as string;
 
   const result = await page.evaluate(async ({ familyId, cameras }) => {

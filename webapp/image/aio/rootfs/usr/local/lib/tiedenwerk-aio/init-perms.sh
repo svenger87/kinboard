@@ -23,7 +23,7 @@ for pair in "PUID=$RUN_UID" "PGID=$RUN_GID"; do
     "" | *[!0-9]* | 0?*) warn "${pair%%=*} must be a number (a user or group id) without leading zeros, got '${pair#*=}'; refusing to start."; exit 1 ;;
   esac
 done
-# 65534 is reserved: `kinboard import` unpacks archives as it (kinboard-transfer.mjs).
+# 65534 is reserved: `tiedenwerk import` unpacks archives as it (tiedenwerk-transfer.mjs).
 if [ "$RUN_UID" = 65534 ] || [ "$RUN_GID" = 65534 ]; then
   warn "PUID and PGID must not be 65534 (nobody): Tiedenwerk unpacks imported archives as that user. Use the id of the user that owns your data folder."
   exit 1
@@ -34,14 +34,16 @@ if [ "$RUN_UID" = 0 ] || [ "$RUN_GID" = 0 ]; then
 fi
 
 # Accounts for ids the image does not have. A container keeps its own
-# /etc/passwd across restarts, so a `kinboard` entry from a previous PUID is
-# replaced, never added twice.
-sed -i '/^kinboard:/d' /etc/passwd /etc/group /etc/shadow 2>/dev/null || true
+# /etc/passwd across restarts, so a `tiedenwerk` entry from a previous PUID is
+# replaced, never added twice (and a `kinboard` one, the name before the
+# rename, is taken out too). Only the name changed: the ids are PUID:PGID as
+# before, and nothing goes by the name.
+sed -i -e '/^tiedenwerk:/d' -e '/^kinboard:/d' /etc/passwd /etc/group /etc/shadow 2>/dev/null || true
 if ! awk -F: -v g="$RUN_GID" '$3 == g { found = 1 } END { exit !found }' /etc/group; then
-  echo "kinboard:x:$RUN_GID:" >>/etc/group
+  echo "tiedenwerk:x:$RUN_GID:" >>/etc/group
 fi
 if ! awk -F: -v u="$RUN_UID" '$3 == u { found = 1 } END { exit !found }' /etc/passwd; then
-  echo "kinboard:x:$RUN_UID:$RUN_GID:Tiedenwerk:$DATA:/sbin/nologin" >>/etc/passwd
+  echo "tiedenwerk:x:$RUN_UID:$RUN_GID:Tiedenwerk:$DATA:/sbin/nologin" >>/etc/passwd
 fi
 log "running as $RUN_UID:$RUN_GID ($(awk -F: -v u="$RUN_UID" '$3 == u { print $1; exit }' /etc/passwd))"
 
@@ -75,16 +77,16 @@ done
 # The marker is tested as init-db tests it (a plain file), so nothing passes
 # here that init-db would refuse after the chown. Before the write probe too:
 # a refusal leaves the folder exactly as it was, its times included.
-if { [ -e "$DB/PG_VERSION" ] || [ -L "$DB/PG_VERSION" ]; } && { [ ! -f "$DB/$MARKER_NAME" ] || [ -L "$DB/$MARKER_NAME" ]; }; then
+if { [ -e "$DB/PG_VERSION" ] || [ -L "$DB/PG_VERSION" ]; } && ! has_marker "$DB"; then
   major="$(as_user head -c 16 "$DB/PG_VERSION" 2>/dev/null | tr -cd '0-9.')"
-  warn "REFUSED: $DB holds a PostgreSQL${major:+ $major} cluster that this image did not create (no $MARKER_NAME marker): most likely a compose install's database folder. A data folder from another image is never opened here, because text indexes built under another C library can be silently out of order. Move an install with 'kinboard export' on the old one and 'kinboard import' on this one, into an empty folder."
+  warn "REFUSED: $DB holds a PostgreSQL${major:+ $major} cluster that this image did not create (no $MARKER_NAME marker): most likely a compose install's database folder. A data folder from another image is never opened here, because text indexes built under another C library can be silently out of order. Move an install with 'tiedenwerk export' on the old one and 'tiedenwerk import' on this one, into an empty folder."
   warn "Nothing in $DATA was changed: no owner, no mode, no file. See https://github.com/svenger87/tiedenwerk/wiki/All-in-one"
   exit 1
 fi
 
 # A folder (or volume) mounted read-only, or on a filesystem that refuses
 # writes, is found here rather than half-way through initdb.
-if ! probe="$(mktemp "$DATA/.kinboard-write-test.XXXXXX" 2>/dev/null)"; then
+if ! probe="$(mktemp "$DATA/.tiedenwerk-write-test.XXXXXX" 2>/dev/null)"; then
   warn "$DATA is not writable. Mount it read-write."
   exit 1
 fi
@@ -136,14 +138,14 @@ as_user chmod 0700 "$DATA/db" "$DATA/config"
 [ -d "$DB_NEW" ] && as_user chmod 0700 "$DB_NEW"
 
 # The scheduled backups' own folder, when the household mapped one (Unraid's
-# template offers /backups, a share on another disk; KINBOARD_BACKUP_PATH
+# template offers /backups, a share on another disk; TIEDENWERK_BACKUP_PATH
 # names another; src/lib/scheduled-backup/store.ts). Docker creates a host
 # folder that does not exist yet as root, and PUID could not write into it:
 # a mount point that is empty and belongs to root is handed to PUID:PGID,
 # 0700. Anything else (a share that belongs to someone, a folder with files
 # in it) is left exactly as the household set it; when PUID can't write
 # there, the backup fails and Settings says so, with both owners.
-for b in /backups "${KINBOARD_BACKUP_PATH:-}"; do
+for b in /backups "${TIEDENWERK_BACKUP_PATH:-}"; do
   while [ "${b%/}" != "$b" ]; do b="${b%/}"; done
   case "$b" in "" | / | "$DATA" | "$DATA"/*) continue ;; esac
   [ -d "$b" ] && [ ! -L "$b" ] || continue

@@ -1,2 +1,2 @@
 #!/bin/sh
-exec /usr/local/lib/kinboard-aio/healthwatch.sh
+exec /usr/local/lib/tiedenwerk-aio/healthwatch.sh

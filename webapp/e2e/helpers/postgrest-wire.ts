@@ -210,7 +210,7 @@ export const SCENARIOS: Scenario[] = [
   {
     name: "a call site's own header",
     response: { body: ROWS },
-    run: (db) => db.from("todos").select("id").eq("id", "1").setHeader("x-kinboard-test", "1"),
+    run: (db) => db.from("todos").select("id").eq("id", "1").setHeader("x-tiedenwerk-test", "1"),
   },
   {
     name: "a call site's own Authorization wins",

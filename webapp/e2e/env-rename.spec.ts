@@ -241,12 +241,15 @@ test.describe("env-names.sh, the shell side", () => {
     return { out: r.stdout.trim(), err: r.stderr.trim(), status: r.status };
   };
 
-  test("a set TIEDENWERK_X is copied over KINBOARD_X; an old one alone stays and is noted, names only", () => {
-    const r = sh('tw_env_alias; echo "$KINBOARD_TAG|$KINBOARD_PROJECT_DIR|${TIEDENWERK_PROJECT_DIR:-unset}|$KINBOARD_RIG"; tw_env_note_legacy', {
+  test("a set TIEDENWERK_X is copied over KINBOARD_X; an old one alone is copied to the new name and noted, names only", () => {
+    const r = sh('tw_env_alias; echo "$KINBOARD_TAG|$KINBOARD_PROJECT_DIR|${TIEDENWERK_PROJECT_DIR:-unset}|$KINBOARD_RIG|$TIEDENWERK_TAG"; sh -c \'echo "$TIEDENWERK_PROJECT_DIR"\' >&2; tw_env_note_legacy', {
       TIEDENWERK_TAG: "next", KINBOARD_TAG: "latest", KINBOARD_PROJECT_DIR: "/old", KINBOARD_RIG: "1", KINBOARD_POSTGRES_PASSWORD: "pw-value",
     });
     expect(r.status).toBe(0);
-    expect(r.out).toBe("next|/old|unset|1");
+    // An .env with only the old names: everything after the alias reads the
+    // new name, and a child process gets it too (until 2.0).
+    expect(r.out).toBe("next|/old|/old|1|next");
+    expect(r.err.split("\n")[0]).toBe("/old");
     // User-facing names are noted, the rigs' wiring is not, and no value is.
     expect(r.err).toContain("KINBOARD_PROJECT_DIR is the old name for TIEDENWERK_PROJECT_DIR");
     expect(r.err).toContain("KINBOARD_POSTGRES_PASSWORD is the old name");
@@ -255,7 +258,8 @@ test.describe("env-names.sh, the shell side", () => {
   });
 
   test("an empty new name does not shadow the old one; tw_env_set sets both", () => {
-    expect(sh('tw_env_alias; echo "$KINBOARD_TAG"', { TIEDENWERK_TAG: "", KINBOARD_TAG: "next" }).out).toBe("next");
+    expect(sh('tw_env_alias; echo "$KINBOARD_TAG/$TIEDENWERK_TAG"', { TIEDENWERK_TAG: "", KINBOARD_TAG: "next" }).out).toBe("next/next");
+    expect(sh('KINBOARD_RIG=1; TIEDENWERK_TAG=; KINBOARD_TAG=old; tw_env_pick TAG RIG; echo "$TIEDENWERK_TAG/$TIEDENWERK_RIG"').out).toBe("old/1");
     expect(sh('tw_env_set WEBHOOK_TAG latest; sh -c \'echo "$TIEDENWERK_WEBHOOK_TAG/$KINBOARD_WEBHOOK_TAG"\'').out).toBe("latest/latest");
   });
 
@@ -273,11 +277,13 @@ test.describe("env-names.sh, the shell side", () => {
   test("every shell entry point sources it, and every image carries it", () => {
     const sources: [string, string][] = [
       ["docker/start.sh", ". ./env-names.sh"],
-      ["docker/kinboard-self-update.sh", '/env-names.sh"'],
-      ["docker/kinboard-updater.sh", '/env-names.sh"'],
+      ["docker/tiedenwerk-self-update.sh", '/env-names.sh"'],
+      ["docker/tiedenwerk-updater.sh", '/env-names.sh"'],
       ["docker/move-to-aio.sh", '/env-names.sh"'],
-      ["image/webapp-entrypoint.sh", ". /usr/local/lib/env-names.sh"],
-      ["image/aio/rootfs/usr/local/lib/kinboard-aio/common.sh", ". /usr/local/lib/env-names.sh"],
+      ["image/webapp-entrypoint.sh", '. "${TW_ENV_NAMES:-/usr/local/lib/env-names.sh}"'],
+      ["image/aio/rootfs/usr/local/lib/tiedenwerk-aio/common.sh", '. "${TW_ENV_NAMES:-/usr/local/lib/env-names.sh}"'],
+      ["image/tiedenwerk-backup.sh", '. "${TW_ENV_NAMES:-/usr/local/lib/env-names.sh}"'],
+      ["image/tiedenwerk-db-init.sh", '. "${TW_ENV_NAMES:-/usr/local/lib/env-names.sh}"'],
     ];
     for (const [file, line] of sources) expect(read(file), file).toContain(line);
     expect(read("image/Dockerfile")).toContain("COPY docker/env-names.sh /usr/local/lib/env-names.sh");
@@ -293,7 +299,7 @@ test.describe("env-names.sh, the shell side", () => {
         for (const m of line.matchAll(/\$\{KINBOARD_([A-Z0-9_]+)/g)) {
           // compose.yml's old volumes (the one-time move, until 2.0) read
           // the old folder variable alone: they are the old install's.
-          if (/_DIR$/.test(m[1]) && line.includes(`\${KINBOARD_${m[1]}:-kinboard-`) && line.includes(":/kinboard-legacy/")) continue;
+          if (/_DIR$/.test(m[1]) && line.includes(`\${KINBOARD_${m[1]}:-kinboard-`) && line.includes(":/tiedenwerk-legacy/")) continue;
           if (!line.includes(`\${TIEDENWERK_${m[1]}:-\${KINBOARD_${m[1]}`)) bare.push(`${file}:${i + 1}: ${line.trim()}`);
         }
       });

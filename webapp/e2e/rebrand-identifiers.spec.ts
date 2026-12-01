@@ -22,7 +22,7 @@ import { buildIcsCalendar } from "../src/lib/ics-export";
  */
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
 
-test("the calendar feed keeps its UID suffix and PRODID", () => {
+test("the calendar feed keeps its UID suffix; PRODID says Tiedenwerk", () => {
   const ics = buildIcsCalendar(
     [{
       id: "00000000-0000-0000-0000-000000000001",
@@ -36,8 +36,10 @@ test("the calendar feed keeps its UID suffix and PRODID", () => {
     "Family",
     "Europe/Berlin",
   );
+  // The UID is an event's identity in every subscribed calendar app: it keeps
+  // its suffix for good. PRODID only says which program wrote the file.
   expect(ics).toContain("UID:00000000-0000-0000-0000-000000000001@kinboard\r\n");
-  expect(ics).toContain("PRODID:-//Kinboard//Calendar//EN\r\n");
+  expect(ics).toContain("PRODID:-//Tiedenwerk//Calendar//EN\r\n");
 });
 
 test("the old KINBOARD_ environment variables are still read next to the new TIEDENWERK_ ones", () => {
@@ -54,7 +56,7 @@ test("the old KINBOARD_ environment variables are still read next to the new TIE
     ["../hardware/presence-sensor.py", ['env_var("PRESENCE_TOKEN")', '"KINBOARD_" + name']],
     ["docker/start.sh", ["${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}"]],
     // The shell scripts read both through the one helper (env-rename.spec.ts).
-    ["docker/kinboard-self-update.sh", ['. "$TW_ENV_HELPER"', "tw_env_alias"]],
+    ["docker/tiedenwerk-self-update.sh", ['. "$TW_ENV_HELPER"', "tw_env_alias"]],
     ["docker/env-names.sh", ["TW_ENV_NEW=TIEDENWERK_", "TW_ENV_OLD=KINBOARD_"]],
     ["../setup.sh", ["${TIEDENWERK_URL:-${KINBOARD_URL:-}}"]],
     ["../install.sh", ["${TIEDENWERK_DIR:-${KINBOARD_DIR:-", "${TIEDENWERK_URL:-${KINBOARD_URL:-}}"]],
@@ -83,13 +85,6 @@ test("the docs name the Home Assistant integration's tiedenwerk ids, not the old
   expect(read("../docs/wiki/Creatures-and-Rewards.md")).toContain("`tiedenwerk.request_reward`");
 });
 
-test("the assistant-facing ids stay kinboard", () => {
-  // The MCP server's machine name (its title is the visible name) and the
-  // issuer of the family session token.
-  expect(read("src/lib/mcp/server.ts")).toMatch(/name: "kinboard",/);
-  expect(read("src/lib/family-jwt.ts")).toContain('iss: "kinboard",');
-});
-
 test("the PWA keeps its identity", () => {
   const manifest = JSON.parse(read("public/manifest.json"));
   expect([manifest.id, manifest.scope, manifest.start_url]).toEqual(["/", "/", "/"]);
@@ -105,4 +100,19 @@ test("the PWA keeps its identity", () => {
     "/icons/icon-shopping-192.png", "/icons/icon-shopping-512.png",
     "/icons/icon-shopping-maskable-192.png", "/icons/icon-shopping-maskable-512.png",
   ]);
+});
+
+test("the assistant-facing name and the session token's issuer are tiedenwerk; nothing checks either", () => {
+  // MCP clients key a connector on its URL and the scopes it was granted, not
+  // on serverInfo.name, so a connected ChatGPT or Claude keeps working. The
+  // OAuth scopes carry no product name and are never renamed.
+  expect(read("src/lib/mcp/server.ts")).toMatch(/name: "tiedenwerk",/);
+  expect(read("src/lib/oauth/config.ts")).not.toMatch(/kinboard/i);
+  // No code reads a family token's `iss`; PostgREST checks only the signature.
+  expect(read("src/lib/family-jwt.ts")).toContain('iss: "tiedenwerk",');
+  // The service-role key is derived from the JWT secret over a fixed payload:
+  // its `iss` is part of the key's bytes, and the webapp, the images and an
+  // older container during an update must all derive the same key.
+  expect(read("src/lib/env.ts")).toContain('"iss":"kinboard"');
+  expect(read("image/secrets-store.mjs")).toContain('iss: "kinboard"');
 });

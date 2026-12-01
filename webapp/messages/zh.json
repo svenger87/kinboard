@@ -2760,7 +2760,7 @@
       "addButton": "添加日历",
       "emptyTitle": "尚无本地日历",
       "emptyDescription": "本地日历不需要账户，也不需要订阅源。它的活动留在 Tiedenwerk 中，并显示在家庭的每个设备上。",
-      "onlyInKinboard": "仅在 Tiedenwerk 中，不在任何地方同步",
+      "onlyInTiedenwerk": "仅在 Tiedenwerk 中，不在任何地方同步",
       "dialogAddTitle": "添加本地日历",
       "dialogEditTitle": "编辑本地日历",
       "nameLabel": "名称",

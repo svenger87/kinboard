@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireSession } from "@/lib/require-session";
-import { SESSION_COOKIE, verifySession } from "@/lib/session";
+import { sessionTokenFrom, verifySession } from "@/lib/session";
 import { getRealtimeHub, type HubMessage } from "@/lib/realtime/hub";
 
 export const runtime = "nodejs";
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
   const { familyId } = auth.session;
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const token = sessionTokenFrom(request.cookies);
 
   const encoder = new TextEncoder();
   let cleanup = () => {};

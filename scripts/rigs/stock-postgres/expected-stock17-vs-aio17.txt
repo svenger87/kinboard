@@ -1,6 +1,6 @@
 # Reviewed differences between kinboard-postgres:17 (left, "<") and the
 # all-in-one image (right, ">"), each prepared the way it runs: the same role
-# bootstrap (kinboard-db-init), init.sql and every migration, on stock
+# bootstrap (tiedenwerk-db-init), init.sql and every migration, on stock
 # PostgreSQL 17 with safeupdate (RFC-024 §4.2.1, §6.5). Same format as
 # expected-supabase15-vs-stock15.txt.
 #

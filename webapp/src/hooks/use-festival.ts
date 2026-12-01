@@ -59,7 +59,7 @@ interface FestivalState {
 const useFestivalStore = create<FestivalState>(() => ({ active: undefined, preview: null }));
 
 /** Kept for the length of a preview, as the weather's: taking the parameter out of the address redraws the page. */
-const PREVIEW_STORE = "kinboard.festivalPreview";
+const PREVIEW_STORE = "tiedenwerk.festivalPreview";
 
 /**
  * Show `id` on this screen for FESTIVAL_PREVIEW_MS, whatever the date

@@ -67,7 +67,7 @@ const AS_WEBHOOK = {
   DIUN_WEBHOOK_SECRET: "s3cret",
 };
 const pullCalls = (calls: string[]) => calls.filter((c) => / pull( |$)/.test(c));
-const refreshRuns = (runs: string) => runs.split("\n").filter((l) => l.includes("app.kinboard.webhook-refresh=1"));
+const refreshRuns = (runs: string) => runs.split("\n").filter((l) => l.includes("app.tiedenwerk.webhook-refresh=1"));
 
 test.describe("the self-update moves the webhook onto its published image", () => {
   test("from kinboard-webhook:local: the release is applied, then a container recreates the webhook after the run", () => {
@@ -91,7 +91,7 @@ test.describe("the self-update moves the webhook onto its published image", () =
       expect(run).toContain("--network none --no-healthcheck");
       expect(run).toContain("--volumes-from cid-webhook-g0");
       expect(run).toContain(`-w ${join(r.proj, "webapp", "docker")}`);
-      expect(run).toContain(`KB_LOCK=${join(r.proj, ".git", "kinboard-update.lock")}`);
+      expect(run).toContain(`KB_LOCK=${join(r.proj, ".git", "tiedenwerk-update.lock")}`);
       expect(run).toContain(`KB_WANT=${HOOK}:latest -e KB_WANT_ID=sha256:hook2 -e KB_OLD_ID=sha256:local`);
       expect(run).toContain("KB_ARGS=-f docker-compose.yml -f docker-compose.diun.yml");
       // The webhook's own interpolated values, handed on unchanged.
@@ -370,22 +370,27 @@ test.describe("the run's lock inside the webhook image (busybox flock)", () => {
 
   const lockBlock = (() => {
     const src = readFileSync(SCRIPT, "utf8");
-    const start = src.indexOf('TICK_MARKER="$GIT_DIR_ABS/kinboard-update.tick"');
+    const start = src.indexOf('TICK_MARKER="$GIT_DIR_ABS/tiedenwerk-update.tick"');
     const warn = src.indexOf('log "WARN: no flock here', start);
     return src.slice(start, src.indexOf("\nfi\n", warn) + 4);
   })();
 
-  /** A tick holds the lock for `holdS` seconds; a Diun run waits up to `waitS`. */
-  const race = (holdS: number, waitS: number) => {
+  /**
+   * A tick holds the lock for `holdS` seconds; a Diun run waits up to `waitS`.
+   * `name`: the tick's lock and marker, tiedenwerk-update (this script's) or
+   * kinboard-update (a tick of the script from before the rename, which
+   * takes only that one).
+   */
+  const race = (holdS: number, waitS: number, name = "tiedenwerk-update", marker = true) => {
     const dir = mkdtempSync(join(tmpdir(), "lock-busybox-"));
     try {
       writeFileSync(join(dir, "block.sh"), lockBlock);
       const sh = `set -eu
-GIT_DIR_ABS=/w; MODE=update; KINBOARD_LOCK_WAIT=${waitS}
+GIT_DIR_ABS=/w; MODE=update; TIEDENWERK_LOCK_WAIT=${waitS}
 log() { echo "LOG $*"; }
-( exec 9>/w/kinboard-update.lock; flock 9; touch /w/held; sleep ${holdS} ) &
+( exec 9>/w/${name}.lock; flock 9; touch /w/held; sleep ${holdS} ) &
 while [ ! -f /w/held ]; do sleep 0.1; done
-echo 1 > /w/kinboard-update.tick
+${marker ? `echo 1 > /w/${name}.tick` : ""}
 t0=$(date +%s)
 trap 'echo "ELAPSED $(( $(date +%s) - t0 ))s"' EXIT
 . /w/block.sh
@@ -394,7 +399,7 @@ echo "GOT-LOCK after $(( $(date +%s) - t0 ))s"
       const r = spawnSync("docker", ["run", "--rm", "--network", "none", "-v", `${dir}:/w`, "alpine:3.20", "sh", "-c", sh], { encoding: "utf8", timeout: 60_000 });
       return r.stdout + r.stderr;
     } finally {
-      spawnSync("docker", ["run", "--rm", "-v", `${dir}:/w`, "alpine:3.20", "rm", "-rf", "/w/held", "/w/kinboard-update.lock", "/w/kinboard-update.tick", "/w/block.sh"]);
+      spawnSync("docker", ["run", "--rm", "-v", `${dir}:/w`, "alpine:3.20", "rm", "-rf", "/w/held", "/w/kinboard-update.lock", "/w/kinboard-update.tick", "/w/tiedenwerk-update.lock", "/w/tiedenwerk-update.tick", "/w/block.sh"]);
       rmSync(dir, { recursive: true, force: true });
     }
   };
@@ -406,7 +411,20 @@ echo "GOT-LOCK after $(( $(date +%s) - t0 ))s"
     expect(out).toMatch(/GOT-LOCK after [1-9]\d*s/);
   });
 
-  test("a tick that outlasts KINBOARD_LOCK_WAIT: the run gives up, after waiting that long", () => {
+  test("a tick of the script from before the rename (its old lock and marker only): the run waits for it too", () => {
+    const out = race(2, 20, "kinboard-update");
+    expect(out).toContain("LOG a reconciliation tick is running; waiting for it to finish");
+    expect(out).not.toContain("another self-update is running");
+    expect(out).toMatch(/GOT-LOCK after [1-9]\d*s/);
+  });
+
+  test("a Diun run of the script from before the rename (its old lock, no tick): this one leaves it to finish", () => {
+    const out = race(4, 20, "kinboard-update", false);
+    expect(out).toContain("LOG another self-update is running; leaving it to finish");
+    expect(out).not.toContain("GOT-LOCK");
+  });
+
+  test("a tick that outlasts TIEDENWERK_LOCK_WAIT: the run gives up, after waiting that long", () => {
     const out = race(8, 2);
     expect(out).toContain("LOG another self-update is running; leaving it to finish");
     expect(out).not.toContain("GOT-LOCK");

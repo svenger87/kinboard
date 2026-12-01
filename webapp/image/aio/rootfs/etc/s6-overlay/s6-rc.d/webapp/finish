@@ -1,2 +1,2 @@
 #!/bin/sh
-exec /usr/local/lib/kinboard-aio/webapp-finish.sh "$@"
+exec /usr/local/lib/tiedenwerk-aio/webapp-finish.sh "$@"

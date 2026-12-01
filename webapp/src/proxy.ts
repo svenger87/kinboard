@@ -4,6 +4,7 @@ import {
   newCorrelationId,
   sanitiseCorrelationId,
 } from "@/lib/correlation";
+import { carryLegacySessionCookie } from "@/lib/session-cookie";
 
 export async function proxy(request: NextRequest) {
   // Correlation ID. This proxy used to also refresh Supabase auth cookies on
@@ -34,6 +35,11 @@ export async function proxy(request: NextRequest) {
   // Back to the caller too, so a client can log the ID without parsing a body
   // — including on responses that have none.
   response.headers.set(CORRELATION_HEADER, correlationId);
+
+  // A device signed in before the rename holds its session as
+  // `kinboard_session`: it gets the same token back as `tiedenwerk_session`
+  // and the old cookie expires, so it stays signed in. Until 2.0.
+  carryLegacySessionCookie(request, response.cookies);
 
   return response;
 }

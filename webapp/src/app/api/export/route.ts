@@ -258,7 +258,8 @@ export async function GET(request: NextRequest) {
 
     const exportedAt = new Date().toISOString();
     const payload = {
-      format: "kinboard-export",
+      // "kinboard-export" before the rename; /api/import reads both.
+      format: "tiedenwerk-export",
       version: 2,
       exported_at: exportedAt,
       family,

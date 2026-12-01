@@ -14,7 +14,7 @@ import type { Inspect, RunResult, State } from "./updater-container-stub";
  * (helpers/docker-stub-daemon.cjs), the same script.
  */
 
-const SCRIPT = resolve("docker/kinboard-self-update.sh");
+const SCRIPT = resolve("docker/tiedenwerk-self-update.sh");
 const DAEMON = resolve("e2e/helpers/docker-stub-daemon.cjs");
 const daemon = createRequire(join(process.cwd(), "package.json"))(DAEMON) as {
   create: (s: State, name: string, body: unknown) => [number, { Id: string }];

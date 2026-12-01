@@ -2,7 +2,7 @@
  * Does the copy of a row this device keeps in its persisted store differ from
  * the row the database just returned?
  *
- * The family store (`family-calendar-storage`) is written when a device signs
+ * The family store (`tiedenwerk-family`) is written when a device signs
  * in and then lives for as long as the session does. Anything that ever wrote
  * a partial row into it — `/api/session/resume` answering with
  * `families(id, name)` until #271 is the known case — left that device without

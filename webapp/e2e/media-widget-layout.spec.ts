@@ -51,8 +51,8 @@ const entity = (state: string, supported: number) => ({
 
 async function familyIdOf(page: Page): Promise<string> {
   const cookies = await page.context().cookies();
-  const raw = cookies.find((c) => c.name === "family-calendar-storage")?.value;
-  if (!raw) throw new Error("familyIdOf: no family-calendar-storage cookie yet");
+  const raw = cookies.find((c) => c.name === "tiedenwerk-family")?.value;
+  if (!raw) throw new Error("familyIdOf: no tiedenwerk-family cookie yet");
   const parsed = JSON.parse(decodeURIComponent(raw));
   const id = parsed?.state?.family?.id;
   if (!id) throw new Error("familyIdOf: session cookie had no family id");

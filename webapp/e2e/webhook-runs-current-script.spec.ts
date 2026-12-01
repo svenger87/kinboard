@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import yaml from "js-yaml";
 
 /**
  * The auto-update webhook must run the script that is on disk now, not the
@@ -46,7 +47,27 @@ test("the hook runs the script through the project directory mount", () => {
     "the hook runs a single-file-mounted copy of the script, which stays at " +
       "whatever version was on disk when the webhook container started",
   ).toContain('getenv "PROJECT_DIR"');
-  expect(cmd![1]).toContain("/webapp/docker/kinboard-self-update.sh");
+  expect(cmd![1]).toContain("/webapp/docker/tiedenwerk-self-update.sh");
+});
+
+/**
+ * The hook's id is in every install's own diun/diun.yml (the endpoint's
+ * path), which no update changes: an install from before the rename calls
+ * /hooks/kinboard-update, a new one /hooks/tiedenwerk-update (setup.sh). The
+ * webhook answers both, the same way, until 2.0.
+ */
+test("the hook answers under its new id and its old one, identically", () => {
+  const list = yaml.load(hooks) as Record<string, unknown>[];
+  expect(list.map((h) => h.id)).toEqual(["tiedenwerk-update", "kinboard-update"]);
+  const [current, old] = list.map(({ id: _id, ...rest }) => rest);
+  expect(old).toEqual(current);
+  expect(String(current["execute-command"])).toContain("/webapp/docker/tiedenwerk-self-update.sh");
+});
+
+test("the shipped diun.yml still calls the old id: every install has its own copy of it", () => {
+  // Changing the file upstream would stop `git pull --ff-only` on every
+  // install, whose copy setup.sh filled in with its secret.
+  expect(readFileSync("docker/diun/diun.yml", "utf8")).toContain("endpoint: http://kinboard-webhook:9000/hooks/kinboard-update");
 });
 
 for (const file of overlays) {

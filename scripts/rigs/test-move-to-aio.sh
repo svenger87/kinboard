@@ -215,7 +215,7 @@ pw() {  # pw <phase> <base> <label> [ENV=value...]: e2e/migration-aio.spec.ts, C
   return $rc
 }
 fam_of() { jq -r ".$2" "$STATE/family-$1.json"; }
-session_cookie() { jq -r '.cookies[] | select(.name == "kinboard_session") | "kinboard_session=\(.value)"' "$1"; }
+session_cookie() { jq -r '.cookies[] | select(.name == "tiedenwerk_session" or .name == "kinboard_session") | "\(.name)=\(.value)"' "$1"; }
 wait_http() { local i; for i in $(seq 1 120); do curl -sf -m 3 "$1/api/health" | jq -e '.db == true' >/dev/null 2>&1 && return 0; sleep 2; done; return 1; }
 # A poller: $1 every 0.5 s (curl args after it); up = 200 with hasFamilies true.
 poll_start() {
@@ -349,7 +349,7 @@ if want plain; then
   check "A: ... and started nothing" test "$(docker inspect -f '{{.State.Status}}' ${PA}-webapp)" = exited
   mv_aio "$A" --status >"$WORK/a-status.log" 2>&1
   check "A: --status says done, with the downtime" grep -q 'state:       done' "$WORK/a-status.log"
-  check "A: the export is mode 0600 in a 0700 folder" bash -c "f=\$(ls '$A'/data-aio-move/kinboard-export-*.tar.gz); [ \"\$(stat -c %a \"\$f\")\" = 600 ] && [ \"\$(stat -c %a '$A/data-aio-move')\" = 700 ]"
+  check "A: the export is mode 0600 in a 0700 folder" bash -c "f=\$(ls '$A'/data-aio-move/tiedenwerk-export-*.tar.gz); [ \"\$(stat -c %a \"\$f\")\" = 600 ] && [ \"\$(stat -c %a '$A/data-aio-move')\" = 700 ]"
   decoy_untouched "the move"
   check "A: a checked backup was taken first" bash -c "ls '$A'/data/backups/pre-move-*.sql.gz '$A'/data/backups/pre-move-*-storage.tar.gz >/dev/null"
 fi

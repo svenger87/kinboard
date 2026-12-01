@@ -140,7 +140,7 @@ test("the headers that matter are there, by shape", () => {
   expect(header("browser, no family session", "single", "apikey")).toEqual([undefined]);
   expect(header("browser, family token", "single", "authorization")).toEqual(["Bearer family-token"]);
   expect(header("browser, family token", "single", "apikey")).toEqual([undefined]);
-  expect(header("server, service role as integration", "delete with filters", "x-kinboard-actor")).toEqual(["integration"]);
+  expect(header("server, service role as integration", "delete with filters", "x-tiedenwerk-actor")).toEqual(["integration"]);
   expect(header("server, service role (POSTGREST_URL)", "delete with filters", "authorization")).toEqual(["Bearer service-role-key"]);
   expect(header("server, service role (POSTGREST_URL)", "rpc GET", "accept-profile")).toEqual(["public"]);
   expect(header("server, service role (POSTGREST_URL)", "rpc POST with arguments", "content-profile")).toEqual(["public"]);

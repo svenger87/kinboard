@@ -28,7 +28,7 @@ test.afterAll(() => {
 });
 
 async function familyId(page: Page): Promise<string> {
-  const store = (await page.context().cookies()).find((c) => c.name === "family-calendar-storage");
+  const store = (await page.context().cookies()).find((c) => c.name === "tiedenwerk-family");
   return JSON.parse(decodeURIComponent(store!.value)).state.family.id;
 }
 

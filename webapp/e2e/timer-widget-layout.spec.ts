@@ -45,7 +45,7 @@ test.describe("the timer widget", () => {
     // too slow for a test, so drive the API directly with a 2-second duration.
     await page.evaluate(async (timerLabel) => {
       const raw = decodeURIComponent(
-        document.cookie.split("; ").find((c) => c.startsWith("family-calendar-storage="))!.split("=")[1],
+        document.cookie.split("; ").find((c) => c.startsWith("tiedenwerk-family="))!.split("=")[1],
       );
       const familyId = JSON.parse(raw).state.family.id;
       await fetch("/api/timers", {

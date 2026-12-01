@@ -136,8 +136,8 @@ async function overlaps(page: Page) {
   const heading = await box(page, "main h1");
   // Absent on a build without the logo: the test asserts it separately, so
   // the overlap itself is what a run on such a build reports.
-  const logoLoc = page.locator('main [data-testid="kinboard-logo"]');
-  const logo = (await logoLoc.count()) ? await box(page, 'main [data-testid="kinboard-logo"]') : null;
+  const logoLoc = page.locator('main [data-testid="tiedenwerk-logo"]');
+  const logo = (await logoLoc.count()) ? await box(page, 'main [data-testid="tiedenwerk-logo"]') : null;
   return { logo: logo ? intersection(pills, logo) : 0, heading: intersection(pills, heading), under: await underThePills(page) };
 }
 
@@ -165,7 +165,7 @@ for (const state of ["families", "fresh"] as const) {
       // The logo is Tiedenwerk's, and says so to a screen reader. On the fresh
       // install's screen the mark sits over an h1 that already says it, so
       // there the mark is decorative and the heading carries the name.
-      const logo = page.locator('main [data-testid="kinboard-logo"]');
+      const logo = page.locator('main [data-testid="tiedenwerk-logo"]');
       await expect(logo).toBeVisible();
       if (state === "families") await expect(logo).toHaveAccessibleName("Tiedenwerk");
       else await expect(page.locator("main h1")).toHaveText("Tiedenwerk");

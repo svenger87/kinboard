@@ -47,7 +47,7 @@ export const DEFAULT_PALETTE_CLASS = PALETTE_CLASSES[DEFAULT_PALETTE] ?? "";
  * not see the default flash in on every load. The family setting stays the
  * truth; useThemeSettings rewrites this whenever it applies one.
  */
-export const PALETTE_STORAGE_KEY = "kinboard.palette";
+export const PALETTE_STORAGE_KEY = "tiedenwerk.palette";
 
 /** A value as a JavaScript literal inside an inline <script>: JSON, with `<` escaped so no value can close the tag. */
 const scriptLiteral = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");

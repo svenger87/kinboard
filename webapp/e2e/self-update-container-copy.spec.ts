@@ -19,7 +19,7 @@ import { ownConfig, type Inspect, type State } from "./helpers/updater-container
  * id and its image.
  */
 
-const script = readFileSync(resolve("docker/kinboard-self-update.sh"), "utf8");
+const script = readFileSync(resolve("docker/tiedenwerk-self-update.sh"), "utf8");
 const JQ = (() => {
   const m = script.match(/^CM_CREATE_JQ='\n([\s\S]*?)^'$/m);
   if (!m) throw new Error("CM_CREATE_JQ not found");

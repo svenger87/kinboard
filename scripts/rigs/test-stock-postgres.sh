@@ -3,13 +3,13 @@
 #
 # New installs may run kinboard-postgres:17 (stock PostgreSQL 17 plus
 # safeupdate) instead of supabase/postgres 15, with the role bootstrap in
-# kinboard-db-init. Isolation between families is the same plain PostgreSQL
+# tiedenwerk-db-init. Isolation between families is the same plain PostgreSQL
 # either way, but only if the bootstrap reproduces every role attribute,
 # membership and default privilege exactly; a mistake there is silent. So:
 #
 #   compare     supabase/postgres 15, kinboard-postgres on postgres:15 and on
 #               postgres:17, each prepared by the image under test exactly as
-#               a stack does (kinboard-db-init, then migrate.sh), then their
+#               a stack does (tiedenwerk-db-init, then migrate.sh), then their
 #               security surface dumped and compared: 15 vs 15 isolates the
 #               image's differences, 15 vs 17 the version's. Only the
 #               reviewed lines in stock-postgres/expected-*.txt may differ.
@@ -17,7 +17,7 @@
 #               must fail: authenticated with BYPASSRLS, a missing grant,
 #               uuid-ossp in public, safeupdate not preloaded, a policy
 #               dropped. And the original mistake for real: a bootstrap that
-#               puts uuid-ossp in public is refused by kinboard-db-init, and
+#               puts uuid-ossp in public is refused by tiedenwerk-db-init, and
 #               the 30 routine grants it leaks fail the comparison.
 #   filterless  On all three databases, PostgREST straight (no app guard): an
 #               UPDATE and a DELETE without a filter, as the service role and
@@ -30,7 +30,7 @@
 #               family created and joined, the security dump identical to
 #               the compare phase's. Then e2e/rls-matrix.spec.ts against it.
 #   red         On that stack, each protection removed: the matrix spec and
-#               kinboard-db-init's own check must fail, and pass again once
+#               tiedenwerk-db-init's own check must fail, and pass again once
 #               it is put back.
 #   specs       (RIG_DB_SPECS=1) the database specs that use the helper
 #               (e2e/whole-database.ts) and need no browser, 18 files, pointed
@@ -264,7 +264,7 @@ start_db() {
 # The image under test prepares it the way a stack does.
 prepare_db() {
   local name="$1"; shift
-  deadline 300 "kinboard-db-init against $name" docker run --rm --network "$NET" -e POSTGRES_HOST="$name" -e POSTGRES_PASSWORD="$PW" "$@" "$RIG_IMAGE" kinboard-db-init \
+  deadline 300 "tiedenwerk-db-init against $name" docker run --rm --network "$NET" -e POSTGRES_HOST="$name" -e POSTGRES_PASSWORD="$PW" "$@" "$RIG_IMAGE" tiedenwerk-db-init \
     >"$WORK/$name.db-init.log" 2>&1 || return 1
   migrate_db "$name"
 }
@@ -451,7 +451,7 @@ wait_healthy() {
     if [ "$state" = healthy ] && curl -sf -o /dev/null --max-time 3 "$BASE_URL/api/health"; then step "$1: webapp healthy after ${i}s"; return 0; fi
     # Nothing after a failed db-init ever starts: say so now, not in 5 minutes.
     if [ "$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$STACK_PREFIX-db-init" 2>/dev/null | grep -cE '^exited [1-9]')" = 1 ]; then
-      fail "$1: kinboard-db-init failed, so the webapp will never start"; stack_diag; return 1
+      fail "$1: tiedenwerk-db-init failed, so the webapp will never start"; stack_diag; return 1
     fi
     sleep 5
   done
@@ -529,7 +529,7 @@ YML
     done
     [ "$(docker inspect -f '{{.Config.Image}}' tiedenwerk-db)" = "$KINBOARD_POSTGRES_IMAGE" ] && pass "stack: tiedenwerk-db runs $KINBOARD_POSTGRES_IMAGE" || fail "stack: wrong db image"
     docker logs tiedenwerk-db-init 2>&1 | grep -c "roles created" >/dev/null && pass "stack: db-init ran the role bootstrap" || fail "stack: no bootstrap in db-init's log"
-    docker exec tiedenwerk-db test -f /var/lib/postgresql/data/KINBOARD_POSTGRES && pass "stack: the data folder carries kinboard-postgres's marker" || fail "stack: no marker in the data folder"
+    docker exec tiedenwerk-db test -f /var/lib/postgresql/data/TIEDENWERK_POSTGRES && pass "stack: the data folder carries tiedenwerk-postgres's marker" || fail "stack: no marker in the data folder"
     body="$(curl -s "$BASE_URL/api/health")"
     jq -e '.db == true' >/dev/null 2>&1 <<<"$body" && pass "stack: /api/health db: true" || fail "stack: /api/health: $(head -c 200 <<<"$body")"
     family_and_join stack
@@ -738,7 +738,7 @@ expect_refused() {  # expect_refused <label> <volume> <message>
   after="$(datadir_fingerprint "$2")"
   if [ "$rc" = 0 ] || [ "$rc" = 124 ]; then fail "guard: $1: kinboard-postgres started (exit $rc)"
   elif ! grep -qF -- "$3" <<<"$out"; then fail "guard: $1: refused, but without \"$3\""; head -5 <<<"$out" | sed 's/^/     /'
-  else pass "guard: $1: refused, exit $rc: $(grep -m1 REFUSED <<<"$out" | sed 's/^\[kinboard-postgres\] //' | cut -c1-120)…"; fi
+  else pass "guard: $1: refused, exit $rc: $(grep -m1 REFUSED <<<"$out" | sed 's/^\[tiedenwerk-postgres\] //' | cut -c1-120)…"; fi
   [ "$before" = "$after" ] && pass "guard: $1: the data folder is untouched" || fail "guard: $1: the data folder changed"
 }
 
@@ -769,7 +769,7 @@ YML
   docker run -d --name kbspg-foreign17 -v kbspg-foreign17:/var/lib/postgresql/data -e POSTGRES_PASSWORD="$PW" "$BASE17" >/dev/null
   for _ in $(seq 1 30); do docker exec kbspg-foreign17 pg_isready -q -h 127.0.0.1 2>/dev/null && break; sleep 1; done
   docker stop kbspg-foreign17 >/dev/null; docker rm kbspg-foreign17 >/dev/null
-  expect_refused "a PostgreSQL 17 folder written by plain postgres:17" kbspg-foreign17 "not created by kinboard-postgres"
+  expect_refused "a PostgreSQL 17 folder written by plain postgres:17" kbspg-foreign17 "not created by tiedenwerk-postgres"
 fi
 # -------------------------------------------------------------------- move
 

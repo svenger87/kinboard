@@ -32,7 +32,7 @@ id: app.tiedenwerk
 # move, so the old mounts and the database's move step are left out there.
 legacy_volumes:
   prefix: kinboard
-  mount_root: /kinboard-legacy/
+  mount_root: /tiedenwerk-legacy/
   stores: [portainer]
 # owner/name on GitHub. The images' owner and every GitHub link derive from it.
 repository: svenger87/tiedenwerk

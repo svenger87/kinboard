@@ -393,7 +393,7 @@ if want fresh; then
     # The file declares its revision; for this image it is current, so the
     # operator (the only family) gets "not outdated" and no notice.
     rev="$(curl -s -b "$SCRATCH/one.first.jar" "$BASE_URL/api/compose-revision")"
-    want_rev="$(sed -n 's/^ *KINBOARD_COMPOSE_REVISION: "\([0-9]*\)"$/\1/p' "$INSTALL/compose.yml")"
+    want_rev="$(sed -n 's/^ *TIEDENWERK_COMPOSE_REVISION: "\([0-9]*\)"$/\1/p' "$INSTALL/compose.yml")"
     jq -e --argjson r "${want_rev:-0}" '.revision.declared == $r and .revision.outdated == false' >/dev/null 2>&1 <<<"$rev" \
       && pass "fresh: the webapp reads the file's revision ($want_rev), not outdated" || fail "fresh: /api/compose-revision: $(head -c 200 <<<"$rev")"
     # process-notifications runs every 30 s; evaluate-attention, the job the
@@ -401,7 +401,7 @@ if want fresh; then
     wait_job fresh process-notifications 120
     wait_job fresh evaluate-attention 420
     secrets_listing >"$SCRATCH/secrets.fresh"
-    pg_ver="$(docker exec tiedenwerk-db psql -U postgres -d postgres -tAc 'SELECT count(*) FROM kinboard.schema_migrations')"
+    pg_ver="$(docker exec tiedenwerk-db psql -U postgres -d postgres -tAc 'SELECT count(*) FROM tiedenwerk.schema_migrations')"
     files="$(docker run --rm --entrypoint sh "$RIG_IMAGE" -c 'ls /app/migrations/[0-9]*.sql | wc -l')"
     [ "$pg_ver" = "$files" ] && pass "fresh: all $files migrations recorded" || fail "fresh: $pg_ver migrations recorded, the image has $files"
 
@@ -535,6 +535,20 @@ if want upgrade; then
         unrehearsed "upgrade: $FROM_IMAGE predates the rename and can't run this file; set RIG_FROM_COMPOSE to its release's compose.yml"
       fi
     fi
+    # An image from after the volume rename but before the folders inside the
+    # containers were renamed (it has no tiedenwerk-init) is refused by this
+    # file's init, on purpose. Its household runs the compose.yml of that
+    # image's own revision; the upgrade replaces it, as for the case above,
+    # with the containers and volumes already called tiedenwerk-*.
+    own_file=0
+    if [ "$renamed_from" = 1 ] && ! docker run --rm --entrypoint /bin/sh "$FROM_IMAGE" -c 'test -x /usr/local/bin/tiedenwerk-init' >/dev/null 2>&1; then
+      if [ -n "$from_rev" ] && git -C "$REPO_ROOT" show "$from_rev:compose.yml" >"$INSTALL/compose.yml" 2>/dev/null; then
+        own_file=1; step "from: $FROM_IMAGE has no tiedenwerk-init; its file: compose.yml at $from_rev"
+      else
+        cp "$RIG_COMPOSE" "$INSTALL/compose.yml"
+        unrehearsed "upgrade: $FROM_IMAGE has no tiedenwerk-init and its revision's compose.yml isn't in this checkout"
+      fi
+    fi
     DBC=tiedenwerk-db; WEBC=tiedenwerk-webapp
     [ "$renamed_from" = 1 ] || { DBC=kinboard-db; WEBC=kinboard-webapp; }
     if [ "$renamed_from" = 1 ] || [ -n "${RIG_FROM_COMPOSE:-}" ]; then
@@ -546,13 +560,20 @@ if want upgrade; then
       secrets_listing "$([ "$renamed_from" = 1 ] && echo tiedenwerk-config || echo kinboard-config)" >"$SCRATCH/secrets.before"
       db_id="$(docker inspect -f '{{.Id}}' "$DBC")"
       web_id="$(docker inspect -f '{{.Id}}' "$WEBC")"
-      [ "$renamed_from" = 1 ] || cp "$RIG_COMPOSE" "$INSTALL/compose.yml"
+      { [ "$renamed_from" = 1 ] && [ "$own_file" = 0 ]; } || cp "$RIG_COMPOSE" "$INSTALL/compose.yml"
       WEBC=tiedenwerk-webapp
       up_test >"$SCRATCH/upg2.log" 2>&1 || { fail "upgrade: up on this build failed"; tail -20 "$SCRATCH/upg2.log" | sed 's/^/     /'; }
       if wait_healthy "upgrade (after)"; then
         check_services "upgrade (after)"
         [ "$(docker inspect -f '{{.Config.Image}}' tiedenwerk-webapp)" = "$RIG_IMAGE" ] && pass "upgrade: the webapp runs $RIG_IMAGE" || fail "upgrade: the webapp runs $(docker inspect -f '{{.Config.Image}}' tiedenwerk-webapp)"
-        if [ "$renamed_from" = 1 ]; then
+        if [ "$renamed_from" = 1 ] && [ "$own_file" = 1 ]; then
+          # The file was replaced and the database service's mounts changed
+          # with it (/kinboard became /tiedenwerk), so compose recreates the
+          # container: on the same volume, and the family below must be there.
+          [ "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' tiedenwerk-db)" = tiedenwerk-db ] \
+            && pass "upgrade: the database container, recreated with the new file, runs on the same tiedenwerk-db volume" \
+            || fail "upgrade: the database runs on another volume"
+        elif [ "$renamed_from" = 1 ]; then
           [ "$(docker inspect -f '{{.Id}}' tiedenwerk-db)" = "$db_id" ] && pass "upgrade: the database container was not recreated" || fail "upgrade: the database container was recreated"
         else
           docker logs tiedenwerk-db 2>&1 | grep -q "tiedenwerk-volume-move db\] done" && pass "upgrade: the database moved from kinboard-db" || fail "upgrade: no database move in tiedenwerk-db's log"
@@ -563,7 +584,7 @@ if want upgrade; then
         cmp -s "$SCRATCH/secrets.before" "$SCRATCH/secrets.after" && pass "upgrade: every secret file unchanged" || fail "upgrade: the secrets changed"
         device_still_in upgrade upg
         check_inspect_clean upgrade
-        recorded="$(docker exec tiedenwerk-db psql -U postgres -d postgres -tAc 'SELECT count(*) FROM kinboard.schema_migrations')"
+        recorded="$(docker exec tiedenwerk-db psql -U postgres -d postgres -tAc 'SELECT count(*) FROM tiedenwerk.schema_migrations')"
         files="$(docker run --rm --entrypoint sh "$RIG_IMAGE" -c 'ls /app/migrations/[0-9]*.sql | wc -l')"
         [ "$recorded" = "$files" ] && pass "upgrade: all $files migrations recorded" || fail "upgrade: $recorded recorded, the image has $files"
         wait_job upgrade process-notifications 120

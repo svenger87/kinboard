@@ -13,11 +13,11 @@ import type { LayoutItem } from "@/lib/layouts/types";
 /**
  * Asks the screensaver to show itself right now (Settings -> Screensaver
  * -> Preview, and the layout editor's Preview). A window event, in the style
- * of the app's other same-tab signals ("kinboard:text-scale-change" and
+ * of the app's other same-tab signals ("tiedenwerk:text-scale-change" and
  * friends): the page dispatches it, the ScreensaverProvider listens. The
  * preview ends at the next touch or keypress, like waking for real.
  */
-export const SCREENSAVER_PREVIEW_EVENT = "kinboard:preview-screensaver";
+export const SCREENSAVER_PREVIEW_EVENT = "tiedenwerk:preview-screensaver";
 
 /**
  * A layout to preview instead of the one this screen was given: the editor's

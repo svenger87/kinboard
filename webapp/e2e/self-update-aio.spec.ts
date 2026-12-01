@@ -42,7 +42,7 @@ test.describe("kinboard-updater and the all-in-one image (RFC-024 §4.7)", () =>
       const res = baseline(r);
       expect(res.log).toContain(`all-in-one: ${NAME} runs the all-in-one image`);
       expect(res.log).toContain(`tick baseline: aio: ${NEXT} is watched in the registry from the next tick`);
-      expect(res.calls.some((c) => c.includes("app.kinboard.updater-tick=1") && c.includes(`--name ${NAME}-updater-tick`)), "the tick runs in a sibling").toBe(true);
+      expect(res.calls.some((c) => c.includes("app.tiedenwerk.updater-tick=1") && c.includes(`--name ${NAME}-updater-tick`)), "the tick runs in a sibling").toBe(true);
       expect(changing(res.calls)).toEqual([]);
       expect(res.pulls).toEqual([]);
     } finally {
@@ -61,12 +61,12 @@ test.describe("kinboard-updater and the all-in-one image (RFC-024 §4.7)", () =>
     }
   });
 
-  test("two all-in-one containers and no name: refused; KINBOARD_AIO_CONTAINER picks one", () => {
+  test("two all-in-one containers and no name: refused; KINBOARD_AIO_CONTAINER, the old name, still picks one", () => {
     const r = new AioRig({ secondAio: true });
     try {
       const res = r.run();
       expect(res.status).toBe(1);
-      expect(res.log).toMatch(/this Docker runs 2 all-in-one Tiedenwerk containers \((Tiedenwerk Tiedenwerk-Grandma|Tiedenwerk-Grandma Tiedenwerk)\); set KINBOARD_AIO_CONTAINER/);
+      expect(res.log).toMatch(/this Docker runs 2 all-in-one Tiedenwerk containers \((Tiedenwerk Tiedenwerk-Grandma|Tiedenwerk-Grandma Tiedenwerk)\); set TIEDENWERK_AIO_CONTAINER/);
       expect(changing(res.calls)).toEqual([]);
       const named = baseline(r, { KINBOARD_AIO_CONTAINER: "Tiedenwerk-Grandma" });
       expect(named.log).toContain("all-in-one: Tiedenwerk-Grandma runs the all-in-one image");
@@ -75,19 +75,19 @@ test.describe("kinboard-updater and the all-in-one image (RFC-024 §4.7)", () =>
     }
   });
 
-  test("KINBOARD_AIO_CONTAINER naming another app's container, or nothing: refused, nothing touched", () => {
+  test("TIEDENWERK_AIO_CONTAINER naming another app's container, or nothing: refused, nothing touched", () => {
     const r = new AioRig();
     try {
-      const other = r.run({ KINBOARD_AIO_CONTAINER: "postgres" });
+      const other = r.run({ TIEDENWERK_AIO_CONTAINER: "postgres" });
       expect(other.status).toBe(1);
-      expect(other.log).toContain("KINBOARD_AIO_CONTAINER names postgres, which does not run the all-in-one image");
-      const none = r.run({ KINBOARD_AIO_CONTAINER: "kinbaord" });
+      expect(other.log).toContain("TIEDENWERK_AIO_CONTAINER names postgres, which does not run the all-in-one image");
+      const none = r.run({ TIEDENWERK_AIO_CONTAINER: "kinbaord" });
       expect(none.status).toBe(1);
-      expect(none.log).toContain("KINBOARD_AIO_CONTAINER names kinbaord, and there is no container of that name");
-      const bad = r.run({ KINBOARD_AIO_CONTAINER: "x;rm -rf /" });
+      expect(none.log).toContain("TIEDENWERK_AIO_CONTAINER names kinbaord, and there is no container of that name");
+      const bad = r.run({ TIEDENWERK_AIO_CONTAINER: "x;rm -rf /" });
       expect(bad.log).toContain("is not a container name");
-      const flag = r.run({ KINBOARD_AIO_CONTAINER: "-f" });
-      expect(flag.log).toContain("KINBOARD_AIO_CONTAINER=-f is not a container name");
+      const flag = r.run({ TIEDENWERK_AIO_CONTAINER: "-f" });
+      expect(flag.log).toContain("TIEDENWERK_AIO_CONTAINER=-f is not a container name");
       for (const res of [other, none, bad, flag]) expect(changing(res.calls)).toEqual([]);
     } finally {
       r.cleanup();
@@ -274,7 +274,7 @@ test.describe("kinboard-updater and the all-in-one image (RFC-024 §4.7)", () =>
         expect(JSON.stringify(res.record)).not.toContain("Zx3_kQ9");
         expect(JSON.stringify(res.record)).not.toContain("BKcwggSj");
         // Read beside it, not in it: its own image, no network, its mounts read-only.
-        const runs = res.calls.filter((c) => c.includes("app.kinboard.secrets-read=1"));
+        const runs = res.calls.filter((c) => c.includes("app.tiedenwerk.secrets-read=1"));
         expect(runs.length).toBeGreaterThan(0);
         for (const c of runs) {
           expect(c).toContain("--network none");

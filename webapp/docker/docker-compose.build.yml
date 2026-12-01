@@ -2,8 +2,11 @@
 # image:
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 #
-# Tagged kinboard-webapp:local so a local build is never mistaken for, or
+# Tagged tiedenwerk-webapp:local so a local build is never mistaken for, or
 # overwritten by, a pulled ghcr.io image (`docker compose pull` skips it).
+# Until the rename the tag was kinboard-webapp:local; `pull_policy: build`
+# builds the new tag at the next `up` (from the build cache), and the old one
+# can be removed: docker image rm kinboard-webapp:local
 #
 # Nothing is baked in on purpose: the API address is the page's own origin
 # and the browser sends no key (RFC-024 §4.6 step 3), so the anon key is no
@@ -12,7 +15,7 @@
 
 services:
   webapp:
-    image: kinboard-webapp:local
+    image: tiedenwerk-webapp:local
     pull_policy: build
     build:
       context: ..

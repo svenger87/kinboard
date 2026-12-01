@@ -31,7 +31,7 @@ import {
   type RewardDecisionRequestDeps,
   type RewardRequestNow,
 } from "../src/lib/integration-reward-decisions";
-import { createKinboardMcpServer, registeredTools, TOOL_SCOPES } from "../src/lib/mcp/server";
+import { createTiedenwerkMcpServer, registeredTools, TOOL_SCOPES } from "../src/lib/mcp/server";
 import type { CallOptions } from "../src/lib/mcp/call-integration";
 import en from "../messages/en.json";
 import de from "../messages/de.json";
@@ -585,7 +585,7 @@ function buildServer(scopes: string[]) {
     calls.push(rest);
     return { status: "pending_confirmation", request_id: "r1" };
   };
-  const server = createKinboardMcpServer({ token: "kbi_test", clientId: "c", scopes } as AuthInfo, "https://kb.example.com", callFn as never);
+  const server = createTiedenwerkMcpServer({ token: "kbi_test", clientId: "c", scopes } as AuthInfo, "https://kb.example.com", callFn as never);
   const tool = registeredTools(server).decide_reward_request as unknown as {
     handler: (a: unknown) => Promise<{ content: { text: string }[]; isError?: boolean }>;
     inputSchema: { parse: (v: unknown) => unknown };
@@ -633,9 +633,9 @@ test.describe("decide_reward_request", () => {
     ]) {
       expect(tool.description, words).toContain(words);
     }
-    const { KINBOARD_INSTRUCTIONS } = await import("../src/lib/mcp/server");
-    expect(KINBOARD_INSTRUCTIONS).toContain("When a family member must confirm on a Tiedenwerk screen (pocket money, rewards");
-    expect(KINBOARD_INSTRUCTIONS).toContain("say that nothing has happened yet");
+    const { TIEDENWERK_INSTRUCTIONS } = await import("../src/lib/mcp/server");
+    expect(TIEDENWERK_INSTRUCTIONS).toContain("When a family member must confirm on a Tiedenwerk screen (pocket money, rewards");
+    expect(TIEDENWERK_INSTRUCTIONS).toContain("say that nothing has happened yet");
   });
 });
 

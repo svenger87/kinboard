@@ -68,7 +68,7 @@ async function screenAt(browser: Browser, base: string, name: string): Promise<S
   const joined = await res.json();
   const state = { state: { family: joined.family, device: joined.device }, version: 0 };
   await context.addCookies([
-    { name: "family-calendar-storage", value: encodeURIComponent(JSON.stringify(state)), url: base },
+    { name: "tiedenwerk-family", value: encodeURIComponent(JSON.stringify(state)), url: base },
   ]);
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".hero-block", { timeout: 30_000 });
@@ -101,7 +101,7 @@ test.describe("one stack, two addresses (RFC-018)", () => {
       // change and B reads the new row again, from its own origin.
       const body = `same-origin-${tag}`;
       await a.page.evaluate(async (text) => {
-        const raw = decodeURIComponent(document.cookie.split("; ").find((c) => c.startsWith("family-calendar-storage="))!.split("=")[1]);
+        const raw = decodeURIComponent(document.cookie.split("; ").find((c) => c.startsWith("tiedenwerk-family="))!.split("=")[1]);
         const familyId = JSON.parse(raw).state.family.id;
         const res = await fetch("/api/messages", {
           method: "POST",

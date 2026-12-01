@@ -220,7 +220,7 @@ export async function expectAuthed(page: Page) {
  */
 export async function prepare(page: Page) {
   await page.addInitScript(() => {
-    try { sessionStorage.setItem("kinboard_settings_unlock", "unlocked"); } catch { /* ignore */ }
+    try { sessionStorage.setItem("tiedenwerk_settings_unlock", "unlocked"); } catch { /* ignore */ }
     const hide = () => {
       const el = document.createElement("style");
       el.textContent = "nextjs-portal{display:none!important}";

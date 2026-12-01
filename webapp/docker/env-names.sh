@@ -7,14 +7,15 @@
 # migrate-env` does it on request). webapp/src/lib/env.ts applies the same
 # rule inside the app.
 #
-# One rule, applied once at the top of each script: tw_env_alias copies every
-# TIEDENWERK_<X> that is set over KINBOARD_<X>, in the environment. Everything
-# after it, and every process it starts, reads KINBOARD_<X> as before and gets
-# the new name's value; a script written before the rename needs no change.
-# Nothing is copied the other way, so a script that later sets KINBOARD_<X>
-# on purpose (a one-off tag for a child, say) is not undone by a stale copy.
-# A script that hands such a value to Compose, whose files read
-# ${TIEDENWERK_X:-${KINBOARD_X}}, sets it with tw_env_set, which sets both.
+# One rule, applied once at the top of each script: tw_env_alias makes the two
+# names of every setting agree, in the environment. A TIEDENWERK_<X> that is
+# set wins and is copied over KINBOARD_<X>; a KINBOARD_<X> set alone is copied
+# to TIEDENWERK_<X>. Everything after it reads TIEDENWERK_<X> and gets the
+# value whichever name the household used; every process it starts gets both,
+# so an older script or image that reads only KINBOARD_<X> keeps working.
+# A script that decides a value itself and hands it on (a one-off tag for a
+# child, say) sets it with tw_env_set, which sets both. At 2.0 the old half
+# of each function goes, and nothing that reads a setting has to change.
 #
 # Where this file lives: webapp/docker/ for a git install (start.sh,
 # kinboard-self-update.sh, move-to-aio.sh, kinboard-updater.sh source it from
@@ -51,7 +52,8 @@ tw_env_names() {
 }
 
 # Copy every TIEDENWERK_<X> that is set and not empty over KINBOARD_<X>, and
-# note each KINBOARD_<X> that is the only one of the two set. Idempotent.
+# every KINBOARD_<X> that is the only one of the two set to TIEDENWERK_<X>,
+# noting it. Both exported. Idempotent.
 tw_env_alias() {
   for _tw_k in $(tw_env_names "$TW_ENV_NEW"); do
     eval "_tw_v=\${$TW_ENV_NEW$_tw_k:-}"
@@ -64,6 +66,8 @@ tw_env_alias() {
     eval "_tw_n=\${$TW_ENV_NEW$_tw_k:-}"
     eval "_tw_o=\${$TW_ENV_OLD$_tw_k:-}"
     if [ -z "$_tw_n" ] && [ -n "$_tw_o" ]; then
+      eval "$TW_ENV_NEW$_tw_k=\$_tw_o"
+      export "$TW_ENV_NEW$_tw_k"
       case " $TW_ENV_LEGACY " in *" $_tw_k "*) ;; *) TW_ENV_LEGACY="${TW_ENV_LEGACY:+$TW_ENV_LEGACY }$_tw_k" ;; esac
     fi
   done
@@ -82,6 +86,7 @@ tw_env_pick() {
     if [ -n "$_tw_n" ]; then
       eval "$TW_ENV_OLD$_tw_k=\$_tw_n"
     elif [ -n "$_tw_o" ]; then
+      eval "$TW_ENV_NEW$_tw_k=\$_tw_o"
       case " $TW_ENV_LEGACY " in *" $_tw_k "*) ;; *) TW_ENV_LEGACY="${TW_ENV_LEGACY:+$TW_ENV_LEGACY }$_tw_k" ;; esac
     fi
   done

@@ -203,8 +203,8 @@ jobs:
               docker logs "${p}-webapp" 2>&1 | tail -80 || true
             fi
           done
-          # The one-file rig runs compose.yml's own fixed names (kinboard-*).
-          for c in kinboard-init kinboard-db-init kinboard-webapp; do
+          # The one-file rig runs compose.yml's own fixed names (tiedenwerk-*).
+          for c in tiedenwerk-init tiedenwerk-db-init tiedenwerk-webapp; do
             if docker container inspect "$c" >/dev/null 2>&1; then
               echo "===== $c ====="
               docker logs "$c" 2>&1 | tail -80 || true
@@ -227,9 +227,10 @@ jobs:
             | xargs -r docker rm -f >/dev/null 2>&1 || true
           # The one-file rig: compose.yml's fixed names. A runner has no real
           # install, so these are the rig's.
-          docker rm -f kinboard-init kinboard-db kinboard-db-init kinboard-rest \
-            kinboard-webapp kinboard-go2rtc >/dev/null 2>&1 || true
-          docker volume rm kinboard-db kinboard-storage kinboard-config >/dev/null 2>&1 || true
+          docker rm -f tiedenwerk-init tiedenwerk-db tiedenwerk-db-init tiedenwerk-rest \
+            tiedenwerk-webapp tiedenwerk-go2rtc tiedenwerk-updater >/dev/null 2>&1 || true
+          docker volume rm tiedenwerk-db tiedenwerk-storage tiedenwerk-config \
+            kinboard-db kinboard-storage kinboard-config >/dev/null 2>&1 || true
           # The move rig: everything it makes is kbmove-<run>-* (a runner is thrown away).
           docker ps -a --format '{{.Names}}' | grep -E '^kbmove-' | xargs -r docker rm -f >/dev/null 2>&1 || true
           # The migration rig: everything it makes is kbmig-*.

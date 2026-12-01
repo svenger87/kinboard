@@ -11,8 +11,8 @@
 #                            back; otherwise refused, with what to do
 #   a folder another image   refused: a compose install's supabase/postgres
 #   wrote (no marker)        folder (glibc, PostgreSQL 15) is never opened here;
-#                            moving between the shapes is `kinboard export` and
-#                            `kinboard import` (§4.4)
+#                            moving between the shapes is `tiedenwerk export` and
+#                            `tiedenwerk import` (§4.4)
 #
 # A refusal exits non-zero, and the container stops with the reason as the
 # last lines of its log (S6_BEHAVIOUR_IF_STAGE2_FAILS=2). Nothing in /data/db
@@ -75,8 +75,8 @@ fi
 found="$(pg_version_of "$DB")"
 case "$found" in *[!0-9]* | "") refuse "$DB/PG_VERSION does not name a PostgreSQL major ('$found')" ;; esac
 
-if [ ! -f "$DB/$MARKER_NAME" ]; then
-  refuse "$DB holds a PostgreSQL $found cluster that this image did not create (no $MARKER_NAME marker): most likely a compose install's database folder. A data folder from another image is never opened here, because text indexes built under another C library can be silently out of order. Move an install with 'kinboard export' on the old one and 'kinboard import' on this one."
+if ! has_marker "$DB"; then
+  refuse "$DB holds a PostgreSQL $found cluster that this image did not create (no $MARKER_NAME marker): most likely a compose install's database folder. A data folder from another image is never opened here, because text indexes built under another C library can be silently out of order. Move an install with 'tiedenwerk export' on the old one and 'tiedenwerk import' on this one."
 fi
 
 if [ "$found" = "$CUR_MAJOR" ]; then
@@ -89,10 +89,10 @@ fi
 
 if [ "$found" -lt "$CUR_MAJOR" ]; then
   if ! has_major "$found"; then
-    refuse "$DB is PostgreSQL $found, and this image runs $CUR_MAJOR without $found's programs, so it cannot upgrade it. Start a Tiedenwerk version that carries both first (the release notes of the version that moved to PostgreSQL $CUR_MAJOR say which), or move with 'kinboard export' and 'kinboard import'."
+    refuse "$DB is PostgreSQL $found, and this image runs $CUR_MAJOR without $found's programs, so it cannot upgrade it. Start a Tiedenwerk version that carries both first (the release notes of the version that moved to PostgreSQL $CUR_MAJOR say which), or move with 'tiedenwerk export' and 'tiedenwerk import'."
   fi
-  if [ "${KINBOARD_PG_UPGRADE:-auto}" = off ]; then
-    refuse "$DB is PostgreSQL $found and this image runs $CUR_MAJOR; KINBOARD_PG_UPGRADE=off, so it was not upgraded. Run the previous image, or remove the setting to upgrade (a verified dump is taken first)."
+  if [ "${TIEDENWERK_PG_UPGRADE:-auto}" = off ]; then
+    refuse "$DB is PostgreSQL $found and this image runs $CUR_MAJOR; TIEDENWERK_PG_UPGRADE=off, so it was not upgraded. Run the previous image, or remove the setting to upgrade (a verified dump is taken first)."
   fi
   upgrade_cluster "$found" || exit 1
   exit 0

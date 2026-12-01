@@ -16,6 +16,7 @@ webapp/docker/migrations/**	*	.	applied migrations are immutable; the reference 
 
 ## The old image name, on purpose (promise: updated until 2.0)
 webapp/e2e/git-install-images-published.spec.ts	ghcr,repo	kinboard-webhook:sha-	sha- tags exist only under the old names (the copy job skips them); start.sh pins kinboard-webhook:sha-…, and this spec checks that pin
+webapp/e2e/git-install-old-names.spec.ts	ghcr	replaceAll\("ghcr\.io/svenger87/kinboard	the spec turns an old compose file's image names into the new ones to compare: it has to name the old ones
 .github/workflows/docker.yml	ghcr	.	LEGACY_IMAGE_NAME dual publish; the comments name the old image to remove at 2.0
 CHANGELOG.md	ghcr	.	the Unreleased rebrand entry explains old -> new image name
 UPGRADING.md	ghcr	.	explains old -> new image name
@@ -23,7 +24,7 @@ docs/release-notes/**	ghcr	.	release notes explain old -> new image name
 README.md	ghcr	too, until 2\.0	says the image is also published under the old name until 2.0
 RELEASE.md	ghcr	under the old name|imagetools inspect ghcr\.io/svenger87/kinboard	release check that the old name gets the same digest
 webapp/docker/docker-compose.yml	ghcr	until 2\.0	comment on the dual-published old name
-webapp/docker/kinboard-self-update.sh	ghcr	.	self-update recognises installs that still run the old image
+webapp/docker/tiedenwerk-self-update.sh	ghcr	.	self-update recognises installs that still run the old image
 webapp/docker/start.sh	ghcr	.	recognises an old-name image already on the machine (issue #106 guard)
 webapp/docker/test-upgrade.sh	ghcr	.	upgrade test boots published releases, which exist only under the old name
 webapp/src/lib/image-name.ts	ghcr	.	LEGACY_IMAGE marker that drives the old-image notice

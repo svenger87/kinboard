@@ -33,7 +33,7 @@ import { HomeNoticesStrip } from "./home-notices-strip";
  */
 
 /** The localStorage key that opens the gate on a dev server ("1"); see above. */
-export const HOME_LAYOUT_TEST_KEY = "kinboard.test.home-layouts";
+export const HOME_LAYOUT_TEST_KEY = "tiedenwerk.test.home-layouts";
 
 /** Every Home widget has a component in a box (§7.4). */
 const ALL_WIDGETS_PLACEABLE = missingHomeWidgets().length === 0;

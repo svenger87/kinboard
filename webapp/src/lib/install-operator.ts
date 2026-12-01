@@ -44,7 +44,7 @@ export async function isInstallOperator(familyId: string): Promise<boolean> {
     recorded,
     env: {
       INSTANCE_ADMIN_FAMILY_ID: process.env.INSTANCE_ADMIN_FAMILY_ID,
-      KINBOARD_DEMO_FAMILY_CODE: env("KINBOARD_DEMO_FAMILY_CODE"),
+      KINBOARD_DEMO_FAMILY_CODE: env("TIEDENWERK_DEMO_FAMILY_CODE"),
     },
   });
   if (decision.record) await writeKey(UPDATE_OPERATOR_KEY, familyId);

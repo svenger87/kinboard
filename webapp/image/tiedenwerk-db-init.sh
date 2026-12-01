@@ -1,12 +1,13 @@
 #!/bin/sh
-# kinboard-db-init: the one-shot database step of a one-file install
+# tiedenwerk-db-init: the one-shot database step of a one-file install
 # (RFC-023 §4.1, §4.2). Run from the webapp image as
-# `command: ["kinboard-db-init"]`, after `db` is healthy; `rest` and `webapp`
+# `command: ["tiedenwerk-db-init"]` (`kinboard-db-init` in a compose.yml from
+# before the rename, until 2.0), after `db` is healthy; `rest` and `webapp`
 # wait for it to complete successfully.
 #
 #   0. Tells the two database images apart (RFC-024 §4.5). supabase/postgres
 #      (every existing install) creates the API roles itself; nothing below
-#      changes for it. Stock PostgreSQL (kinboard-postgres:17, new installs)
+#      changes for it. Stock PostgreSQL (tiedenwerk-postgres:17, new installs)
 #      gets the role bootstrap (stock-postgres-bootstrap.sql, RFC-024 §4.2.1)
 #      in one transaction the first time, and on every start a check of the
 #      attributes isolation depends on; a database that can't load safeupdate
@@ -27,19 +28,27 @@
 # keeps its own script, and its db applies init.sql from a bind mount.
 set -eu
 
-tag="[kinboard-db-init]"
+# The renamed settings (TIEDENWERK_<X>, else KINBOARD_<X> until 2.0).
+# (TW_ENV_NAMES: another copy of the file, for the tests outside the image.)
+if [ -f "${TW_ENV_NAMES:-/usr/local/lib/env-names.sh}" ]; then
+  # shellcheck source=/dev/null
+  . "${TW_ENV_NAMES:-/usr/local/lib/env-names.sh}"
+  tw_env_alias
+fi
+
+tag="[tiedenwerk-db-init]"
 HOST="${POSTGRES_HOST:-db}"
 PORT="${POSTGRES_PORT:-5432}"
 DB="${POSTGRES_DB:-postgres}"
 # The bootstrap superuser of the supabase/postgres image: `postgres` is not
 # one, and cannot alter the reserved `authenticator` role or install pg_cron.
-ADMIN="${KINBOARD_DB_ADMIN:-supabase_admin}"
-INIT_SQL="${KINBOARD_INIT_SQL:-/app/initdb/init.sql}"
-BOOTSTRAP_SQL="${KINBOARD_BOOTSTRAP_SQL:-/app/initdb/stock-postgres-bootstrap.sql}"
-READER="${KINBOARD_SECRETS_READER:-/app/secrets-store.mjs}"
+ADMIN="${TIEDENWERK_DB_ADMIN:-${KINBOARD_DB_ADMIN:-supabase_admin}}"
+INIT_SQL="${TIEDENWERK_INIT_SQL:-${KINBOARD_INIT_SQL:-/app/initdb/init.sql}}"
+BOOTSTRAP_SQL="${TIEDENWERK_BOOTSTRAP_SQL:-${KINBOARD_BOOTSTRAP_SQL:-/app/initdb/stock-postgres-bootstrap.sql}}"
+READER="${TIEDENWERK_SECRETS_READER:-${KINBOARD_SECRETS_READER:-/app/secrets-store.mjs}}"
 
 if ! PGPASSWORD="$(node "$READER" --get POSTGRES_PASSWORD)"; then
-  echo "$tag no database password in the environment or the secrets store; did kinboard-init run?" >&2
+  echo "$tag no database password in the environment or the secrets store; did tiedenwerk-init run?" >&2
   exit 1
 fi
 export PGPASSWORD
@@ -106,7 +115,7 @@ case "$flavour" in
     # anything is created, so a plain postgres image stops here, untouched.
     if ! admin_psql -tAq -c "LOAD 'safeupdate'" >/dev/null 2>/tmp/db-init.err; then
       echo "$tag this PostgreSQL can't load safeupdate ($(tail -n 1 /tmp/db-init.err))." >&2
-      echo "$tag Tiedenwerk on stock PostgreSQL needs the kinboard-postgres image, which carries it; a plain postgres image is refused. Nothing was changed." >&2
+      echo "$tag Tiedenwerk on stock PostgreSQL needs the tiedenwerk-postgres image, which carries it; a plain postgres image is refused. Nothing was changed." >&2
       exit 1
     fi
     if ! has_roles="$(admin_psql -tAq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_roles WHERE rolname = 'authenticator'")"; then

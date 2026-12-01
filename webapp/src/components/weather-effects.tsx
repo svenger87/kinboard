@@ -66,7 +66,7 @@ import {
  * in front of them (EffectsCanvas). With no festival on, nothing here
  * differs from the weather effects alone (e2e/festivals-scene.spec.ts).
  */
-const PREVIEW_STORE = "kinboard.weatherPreview";
+const PREVIEW_STORE = "tiedenwerk.weatherPreview";
 
 export function WeatherEffects({
   preview: forced,
@@ -287,7 +287,7 @@ function useMinuteClock(): number {
 }
 
 /** Tells the canvas to draw a bolt, so the glow and the bolt come together. */
-const LIGHTNING_EVENT = "kinboard:lightning";
+const LIGHTNING_EVENT = "tiedenwerk:lightning";
 
 /** A soft brightening now and then, never a flash: about a second, every 9 to 20 seconds. */
 function StormGlow({ strength, className }: { strength: number; className: string }) {

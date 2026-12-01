@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createHmac } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { codeOnly } from "./source-helpers";
@@ -10,8 +10,8 @@ import { legacyKongAnonKey } from "../src/lib/db/legacy-kong";
 /**
  * RFC-023 §4.1: the webapp's entrypoint reads the secrets store.
  *
- * Per secret, the environment wins; otherwise /kinboard/secrets/<name> from
- * the config volume; otherwise (anon and service-role keys only) a key minted
+ * Per secret, the environment wins; otherwise /tiedenwerk/secrets/<name> from
+ * the config volume (/kinboard/secrets in a compose.yml from before the rename); otherwise (anon and service-role keys only) a key minted
  * from JWT_SECRET, never stored. POSTGRES_PASSWORD and JWT_SECRET are
  * required: missing everywhere, the container stops and names them.
  *
@@ -35,11 +35,17 @@ interface StoreModule {
   signHs256(payloadJson: string, secret: string): string;
 }
 const store: Promise<StoreModule> = import("../image/secrets-store.mjs");
+interface ImageEnvModule {
+  secretsDir(env: Record<string, string>, exists: (p: string) => boolean): string;
+  configRoot(env: Record<string, string>, exists: (p: string) => boolean): string;
+  dbMount(env: Record<string, string>, exists: (p: string) => boolean): string;
+}
+const imageEnv = import("../image/image-env.mjs") as unknown as Promise<ImageEnvModule>;
 
 const DOCKER = join(__dirname, "..", "docker");
 const IMAGE = join(__dirname, "..", "image");
 const SCRIPT = join(IMAGE, "secrets-store.mjs");
-const DIR = "/kinboard/secrets";
+const DIR = "/tiedenwerk/secrets";
 
 type Read = (path: string) => string | null;
 
@@ -148,11 +154,44 @@ test.describe("precedence, per stored secret", () => {
     expect(r.errors).toEqual([`JWT_SECRET: cannot read ${DIR}/jwt_secret (EACCES)`]);
   });
 
-  test("the store's directory can be moved (KINBOARD_SECRETS_DIR, for tests)", async () => {
+  test("the store's directory can be moved (TIEDENWERK_SECRETS_DIR, for tests)", async () => {
     const { resolveSecrets } = await store;
     const reads: string[] = [];
     resolveSecrets({}, { dir: "/elsewhere", read: (p: string) => (reads.push(p), null) });
     expect(reads).toContain("/elsewhere/postgres_password");
+  });
+
+  test("the store's directory: /tiedenwerk/secrets, or /kinboard/secrets where a compose.yml from before the rename mounts the volume", async () => {
+    const { secretsDir, configRoot, dbMount } = await imageEnv;
+    const only = (...paths: string[]) => (p: string) => paths.includes(p);
+    expect(secretsDir({}, only("/tiedenwerk", "/kinboard"))).toBe("/tiedenwerk/secrets");
+    expect(secretsDir({}, only("/tiedenwerk"))).toBe("/tiedenwerk/secrets");
+    expect(secretsDir({}, only("/kinboard")), "the old mount alone").toBe("/kinboard/secrets");
+    expect(secretsDir({}, only()), "neither: the new name").toBe("/tiedenwerk/secrets");
+    expect(dbMount({}, only("/kinboard-db"))).toBe("/kinboard-db");
+    expect(dbMount({}, only("/tiedenwerk-db", "/kinboard-db"))).toBe("/tiedenwerk-db");
+    // A setting wins over both, under either name.
+    expect(secretsDir({ TIEDENWERK_SECRETS_DIR: "/a", KINBOARD_SECRETS_DIR: "/b" }, only("/kinboard"))).toBe("/a");
+    expect(secretsDir({ KINBOARD_SECRETS_DIR: "/b" }, only("/tiedenwerk"))).toBe("/b");
+    expect(configRoot({ KINBOARD_CONFIG_ROOT: "/c" }, only("/tiedenwerk"))).toBe("/c");
+    expect(configRoot({ TIEDENWERK_CONFIG_ROOT: "", KINBOARD_CONFIG_ROOT: "/c" }, only()), "empty counts as unset").toBe("/c");
+  });
+
+  test("--get, started under the old name (a link), finds a store mounted at the old path's stand-in", () => {
+    // The image's old names are links; node resolves a linked main module to
+    // its target, so main() must still run when started through one.
+    const dir = mkdtempSync(join(tmpdir(), "secrets-link-"));
+    try {
+      writeFileSync(join(dir, "cron_secret"), "c\n");
+      symlinkSync(SCRIPT, join(dir, "kinboard-secrets-store.mjs"));
+      const r = spawnSync(process.execPath, [join(dir, "kinboard-secrets-store.mjs"), "--get", "CRON_SECRET"], {
+        env: { PATH: process.env.PATH ?? "", KINBOARD_SECRETS_DIR: dir } as unknown as NodeJS.ProcessEnv, encoding: "utf8",
+      });
+      expect(r.status, r.stderr).toBe(0);
+      expect(r.stdout).toBe("c");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

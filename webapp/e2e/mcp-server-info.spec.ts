@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { createKinboardMcpServer } from "../src/lib/mcp/server";
+import { createTiedenwerkMcpServer } from "../src/lib/mcp/server";
 
 /**
  * What an assistant learns about Tiedenwerk in the `initialize` handshake.
@@ -15,7 +15,7 @@ import { createKinboardMcpServer } from "../src/lib/mcp/server";
 const authInfo = { token: "kbi_test", clientId: "test-client", scopes: ["family:read"] } as AuthInfo;
 
 async function initialize(origin: string) {
-  const handler = createMcpHandler(() => createKinboardMcpServer(authInfo, origin));
+  const handler = createMcpHandler(() => createTiedenwerkMcpServer(authInfo, origin));
   const response = await handler.fetch(
     new Request(`${origin}/api/mcp`, {
       method: "POST",
@@ -65,7 +65,7 @@ test("initialize carries the household guide: ask once, never invent, points are
 
 test("initialize announces Tiedenwerk's title, website and icons as absolute https URLs", async () => {
   const info = await serverInfo("https://kb.example.com");
-  expect(info.name).toBe("kinboard");
+  expect(info.name).toBe("tiedenwerk");
   expect(info.title).toBe("Tiedenwerk");
   expect(info.websiteUrl).toBe("https://kb.example.com");
   expect(info.icons).toEqual([

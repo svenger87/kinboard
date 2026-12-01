@@ -24,7 +24,7 @@ test.describe.configure({ mode: "serial" });
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 /** Per Playwright project, so the desktop and WebKit runs, side by side, keep to their own family. */
 let P = "claude-rfc022-s5-";
-const TEST_KEY = "kinboard.test.home-layouts";
+const TEST_KEY = "tiedenwerk.test.home-layouts";
 /** A landscape panel: at 1024px and over the bar is 73px (homeArea), so the grid gets 1280x727 (24 rows). */
 const SIZE = { width: 1280, height: 800 };
 const AREA = homeArea(SIZE.width, SIZE.height);
@@ -77,7 +77,7 @@ async function open(browser: Browser, name: string, opts: { testMode: boolean; s
   });
   await ctx.addCookies([
     {
-      name: "family-calendar-storage",
+      name: "tiedenwerk-family",
       value: encodeURIComponent(JSON.stringify({ state: { family: familyJson, device }, version: 0 })),
       url: BASE,
     },

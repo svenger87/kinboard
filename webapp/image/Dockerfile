@@ -241,25 +241,25 @@ RUN test -f ./licenses/LICENSE && test -f ./licenses/NOTICE && test -f ./license
 # from the host.
 COPY --chown=nextjs:nodejs docker/migrations/ ./migrations/
 COPY --chown=nextjs:nodejs docker/migrate.sh image/webapp-entrypoint.sh image/secrets-store.mjs image/cron-call.sh ./
-# The one-shot steps of a one-file install (RFC-023 PR 2): kinboard-init fills
-# in the secrets store, kinboard-db-init aligns authenticator's password and
+# The one-shot steps of a one-file install (RFC-023 PR 2): tiedenwerk-init fills
+# in the secrets store, tiedenwerk-db-init aligns authenticator's password and
 # applies the base schema to an empty database. init.sql is the same file the
 # legacy compose file bind-mounts into the db container, copied byte for byte
-# (e2e/kinboard-init.spec.ts and test-fresh-install.sh check that).
-COPY image/kinboard-init.mjs image/kinboard-db-init.sh ./
+# (e2e/tiedenwerk-init.spec.ts and test-fresh-install.sh check that).
+# image-env.mjs: how every .mjs here reads a renamed setting (TIEDENWERK_*,
+# then KINBOARD_*) and finds the config volume (/tiedenwerk, then /kinboard).
+COPY image/image-env.mjs image/tiedenwerk-init.mjs image/tiedenwerk-db-init.sh ./
 COPY docker/init.sql ./initdb/init.sql
-# The role bootstrap kinboard-db-init runs on stock PostgreSQL only (RFC-024 §4.2.1).
+# The role bootstrap tiedenwerk-db-init runs on stock PostgreSQL only (RFC-024 §4.2.1).
 COPY image/stock-postgres-bootstrap.sql ./initdb/stock-postgres-bootstrap.sql
 # Moving between the compose shape and the all-in-one image (RFC-024 §4.4):
-# `kinboard export` and `kinboard import`, the same command in both images,
-# also as `tiedenwerk export` / `tiedenwerk import` (the product's new name;
-# the old command stays).
-# kinboard-backup.sh is the verified dump the all-in-one image takes before a
+# `tiedenwerk export` and `tiedenwerk import`, the same command in both images.
+# tiedenwerk-backup.sh is the verified dump the all-in-one image takes before a
 # pending migration or a PostgreSQL major upgrade (§4.7); nothing in the
-# compose shape calls it. kinboard-scheduled-backup.mjs is the all-in-one
+# compose shape calls it. tiedenwerk-scheduled-backup.mjs is the all-in-one
 # image's scheduled backup: an export archive, read back and checked before it
 # is kept (started by the webapp, src/lib/scheduled-backup/).
-COPY image/kinboard-transfer.mjs image/kinboard-backup.sh image/storage-api-move.sh image/kinboard-scheduled-backup.mjs image/announce.mjs ./
+COPY image/tiedenwerk-transfer.mjs image/tiedenwerk-backup.sh image/storage-api-move.sh image/tiedenwerk-scheduled-backup.mjs image/announce.mjs ./
 # The renamed settings (TIEDENWERK_* first, KINBOARD_* until 2.0): the one
 # helper every shell step sources, the entrypoint here and each of the
 # all-in-one image's s6 steps. The same file a git install's start.sh and
@@ -271,12 +271,22 @@ COPY docker/env-names.sh /usr/local/lib/env-names.sh
 # container. compose.yml's init refuses an image without it.
 COPY image/tiedenwerk-volume-move.sh /usr/local/bin/tiedenwerk-volume-move
 USER root
-RUN chmod +x ./webapp-entrypoint.sh ./migrate.sh ./cron-call.sh ./kinboard-db-init.sh ./kinboard-backup.sh \
- && printf '#!/bin/sh\nexec node /app/kinboard-init.mjs "$@"\n' > /usr/local/bin/kinboard-init \
- && printf '#!/bin/sh\nexec sh /app/kinboard-db-init.sh "$@"\n' > /usr/local/bin/kinboard-db-init \
- && printf '#!/bin/sh\nexec node /app/kinboard-transfer.mjs "$@"\n' > /usr/local/bin/kinboard \
- && ln -s kinboard /usr/local/bin/tiedenwerk \
- && chmod +x /usr/local/bin/kinboard-init /usr/local/bin/kinboard-db-init /usr/local/bin/kinboard /usr/local/bin/tiedenwerk-volume-move
+# The names from before the rename stay as links until 2.0, for whatever
+# calls them by name from outside this image: a compose.yml from before the
+# rename (`command: ["kinboard-init"]`, `["kinboard-db-init"]`, its init's
+# `test -x /usr/local/bin/kinboard-init`), an updater from before it
+# (`docker exec … sh /app/kinboard-backup.sh`), the docs and scripts that say
+# `docker exec … kinboard export`. Links, not copies: one file runs, under
+# either name (image-env.mjs isMain resolves a linked .mjs).
+RUN chmod +x ./webapp-entrypoint.sh ./migrate.sh ./cron-call.sh ./tiedenwerk-db-init.sh ./tiedenwerk-backup.sh \
+ && printf '#!/bin/sh\nexec node /app/tiedenwerk-init.mjs "$@"\n' > /usr/local/bin/tiedenwerk-init \
+ && printf '#!/bin/sh\nexec sh /app/tiedenwerk-db-init.sh "$@"\n' > /usr/local/bin/tiedenwerk-db-init \
+ && printf '#!/bin/sh\nexec node /app/tiedenwerk-transfer.mjs "$@"\n' > /usr/local/bin/tiedenwerk \
+ && chmod +x /usr/local/bin/tiedenwerk-init /usr/local/bin/tiedenwerk-db-init /usr/local/bin/tiedenwerk /usr/local/bin/tiedenwerk-volume-move \
+ && ln -s tiedenwerk-init /usr/local/bin/kinboard-init \
+ && ln -s tiedenwerk-db-init /usr/local/bin/kinboard-db-init \
+ && ln -s tiedenwerk /usr/local/bin/kinboard \
+ && for f in init.mjs db-init.sh transfer.mjs backup.sh scheduled-backup.mjs; do ln -s "tiedenwerk-$f" "/app/kinboard-$f"; done
 # No `USER nextjs` here: webapp-entrypoint.sh drops to it before starting the
 # server, after the steps that need root (the uploaded-files directory). With
 # PUID/PGID set it drops to those ids instead (RFC-024 §6.3).
@@ -299,8 +309,12 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
 
 # Which compose.yml revision this release ships (RFC-023 §4.6): the newest in
 # src/lib/compose-revision.ts, which e2e/compose-file.spec.ts holds this to.
-# kinboard-updater reads it before it applies an image to a one-file install,
+# The updater reads it before it applies an image to a one-file install,
 # and holds a release whose revision is not the household's file's (§4.11.3).
-LABEL app.kinboard.compose-revision="1"
+# Under both names until 2.0: app.kinboard.compose-revision is the one an
+# updater from before the rename reads, and without it that updater would
+# hold every release from now on.
+LABEL app.tiedenwerk.compose-revision="1" \
+      app.kinboard.compose-revision="1"
 
 ENTRYPOINT ["./webapp-entrypoint.sh"]

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { presenceSensorToken, tokensMatch } from "@/lib/api-keys";
-import { SESSION_COOKIE } from "@/lib/session";
+import { hasSessionCookie } from "@/lib/session-cookie";
 import { presenceAuthPath, presenceDeviceForSession } from "@/lib/presence-auth";
 
 // In-memory presence state (per device)
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
     | { device_id?: unknown; presence?: unknown; distance?: unknown }
     | null;
 
-  if (presenceAuthPath(request.headers.has("authorization"), request.cookies.has(SESSION_COOKIE)) === "session") {
+  if (presenceAuthPath(request.headers.has("authorization"), hasSessionCookie(request.cookies)) === "session") {
     const auth = await requireSession(request);
     if (!auth.ok) return auth.response;
     if (!body || typeof body !== "object") {

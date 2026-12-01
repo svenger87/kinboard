@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { eventTypeFor } from "../src/lib/event-names";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { ACTION_STATUS_SCOPES } from "../src/lib/home/action-requests";
@@ -128,7 +129,9 @@ test.describe("the enums match the server's own lists", () => {
       join(__dirname, "..", "docker", "migrations/053_domain_events.sql"),
       "utf8",
     );
-    const emitted = new Set([...migration.matchAll(/'(kinboard_[a-z_]+)'/g)].map((m) => m[1]));
+    // Stored under the old names until 2.0 (lib/event-names.ts); the spec
+    // documents the names a consumer gets with `names=tiedenwerk`.
+    const emitted = new Set([...migration.matchAll(/'(kinboard_[a-z_]+)'/g)].map((m) => eventTypeFor(m[1], "tiedenwerk")));
     const documented = new Set(spec.components.schemas.EventType.enum ?? []);
 
     // Everything emitted must be documented. The reverse is deliberately not

@@ -48,7 +48,7 @@ export function isRecurrenceInstance(externalId: string | null): boolean {
 
 /** A fresh, globally-unique UID for an event Tiedenwerk is creating. */
 export function newCaldavUid(): string {
-  return `${crypto.randomUUID()}@kinboard`;
+  return `${crypto.randomUUID()}@tiedenwerk`;
 }
 
 /**

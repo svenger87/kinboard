@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { publicOrigin } from "@/lib/oauth/origin";
 import { authenticateMcpRequest } from "@/lib/mcp/auth";
-import { createKinboardMcpServer } from "@/lib/mcp/server";
+import { createTiedenwerkMcpServer } from "@/lib/mcp/server";
 import { addSecuritySchemes } from "@/lib/mcp/security-schemes";
 import { assistantsGate } from "@/lib/oauth/enabled";
 
@@ -31,7 +31,7 @@ async function handle(request: NextRequest): Promise<Response> {
       // The SDK answers malformed bodies itself.
     }
   }
-  const handler = createMcpHandler(() => createKinboardMcpServer(auth.authInfo, origin));
+  const handler = createMcpHandler(() => createTiedenwerkMcpServer(auth.authInfo, origin));
   const response = await handler.fetch(request, { authInfo: auth.authInfo });
   return isToolsList ? addSecuritySchemes(response) : response;
 }

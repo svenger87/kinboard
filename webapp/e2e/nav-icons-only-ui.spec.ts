@@ -17,7 +17,7 @@ test("icons only puts the whole wall bar in one row and keeps every entry named"
   await page.setViewportSize({ width: 1080, height: 1920 });
   await establishSession(page, familyCode!, "nav-icons-only");
   await page.goto("/settings/navigation");
-  await page.evaluate(() => localStorage.removeItem("kinboard.nav-icons-only"));
+  await page.evaluate(() => localStorage.removeItem("tiedenwerk.nav-icons-only"));
   await page.reload();
 
   const bar = page.locator("nav").filter({ has: page.locator(".overflow-x-auto") }).last();
@@ -29,7 +29,7 @@ test("icons only puts the whole wall bar in one row and keeps every entry named"
   const toggle = page.getByRole("switch", { name: /Nur Symbole|Icons only|Icônes seules/ });
   await toggle.click();
   await expect(toggle).toBeChecked();
-  expect(await page.evaluate(() => localStorage.getItem("kinboard.nav-icons-only"))).toBe("true");
+  expect(await page.evaluate(() => localStorage.getItem("tiedenwerk.nav-icons-only"))).toBe("true");
 
   await expect(scroller).toHaveAttribute("data-icons-only", "");
   // No visible names right of Home, but each link is still named.
@@ -54,5 +54,5 @@ test("icons only puts the whole wall bar in one row and keeps every entry named"
   // Off again: names come back.
   await toggle.click();
   await expect(calendar).toContainText(/Kalender|Calendar|Calendrier/);
-  await page.evaluate(() => localStorage.removeItem("kinboard.nav-icons-only"));
+  await page.evaluate(() => localStorage.removeItem("tiedenwerk.nav-icons-only"));
 });

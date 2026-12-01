@@ -42,7 +42,7 @@ async function signIn(page: Page, theme: "light" | "dark", browserName: string) 
   expect(joined.device, JSON.stringify(joined)).toBeTruthy();
   await page.context().addCookies([
     {
-      name: "family-calendar-storage",
+      name: "tiedenwerk-family",
       value: encodeURIComponent(JSON.stringify({ state: { family: joined.family, device: joined.device }, version: 0 })),
       url: base,
     },

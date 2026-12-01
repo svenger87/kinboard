@@ -44,7 +44,8 @@
 # Whoever can read the data can read everything, secrets included: back up
 # all three volumes (or folders) and keep the backups private.
 #
-# Containers, volumes and the network are called tiedenwerk-*. An install
+# Containers, volumes, the network and the folders inside the containers are
+# called tiedenwerk-*. An install
 # made with this file before the rename has kinboard-* volumes: replacing the
 # file and starting it again moves their data into the tiedenwerk-* ones,
 # once, by itself (the old content stays in each old volume, in a folder
@@ -77,15 +78,16 @@ services:
     image: *tiedenwerk-image
     container_name: tiedenwerk-init
     # This file needs an image that moves the data out of the kinboard-*
-    # volumes (tiedenwerk-volume-move, from 1.50 on). An older one (a
-    # TIEDENWERK_TAG from before then) would start on the empty tiedenwerk-*
-    # volumes as if this were a new install, or, before 1.18, start a whole
-    # webapp here and never finish. Refused instead, before anything starts.
+    # volumes (tiedenwerk-volume-move, from 1.50 on) and finds its folders
+    # under their new names (tiedenwerk-init). An older one (a TIEDENWERK_TAG
+    # from before then) would start on the empty tiedenwerk-* volumes as if
+    # this were a new install, or, before 1.18, start a whole webapp here and
+    # never finish. Refused instead, before anything starts.
     entrypoint:
       - /bin/sh
       - -c
       - >-
-        if [ -x /usr/local/bin/tiedenwerk-volume-move ] && [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi;
+        if [ -x /usr/local/bin/tiedenwerk-volume-move ] && [ -x /usr/local/bin/tiedenwerk-init ]; then exec /app/webapp-entrypoint.sh tiedenwerk-init; fi;
         echo "This Tiedenwerk image is older than 1.50 and can't run this compose.yml: it would start on empty volumes. Set TIEDENWERK_TAG to 1.50 or newer (or leave it unset), or keep the compose.yml that came with your version." >&2;
         exit 1
     restart: "no"
@@ -102,15 +104,15 @@ services:
       VAPID_PUBLIC_KEY: ${TIEDENWERK_VAPID_PUBLIC_KEY:-${KINBOARD_VAPID_PUBLIC_KEY:-}}
       VAPID_PRIVATE_KEY: ${TIEDENWERK_VAPID_PRIVATE_KEY:-${KINBOARD_VAPID_PRIVATE_KEY:-}}
     volumes:
-      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard
-      - ${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/kinboard-db:ro
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk
+      - ${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/tiedenwerk-db:ro
       # The volumes from before the rename (until 2.0), under their old
       # names only: the config is moved from here; the database is checked
       # first (no PostgreSQL may still run on it) and counts as an existing
       # one, as above. A folder set as KINBOARD_*_DIR is that folder under
       # both mounts (nothing to move).
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard-legacy/config
-      - ${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-legacy/db
+      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/tiedenwerk-legacy/config
+      - ${KINBOARD_DB_DIR:-kinboard-db}:/tiedenwerk-legacy/db
     networks:
       - tiedenwerk
 
@@ -133,16 +135,19 @@ services:
     # tiedenwerk-postgres (Self-hosting, "Moving an install to PostgreSQL 17")
     # through its guard, which refuses a folder another image created and says
     # why; supabase/postgres with its own entrypoint and command, unchanged.
+    # (tiedenwerk-postgres-guard.sh; kinboard-postgres-guard.sh in a
+    # kinboard-postgres image from before the rename.)
     entrypoint:
       - sh
-      - /kinboard/bin/tiedenwerk-volume-move
+      - /tiedenwerk/bin/tiedenwerk-volume-move
       - db
       - /var/lib/postgresql/data
-      - /kinboard-legacy/db
+      - /tiedenwerk-legacy/db
       - --
       - sh
       - -c
       - >-
+        if command -v tiedenwerk-postgres-guard.sh >/dev/null 2>&1; then exec tiedenwerk-postgres-guard.sh postgres; fi;
         if command -v kinboard-postgres-guard.sh >/dev/null 2>&1; then exec kinboard-postgres-guard.sh postgres; fi;
         exec docker-entrypoint.sh postgres -D /etc/postgresql
     command: []
@@ -156,7 +161,7 @@ services:
     environment:
       # Read at the database's first start only; never set POSTGRES_PASSWORD
       # here as well, or the container refuses to start.
-      POSTGRES_PASSWORD_FILE: /kinboard/secrets/postgres_password
+      POSTGRES_PASSWORD_FILE: /tiedenwerk/secrets/postgres_password
       POSTGRES_HOST: /var/run/postgresql
       PGPORT: 5432
       POSTGRES_PORT: 5432
@@ -164,9 +169,9 @@ services:
       POSTGRES_DB: postgres
     volumes:
       - ${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/var/lib/postgresql/data
-      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro
       # The volume from before the rename (until 2.0), moved from here once.
-      - ${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-legacy/db
+      - ${KINBOARD_DB_DIR:-kinboard-db}:/tiedenwerk-legacy/db
     # No ports: nothing outside the stack needs the database.
     networks:
       - tiedenwerk
@@ -176,7 +181,7 @@ services:
   db-init:
     image: *tiedenwerk-image
     container_name: tiedenwerk-db-init
-    command: ["kinboard-db-init"]
+    command: ["tiedenwerk-db-init"]
     restart: "no"
     logging: *logging
     healthcheck:
@@ -185,7 +190,7 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro
     networks:
       - tiedenwerk
 
@@ -201,13 +206,13 @@ services:
         condition: service_completed_successfully
     environment:
       # "@file": PostgREST reads both from the secrets store.
-      PGRST_DB_URI: "@/kinboard/secrets/db_uri"
-      PGRST_JWT_SECRET: "@/kinboard/secrets/jwt_secret"
+      PGRST_DB_URI: "@/tiedenwerk/secrets/db_uri"
+      PGRST_JWT_SECRET: "@/tiedenwerk/secrets/jwt_secret"
       PGRST_DB_SCHEMAS: public,graphql_public
       PGRST_DB_ANON_ROLE: anon
     command: "postgrest"
     volumes:
-      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro
     networks:
       - tiedenwerk
 
@@ -235,9 +240,12 @@ services:
       TZ: ${TZ:-Europe/Berlin}
       SITE_URL: ${SITE_URL:-}
       # The scheduled jobs run inside the webapp; no ofelia, no Docker socket.
-      KINBOARD_SCHEDULER: internal
+      TIEDENWERK_SCHEDULER: internal
       # Which version of this file this is. Raised only when the file itself
-      # must change; Settings says when the image wants a newer one.
+      # must change; Settings says when the image wants a newer one. Also
+      # under its name from before the rename (until 2.0), which the updater
+      # reads from this container when it checks a release against the file.
+      TIEDENWERK_COMPOSE_REVISION: "1"
       KINBOARD_COMPOSE_REVISION: "1"
       # This file names the image by its new name: no "the image has a new
       # name" note in Settings (webapp/src/lib/image-name.ts).
@@ -260,10 +268,14 @@ services:
       INSTANCE_ADMIN_FAMILY_ID: ${INSTANCE_ADMIN_FAMILY_ID:-}
     volumes:
       - ${TIEDENWERK_STORAGE_DIR:-${KINBOARD_STORAGE_DIR:-tiedenwerk-storage}}:/var/lib/storage
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro
+      # The same config volume at its mount point from before the rename
+      # (until 2.0): where the updater looks for this install's config, to
+      # back it up and to read its secrets out of a log.
       - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
       # The volume from before the rename (until 2.0): the uploaded files are
       # moved from here once, before the server starts.
-      - ${KINBOARD_STORAGE_DIR:-kinboard-storage}:/kinboard-legacy/storage
+      - ${KINBOARD_STORAGE_DIR:-kinboard-storage}:/tiedenwerk-legacy/storage
     networks:
       - tiedenwerk
 

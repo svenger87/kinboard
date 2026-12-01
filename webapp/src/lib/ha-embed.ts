@@ -20,7 +20,7 @@ import { isDashboardNavIcon, type DashboardNavIconId } from "@/lib/dashboard-nav
 export const DEVICES_TAB = "devices";
 
 /** Where a display keeps the tab it was on: this browser only. */
-export const TAB_STORAGE_KEY = "kinboard:home-automation:tab";
+export const TAB_STORAGE_KEY = "tiedenwerk:home-automation:tab";
 
 /**
  * How long a newly opened tab shows its help link under the frame. Not tied to

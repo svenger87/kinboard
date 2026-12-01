@@ -707,8 +707,8 @@ if (failed) {
 // Mark the database as anonymized: 5-bringup-app.sh refuses to start without
 // it, and 3-restore.sh drops it with every restore of real data.
 if (!process.env.VERIFY_ONLY) {
-  psql(`CREATE TABLE IF NOT EXISTS kinboard.screenshot_demo (anonymized_at timestamptz NOT NULL);
-        TRUNCATE kinboard.screenshot_demo; INSERT INTO kinboard.screenshot_demo VALUES (now());`, { tuples: false });
+  psql(`CREATE TABLE IF NOT EXISTS tiedenwerk.screenshot_demo (anonymized_at timestamptz NOT NULL);
+        TRUNCATE tiedenwerk.screenshot_demo; INSERT INTO tiedenwerk.screenshot_demo VALUES (now());`, { tuples: false });
 }
 console.log(`\nClean. Family "${DEMO_FAMILY}", join code ${newJoinCode}.`);
 console.log("Next: node scripts/4b-seed-extras.mjs, then scripts/5-bringup-app.sh");

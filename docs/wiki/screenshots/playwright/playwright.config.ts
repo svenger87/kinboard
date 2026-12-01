@@ -4,7 +4,7 @@ const BASE_URL = process.env.BASE_URL || "http://localhost:3201";
 
 const KIOSK_VIEWPORT = { width: 1200, height: 1920 };
 const KIOSK_USER_AGENT =
-  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 KinboardKiosk";
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 TiedenwerkKiosk";
 
 const IPHONE_VIEWPORT = { width: 402, height: 874 };
 const IPHONE_USER_AGENT =

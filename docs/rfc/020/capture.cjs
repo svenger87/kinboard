@@ -67,10 +67,10 @@ function forecast() {
       body: JSON.stringify({ familyName: "Berger", hardwareId: "rfc-mockups", deviceName: "rfc-mockups" }) });
     if (!res.ok) return { error: res.status + " " + (await res.text()).slice(0, 200) };
     const d = await res.json();
-    document.cookie = "family-calendar-storage=" + encodeURIComponent(JSON.stringify({ state: { family: d.family, device: d.device }, version: 0 })) + "; path=/; max-age=86400";
+    document.cookie = "tiedenwerk-family=" + encodeURIComponent(JSON.stringify({ state: { family: d.family, device: d.device }, version: 0 })) + "; path=/; max-age=86400";
     localStorage.setItem("theme", "dark");
-    localStorage.setItem("kinboard_motion", "off");
-    localStorage.setItem("kinboard.widget-order", JSON.stringify(["weather", "upcomingEvents", "creatures", "weekOverview", "tasks", "shopping", "mealPlan", "messages"]));
+    localStorage.setItem("tiedenwerk_motion", "off");
+    localStorage.setItem("tiedenwerk.widget-order", JSON.stringify(["weather", "upcomingEvents", "creatures", "weekOverview", "tasks", "shopping", "mealPlan", "messages"]));
     return { id: d.family.id };
   });
   if (fam.error) throw new Error(fam.error);

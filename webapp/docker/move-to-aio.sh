@@ -41,18 +41,20 @@ if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4))); 
 fi
 
 # The renamed settings (env-names.sh, next to this file): a TIEDENWERK_<X>
-# that is set wins over KINBOARD_<X>, which everything below reads.
+# that is set wins over KINBOARD_<X>, and an old name set alone is copied to
+# the new one, which everything below reads.
 # shellcheck source=env-names.sh
 . "$(dirname "${BASH_SOURCE[0]}")/env-names.sh"
 tw_env_alias
 
-if [[ "${KINBOARD_MOVE_FROM_START:-}" != 1 ]]; then
+# The old name is a start.sh from before the rename.
+if [[ "${TIEDENWERK_MOVE_FROM_START:-}" != 1 ]]; then
   echo "error: run this as ./start.sh move-to-aio (in webapp/docker)." >&2
   exit 2
 fi
 
 : "${COMPOSE:?}" "${COMPOSE_FILES:?}" "${PROJECT_NAME:?}"
-KINBOARD_TAG="${KINBOARD_TAG:-}"
+TIEDENWERK_TAG="${TIEDENWERK_TAG:-}"
 DATA_DIR="${DATA_DIR:-./data}"
 SCRIPT_DIR="$(pwd -P)"
 CHECKOUT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
@@ -64,7 +66,7 @@ UPDATER_PUBLISHED=ghcr.io/svenger87/tiedenwerk-updater
 # through the migrations (#605), with `kinboard export` in the compose image.
 MIN_VERSION=1.18.0-rc.2
 WIKI=https://github.com/svenger87/tiedenwerk/wiki/All-in-one#moving-between-the-compose-file-and-the-all-in-one-image
-UNRAID_VERSION_FILE="${KINBOARD_UNRAID_VERSION_FILE:-/etc/unraid-version}"
+UNRAID_VERSION_FILE="${TIEDENWERK_UNRAID_VERSION_FILE:-/etc/unraid-version}"
 DRY_RUN_MAX_AGE=$((24 * 3600))
 
 STATE_DIR="$SCRIPT_DIR/.move-to-aio"
@@ -77,7 +79,11 @@ WEBAPP="$PROJECT_NAME-webapp"
 DB="$PROJECT_NAME-db"
 CRON="$PROJECT_NAME-cron"
 G2_LEGACY="$PROJECT_NAME-go2rtc"
-MOVE_LABEL=app.kinboard.move
+# What this script writes on everything it creates, and looks for to know its
+# own: the new label, or the old one on what a move from before the rename
+# created (until 2.0).
+MOVE_LABEL=app.tiedenwerk.move
+MOVE_LABEL_OLD=app.kinboard.move
 
 usage() {
   cat <<'USAGE'
@@ -127,7 +133,7 @@ dk() { timeout "${DK_TIMEOUT:-120}" docker "$@"; }
 inspect() { dk inspect -f "$2" "$1" 2>/dev/null; }
 exists() { timeout 30 docker inspect -f '{{.Id}}' "$1" >/dev/null 2>&1; }
 running() { [[ "$(inspect "$1" '{{.State.Running}}')" == true ]]; }
-ours() { [[ -n "$(inspect "$1" "{{index .Config.Labels \"$MOVE_LABEL\"}}")" ]]; }
+ours() { [[ -n "$(inspect "$1" "{{index .Config.Labels \"$MOVE_LABEL\"}}{{index .Config.Labels \"$MOVE_LABEL_OLD\"}}")" ]]; }
 
 abspath() {
   local p="$1"
@@ -241,7 +247,7 @@ drop_lock() { [[ "${LOCKED:-0}" == 1 ]] && rm -rf "$LOCK"; LOCKED=0; }
 # travels, each install keeps its own.
 CARRIED_NAMES=(TZ SITE_URL VAPID_SUBJECT GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REDIRECT_URI
   OPENWEATHERMAP_API_KEY OPENWEATHERMAP_BASE_URL PHOTON_URL PUID PGID SCHOOL_HOLIDAY_SYNC
-  INSTANCE_ADMIN_FAMILY_ID KINBOARD_DEMO_FAMILY_CODE SESSION_RATE_LIMIT_PER_MINUTE)
+  INSTANCE_ADMIN_FAMILY_ID TIEDENWERK_DEMO_FAMILY_CODE KINBOARD_DEMO_FAMILY_CODE SESSION_RATE_LIMIT_PER_MINUTE)
 
 # CARRY: NAME=value for each of the names above the running webapp has set,
 # read from the container (what it really runs with: .env, compose defaults
@@ -479,11 +485,11 @@ preflight() {
   fi
 
   # The image both sides run.
-  local tag="${KINBOARD_TAG:-latest}"
+  local tag="${TIEDENWERK_TAG:-latest}"
   AIO_IMAGE="${OPT_IMAGE:-$AIO_PUBLISHED:$tag}"
   LEGACY_VERSION="$(inspect "$WEBAPP" '{{index .Config.Labels "org.opencontainers.image.version"}}')"
   LEGACY_REVISION="$(inspect "$WEBAPP" '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
-  local fix="in webapp/docker/.env set KINBOARD_TAG=next (or the version the all-in-one image runs), then run
+  local fix="in webapp/docker/.env set TIEDENWERK_TAG=next (or the version the all-in-one image runs), then run
            git pull
            ./start.sh up
        and run ./start.sh move-to-aio again."
@@ -728,7 +734,7 @@ dry_run() {
   local t0=$SECONDS
   export_to "$archive" "$tmp/export.err"
   rc=$?
-  grep -E '\[kinboard\] exported' "$tmp/export.err" | sed 's/^/    /'
+  grep -E '\[(kinboard|tiedenwerk)\] exported' "$tmp/export.err" | sed 's/^/    /'
   if [[ $rc -ne 0 ]]; then
     err "the export failed (exit $rc):"; sed 's/^/    /' "$tmp/export.err" | tail -n 10 >&2
     dry_cleanup; exit 1
@@ -973,13 +979,13 @@ step_export() {
   fams="$(timeout 60 docker exec "$DB" psql -X -U supabase_admin -d postgres -tAc "$FAMILIES_SQL" 2>/dev/null | tr -d '[:space:]')"
   [[ "$fams" =~ ^[0-9]+:[0-9a-f]{32}$ && "${fams%%:*}" -gt 0 ]] || { err "could not read the old install's families ($DB)."; return 1; }
   state_set families "$fams"
-  a="$ARCHIVE_DIR/kinboard-export-$(date +%Y%m%d-%H%M%S).tar.gz"
+  a="$ARCHIVE_DIR/tiedenwerk-export-$(date +%Y%m%d-%H%M%S).tar.gz"
   RUN_FILES+=("$a" "$a.err")
   # The webapp is stopped (the fence): the same one-off export as the dry run.
   state_set archive_pending "$a"
   export_to "$a" "$a.err"
   rc=$?
-  grep -E '\[kinboard\] exported' "$a.err" | sed 's/^/    /'
+  grep -E '\[(kinboard|tiedenwerk)\] exported' "$a.err" | sed 's/^/    /'
   if [[ $rc -ne 0 || ! -s "$a" ]]; then
     err "the export failed (exit $rc): $(tail -n 3 "$a.err")"; rm -f "$a" "$a.err"; return 1
   fi
@@ -1090,7 +1096,7 @@ verify_import() {
     SELECT format('%s.%s', n.nspname, c.relname) || ' ' ||
            (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-     WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition AND n.nspname IN ('public', 'kinboard')" 2>/dev/null)"
+     WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition AND n.nspname IN ('public', 'tiedenwerk', 'kinboard')" 2>/dev/null)"
   [[ -n "$want" && -n "$have" ]] || { err "could not compare $c's tables with the archive."; return 1; }
   bad="$(awk -v re="$APP_WRITTEN_RE" '
     NR == FNR { have[$1] = $2; next }
@@ -1381,6 +1387,8 @@ after_move() {
   say "      cd $SCRIPT_DIR && docker compose -p $CPROJ $COMPOSE_FILES down     (no -v)"
   say "    then delete its data folder ($(abspath "$DATA_DIR")) when you are sure."
   say "  - Backups: switch on the scheduled backups in Settings (Backups), or see the wiki: All-in-one, Backups."
+  # The old names on purpose, until 2.0: they work in every updater image,
+  # and one under a tag from before the rename knows no other.
   say "  - Automatic updates (optional), a second small container:"
   say "      docker run -d --name $AIO_NAME-updater --restart unless-stopped \\"
   say "        -v /var/run/docker.sock:/var/run/docker.sock -v $AIO_NAME-updater:/kinboard \\"

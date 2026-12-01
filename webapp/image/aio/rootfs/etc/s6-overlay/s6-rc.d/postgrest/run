@@ -1,2 +1,2 @@
 #!/bin/sh
-exec /usr/local/lib/kinboard-aio/postgrest-run.sh
+exec /usr/local/lib/tiedenwerk-aio/postgrest-run.sh

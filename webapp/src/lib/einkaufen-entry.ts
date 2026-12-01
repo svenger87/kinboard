@@ -17,7 +17,7 @@
  * nothing in it, so there the back link stays hidden as before.
  */
 
-const KEY = "kinboard-einkaufen-entered-from";
+const KEY = "tiedenwerk-einkaufen-entered-from";
 
 /** Call from the click handler of any in-app link to /einkaufen. */
 export function markEinkaufenEntry(): void {

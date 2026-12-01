@@ -280,7 +280,7 @@ test.describe("drawn with a household's data", () => {
         psql(`UPDATE devices SET is_kiosk = true, layout_id = '${layout}' WHERE id = '${device.id}'`);
         await ctx.addCookies([
           {
-            name: "family-calendar-storage",
+            name: "tiedenwerk-family",
             value: encodeURIComponent(JSON.stringify({ state: { family, device: { ...device, is_kiosk: true, layout_id: layout } }, version: 0 })),
             url: BASE!,
           },
@@ -408,7 +408,7 @@ test.describe("drawn on a family's data", () => {
         psql(`UPDATE devices SET is_kiosk = true, layout_id = '${layout}' WHERE id = '${joined.device.id}'`);
         const device = { ...joined.device, is_kiosk: true, layout_id: layout };
         await ctx.addCookies([
-          { name: "family-calendar-storage", value: encodeURIComponent(JSON.stringify({ state: { family: joined.family, device }, version: 0 })), url: BASE! },
+          { name: "tiedenwerk-family", value: encodeURIComponent(JSON.stringify({ state: { family: joined.family, device }, version: 0 })), url: BASE! },
           { name: "NEXT_LOCALE", value: "de", url: BASE! },
         ]);
         const page = await ctx.newPage();

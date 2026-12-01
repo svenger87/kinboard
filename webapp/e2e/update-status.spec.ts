@@ -168,7 +168,7 @@ test.describe("the route", () => {
   });
 
   test("uses the keys the script reads and writes", () => {
-    const script = readFileSync("docker/kinboard-self-update.sh", "utf8");
+    const script = readFileSync("docker/tiedenwerk-self-update.sh", "utf8");
     const lib = readFileSync("src/lib/update-status.ts", "utf8");
     expect(lib).toContain('UPDATE_STATUS_KEY = "update_status"');
     expect(lib).toContain('UPDATE_RETRY_KEY = "update_retry"');
@@ -336,14 +336,14 @@ test.describe("a release held for a newer compose file (kinboard-updater)", () =
     const drop = get.indexOf("showsComposeHold(parsedHold,");
     expect(drop).toBeGreaterThan(get.indexOf("if (!(await operator("));
     expect(get).toContain("readKey(UPDATE_HOLD_KEY)");
-    expect(get).toContain("parseComposeRevision(env(\"KINBOARD_COMPOSE_REVISION\"))");
+    expect(get).toContain("parseComposeRevision(env(\"TIEDENWERK_COMPOSE_REVISION\"))");
     // the hold never stands in for the rollback record, and goes out without the log path
     expect(get).toContain('parsed.status !== "held_compose"');
     expect(get).toContain("withoutDetails(parsedHold!)");
   });
 
   test("the script writes the fields the app reads", () => {
-    const script = readFileSync("docker/kinboard-self-update.sh", "utf8");
+    const script = readFileSync("docker/tiedenwerk-self-update.sh", "utf8");
     for (const field of ['\\"status\\":\\"held_compose\\"', '\\"file_revision\\":', '\\"needed_revision\\":']) {
       expect(script, field).toContain(field);
     }
