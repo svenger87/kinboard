@@ -16,6 +16,7 @@ webapp/docker/migrations/**	*	.	applied migrations are immutable; the reference 
 
 ## The old image name, on purpose (promise: updated until 2.0)
 webapp/e2e/git-install-images-published.spec.ts	ghcr,repo	kinboard-webhook:sha-	sha- tags exist only under the old names (the copy job skips them); start.sh pins kinboard-webhook:sha-…, and this spec checks that pin
+webapp/e2e/git-install-old-names.spec.ts	ghcr	replaceAll\("ghcr\.io/svenger87/kinboard	the spec turns an old compose file's image names into the new ones to compare: it has to name the old ones
 .github/workflows/docker.yml	ghcr	.	LEGACY_IMAGE_NAME dual publish; the comments name the old image to remove at 2.0
 CHANGELOG.md	ghcr	.	the Unreleased rebrand entry explains old -> new image name
 UPGRADING.md	ghcr	.	explains old -> new image name
