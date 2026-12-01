@@ -289,10 +289,9 @@ async fn follow_announced(old: &url::Url, key: &str) -> Option<url::Url> {
 }
 
 /// The server's own addresses (signed by it, kept from its last answer):
-/// all asked at once, and the first in its order that proves the pinned key
-/// with a fresh challenge is taken. Several proving it is expected here (LAN
-/// and tailnet), unlike announcements anyone can make; a listed name that
-/// now leads to another machine is refused like any other address.
+/// all asked at once with a fresh challenge each; see `choose` for which one
+/// is taken. A listed name that now leads to another machine is refused like
+/// any other address with the wrong key.
 pub(crate) async fn follow_known(known: &[url::Url], old: &url::Url, key: &str) -> Option<url::Url> {
     let candidates: Vec<url::Url> = known
         .iter()
@@ -319,7 +318,15 @@ pub(crate) async fn follow_known(known: &[url::Url], old: &url::Url, key: &str) 
         }
         keys.push(answered);
     }
-    first_proven(&candidates, &keys, key)
+    match choose(&candidates, &keys, key) {
+        Choice::One(url) => Some(url),
+        Choice::None => None,
+        Choice::Ambiguous(many) => {
+            let urls: Vec<&str> = many.iter().map(url::Url::as_str).collect();
+            crate::shell::trace("follow-ambiguous", serde_json::json!({ "urls": urls, "from": "known" }));
+            None
+        }
+    }
 }
 
 /// The key a Tiedenwerk server at `url` proves with a fresh challenge, if any.
@@ -328,13 +335,39 @@ async fn answering_key(url: &url::Url) -> Option<String> {
     crate::server::identity(url).await.ok()
 }
 
-/// The first candidate whose proven key is the pinned one.
-fn first_proven(candidates: &[url::Url], keys: &[Option<String>], key: &str) -> Option<url::Url> {
-    candidates
+#[derive(Debug, PartialEq)]
+enum Choice {
+    One(url::Url),
+    None,
+    Ambiguous(Vec<url::Url>),
+}
+
+/// Which listed address that proved the pinned key is followed.
+///
+/// A proof over plain http says the key answers behind the address, not that
+/// nothing sits in between: a machine that took over a listed address (a
+/// stale LAN IP) can pass the challenge on to the real server. Binding the
+/// signature to the address asked doesn't close that, the relay forwards
+/// the Host it was sent (RFC-025 §3.4). So, as for announcements:
+/// - https wins: one https address proving the key is followed even when
+///   http ones prove it too (a relay can't present the name's certificate);
+/// - plain http is followed only when it is the one address proving the key;
+/// - two or more proving it in the same class: none is followed by itself
+///   (Connect keeps waiting; someone at the PC can type an address).
+fn choose(candidates: &[url::Url], keys: &[Option<String>], key: &str) -> Choice {
+    let proven: Vec<&url::Url> = candidates
         .iter()
         .zip(keys)
-        .find(|(_, proven)| proven.as_deref() == Some(key))
-        .map(|(url, _)| url.clone())
+        .filter(|(_, proven)| proven.as_deref() == Some(key))
+        .map(|(url, _)| url)
+        .collect();
+    let https: Vec<&url::Url> = proven.iter().copied().filter(|u| u.scheme() == "https").collect();
+    let class = if https.is_empty() { proven } else { https };
+    match class.as_slice() {
+        [] => Choice::None,
+        [one] => Choice::One((*one).clone()),
+        many => Choice::Ambiguous(many.iter().map(|u| (*u).clone()).collect()),
+    }
 }
 
 /// Never from https to plain http.
@@ -355,16 +388,41 @@ mod tests {
         let a = u("http://10.0.0.9:3001/");
         let b = u("http://nas.tail1234.ts.net:3001/");
         let c = u("https://family.example/");
-        let candidates = [a, b.clone(), c.clone()];
+        let d = u("https://tiedenwerk.tail1234.ts.net/");
+        let k = || Some("K".to_owned());
+        let candidates = [a.clone(), b.clone(), c.clone(), d.clone()];
         // A different key, no answer, the pinned one: the pinned one.
-        let keys = [Some("X".to_owned()), None, Some("K".to_owned())];
-        assert_eq!(first_proven(&candidates, &keys, "K"), Some(c.clone()));
+        let keys = [Some("X".to_owned()), None, k(), None];
+        assert_eq!(choose(&candidates, &keys, "K"), Choice::One(c.clone()));
         // Every one that answers has another key: none.
-        let keys = [Some("X".to_owned()), Some("Y".to_owned()), None];
-        assert_eq!(first_proven(&candidates, &keys, "K"), None);
-        // Several prove it (LAN and tailnet): the server's order decides.
-        let keys = [None, Some("K".to_owned()), Some("K".to_owned())];
-        assert_eq!(first_proven(&candidates, &keys, "K"), Some(b));
+        let keys = [Some("X".to_owned()), Some("Y".to_owned()), None, None];
+        assert_eq!(choose(&candidates, &keys, "K"), Choice::None);
+        // One plain http address proving it, alone: followed.
+        let keys = [None, k(), None, None];
+        assert_eq!(choose(&candidates, &keys, "K"), Choice::One(b.clone()));
+    }
+
+    #[test]
+    fn two_http_addresses_proving_the_key_are_followed_by_neither() {
+        // One may be a machine on a stale address relaying the challenge.
+        let a = u("http://10.0.0.9:3001/");
+        let b = u("http://nas.tail1234.ts.net:3001/");
+        let k = || Some("K".to_owned());
+        assert_eq!(choose(&[a.clone(), b.clone()], &[k(), k()], "K"), Choice::Ambiguous(vec![a, b]));
+    }
+
+    #[test]
+    fn https_wins_over_http_and_two_https_are_ambiguous() {
+        let a = u("http://10.0.0.9:3001/");
+        let c = u("https://family.example/");
+        let d = u("https://tiedenwerk.tail1234.ts.net/");
+        let k = || Some("K".to_owned());
+        // http listed first, both prove it: https all the same.
+        assert_eq!(choose(&[a.clone(), c.clone()], &[k(), k()], "K"), Choice::One(c.clone()));
+        assert_eq!(
+            choose(&[a, c.clone(), d.clone()], &[k(), k(), k()], "K"),
+            Choice::Ambiguous(vec![c, d])
+        );
     }
 
     /// A Tiedenwerk server on 127.0.0.1 that signs with `signing` and names
@@ -437,6 +495,11 @@ mod tests {
         assert_eq!(run(vec![impostor.clone()]), None, "followed a server that can't sign for the key");
         assert_eq!(run(vec![dead.clone(), other.clone(), impostor.clone()]), None);
         assert_eq!(run(vec![dead, other, impostor, real.clone()]), Some(real.clone()));
+        // The same server at two plain-http addresses (one could be a relay):
+        // neither is followed by itself.
+        let (pinned_signing, _, _) = key_of(1);
+        let relay = fake_server(pinned_signing, pinned_public);
+        assert_eq!(run(vec![real.clone(), relay]), None, "followed one of two http addresses proving the key");
         // Not back to the address that just failed, and never https → http.
         assert_eq!(tauri::async_runtime::block_on(follow_known(&[real.clone()], &real, &pinned)), None);
         let https_old = u("https://family.example/");

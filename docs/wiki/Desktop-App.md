@@ -124,7 +124,10 @@ The server also lists `TIEDENWERK_ANNOUNCE_URL` and its site address
 (`SITE_URL`) when they are set. Each connected app keeps the list (it is
 signed with the server's identity key) and, when the address it uses stops
 answering and nothing on the home network answers for it, tries those
-addresses and continues at the first one that proves the same key. It never
+addresses and continues at the one that proves the same key. An `https://`
+address that proves it wins over `http://` ones; when two addresses of the same
+kind prove it, the app follows neither by itself (one could be another machine
+passing the questions on), and you type the address on Connect. It never
 moves from an `https://` address to an `http://` one. A laptop that is
 usually at home on the LAN address thus carries on over Tailscale when it's
 away, without anyone typing anything.

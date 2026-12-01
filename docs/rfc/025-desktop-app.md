@@ -215,13 +215,34 @@ every verified answer, so an address an admin removes is forgotten at the next
 connection check. A list stored for another key is never used. When the
 current address stops answering, the app searches the home network first, as
 in §3.4; when that finds nothing to follow, it tries the remembered
-addresses, all at once, and takes the first in the server's order that
-proves the pinned key with a fresh challenge, never from https to http. The
-list is a set of candidates, not proof: a listed name that some day resolves
-to another machine is refused like any other address with the wrong key.
-Unlike announcements, several listed addresses proving the key is expected
-(LAN and tailnet both reachable); the list is the server's own, signed, so
-the first wins rather than none.
+addresses, all at once, each with a fresh challenge, never from https to
+http. The list is a set of candidates, not proof: a listed name that some day
+resolves to another machine is refused like any other address with the wrong
+key.
+
+Which one is followed (security review, 2026-12-01). A machine that has
+taken over a listed address (a stale LAN IP) can relay the challenge to the
+real server and pass it, and over plain http then sits in the middle. So
+the rules of §3.4 apply here too, with https first:
+
+- **https wins.** Exactly one https address proving the key is followed,
+  even when http addresses prove it too: a relay can't present that name's
+  certificate.
+- **Plain http only alone.** An http address is followed only when it is
+  the one address proving the key.
+- **Two or more in the same class: none.** Two https, or (without https)
+  two http addresses proving the key are not followed by themselves;
+  Connect keeps waiting and someone at the PC can type the address. An
+  admin who lists LAN and tailnet addresses over plain http therefore gets
+  a follow only while one of them is unreachable, which is the case the
+  list is for (away from home).
+- **No binding of the signature to the address.** Considered and left out:
+  the server can only sign the Host header it receives, and a relay passes
+  on the one the app sent. The devbox check shows it: through a plain TCP
+  forwarder at 127.0.0.2:3078, the real server saw `Host: 127.0.0.2:3078`
+  and would have signed exactly the address the app asked. A binding would
+  catch only relays that rewrite Host, which an attacker doesn't, and would
+  break reverse proxies that do (§3.4 says the same for announcements).
 
 The list is public to whoever can reach the identity endpoint, like the key
 itself. An install reachable from the internet shows its tailnet name there,
