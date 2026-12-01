@@ -461,7 +461,8 @@ if want puid; then
       bash -c "docker exec kbaio-puid awk -F: '\$3 == 99 { print \$1 }' /etc/passwd | grep -qx tiedenwerk"
     for p in /usr/libexec/postgresql17/postgres /usr/local/bin/postgrest next-server; do
       user="$(proc_user "$procs" "$p")"
-      check "puid: $p runs as 99 ($user)" test "$user" = tiedenwerk
+      # busybox ps cuts a name to 8 characters: tiedenwerk shows as tiedenwe.
+      check "puid: $p runs as 99 ($user)" test "$user" = tiedenwe
     done
     check "puid: a family created and joined" family_and_join "http://127.0.0.1:$P_PUID" puid
   else

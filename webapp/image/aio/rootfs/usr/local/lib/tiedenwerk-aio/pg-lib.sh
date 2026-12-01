@@ -120,7 +120,7 @@ upgrade_cluster() {
   tmp_running="$old_bin"
   if ! before="$(tmp_psql "$old_bin" 50432 "$FINGERPRINT_SQL")"; then upgrade_failed "could not read the database before the upgrade"; return 1; fi
   if ! dump="$(PGHOST="$TMP_SOCK" PGPORT=50432 PGUSER=supabase_admin PGDATABASE=postgres PG_DUMPALL="$new_bin/pg_dumpall" \
-               sh /app/tiedenwerk-backup.sh "$BACKUPS" "pre-pg$to-upgrade")"; then
+               sh "$(if [ -e /app/tiedenwerk-backup.sh ]; then echo /app/tiedenwerk-backup.sh; else echo /app/kinboard-backup.sh; fi)" "$BACKUPS" "pre-pg$to-upgrade")"; then
     dump=""
     upgrade_failed "no verified dump, so no upgrade (the reason is above)"
     return 1

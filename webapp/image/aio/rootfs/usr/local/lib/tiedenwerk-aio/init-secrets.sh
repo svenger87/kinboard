@@ -9,8 +9,11 @@ set -eu
 . "$(dirname "$0")/common.sh"
 
 cd /app
+# A webapp image from before the rename has the old file name (this layer is
+# built FROM a published webapp image; the arm64 smoke builds it FROM main's).
+INIT_MJS=/app/tiedenwerk-init.mjs; [ -e "$INIT_MJS" ] || INIT_MJS=/app/kinboard-init.mjs
 exec su-exec "$RUN_UID:$RUN_GID" env \
   TIEDENWERK_CONFIG_ROOT="$CONFIG" KINBOARD_CONFIG_ROOT="$CONFIG" \
   TIEDENWERK_DB_MOUNT="$DB" KINBOARD_DB_MOUNT="$DB" \
   TIEDENWERK_SECRETS_PRIVATE=1 KINBOARD_SECRETS_PRIVATE=1 \
-  node /app/tiedenwerk-init.mjs
+  node "$INIT_MJS"

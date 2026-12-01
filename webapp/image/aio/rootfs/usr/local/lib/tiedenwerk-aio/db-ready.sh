@@ -25,6 +25,11 @@ cd /app
 # start: the next `tiedenwerk import` tries the same again. And what an export
 # cut off by the stop left (a scheduled backup's, tiedenwerk-scheduled-backup.mjs):
 # its copy of the keys in /tmp, its links to every photo beside the files.
-exec su-exec "$RUN_UID:$RUN_GID" sh -c 'sh /app/tiedenwerk-db-init.sh || exit 1
-  node /app/tiedenwerk-transfer.mjs resume || echo "[tiedenwerk-aio] could not check for an import cut off before its commit; the next tiedenwerk import does" >&2
-  node /app/tiedenwerk-scheduled-backup.mjs --clean-exports || true'
+# Each under its old name in a webapp image from before the rename (see
+# init-secrets.sh).
+app_file() { if [ -e "/app/tiedenwerk-$1" ]; then echo "/app/tiedenwerk-$1"; else echo "/app/kinboard-$1"; fi; }
+TW_DB_INIT="$(app_file db-init.sh)" TW_TRANSFER="$(app_file transfer.mjs)" TW_SCHED_BACKUP="$(app_file scheduled-backup.mjs)"
+export TW_DB_INIT TW_TRANSFER TW_SCHED_BACKUP
+exec su-exec "$RUN_UID:$RUN_GID" sh -c 'sh "$TW_DB_INIT" || exit 1
+  node "$TW_TRANSFER" resume || echo "[tiedenwerk-aio] could not check for an import cut off before its commit; the next tiedenwerk import does" >&2
+  node "$TW_SCHED_BACKUP" --clean-exports || true'
