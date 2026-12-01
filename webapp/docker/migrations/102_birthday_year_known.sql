@@ -55,6 +55,10 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
     REVOKE ALL ON FUNCTION public.birthdays_set_year_known() FROM authenticated;
   END IF;
+  -- Nor the server's role: nothing calls it, and the security dump stays as it was.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    REVOKE ALL ON FUNCTION public.birthdays_set_year_known() FROM service_role;
+  END IF;
 END $$;
 
 DROP TRIGGER IF EXISTS birthdays_year_known ON public.birthdays;

@@ -89,8 +89,10 @@ test("the browser roles still read and write birthdays as before; the trigger fu
     ${MIGRATION}
     SELECT 'auth-select:' || has_column_privilege('authenticated', 'public.birthdays', 'year_known', 'SELECT')::text;
     SELECT 'anon-exec:' || has_function_privilege('anon', 'public.birthdays_set_year_known()', 'EXECUTE')::text;
-    SELECT 'auth-exec:' || has_function_privilege('authenticated', 'public.birthdays_set_year_known()', 'EXECUTE')::text;`);
+    SELECT 'auth-exec:' || has_function_privilege('authenticated', 'public.birthdays_set_year_known()', 'EXECUTE')::text;
+    SELECT 'service-exec:' || has_function_privilege('service_role', 'public.birthdays_set_year_known()', 'EXECUTE')::text;`);
   expect(out).toContain("auth-select:true");
   expect(out).toContain("anon-exec:false");
   expect(out).toContain("auth-exec:false");
+  expect(out).toContain("service-exec:false");
 });
