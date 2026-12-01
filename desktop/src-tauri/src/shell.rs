@@ -61,9 +61,12 @@ pub(crate) enum Overlay {
 pub(crate) struct Shell {
     pub generation: AtomicU64,
     pub kiosk: AtomicBool,
-    /// Wall screen switched to a window from the menu: stays a window until
-    /// the next start (§5.4), whatever the page asks.
+    /// Wall screen switched to a window from the menu: stays a window,
+    /// whatever the page asks, until the next start (§5.4), the menu's
+    /// Fullscreen or F11, or half an hour nobody uses it.
     pub left_fullscreen: AtomicBool,
+    /// When it was left: the idle return counts from here at the earliest.
+    pub left_at: Mutex<Option<std::time::Instant>>,
     /// The server stopped answering; the reconnect notice is due.
     pub offline: AtomicBool,
     pub overlay: Mutex<Overlay>,
@@ -354,6 +357,105 @@ pub(crate) async fn set_mode_from_page(app: &AppHandle, kiosk: bool) -> Result<(
     )
 }
 
+/// Whether this PC is a wall screen for `server`, the same test as at start:
+/// the page asked for wall-screen mode (kept in the mode file) and someone
+/// here said yes to it for this server. Pure: the tests drive it.
+fn wall_screen(supported: bool, mode: Option<&str>, confirmed: Option<&str>, server: &str) -> bool {
+    supported && mode == Some("kiosk") && confirmed == Some(server)
+}
+
+fn wall_screen_for(app: &AppHandle, url: &Url) -> bool {
+    wall_screen(
+        kiosk_supported(),
+        server::read(app, server::MODE_FILE).as_deref(),
+        server::read(app, server::WALL_SCREEN_CONFIRMED_FILE).as_deref(),
+        &url.origin().ascii_serialization(),
+    )
+}
+
+fn is_wall_screen(app: &AppHandle) -> bool {
+    let url = state(app).server.lock().unwrap().clone();
+    url.is_some_and(|url| wall_screen_for(app, &url))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum FullscreenStep {
+    /// Already the wall screen: nothing to do.
+    Nothing,
+    /// A wall screen in a window: back to wall-screen mode, as at start.
+    WallScreen,
+    /// An ordinary PC: the window's own fullscreen, on or off.
+    ToggleWindow,
+}
+
+/// What "Fullscreen" (the menu, F11) does. Pure: the tests drive it.
+fn fullscreen_step(kiosk: bool, wall_screen: bool) -> FullscreenStep {
+    if kiosk {
+        FullscreenStep::Nothing
+    } else if wall_screen {
+        FullscreenStep::WallScreen
+    } else {
+        FullscreenStep::ToggleWindow
+    }
+}
+
+/// The menu's "Fullscreen" and F11. On a wall screen that was taken out of
+/// fullscreen this is wall-screen mode again (keep-awake, the display's
+/// night, always on top), not just a fullscreen window that never sleeps.
+fn fullscreen(app: &AppHandle) {
+    match fullscreen_step(is_kiosk(app), is_wall_screen(app)) {
+        FullscreenStep::Nothing => {}
+        FullscreenStep::WallScreen => {
+            if let Err(error) = return_to_wall(app, "fullscreen") {
+                trace("wall-screen-back-failed", json!({ "error": error }));
+            }
+        }
+        FullscreenStep::ToggleWindow => toggle_window_fullscreen(app),
+    }
+}
+
+fn return_to_wall(app: &AppHandle, why: &str) -> Result<(), String> {
+    state(app).left_fullscreen.store(false, Ordering::SeqCst);
+    *state(app).left_at.lock().unwrap() = None;
+    trace("wall-screen-back", json!({ "why": why }));
+    apply_mode(app, true)
+}
+
+/// A wall screen left in a window nobody has touched for this long goes
+/// back to being the wall screen, so it still sleeps at night.
+const WALL_RETURN_IDLE: Duration = Duration::from_secs(30 * 60);
+
+/// Pure: the tests drive it. Only a wall screen someone left fullscreen on.
+fn returns_on_its_own(kiosk: bool, left_fullscreen: bool, wall_screen: bool, idle: Duration) -> bool {
+    !kiosk && left_fullscreen && wall_screen && idle >= WALL_RETURN_IDLE
+}
+
+/// From the display's tick (every two seconds, `idle` as it counts it);
+/// true when the wall screen came back (and the tick that ran in it holds).
+pub(crate) fn return_when_idle(app: &AppHandle, idle: Duration) -> bool {
+    // Leaving through the PIN is use too, whatever the input counters say.
+    let since_left = state(app).left_at.lock().unwrap().map(|at| at.elapsed());
+    let idle = since_left.map_or(idle, |left| idle.min(left));
+    // Cheap checks first: the files are read only when it could apply.
+    let left_fullscreen = state(app).left_fullscreen.load(Ordering::SeqCst);
+    if is_kiosk(app) || !left_fullscreen || idle < WALL_RETURN_IDLE {
+        return false;
+    }
+    if !returns_on_its_own(false, left_fullscreen, is_wall_screen(app), idle) {
+        return false;
+    }
+    if let Err(error) = return_to_wall(app, "idle") {
+        trace("wall-screen-back-failed", json!({ "error": error }));
+        return false;
+    }
+    // A menu left open in the window closes; its settings need the PIN again.
+    let menu_open = matches!(*state(app).overlay.lock().unwrap(), Overlay::Menu);
+    if menu_open {
+        set_overlay(app, Overlay::Hidden);
+    }
+    true
+}
+
 fn toggle_window_fullscreen(app: &AppHandle) {
     if is_kiosk(app) {
         return;
@@ -625,6 +727,7 @@ fn confirm_without_pin(app: &AppHandle) {
 fn leave_fullscreen(app: &AppHandle) -> Result<(), String> {
     // §5.4: a wall screen becomes a window until the next start.
     state(app).left_fullscreen.store(true, Ordering::SeqCst);
+    *state(app).left_at.lock().unwrap() = Some(std::time::Instant::now());
     apply_mode(app, false)?;
     set_overlay(app, Overlay::Hidden);
     Ok(())
@@ -715,7 +818,7 @@ pub(crate) fn overlay_action(
         "strict-links" => links::set_strict(&app, !links::strict(&app)),
         "leave-fullscreen" => leave_fullscreen(&app)?,
         "fullscreen" => {
-            toggle_window_fullscreen(&app);
+            fullscreen(&app);
             set_overlay(&app, Overlay::Hidden);
         }
         "check-updates" => updates::check_now(app.clone()),
@@ -736,7 +839,7 @@ pub(crate) fn shortcut(app: &AppHandle, name: &str) {
     trace("shortcut", json!({ "name": name }));
     match name {
         "menu" => open_menu(app),
-        "fullscreen" => toggle_window_fullscreen(app),
+        "fullscreen" => fullscreen(app),
         // On a wall screen the PIN first (§5.4).
         "quit" => {
             if guard(app, "quit") {
@@ -991,7 +1094,7 @@ pub(crate) fn open_dashboard(app: &AppHandle, url: Url) -> Result<(), String> {
     let generation = next_generation(app);
     let bridge_script = bridge::prepare(app, &url, generation)?;
     // A wall screen comes back as one only if it was confirmed for this server.
-    let restore_kiosk = last_kiosk_mode(app) && wall_screen_confirmed(app, &url);
+    let restore_kiosk = wall_screen_for(app, &url);
     state(app).kiosk.store(restore_kiosk, Ordering::SeqCst);
     *state(app).server.lock().unwrap() = Some(url.clone());
     *state(app).overlay.lock().unwrap() = Overlay::Hidden;
@@ -1133,6 +1236,45 @@ pub(crate) fn open_dashboard(app: &AppHandle, url: Url) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const HOME: &str = "http://kinboard.local:3000";
+
+    #[test]
+    fn a_wall_screen_is_one_the_page_asked_for_and_someone_here_confirmed() {
+        assert!(wall_screen(true, Some("kiosk"), Some(HOME), HOME));
+        // The page asked for a window, or never asked.
+        assert!(!wall_screen(true, Some("window"), Some(HOME), HOME));
+        assert!(!wall_screen(true, None, Some(HOME), HOME));
+        // Nobody here said yes, or said it for another server.
+        assert!(!wall_screen(true, Some("kiosk"), None, HOME));
+        assert!(!wall_screen(true, Some("kiosk"), Some("http://other:3000"), HOME));
+        // macOS, or Linux outside Cage.
+        assert!(!wall_screen(false, Some("kiosk"), Some(HOME), HOME));
+    }
+
+    #[test]
+    fn fullscreen_on_a_wall_screen_in_a_window_is_wall_screen_mode_again() {
+        // 1.50.0-rc.2: leave fullscreen, then the menu's Fullscreen made a
+        // fullscreen window that kept the display on all night.
+        assert_eq!(fullscreen_step(false, true), FullscreenStep::WallScreen);
+        // An ordinary PC keeps the window's own fullscreen toggle.
+        assert_eq!(fullscreen_step(false, false), FullscreenStep::ToggleWindow);
+        // Already the wall screen: F11 does nothing.
+        assert_eq!(fullscreen_step(true, true), FullscreenStep::Nothing);
+        assert_eq!(fullscreen_step(true, false), FullscreenStep::Nothing);
+    }
+
+    #[test]
+    fn a_wall_screen_left_in_a_window_returns_after_half_an_hour_untouched() {
+        let half_hour = Duration::from_secs(30 * 60);
+        let less = Duration::from_secs(29 * 60);
+        assert!(returns_on_its_own(false, true, true, half_hour));
+        assert!(!returns_on_its_own(false, true, true, less));
+        // Not left from the menu, not a wall screen, or already one.
+        assert!(!returns_on_its_own(false, false, true, half_hour));
+        assert!(!returns_on_its_own(false, true, false, half_hour));
+        assert!(!returns_on_its_own(true, true, true, half_hour));
+    }
 
     #[test]
     fn rejects_invalid_window_geometry() {

@@ -138,7 +138,7 @@ grep -q '^online:true' "$reports" || fail "the page thinks it is offline ($(grep
 ok "the page sees the network (navigator.onLine)"
 
 grep -q '^setup-command:denied' "$reports" || fail "the server page reached a setup command"
-grep -q '^hello:.*:mode,zoom,reload,display,layout,exit,presence$' "$reports" || fail "hello: $(grep '^hello' "$reports")"
+grep -q '^hello:.*:mode,zoom,reload,display,layout,exit,presence,notify$' "$reports" || fail "hello: $(grep '^hello' "$reports")"
 grep -q '^disconnect-api:undefined' "$reports" || fail "the bridge still offers disconnect"
 ok "bridge: hello answers, setup commands refused, nothing beyond the RFC's list"
 
@@ -428,6 +428,24 @@ if [[ $session == cage ]]; then
   rm "$tmp/mock/down"
   wait_for "$trace" '"online"' 30 2 || fail "did not come back"
   ok "while the server is away the kept PIN still works"
+
+  # Leave fullscreen (PIN), then F11: the wall screen itself comes back,
+  # with its display rules, not just a fullscreen window (1.50.0-rc.2).
+  send leave-fs
+  wait_for "$trace" '"then":"leave-fullscreen"' 5 || fail "leaving fullscreen did not ask for the PIN"
+  sleep 0.5; tap_pin 4711
+  wait_for "$trace" '"kiosk":false' 5 || fail "the right PIN did not leave fullscreen"
+  nights=$(count "$trace" '"why":"night-clock"')
+  walls=$(count "$trace" '"kiosk":true}')
+  sleep 1
+  xdotool windowactivate --sync "$main" key F11
+  wait_for "$trace" '"why":"fullscreen"' 5 || fail "F11 after leaving did not bring the wall screen back"
+  wait_for "$trace" '"kiosk":true}' 5 $((walls + 1)) || fail "F11 after leaving made no wall screen"
+  wait_for "$trace" '"why":"night-clock"' 5 $((nights + 1)) || fail "the display's night rules did not come back with the wall screen"
+  sleep 1
+  geometry=$(xdotool getwindowgeometry "$main" | awk '/Geometry/ {print $2}')
+  [[ $geometry == 1280x800 ]] || fail "back on the wall the window is $geometry"
+  ok "leaving fullscreen takes the PIN; F11 then brings back the wall screen with its night rules"
 
   send window
   wait_for "$reports" '^mode-ok:window' 5 || fail "window mode refused"
