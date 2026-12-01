@@ -91,8 +91,8 @@ above apply: no https, no install, no browser permission. Only push must be
 configured on the server (the VAPID keys every install generates).
 
 1. In the app, open **Settings → Notifications**.
-2. Switch on **Notifications on this computer**. On a Mac, allow
-   notifications when macOS asks.
+2. Switch on **Notifications on this computer**. On a Mac, macOS asks once
+   whether Tiedenwerk may send notifications: choose **Allow**.
 3. Pick the events and quiet hours as on a phone, and try **Send test**.
 
 The same rules apply as for a phone: the same event switches, quiet hours,
@@ -117,8 +117,16 @@ Tiedenwerk (the installer's Start menu entry is what Windows knows it by; a
 copied `.exe` without the installer shows nothing). On Linux, a desktop
 needs a notification service (GNOME, KDE and most others have one; a bare
 Cage kiosk has none). On a Mac, *System Settings → Notifications →
-Tiedenwerk*. The app's log (**Ctrl+,** → **Copy log**) has a `notification`
-line for each one it was given.
+Tiedenwerk* must allow them; if you said no to macOS's question, Settings in
+the app says so and switches back off: allow them there, then switch on
+again. If Settings says *this build of the app can't show notifications on a
+Mac yet*, macOS refuses notifications for this build of the app altogether
+(it isn't signed with an Apple certificate); until a build that can, open
+Tiedenwerk in Safari or Chrome on the Mac and switch on notifications there,
+as web push (see the requirements above). The app's log (**Ctrl+,** or
+**Cmd+,** → **Copy log**) has a `notification` line for each one it was
+given, and on a Mac a `notifications-authorization` line with macOS's
+answer.
 
 ## How push works (the boring bits)
 

@@ -24,6 +24,25 @@ export interface DesktopNotificationTexts {
 export interface DesktopNotificationsState {
   enabled: boolean;
   background: "tray" | "dock" | "none";
+  /**
+   * On switching on, what the system said about showing notifications
+   * (macOS asks the user the first time): `unsupported` is macOS refusing
+   * this build of the app outright, `pending` the question still on screen.
+   * `null` or missing where the system has no such question, and from app
+   * builds before 1.51.
+   */
+  permission?: DesktopNotificationPermission | null;
+}
+
+export type DesktopNotificationPermission = "granted" | "denied" | "unsupported" | "pending" | "error";
+
+/**
+ * Whether the system refused to show this device's notifications. Settings
+ * then turns the switch back off: on, it would promise notifications that
+ * never come.
+ */
+export function refusedBySystem(state: Pick<DesktopNotificationsState, "enabled" | "permission">): boolean {
+  return state.enabled && (state.permission === "denied" || state.permission === "unsupported");
 }
 
 /**

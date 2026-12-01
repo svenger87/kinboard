@@ -7,6 +7,7 @@ import {
 import type { DesktopOutbox } from "../src/lib/notifications/desktop-outbox";
 import { deliverToDesktop, sendPushToMultiple, type DatabaseSubscription } from "../src/lib/push-sender";
 import { eligibleSubscriptions } from "../src/lib/notifications/delivery";
+import { refusedBySystem } from "../src/lib/desktop-bridge";
 import { REWARD_DECIDED, REWARD_REQUESTED, audienceFor, filterAudience } from "../src/lib/notifications/rewards";
 
 /**
@@ -206,5 +207,30 @@ test.describe("the routes take the device and family from the session", () => {
     const source = read("src", "lib", "notifications", "desktop-outbox.ts");
     expect(source).toContain("tiedenwerk.desktop_notifications_claim(");
     expect(source).not.toMatch(/UPDATE\s+tiedenwerk\.desktop_notifications/i);
+  });
+});
+
+test.describe("macOS's answer (#634)", () => {
+  test("a refusal turns the switch back off; anything else leaves it as the user set it", () => {
+    expect(refusedBySystem({ enabled: true, permission: "denied" })).toBe(true);
+    expect(refusedBySystem({ enabled: true, permission: "unsupported" })).toBe(true);
+    // Still on screen, or an error macOS didn't explain: not a refusal.
+    expect(refusedBySystem({ enabled: true, permission: "pending" })).toBe(false);
+    expect(refusedBySystem({ enabled: true, permission: "error" })).toBe(false);
+    expect(refusedBySystem({ enabled: true, permission: "granted" })).toBe(false);
+    // Windows and Linux, and app builds before the question existed.
+    expect(refusedBySystem({ enabled: true, permission: null })).toBe(false);
+    expect(refusedBySystem({ enabled: true })).toBe(false);
+    expect(refusedBySystem({ enabled: false, permission: "denied" })).toBe(false);
+  });
+
+  test("Settings shows macOS's refusal instead of a switch that does nothing", () => {
+    const page = read("src", "app", "settings", "notifications", "page.tsx");
+    expect(page).toContain('desktop.systemPermission === "unsupported"');
+    expect(page).toContain('t("desktopMacUnsupportedTitle")');
+    expect(page).toContain('t("desktopMacDenied")');
+    const hook = read("src", "hooks", "use-desktop-notifications.ts");
+    // On a refusal the server's switch goes back off too.
+    expect(hook).toMatch(/refusedBySystem\(state\)\) return[\s\S]*serverState\("DELETE"\)/);
   });
 });

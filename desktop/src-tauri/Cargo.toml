@@ -39,8 +39,12 @@ webkit2gtk = "=3.0.0"
 notify-rust = { version = "=4.18.2", default-features = false, features = ["z"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-# Notification Center (notify.rs), the backend tauri-plugin-notification wraps.
-mac-notification-sys = "=0.6.15"
+# Notification Center through UNUserNotificationCenter (notify.rs), the API
+# that asks the user's permission; the versions Tauri's own objc2 stack uses.
+objc2 = "=0.6.5"
+block2 = "=0.6.2"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSBundle", "NSError", "NSString"] }
+objc2-user-notifications = { version = "=0.3.2", default-features = false, features = ["std", "bitflags", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSound", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 
 [target.'cfg(windows)'.dependencies]
 # The notification area icon that keeps the app reachable while its window is

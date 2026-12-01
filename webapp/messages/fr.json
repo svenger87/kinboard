@@ -1691,7 +1691,12 @@
       "desktopBackgroundNone": "Les notifications arrivent tant que Tiedenwerk est ouvert, même réduit. Fermer la fenêtre le quitte.",
       "desktopTrayOpen": "Ouvrir Tiedenwerk",
       "desktopTrayQuit": "Quitter",
-      "desktopBackgroundToast": "Tiedenwerk continue de tourner ici pour que vos notifications arrivent."
+      "desktopBackgroundToast": "Tiedenwerk continue de tourner ici pour que vos notifications arrivent.",
+      "desktopMacUnsupportedTitle": "Cette version de l'application ne peut pas encore afficher de notifications sur un Mac",
+      "desktopMacUnsupportedDescription": "macOS n'autorise pas les notifications pour cette version de Tiedenwerk. En attendant une version qui le peut, ouvrez Tiedenwerk dans Safari ou Chrome sur ce Mac et activez-y les notifications : elles arrivent aussi comme notifications du Mac.",
+      "desktopMacDenied": "macOS n'a pas autorisé les notifications. Autorisez-les dans Réglages Système → Notifications → Tiedenwerk, puis réactivez-les ici.",
+      "desktopMacPending": "macOS demande si Tiedenwerk peut envoyer des notifications : choisissez Autoriser dans son message.",
+      "desktopMacError": "macOS n'a pas dit si Tiedenwerk peut envoyer des notifications. « Copier le journal » dans le menu de l'application (Cmd+,) indique pourquoi."
     },
     "bring": {
       "title": "Bring!",

@@ -1691,7 +1691,12 @@
       "desktopBackgroundNone": "Tiedenwerk 打开时（包括最小化）会收到通知。关闭窗口即退出。",
       "desktopTrayOpen": "打开 Tiedenwerk",
       "desktopTrayQuit": "退出",
-      "desktopBackgroundToast": "Tiedenwerk 会在这里继续运行，以便通知送达。"
+      "desktopBackgroundToast": "Tiedenwerk 会在这里继续运行，以便通知送达。",
+      "desktopMacUnsupportedTitle": "此版本的应用暂时无法在 Mac 上显示通知",
+      "desktopMacUnsupportedDescription": "macOS 不允许此版本的 Tiedenwerk 发送通知。在能够支持的版本推出之前，请在这台 Mac 上用 Safari 或 Chrome 打开 Tiedenwerk 并在那里开启通知：它们同样会以 Mac 自己的通知送达。",
+      "desktopMacDenied": "macOS 未允许通知。请在“系统设置 → 通知 → Tiedenwerk”中允许，然后在这里重新开启。",
+      "desktopMacPending": "macOS 正在询问是否允许 Tiedenwerk 发送通知：请在其提示中选择“允许”。",
+      "desktopMacError": "macOS 没有告知是否允许 Tiedenwerk 发送通知。应用菜单（Cmd+,）中的“复制日志”会显示原因。"
     },
     "bring": {
       "title": "Bring!",

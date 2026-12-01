@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Notifications in the Mac app now ask for permission and arrive.** In 1.50.0 the Mac app never asked whether it may send notifications, *Send test* showed nothing, and Tiedenwerk didn't appear under System Settings → Notifications: it used an old macOS notification service that current macOS ignores for apps like ours. It now uses the current one: switching notifications on in Settings → Notifications brings up macOS's question (and so does the first start for a Mac that had them on already), notifications also show while the window is in front, and a click still opens their page. If you say no, or macOS refuses notifications for this build of the app altogether, Settings says so and turns the switch back off instead of looking on and delivering nothing; for the second case it points to web push in Safari or Chrome. Windows and Linux are unchanged. In English, German, French and Chinese (#634).
+
 ## [1.50.0] - 2026-12-01
 
 ### Added

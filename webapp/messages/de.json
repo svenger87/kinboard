@@ -1691,7 +1691,12 @@
       "desktopBackgroundNone": "Benachrichtigungen kommen, solange Tiedenwerk offen ist, auch minimiert. Schließen des Fensters beendet es.",
       "desktopTrayOpen": "Tiedenwerk öffnen",
       "desktopTrayQuit": "Beenden",
-      "desktopBackgroundToast": "Tiedenwerk läuft hier weiter, damit deine Benachrichtigungen ankommen."
+      "desktopBackgroundToast": "Tiedenwerk läuft hier weiter, damit deine Benachrichtigungen ankommen.",
+      "desktopMacUnsupportedTitle": "Diese Version der App kann auf einem Mac noch keine Benachrichtigungen zeigen",
+      "desktopMacUnsupportedDescription": "macOS erlaubt dieser Version von Tiedenwerk keine Benachrichtigungen. Bis eine Version das kann, öffne Tiedenwerk auf diesem Mac in Safari oder Chrome und schalte die Benachrichtigungen dort ein: Sie kommen dann ebenfalls als Mitteilungen des Macs an.",
+      "desktopMacDenied": "macOS hat Benachrichtigungen nicht erlaubt. Erlaube sie unter Systemeinstellungen → Mitteilungen → Tiedenwerk und schalte sie dann hier wieder ein.",
+      "desktopMacPending": "macOS fragt, ob Tiedenwerk Mitteilungen senden darf: Wähle in der Meldung „Erlauben“.",
+      "desktopMacError": "macOS hat nicht gesagt, ob Tiedenwerk Mitteilungen senden darf. „Protokoll kopieren“ im Menü der App (Cmd+,) zeigt, warum."
     },
     "bring": {
       "title": "Bring!",
