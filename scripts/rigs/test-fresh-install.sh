@@ -99,7 +99,7 @@ assert_schema_complete() {
   docker exec -u nextjs "${RIG_PROJECT}-webapp" test -w /var/lib/storage/files 2>/dev/null \
     || { fail "run $n: the uploaded-files directory is not writable by the server"; ok=0; }
   local recorded
-  recorded=$(psql_rig -c "SELECT count(*) FROM kinboard.schema_migrations;" 2>/dev/null)
+  recorded=$(psql_rig -c "SELECT count(*) FROM tiedenwerk.schema_migrations;" 2>/dev/null)
   [ "${recorded:-0}" = "$(ls "$DOCKER_DIR"/migrations/[0-9]*.sql | wc -l)" ] \
     || { fail "run $n: ${recorded:-0} migrations recorded"; ok=0; }
 

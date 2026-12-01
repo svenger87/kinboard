@@ -696,8 +696,8 @@ if [ "$MAIN_UP" = 1 ] && want migrate; then
   copy_volume "$MAIN_VOL" kbaio-mig-data
   aio_run kbaio-mig "$P_SIDE" kbaio-mig-data
   wait_healthy kbaio-mig || fail "migrate: the copy did not start"
-  last="$(apsql kbaio-mig -c "SELECT name FROM kinboard.schema_migrations ORDER BY name DESC LIMIT 1")"
-  apsql kbaio-mig -c "DELETE FROM kinboard.schema_migrations WHERE name = '$last'" >/dev/null
+  last="$(apsql kbaio-mig -c "SELECT name FROM tiedenwerk.schema_migrations ORDER BY name DESC LIMIT 1")"
+  apsql kbaio-mig -c "DELETE FROM tiedenwerk.schema_migrations WHERE name = '$last'" >/dev/null
   docker restart kbaio-mig >/dev/null
   if wait_healthy kbaio-mig; then
     check "migrate: $last pending -> a verified dump first ($(logs kbaio-mig | grep -m1 -o 'verified: [^ ]*' ))" bash -c \
@@ -709,7 +709,7 @@ if [ "$MAIN_UP" = 1 ] && want migrate; then
   # Red: a dump that fails its verification -> no migration, no start. (A
   # backup folder made unusable is healed by init-perms before this point, so
   # the dump is made to fail its own check: at least 9999 tables.)
-  apsql kbaio-mig -c "DELETE FROM kinboard.schema_migrations WHERE name = '$last'" >/dev/null
+  apsql kbaio-mig -c "DELETE FROM tiedenwerk.schema_migrations WHERE name = '$last'" >/dev/null
   docker rm -f kbaio-mig >/dev/null
   aio_run kbaio-mig "$P_SIDE" kbaio-mig-data -e KINBOARD_BACKUP_MIN_TABLES=9999
   wait_exit kbaio-mig 300
@@ -719,7 +719,7 @@ if [ "$MAIN_UP" = 1 ] && want migrate; then
   docker rm -f kbaio-mig >/dev/null
   aio_run kbaio-mig "$P_SIDE" kbaio-mig-data
   wait_healthy kbaio-mig && check "migrate: with the folder back, the dump and then the migration ($last recorded again)" \
-    test "$(apsql kbaio-mig -c "SELECT count(*) FROM kinboard.schema_migrations WHERE name = '$last'")" = 1
+    test "$(apsql kbaio-mig -c "SELECT count(*) FROM tiedenwerk.schema_migrations WHERE name = '$last'")" = 1
 
   # A newer version whose migration fails: it stops and names the version to go back to.
   say "migrate: a version whose migration fails, then the previous one again"
@@ -847,8 +847,8 @@ if [ "$MAIN_UP" = 1 ] && want symlinks; then
   # off half-way (so recover_switch runs), a root-owned canary and folder, and
   # links owned by the run user (1000) at every name a root step wrote to.
   aio_run kbaio-sym "$P_SIDE" kbaio-sym-data; wait_healthy kbaio-sym
-  last="$(apsql kbaio-sym -c "SELECT name FROM kinboard.schema_migrations ORDER BY name DESC LIMIT 1")"
-  apsql kbaio-sym -c "DELETE FROM kinboard.schema_migrations WHERE name = '$last'" >/dev/null
+  last="$(apsql kbaio-sym -c "SELECT name FROM tiedenwerk.schema_migrations ORDER BY name DESC LIMIT 1")"
+  apsql kbaio-sym -c "DELETE FROM tiedenwerk.schema_migrations WHERE name = '$last'" >/dev/null
   docker stop kbaio-sym >/dev/null; docker rm kbaio-sym >/dev/null
   in_volume kbaio-sym-data '
     set -e

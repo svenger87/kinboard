@@ -287,7 +287,7 @@ assert_retired() {
             -c "SELECT count(*) FROM pg_replication_slots WHERE slot_name LIKE 'supabase_realtime%'")
   [ "$slots" = "0" ] && pass "realtime's replication slot was dropped" || fail "$slots realtime slot(s) left holding WAL"
   local recorded files
-  recorded=$(psql_rig -c "SELECT count(*) FROM kinboard.schema_migrations")
+  recorded=$(psql_rig -c "SELECT count(*) FROM tiedenwerk.schema_migrations")
   files=$(ls "$DOCKER_DIR"/migrations/[0-9]*.sql | wc -l)
   [ "$recorded" = "$files" ] && pass "all $files migrations recorded" || fail "schema_migrations has $recorded rows, $files files"
 }
@@ -502,7 +502,7 @@ YAML
   ( cd "$DOCKER_DIR" && COMPOSE_FILES="-f docker-compose.yml -f docker-compose.upgrade-target.yml" \
       ./start.sh seed-demo >/dev/null 2>&1 ) || step "seed-demo reported a problem (continuing)"
   local recorded files
-  recorded=$(psql_rig -c "SELECT count(*) FROM kinboard.schema_migrations")
+  recorded=$(psql_rig -c "SELECT count(*) FROM tiedenwerk.schema_migrations")
   files=$(ls "$DOCKER_DIR"/migrations/[0-9]*.sql | wc -l)
   [ "$recorded" = "$files" ] && pass "HEAD applied all $files migrations" \
                              || { fail "HEAD recorded $recorded of $files migrations"; teardown; return 1; }
@@ -517,7 +517,7 @@ YAML
       || { fail "ROLLBACK_INJECT_SQL did not apply"; teardown; return 1; }
   fi
   local sums_before db_before
-  sums_before=$(psql_rig -c "SELECT md5(string_agg(name || checksum, ',' ORDER BY name)) FROM kinboard.schema_migrations")
+  sums_before=$(psql_rig -c "SELECT md5(string_agg(name || checksum, ',' ORDER BY name)) FROM tiedenwerk.schema_migrations")
   db_before=$(docker inspect -f '{{.Id}}' "${RIG_PROJECT}-db")
   step "HEAD up and written to in $((SECONDS - t0))s"
 
@@ -550,7 +550,7 @@ YAML
   local reapplied
   reapplied=$(grep -c '\[migrate\] re-applying' <<<"$logs" || true)
   [ "$reapplied" = "0" ] || step "note: $prev re-applied $reapplied migration(s) in its own version (edited since $prev)"
-  recorded=$(psql_rig -c "SELECT count(*) FROM kinboard.schema_migrations")
+  recorded=$(psql_rig -c "SELECT count(*) FROM tiedenwerk.schema_migrations")
   [ "$recorded" = "$files" ] && pass "schema_migrations still lists all $files" \
                              || fail "schema_migrations has $recorded rows after the rollback, $files before"
 
@@ -573,7 +573,7 @@ YAML
   wait_docker_healthy "HEAD again" || { teardown; return 1; }
   step "HEAD again in $((SECONDS - t0))s"
   local sums_after
-  sums_after=$(psql_rig -c "SELECT md5(string_agg(name || checksum, ',' ORDER BY name)) FROM kinboard.schema_migrations")
+  sums_after=$(psql_rig -c "SELECT md5(string_agg(name || checksum, ',' ORDER BY name)) FROM tiedenwerk.schema_migrations")
   [ "$sums_after" = "$sums_before" ] && pass "migration records identical to before the rollback" \
                                      || fail "migration records differ after rolling forward"
   seen=$(read_tasks head)

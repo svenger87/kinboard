@@ -401,7 +401,7 @@ if want fresh; then
     wait_job fresh process-notifications 120
     wait_job fresh evaluate-attention 420
     secrets_listing >"$SCRATCH/secrets.fresh"
-    pg_ver="$(docker exec tiedenwerk-db psql -U postgres -d postgres -tAc 'SELECT count(*) FROM kinboard.schema_migrations')"
+    pg_ver="$(docker exec tiedenwerk-db psql -U postgres -d postgres -tAc 'SELECT count(*) FROM tiedenwerk.schema_migrations')"
     files="$(docker run --rm --entrypoint sh "$RIG_IMAGE" -c 'ls /app/migrations/[0-9]*.sql | wc -l')"
     [ "$pg_ver" = "$files" ] && pass "fresh: all $files migrations recorded" || fail "fresh: $pg_ver migrations recorded, the image has $files"
 
@@ -563,7 +563,7 @@ if want upgrade; then
         cmp -s "$SCRATCH/secrets.before" "$SCRATCH/secrets.after" && pass "upgrade: every secret file unchanged" || fail "upgrade: the secrets changed"
         device_still_in upgrade upg
         check_inspect_clean upgrade
-        recorded="$(docker exec tiedenwerk-db psql -U postgres -d postgres -tAc 'SELECT count(*) FROM kinboard.schema_migrations')"
+        recorded="$(docker exec tiedenwerk-db psql -U postgres -d postgres -tAc 'SELECT count(*) FROM tiedenwerk.schema_migrations')"
         files="$(docker run --rm --entrypoint sh "$RIG_IMAGE" -c 'ls /app/migrations/[0-9]*.sql | wc -l')"
         [ "$recorded" = "$files" ] && pass "upgrade: all $files migrations recorded" || fail "upgrade: $recorded recorded, the image has $files"
         wait_job upgrade process-notifications 120
