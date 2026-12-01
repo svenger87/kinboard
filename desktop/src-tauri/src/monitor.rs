@@ -101,23 +101,125 @@ pub(crate) fn next(app: &AppHandle) {
     let choice = described[(at + 1) % described.len()].clone();
     let _ = server::write(app, FILE, &serde_json::to_string(&choice).unwrap_or_default());
     if shell::is_kiosk(app) {
-        // In steps: leaving fullscreen, moving and filling the new screen
-        // each finish later on X11, and a move while still fullscreen is lost.
         let app = app.clone();
-        std::thread::spawn(move || {
-            let _ = window.set_fullscreen(false);
-            settle(|| !window.is_fullscreen().unwrap_or(true));
-            place(&window);
-            let target = target(&app).map(|m| *m.position());
-            settle(|| {
-                let at = window.current_monitor().ok().flatten().map(|m| *m.position());
-                target.is_none() || at == target
-            });
-            let _ = window.set_fullscreen(true);
-            settle(|| window.is_fullscreen().unwrap_or(false));
-            crate::zoom::apply(&app);
-        });
+        std::thread::spawn(move || refit(&app, &window));
     }
+}
+
+/// Leaves fullscreen, moves onto the chosen screen and fills it again. In
+/// steps: leaving fullscreen, moving and filling the new screen each finish
+/// later on X11, and a move while still fullscreen is lost.
+fn refit(app: &AppHandle, window: &Window) {
+    let _ = window.set_fullscreen(false);
+    settle(|| !window.is_fullscreen().unwrap_or(true));
+    place(window);
+    let target = target(app).map(|m| *m.position());
+    settle(|| {
+        let at = window
+            .current_monitor()
+            .ok()
+            .flatten()
+            .map(|m| *m.position());
+        target.is_none() || at == target
+    });
+    let _ = window.set_fullscreen(true);
+    settle(|| window.is_fullscreen().unwrap_or(false));
+    crate::zoom::apply(app);
+}
+
+/// Does a window at `at` of `size` cover the screen at `screen` of
+/// `screen_size`? All in physical pixels; a pixel or two either way is a
+/// frame, not a gap.
+pub(crate) fn covers(
+    at: (i32, i32),
+    size: (u32, u32),
+    screen: (i32, i32),
+    screen_size: (u32, u32),
+) -> bool {
+    const SLACK: i64 = 2;
+    let (ax, ay, aw, ah) = (
+        i64::from(at.0),
+        i64::from(at.1),
+        i64::from(size.0),
+        i64::from(size.1),
+    );
+    let (sx, sy, sw, sh) = (
+        i64::from(screen.0),
+        i64::from(screen.1),
+        i64::from(screen_size.0),
+        i64::from(screen_size.1),
+    );
+    ax <= sx + SLACK && ay <= sy + SLACK && ax + aw >= sx + sw - SLACK && ay + ah >= sy + sh - SLACK
+}
+
+/// Does the wall screen's window still fill the screen it is on?
+fn fills(window: &Window) -> bool {
+    let Some(monitor) = window.current_monitor().ok().flatten() else {
+        return true;
+    };
+    let (Ok(at), Ok(size)) = (window.outer_position(), window.outer_size()) else {
+        return true;
+    };
+    covers(
+        (at.x, at.y),
+        (size.width, size.height),
+        (monitor.position().x, monitor.position().y),
+        (monitor.size().width, monitor.size().height),
+    )
+}
+
+/// A wall screen is created at its start position inside the screen and
+/// made fullscreen there; on Windows it can keep that position at the
+/// screen's size, 50 pixels off, with the desktop along two edges. A screen
+/// switched or replugged while the app runs does the same. So every few
+/// seconds: a wall screen that does not
+/// cover its screen is fitted again, at most once in half a minute; after
+/// three fits in a row that did not hold, once in ten minutes, so a window
+/// manager that will not let it fill the screen gets no endless flicker.
+pub(crate) fn start(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut last: Option<std::time::Instant> = None;
+        let mut in_a_row = 0u32;
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            if !shell::is_kiosk(&app) {
+                continue;
+            }
+            let Some(window) = app.get_window(shell::MAIN) else {
+                continue;
+            };
+            if !window.is_visible().unwrap_or(false) {
+                continue;
+            }
+            if fills(&window) {
+                in_a_row = 0;
+                continue;
+            }
+            if last.is_some_and(|t| t.elapsed() < pause(in_a_row)) {
+                continue;
+            }
+            in_a_row += 1;
+            last = Some(std::time::Instant::now());
+            let (at, size) = (window.outer_position().ok(), window.outer_size().ok());
+            shell::trace(
+                "refit",
+                json!({
+                    "attempt": in_a_row,
+                    "at": at.map(|p| [p.x, p.y]),
+                    "size": size.map(|s| [s.width, s.height]),
+                    "screen": window.current_monitor().ok().flatten().map(|m| [m.position().x, m.position().y, m.size().width as i32, m.size().height as i32]),
+                }),
+            );
+            refit(&app, &window);
+        }
+    });
+}
+
+/// How long to wait before fitting again, after `in_a_row` fits that did
+/// not hold.
+fn pause(in_a_row: u32) -> std::time::Duration {
+    std::time::Duration::from_secs(if in_a_row >= 3 { 600 } else { 30 })
 }
 
 /// Waits up to a second for the window manager.
@@ -151,5 +253,26 @@ mod tests {
         let nameless = [screen("", 0, 0), screen("", 1920, 0)];
         assert_eq!(pick(&nameless, Some(&screen("", 1920, 0))), Some(1));
         assert_eq!(pick(&nameless, Some(&screen("", 3840, 0))), None);
+    }
+
+    #[test]
+    fn a_window_covers_its_screen_or_needs_fitting() {
+        let panel = ((0, 0), (1080, 1920));
+        // Fullscreen exactly, and with a pixel of frame.
+        assert!(covers((0, 0), (1080, 1920), panel.0, panel.1));
+        assert!(covers((-1, -1), (1082, 1922), panel.0, panel.1));
+        // What the kitchen showed after a boot: the old rectangle, shifted.
+        assert!(!covers((88, 40), (1080, 1920), panel.0, panel.1));
+        // Filled before the panel turned portrait.
+        assert!(!covers((0, 0), (1920, 1080), panel.0, panel.1));
+        // The window the app starts with.
+        assert!(!covers((50, 50), (1280, 800), panel.0, panel.1));
+        // Backing off after three fits that did not hold.
+        assert_eq!(pause(0).as_secs(), 30);
+        assert_eq!(pause(2).as_secs(), 30);
+        assert_eq!(pause(3).as_secs(), 600);
+        // A second screen to the right.
+        assert!(covers((1920, 0), (1080, 1920), (1920, 0), (1080, 1920)));
+        assert!(!covers((0, 0), (1080, 1920), (1920, 0), (1080, 1920)));
     }
 }
