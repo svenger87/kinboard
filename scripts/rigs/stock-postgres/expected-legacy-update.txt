@@ -5,5 +5,18 @@
 # expected-supabase15-vs-stock15.txt. Each line must still match something:
 # once FROM_IMAGE carries the migration, the rig says so and the line goes.
 
-# (Nothing at the moment. 101_desktop_notifications.sql's line went once
-# ghcr.io/…/tiedenwerk:main carried it, as 100_tiedenwerk_schema.sql's did.)
+# (101_desktop_notifications.sql's line went once ghcr.io/…/tiedenwerk:main
+# carried it, as 100_tiedenwerk_schema.sql's did.)
+
+# 104_device_notifications.sql (RFC-026): the notification area. RLS on, the
+# browser's role reads its own device's rows and may set read_at on them,
+# nothing else; anon has nothing; the service role writes and sweeps, with
+# the privileges every public table gives it. current_device_id() only reads
+# the request's claim, executable as current_family_id() is
+# (notification-area-db.spec.ts).
+> ^rls\|public\.device_notifications\|t\|f$
+> ^policy\|public\.device_notifications\|device_notifications_own_(read|mark)\|PERMISSIVE\|public\|(SELECT|UPDATE)\|\(\(family_id = current_family_id\(\)\) AND \(device_id = current_device_id\(\)\)\)\|
+> ^colacl\|public\.device_notifications\.read_at\|authenticated\|UPDATE\|f$
+> ^relacl\|r\|public\.device_notifications\|authenticated\|SELECT\|f$
+> ^relacl\|r\|public\.device_notifications\|service_role\|(SELECT|INSERT|UPDATE|DELETE|TRUNCATE|REFERENCES|TRIGGER)\|f$
+> ^procacl\|public\.current_device_id\(\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|f$
