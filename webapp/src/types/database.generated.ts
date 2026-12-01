@@ -1429,6 +1429,64 @@ export type Database = {
           },
         ]
       }
+      ledger_sync_mirror: {
+        Row: {
+          account_id: string
+          amount_cents: number
+          created_at: string
+          entry_date: string
+          family_id: string
+          kinboard_tx_id: string
+          ledger_entry_id: number
+          note: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          amount_cents: number
+          created_at?: string
+          entry_date: string
+          family_id: string
+          kinboard_tx_id: string
+          ledger_entry_id: number
+          note?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          amount_cents?: number
+          created_at?: string
+          entry_date?: string
+          family_id?: string
+          kinboard_tx_id?: string
+          ledger_entry_id?: number
+          note?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ledger_sync_mirror_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "pocket_money_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_sync_mirror_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_sync_mirror_kinboard_tx_id_fkey"
+            columns: ["kinboard_tx_id"]
+            isOneToOne: false
+            referencedRelation: "pocket_money_transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meal_plan_entries: {
         Row: {
           attendees: string[] | null
