@@ -9,7 +9,7 @@
  *   node tiedenwerk-scheduled-backup.mjs --dir <folder> --keep <n>
  *
  * Why an export archive and not a dump plus the files: the archive already
- * is the database (every table of `public` and `kinboard`, with each table's
+ * is the database (every table of `public` and `tiedenwerk`, with each table's
  * row count and checksum), the uploaded files (with each one's SHA-256) and
  * the keys that must travel (the login key, the push keys, the cron secret,
  * the presence token), in one file, and `tiedenwerk import` restores it into a

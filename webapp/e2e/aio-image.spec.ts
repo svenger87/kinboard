@@ -106,7 +106,7 @@ test.describe("one build, two shapes (RFC-024 §2, §4.5)", () => {
     // before the rename (filtering on app.kinboard.aio) still finds a
     // container running this image.
     expect(dockerfile).toMatch(/^LABEL app\.tiedenwerk\.aio="1" \\\n\s+app\.kinboard\.aio="1"$/m);
-    expect(read(join(DOCKER, "kinboard-self-update.sh"))).toContain("app.kinboard.aio");
+    expect(read(join(DOCKER, "tiedenwerk-self-update.sh"))).toContain("app.kinboard.aio");
     for (const prefix of ["TIEDENWERK_", "KINBOARD_"]) {
       expect(dockerfile).toMatch(new RegExp(`${prefix}MIGRATE_BACKUP_DIR=/data/backups`));
       expect(dockerfile).toMatch(new RegExp(`${prefix}START_STATE_DIR=/data/config/updater`));
@@ -478,7 +478,8 @@ test.describe("migrate.sh --pending: what would apply, applying nothing (RFC-024
       expect(r.stdout).toBe("002_two.sql\n");
       const fed = read(join(s.dir, "fed"));
       expect(fed).not.toContain("TWO_APPLIED");
-      expect(fed).not.toContain("INSERT INTO kinboard.schema_migrations");
+      expect(fed).not.toContain("INSERT INTO tiedenwerk.schema_migrations (name, checksum) VALUES");
+      expect(fed).not.toContain("INSERT INTO kinboard.schema_migrations (name, checksum) VALUES");
     } finally { rmSync(s.dir, { recursive: true, force: true }); }
   });
 

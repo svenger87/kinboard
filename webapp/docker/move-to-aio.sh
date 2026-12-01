@@ -1096,7 +1096,7 @@ verify_import() {
     SELECT format('%s.%s', n.nspname, c.relname) || ' ' ||
            (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-     WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition AND n.nspname IN ('public', 'kinboard')" 2>/dev/null)"
+     WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition AND n.nspname IN ('public', 'tiedenwerk', 'kinboard')" 2>/dev/null)"
   [[ -n "$want" && -n "$have" ]] || { err "could not compare $c's tables with the archive."; return 1; }
   bad="$(awk -v re="$APP_WRITTEN_RE" '
     NR == FNR { have[$1] = $2; next }

@@ -10,7 +10,7 @@
  * rename, until 2.0):
  *
  *   tiedenwerk export [<file> | -] one archive (.tar.gz): every table of the
- *                                  `public` and `kinboard` schemas, the
+ *                                  `public` and `tiedenwerk` schemas, the
  *                                  uploaded files and the secrets that must
  *                                  travel (the JWT secret, so tokens and keys
  *                                  stay valid; the VAPID pair, so push keeps
@@ -103,7 +103,8 @@ export const TRANSFERRED_SECRETS = ["JWT_SECRET", "VAPID_PUBLIC_KEY", "VAPID_PRI
 const FILE_OF = Object.fromEntries(STORED.map((s) => [s.env, s.file]));
 
 /** Tables that are not data: the target's own record of its schema. */
-export const EXCLUDED_TABLES = ["kinboard.schema_migrations"];
+// The runner's own record, under its name and (until 2.0) its old one.
+export const EXCLUDED_TABLES = ["tiedenwerk.schema_migrations", "kinboard.schema_migrations"];
 
 /**
  * Tables an install that started before 1.15 may still have and a fresh one
@@ -116,7 +117,7 @@ export const EXCLUDED_TABLES = ["kinboard.schema_migrations"];
  * not the same version, or not ours.
  */
 export const LEFTOVER_TABLES = {
-  "public.schema_migrations": "a migration record that installs from before 1.15 still have (Tiedenwerk keeps its own in kinboard.schema_migrations)",
+  "public.schema_migrations": "a migration record that installs from before 1.15 still have (Tiedenwerk keeps its own in tiedenwerk.schema_migrations)",
 };
 
 /**
@@ -317,14 +318,14 @@ SELECT json_build_object(
                  WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = ''))
       ORDER BY n.nspname, c.relname)
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-     WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition AND n.nspname IN ('public', 'kinboard')
+     WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition AND n.nspname IN ('public', 'tiedenwerk', 'kinboard')
        AND (n.nspname || '.' || c.relname) <> ALL (ARRAY[${EXCLUDED_TABLES.map(literal).join(", ")}])), '[]'::json),
   'sequences', coalesce((
     SELECT json_agg(json_build_object('schema', schemaname, 'name', sequencename, 'last_value', last_value::text,
                                       'start_value', start_value::text) ORDER BY schemaname, sequencename)
-      FROM pg_sequences WHERE schemaname IN ('public', 'kinboard')), '[]'::json),
+      FROM pg_sequences WHERE schemaname IN ('public', 'tiedenwerk', 'kinboard')), '[]'::json),
   'migrations', coalesce((SELECT json_agg(json_build_object('name', name, 'checksum', checksum) ORDER BY name)
-      FROM kinboard.schema_migrations), '[]'::json),
+      FROM tiedenwerk.schema_migrations), '[]'::json),
   'server', current_setting('server_version'),
   'families', (SELECT count(*) FROM public.families),
   'devices', (SELECT count(*) FROM public.devices)

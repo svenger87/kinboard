@@ -67,10 +67,14 @@ tmp_psql() {  # tmp_psql <bin dir> <port> <sql>
 }
 
 # What must be the same before and after: tables, families, recorded
-# migrations, and the roles isolation depends on.
-FINGERPRINT_SQL="SELECT 'tables=' || (SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'kinboard'))
+# migrations, and the roles isolation depends on. The cluster may be from
+# before the schema was renamed (its record still a table in kinboard) or
+# after (a table in tiedenwerk, a view in kinboard): the tables are counted
+# in both schemas, and the record is read wherever its table is.
+FINGERPRINT_SQL="SELECT 'tables=' || (SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'tiedenwerk', 'kinboard'))
   || ' families=' || (SELECT count(*) FROM public.families)
-  || ' migrations=' || (SELECT count(*) FROM kinboard.schema_migrations)
+  || ' migrations=' || (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %s',
+       coalesce(to_regclass('tiedenwerk.schema_migrations'), to_regclass('kinboard.schema_migrations'))), false, true, '')))[1]::text
   || ' roles=' || (SELECT string_agg(rolname || ':'
        || CASE WHEN rolsuper THEN 'S' ELSE 's' END || CASE WHEN rolbypassrls THEN 'B' ELSE 'b' END
        || CASE WHEN rolinherit THEN 'I' ELSE 'i' END || CASE WHEN rolcanlogin THEN 'L' ELSE 'l' END, ',' ORDER BY rolname)

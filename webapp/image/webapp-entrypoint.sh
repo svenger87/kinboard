@@ -205,7 +205,7 @@ echo "[entrypoint] postgres reachable."
 
 # The migrations. migrate.sh applies each numbered file it has not applied
 # before (or whose content changed) and records it in
-# kinboard.schema_migrations; a boot with nothing new runs no migration SQL.
+# tiedenwerk.schema_migrations; a boot with nothing new runs no migration SQL.
 MIGRATIONS_DIR="/app/migrations"
 
 # Retained as a backstop for a first boot, where the database may still be
@@ -273,7 +273,7 @@ if [ -n "${TIEDENWERK_MIGRATE_BACKUP_DIR:-}" ] && [ -d "$MIGRATIONS_DIR" ]; then
     # "Nothing to back up" only when no migration is recorded AND no family
     # exists: a database restored by hand without its bookkeeping still gets a dump.
     recorded="$(psql -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAq -v ON_ERROR_STOP=1 \
-                  -c "SELECT (SELECT count(*) FROM kinboard.schema_migrations) + (SELECT count(*) FROM public.families)" 2>/dev/null || echo error)"
+                  -c "SELECT (SELECT count(*) FROM tiedenwerk.schema_migrations) + (SELECT count(*) FROM public.families)" 2>/dev/null || echo error)"
     count="$(printf '%s\n' "$pending" | wc -l | tr -d ' ')"
     case "$recorded" in
       0)
@@ -398,7 +398,7 @@ SQL
   if [ -n "$push_fp" ]; then
     if push_out="$(PGOPTIONS="-c client_min_messages=warning" psql -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
                      -v ON_ERROR_STOP=1 -v fp="$push_fp" -tAq -F ' ' 2>&1 <<'SQL'
-SELECT coalesce(previous, '-'), backfilled, deactivated, removed FROM kinboard.push_key_check(:'fp');
+SELECT coalesce(previous, '-'), backfilled, deactivated, removed FROM tiedenwerk.push_key_check(:'fp');
 SQL
 )"; then
       read -r push_prev push_backfilled push_off push_removed <<EOF

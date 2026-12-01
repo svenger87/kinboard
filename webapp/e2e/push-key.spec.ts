@@ -71,7 +71,7 @@ test.describe("the fingerprint", () => {
     // After the secrets are read (a one-file install's key lives in the store), after the migrations (095 defines the check).
     expect(entry.indexOf("push_fp=")).toBeGreaterThan(entry.indexOf('eval "$secrets_env"'));
     expect(entry.indexOf("push_fp=")).toBeGreaterThan(entry.indexOf("sh /app/migrate.sh"));
-    expect(entry).toContain("FROM kinboard.push_key_check(:'fp')");
+    expect(entry).toContain("FROM tiedenwerk.push_key_check(:'fp')");
   });
 });
 
