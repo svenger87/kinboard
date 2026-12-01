@@ -13,7 +13,7 @@
  * through (lib/db/client.ts for the browser, api-base.ts
  * `serverSupabaseFetch` for the server's), so it covers every call path: the
  * browser's family client, the service-role client and the
- * `x-kinboard-actor: integration` one. What it
+ * `x-tiedenwerk-actor: integration` one. What it
  * looks at is the outgoing request itself — a PATCH or DELETE to
  * `/rest/v1/<table>` whose query string carries no filter — not the builder
  * chain, so it does not depend on how the query was put together.
@@ -36,7 +36,7 @@
  */
 
 /** Set by `allowUnfiltered`, read and stripped by the guard; never sent. */
-export const ALLOW_UNFILTERED_HEADER = "x-kinboard-allow-unfiltered";
+export const ALLOW_UNFILTERED_HEADER = "x-tiedenwerk-allow-unfiltered";
 
 /** Query parameters that shape a PostgREST request without narrowing its rows. */
 const NOT_FILTERS = new Set(["select", "order", "limit", "offset", "columns", "on_conflict"]);

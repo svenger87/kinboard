@@ -21,6 +21,6 @@ export function createAdminClient(options?: { actor?: "integration" }): DbClient
 
   return createPostgrestClient(supabaseUrl, key, {
     fetch: serverSupabaseFetch(),
-    ...(options?.actor ? { headers: { "x-kinboard-actor": options.actor } } : {}),
+    ...(options?.actor ? { headers: { "x-tiedenwerk-actor": options.actor } } : {}),
   });
 }

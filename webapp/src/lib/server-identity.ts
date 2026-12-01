@@ -11,7 +11,7 @@
  * that).
  *
  * The pair is made the first time it is needed and stored in
- * kinboard.server_identity, which PostgREST does not serve; it is read over
+ * tiedenwerk.server_identity, which PostgREST does not serve; it is read over
  * the same direct connection settings as the live-updates hub.
  */
 import { createPrivateKey, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
@@ -83,11 +83,11 @@ function databaseStore(): Store {
   });
   return {
     read: async () => {
-      const rows = await sql<Row[]>`SELECT public_key, private_key FROM kinboard.server_identity WHERE id = 1`;
+      const rows = await sql<Row[]>`SELECT public_key, private_key FROM tiedenwerk.server_identity WHERE id = 1`;
       return rows[0];
     },
     insert: async (row) => {
-      await sql`INSERT INTO kinboard.server_identity (id, public_key, private_key)
+      await sql`INSERT INTO tiedenwerk.server_identity (id, public_key, private_key)
                 VALUES (1, ${row.public_key}, ${row.private_key}) ON CONFLICT (id) DO NOTHING`;
     },
   };

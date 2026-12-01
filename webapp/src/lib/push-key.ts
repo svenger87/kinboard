@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
  * the install records the one it runs with (instance_settings
  * `push_vapid_key`), and a difference is visible: the entrypoint logs it and
  * retires the dead subscriptions (migrations/095_push_key_fingerprint.sql,
- * `kinboard.push_key_check`), Settings tells the family which devices need
+ * `tiedenwerk.push_key_check`), Settings tells the family which devices need
  * push turned on again, and the subscribe route refuses to revive a
  * subscription made with the old key.
  *

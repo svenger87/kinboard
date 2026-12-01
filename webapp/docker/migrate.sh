@@ -2,7 +2,7 @@
 # migrate.sh — the one migration runner.
 #
 # Applies webapp/docker/migrations/NNN_*.sql in numeric order and records each
-# file in kinboard.schema_migrations with its checksum. Run by the webapp
+# file in tiedenwerk.schema_migrations with its checksum. Run by the webapp
 # container on every start (webapp-entrypoint.sh) and by `./start.sh migrate`
 # from the host; both go through this file, so there is one opinion on what the
 # schema should be.
@@ -39,7 +39,8 @@
 #   --pending       apply nothing: print the name of every file this run would
 #                   apply, one per line, and exit 0. The all-in-one image asks
 #                   this before it takes a verified dump (RFC-024 §4.7). It
-#                   creates the bookkeeping table if missing, nothing else.
+#                   creates (or, from before the rename, moves) the
+#                   bookkeeping table if missing, nothing else.
 #
 # Exit status: 0 when every pending file applied, 1 on the first failure (the
 # failed file stays pending, so the next run retries it).
@@ -69,19 +70,56 @@ fi
 
 # A schema of its own, so PostgREST (which serves public) never exposes it and
 # the row-level-security coverage of public tables is not its concern.
+#
+# The schema was called `kinboard` before the rename. A database from then has
+# its record there: it moves, rows and all, and `kinboard.schema_migrations`
+# becomes a view of it until 2.0, so an older migrate.sh started on this
+# database (a rollback) still finds, reads and records into it (its CREATE
+# TABLE IF NOT EXISTS skips a view of that name; a simple view takes INSERT
+# … ON CONFLICT). The rest of the old schema moves in
+# migrations/100_tiedenwerk_schema.sql; this one has to move here, before
+# anything is read from it. One transaction under a lock, so the entrypoint
+# and `./start.sh migrate` running at once can't both move it.
 sql <<'SQL'
-CREATE SCHEMA IF NOT EXISTS kinboard;
-REVOKE ALL ON SCHEMA kinboard FROM PUBLIC;
-CREATE TABLE IF NOT EXISTS kinboard.schema_migrations (
-  name       text PRIMARY KEY,
-  checksum   text NOT NULL,
-  applied_at timestamptz NOT NULL DEFAULT now()
-);
+DO $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('tiedenwerk.schema-rename'));
+
+  CREATE SCHEMA IF NOT EXISTS tiedenwerk;
+  REVOKE ALL ON SCHEMA tiedenwerk FROM PUBLIC;
+
+  IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = 'kinboard' AND c.relname = 'schema_migrations' AND c.relkind = 'r') THEN
+    IF to_regclass('tiedenwerk.schema_migrations') IS NULL THEN
+      ALTER TABLE kinboard.schema_migrations SET SCHEMA tiedenwerk;
+    ELSE
+      -- Both are tables: something from before the rename made the old one
+      -- again. Its rows fill in what the new one lacks; it stays, unread.
+      INSERT INTO tiedenwerk.schema_migrations (name, checksum, applied_at)
+      SELECT name, checksum, applied_at FROM kinboard.schema_migrations
+      ON CONFLICT (name) DO NOTHING;
+    END IF;
+  END IF;
+
+  CREATE TABLE IF NOT EXISTS tiedenwerk.schema_migrations (
+    name       text PRIMARY KEY,
+    checksum   text NOT NULL,
+    applied_at timestamptz NOT NULL DEFAULT now()
+  );
+
+  -- until 2.0: the old name, for an older migrate.sh and anyone's own query.
+  CREATE SCHEMA IF NOT EXISTS kinboard;
+  REVOKE ALL ON SCHEMA kinboard FROM PUBLIC;
+  IF to_regclass('kinboard.schema_migrations') IS NULL THEN
+    CREATE VIEW kinboard.schema_migrations AS
+      SELECT name, checksum, applied_at FROM tiedenwerk.schema_migrations;
+  END IF;
+END $$;
 SQL
 
 # Everything recorded, in one round trip: "name checksum" per line.
 recorded="$(sql -tA -F ' ' <<'SQL'
-SELECT name, checksum FROM kinboard.schema_migrations;
+SELECT name, checksum FROM tiedenwerk.schema_migrations;
 SQL
 )"
 
@@ -126,7 +164,7 @@ for file in "$MIGRATIONS_DIR"/[0-9]*.sql; do
   # lowercase, underscores; hex), never user input, so plain interpolation is
   # safe here.
   sql <<SQL
-INSERT INTO kinboard.schema_migrations (name, checksum) VALUES ('$name', '$sum')
+INSERT INTO tiedenwerk.schema_migrations (name, checksum) VALUES ('$name', '$sum')
 ON CONFLICT (name) DO UPDATE SET checksum = EXCLUDED.checksum, applied_at = now();
 SQL
   applied=$((applied + 1))

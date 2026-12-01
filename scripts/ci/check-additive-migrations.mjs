@@ -56,7 +56,8 @@
 // The publication guard (RFC-024 §4.6 step 5), in the same pass because it
 // reads the same files the same way. Since 1.15 nothing reads the
 // `supabase_realtime` publication: live updates come from the
-// kinboard_change_feed trigger (migrations/084_change_feed.sql), and a table
+// change-feed trigger (migrations/084_change_feed.sql; tiedenwerk_change_feed
+// since 100_tiedenwerk_schema.sql), and a table
 // that should stream live needs that trigger, not publication membership
 // (e2e/realtime-change-feed.spec.ts checks the trigger side). Stock
 // PostgreSQL installs only have the publication because db-init creates it,
@@ -483,15 +484,15 @@ if (isMain) {
   const { problems, publication, files, allowed } = check({ dir, allowlistPath });
   if (publication.length) {
     console.error("New migrations don't add tables to a publication. Since 1.15 nothing reads");
-    console.error("supabase_realtime; live updates come from the kinboard_change_feed trigger.");
+    console.error("supabase_realtime; live updates come from the tiedenwerk_change_feed trigger.");
     console.error("");
     for (const p of publication) console.error("  - " + p);
     console.error("");
     console.error("For a table that should update live on other screens, put the trigger on it in the same");
-    console.error("migration, as migrations/086_layouts.sql does:");
-    console.error("  DROP TRIGGER IF EXISTS kinboard_change_feed ON public.<table>;");
-    console.error("  CREATE TRIGGER kinboard_change_feed AFTER INSERT OR UPDATE OR DELETE ON public.<table>");
-    console.error("    FOR EACH ROW EXECUTE FUNCTION public.kinboard_notify_change();");
+    console.error("migration:");
+    console.error("  DROP TRIGGER IF EXISTS tiedenwerk_change_feed ON public.<table>;");
+    console.error("  CREATE TRIGGER tiedenwerk_change_feed AFTER INSERT OR UPDATE OR DELETE ON public.<table>");
+    console.error("    FOR EACH ROW EXECUTE FUNCTION public.tiedenwerk_notify_change();");
     console.error("and add the table to ALL_TABLES in src/hooks/use-realtime.ts.");
     if (problems.length) console.error("");
   }

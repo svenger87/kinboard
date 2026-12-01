@@ -214,7 +214,7 @@ test.describe("refuses a new migration that adds tables to a publication", () =>
       expect(r.code, r.out).toBe(1);
       const hits = r.out.split("\n").filter((l) => l.includes("096_new.sql:") && l.includes("[publication]"));
       expect(hits, r.out).toHaveLength(1);
-      expect(r.out).toContain("CREATE TRIGGER kinboard_change_feed");
+      expect(r.out).toContain("CREATE TRIGGER tiedenwerk_change_feed");
       // Not an additivity problem, so not that message.
       expect(r.out).not.toContain("Migrations must be additive");
     });

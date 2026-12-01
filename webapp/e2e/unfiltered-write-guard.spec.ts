@@ -345,7 +345,7 @@ test.describe("deliberate whole-table writes", () => {
   test("the guard module itself is the only place the header is named", () => {
     const named = sourceFiles("src")
       .map((p) => relative(".", p))
-      .filter((p) => readFileSync(p, "utf8").includes("x-kinboard-allow-unfiltered"));
+      .filter((p) => readFileSync(p, "utf8").includes("x-tiedenwerk-allow-unfiltered"));
     expect(named).toEqual([GUARD_MODULE]);
   });
 });

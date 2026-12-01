@@ -39,8 +39,14 @@ function subscribedTables(): string[] {
  * CREATE TRIGGER, since 084 is checksummed and cannot change. `tables` is the
  * union of both; `later` maps each of those later tables to its migration.
  */
+// The trigger was kinboard_change_feed until 100_tiedenwerk_schema.sql, which
+// replaces every one of them, on the same tables, with tiedenwerk_change_feed;
+// a table made after it puts the new one on itself. One statement: a string
+// in 100's rebuild loop is not a trigger on a table.
+const OWN_TRIGGER = /CREATE\s+TRIGGER\s+(?:kinboard|tiedenwerk)_change_feed\b[^;']*?\bON\s+public\.([a-z_]+)/gi;
+
 function changeFeed(): { file: string; tables: Set<string>; sql: string; later: Map<string, string> } {
-  const files = migrationFiles().filter((f) => /CREATE\s+TRIGGER\s+kinboard_change_feed\b/i.test(sqlOf(f)));
+  const files = migrationFiles().filter((f) => new RegExp(OWN_TRIGGER.source, "i").test(sqlOf(f)));
   const loops = files.filter((f) => /FOREACH\s+t\s+IN\s+ARRAY[\s\S]*?kinboard_change_feed/i.test(sqlOf(f)));
   expect(loops, "exactly one migration loops the kinboard_change_feed trigger over a table list").toHaveLength(1);
   const file = loops[0];
@@ -51,7 +57,7 @@ function changeFeed(): { file: string; tables: Set<string>; sql: string; later: 
   const tables = new Set([...loop[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]));
   const later = new Map<string, string>();
   for (const f of files.filter((x) => x !== file)) {
-    const own = [...sqlOf(f).matchAll(/CREATE\s+TRIGGER\s+kinboard_change_feed\b[\s\S]*?\bON\s+public\.([a-z_]+)/gi)];
+    const own = [...sqlOf(f).matchAll(OWN_TRIGGER)];
     expect(own.length, `${f} puts the trigger on at least one table`).toBeGreaterThan(0);
     for (const m of own) {
       tables.add(m[1]);
@@ -60,6 +66,19 @@ function changeFeed(): { file: string; tables: Set<string>; sql: string; later: 
   }
   return { file, tables, sql, later };
 }
+
+test("a migration after the rename puts the new trigger on a table, never the old one", () => {
+  // kinboard_notify_change() announces on kinboard_changes only, which the
+  // webapp no longer listens to: a table given the old trigger would go quiet.
+  const after = migrationFiles().filter((f) => Number(f.slice(0, 3)) > 100);
+  for (const f of after) {
+    expect(sqlOf(f), f).not.toMatch(/CREATE\s+TRIGGER\s+kinboard_change_feed\b|kinboard_notify_change\s*\(/i);
+  }
+  const rename = sqlOf("100_tiedenwerk_schema.sql");
+  expect(rename).toContain("PERFORM pg_notify('tiedenwerk_changes', body);");
+  expect(rename).toContain("PERFORM pg_notify('kinboard_changes', body);");
+  expect(readFileSync(join(process.cwd(), "src", "lib", "realtime", "hub.ts"), "utf8")).toContain('CHANGE_CHANNEL = "tiedenwerk_changes"');
+});
 
 test("every table the screens follow has the change-feed trigger", () => {
   const subscribed = subscribedTables();
