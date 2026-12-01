@@ -1,5 +1,5 @@
 #!/bin/sh
-# db-ready: waits for PostgreSQL, then RFC-023's kinboard-db-init, unchanged
+# db-ready: waits for PostgreSQL, then RFC-023's tiedenwerk-db-init, unchanged
 # (RFC-024 §4.2.2): on an empty cluster the role bootstrap
 # (stock-postgres-bootstrap.sql) and init.sql, each in one transaction; on
 # every start the check of the roles isolation depends on and of safeupdate,
@@ -21,10 +21,10 @@ done
 cd /app
 # Then, an import cut off before its commit (the container killed, the power
 # gone) is undone, before PostgREST and the webapp read the secrets it may
-# have replaced (kinboard-transfer.mjs resumeAtStart). That never stops a
-# start: the next `kinboard import` tries the same again. And what an export
-# cut off by the stop left (a scheduled backup's, kinboard-scheduled-backup.mjs):
+# have replaced (tiedenwerk-transfer.mjs resumeAtStart). That never stops a
+# start: the next `tiedenwerk import` tries the same again. And what an export
+# cut off by the stop left (a scheduled backup's, tiedenwerk-scheduled-backup.mjs):
 # its copy of the keys in /tmp, its links to every photo beside the files.
-exec su-exec "$RUN_UID:$RUN_GID" sh -c 'sh /app/kinboard-db-init.sh || exit 1
-  node /app/kinboard-transfer.mjs resume || echo "[kinboard-aio] could not check for an import cut off before its commit; the next kinboard import does" >&2
-  node /app/kinboard-scheduled-backup.mjs --clean-exports || true'
+exec su-exec "$RUN_UID:$RUN_GID" sh -c 'sh /app/tiedenwerk-db-init.sh || exit 1
+  node /app/tiedenwerk-transfer.mjs resume || echo "[tiedenwerk-aio] could not check for an import cut off before its commit; the next tiedenwerk import does" >&2
+  node /app/tiedenwerk-scheduled-backup.mjs --clean-exports || true'

@@ -8,7 +8,7 @@
 #   db       the database transaction open (COPY running)
 # Prints what it saw; exits 1 if the import ended first.
 stage="$1"
-pid() { pgrep -f 'kinboard-transfer.mjs import' | head -n 1; }
+pid() { pgrep -f 'tiedenwerk-transfer.mjs import' | head -n 1; }
 i=0
 while :; do
   p="$(pid)"

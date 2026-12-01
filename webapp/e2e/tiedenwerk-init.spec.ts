@@ -38,6 +38,7 @@ interface InitModule {
   needsRewrite(raw: string): boolean;
   postgrestCanEnter(st: { mode: number; uid: number; gid: number }): boolean;
   planSecrets(o: { env: Record<string, string | undefined>; current: Record<string, string | null>; cluster: boolean; gen?: Gen }): Plan;
+  fsMessage(kind: string, what: string, path: string, fsType: string): string;
   runInit(o: {
     env?: Record<string, string | undefined>; configDir?: string; dbDir?: string; mountinfo?: string | null;
     now?: Date; asRoot?: boolean; gen?: Gen; chmod?: (path: string, mode: number) => void;
@@ -47,7 +48,7 @@ interface StoreModule {
   resolveSecrets(env: Record<string, string>, opts?: { dir?: string }): { values: Record<string, string>; errors: string[] };
   fileValue(content: string): string;
 }
-const init: Promise<InitModule> = import("../image/kinboard-init.mjs");
+const init: Promise<InitModule> = import("../image/tiedenwerk-init.mjs");
 const store: Promise<StoreModule> = import("../image/secrets-store.mjs");
 
 const DOCKER = join(__dirname, "..", "docker");
@@ -388,7 +389,7 @@ test.describe("filesystems", () => {
       const res = await run(r, {}, { mountinfo: EXT4 + line(r.dbDir, type) });
       expect(res.ok).toBe(false);
       expect(res.errors.join("\n")).toContain(words);
-      expect(res.errors.join("\n")).toContain("KINBOARD_DB_DIR");
+      expect(res.errors.join("\n")).toContain("TIEDENWERK_DB_DIR");
       expect(existsSync(r.secrets), "a refusal created the secrets folder").toBe(false);
     });
   }
@@ -403,9 +404,18 @@ test.describe("filesystems", () => {
   test("config on tmpfs is refused (the secrets would be gone after a reboot); config on vfat is not", async () => {
     let res = await run(r, {}, { mountinfo: EXT4 + line(r.configDir, "tmpfs") });
     expect(res.ok).toBe(false);
-    expect(res.errors.join("\n")).toContain("KINBOARD_CONFIG_DIR");
+    expect(res.errors.join("\n")).toContain("TIEDENWERK_CONFIG_DIR");
     res = await run(r, {}, { mountinfo: EXT4 + line(r.configDir, "vfat") });
     expect(res.ok).toBe(true);
+  });
+
+  test("the setting named is the one the compose file has: KINBOARD_… for a file from before the rename (/kinboard mounts)", async () => {
+    const { fsMessage } = await init;
+    expect(fsMessage("memory", "config", "/tiedenwerk", "tmpfs")).toContain("TIEDENWERK_CONFIG_DIR");
+    expect(fsMessage("memory", "config", "/kinboard", "tmpfs")).toContain("KINBOARD_CONFIG_DIR");
+    expect(fsMessage("fat", "database", "/tiedenwerk-db", "vfat")).toContain("TIEDENWERK_DB_DIR");
+    expect(fsMessage("fat", "database", "/kinboard-db/pgdata", "vfat")).toContain("KINBOARD_DB_DIR");
+    expect(fsMessage("fat", "database", "/kinboardx", "vfat"), "only the mount point itself").toContain("TIEDENWERK_DB_DIR");
   });
 
   test("the mount that counts is the longest one containing the path; the last of stacked mounts wins", async () => {
@@ -552,10 +562,10 @@ test.describe("idempotence", () => {
 });
 
 test.describe("as a process", () => {
-  const SCRIPT = join(IMAGE, "kinboard-init.mjs");
+  const SCRIPT = join(IMAGE, "tiedenwerk-init.mjs");
   const exec = (env: Record<string, string>) =>
     spawnSync(process.execPath, [SCRIPT], {
-      env: { ...process.env, KINBOARD_CONFIG_ROOT: r.configDir, KINBOARD_DB_MOUNT: r.dbDir, ...env },
+      env: { ...process.env, TIEDENWERK_CONFIG_ROOT: r.configDir, TIEDENWERK_DB_MOUNT: r.dbDir, ...env },
       encoding: "utf8",
     });
 
@@ -563,11 +573,27 @@ test.describe("as a process", () => {
     const p = exec({ POSTGRES_PASSWORD: "", JWT_SECRET: "jwt-from-env-xyz" });
     expect(p.status, p.stderr).toBe(0);
     const out = p.stdout + p.stderr;
-    expect(out).toContain("[kinboard-init] secret jwt_secret: taken from .env");
-    expect(out).toContain("[kinboard-init] secret postgres_password: generated");
-    expect(out).toContain("[kinboard-init] done");
+    expect(out).toContain("[tiedenwerk-init] secret jwt_secret: taken from .env");
+    expect(out).toContain("[tiedenwerk-init] secret postgres_password: generated");
+    expect(out).toContain("[tiedenwerk-init] done");
     for (const f of r.files()) expect(out, f).not.toContain(r.read(f));
     expect(out).not.toContain("jwt-from-env-xyz");
+  });
+
+  test("started under its old name (a link, as /app/kinboard-init.mjs is in the image) with only the old settings: the same run", () => {
+    const dir = mkdtempSync(join(tmpdir(), "kb-init-link-"));
+    try {
+      symlinkSync(SCRIPT, join(dir, "kinboard-init.mjs"));
+      const p = spawnSync(process.execPath, [join(dir, "kinboard-init.mjs")], {
+        env: { PATH: process.env.PATH ?? "", KINBOARD_CONFIG_ROOT: r.configDir, KINBOARD_DB_MOUNT: r.dbDir, POSTGRES_PASSWORD: "", JWT_SECRET: "" } as unknown as NodeJS.ProcessEnv,
+        encoding: "utf8",
+      });
+      expect(p.status, p.stderr).toBe(0);
+      expect(p.stdout + p.stderr).toContain("[tiedenwerk-init] done");
+      expect(r.files()).toContain("jwt_secret");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("a refusal exits non-zero and says the stack will not start", () => {
@@ -583,21 +609,24 @@ test.describe("wiring", () => {
   const entry = readFileSync(join(IMAGE, "webapp-entrypoint.sh"), "utf8");
   const dockerfile = readFileSync(join(IMAGE, "Dockerfile"), "utf8");
 
-  test("the entrypoint hands kinboard-init and kinboard-db-init off before it reads a secret", () => {
-    // (and `kinboard`, export/import, RFC-024 §4.4: e2e/aio-image.spec.ts)
-    const dispatch = entry.indexOf("kinboard-init | kinboard-db-init | kinboard | tiedenwerk)");
+  test("the entrypoint hands tiedenwerk-init and tiedenwerk-db-init (and their old names) off before it reads a secret", () => {
+    // (and `tiedenwerk`, export/import, RFC-024 §4.4: e2e/aio-image.spec.ts)
+    const dispatch = entry.indexOf("tiedenwerk-init | tiedenwerk-db-init | tiedenwerk | kinboard-init | kinboard-db-init | kinboard)");
     expect(dispatch).toBeGreaterThan(0);
     expect(dispatch).toBeLessThan(entry.indexOf("node /app/secrets-store.mjs"));
     expect(dispatch).toBeLessThan(entry.indexOf("PUID"));
   });
 
   test("the image carries both commands and init.sql, at the paths the scripts use", () => {
-    expect(dockerfile).toMatch(/\nCOPY image\/kinboard-init\.mjs image\/kinboard-db-init\.sh \.\/\n/);
+    expect(dockerfile).toMatch(/\nCOPY image\/image-env\.mjs image\/tiedenwerk-init\.mjs image\/tiedenwerk-db-init\.sh \.\/\n/);
     expect(dockerfile).toMatch(/\nCOPY docker\/init\.sql \.\/initdb\/init\.sql\n/);
-    expect(dockerfile).toContain(`exec node /app/kinboard-init.mjs "$@"\\n' > /usr/local/bin/kinboard-init`);
-    expect(dockerfile).toContain(`exec sh /app/kinboard-db-init.sh "$@"\\n' > /usr/local/bin/kinboard-db-init`);
-    // kinboard-init imports the reader from its own directory.
-    expect(readFileSync(join(IMAGE, "kinboard-init.mjs"), "utf8")).toContain('from "./secrets-store.mjs"');
+    expect(dockerfile).toContain(`exec node /app/tiedenwerk-init.mjs "$@"\\n' > /usr/local/bin/tiedenwerk-init`);
+    expect(dockerfile).toContain(`exec sh /app/tiedenwerk-db-init.sh "$@"\\n' > /usr/local/bin/tiedenwerk-db-init`);
+    // The old names: links, for a compose.yml from before the rename (its init and db-init call them).
+    expect(dockerfile).toContain("ln -s tiedenwerk-init /usr/local/bin/kinboard-init");
+    expect(dockerfile).toContain("ln -s tiedenwerk-db-init /usr/local/bin/kinboard-db-init");
+    // tiedenwerk-init imports the reader from its own directory.
+    expect(readFileSync(join(IMAGE, "tiedenwerk-init.mjs"), "utf8")).toContain('from "./secrets-store.mjs"');
     expect(dockerfile).toMatch(/COPY [^\n]*image\/secrets-store\.mjs [^\n]*\.\/\n/);
   });
 
@@ -634,7 +663,7 @@ test.describe("wiring", () => {
 });
 
 test.describe("kinboard-db-init", () => {
-  const SCRIPT = join(IMAGE, "kinboard-db-init.sh");
+  const SCRIPT = join(IMAGE, "tiedenwerk-db-init.sh");
   const source = readFileSync(SCRIPT, "utf8");
 
   /** Runs the real script with psql stubbed: it records every call and answers from a scenario. */
@@ -795,7 +824,7 @@ test.describe("kinboard-db-init", () => {
     const res = dbInit({ families: "f", flavour: "stock", safeupdate: false });
     expect(res.status).toBe(1);
     expect(res.out).toContain("can't load safeupdate");
-    expect(res.out).toContain("kinboard-postgres");
+    expect(res.out).toContain("tiedenwerk-postgres");
     expect(res.calls).not.toContain("\\i :bootstrap");
     expect(res.calls).not.toContain("ALTER ROLE");
     expect(res.calls).not.toContain("--single-transaction");
@@ -848,7 +877,7 @@ test.describe("kinboard-db-init", () => {
         encoding: "utf8",
       });
       expect(p.status).toBe(1);
-      expect(p.stderr).toContain("did kinboard-init run?");
+      expect(p.stderr).toContain("did tiedenwerk-init run?");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -935,7 +964,7 @@ test.describe("after review: crashes, odd filesystems and odd files", () => {
     // empty table stands for one with nothing in it, which is not a warning.
     const res = runInit({ env: {}, configDir: r.configDir, dbDir: r.dbDir, mountinfo: "", asRoot: false });
     expect(res.ok).toBe(true);
-    const src = readFileSync(join(IMAGE, "kinboard-init.mjs"), "utf8");
+    const src = readFileSync(join(IMAGE, "tiedenwerk-init.mjs"), "utf8");
     expect(src).toContain("/proc/self/mountinfo is missing; the filesystem checks were skipped.");
   });
 
@@ -951,14 +980,18 @@ test.describe("after review: crashes, odd filesystems and odd files", () => {
   });
 
   test("the run warns when it cannot, naming the folder", () => {
-    const src = readFileSync(join(IMAGE, "kinboard-init.mjs"), "utf8");
+    const src = readFileSync(join(IMAGE, "tiedenwerk-init.mjs"), "utf8");
     // Not in the all-in-one image, where PostgREST runs as the folder's owner (PRIVATE_MODES).
     expect(src).toMatch(/if \(modes\.postgrest && !postgrestCanEnter\(top\)\) \{\n\s+warnings\.push\(`\$\{configDir\} is/);
   });
 });
 
 test.describe("the real entrypoint dispatch", () => {
-  for (const cmd of ["kinboard-init", "kinboard-db-init"]) {
+  // The old names reach the old command names (links in the image), with the
+  // old settings alone (TW_ENV_NAMES: the repository's env-names.sh, the
+  // image's copy being /usr/local/lib/env-names.sh).
+  const ENV_NAMES = join(__dirname, "..", "docker", "env-names.sh");
+  for (const cmd of ["tiedenwerk-init", "tiedenwerk-db-init", "kinboard-init", "kinboard-db-init"]) {
     test(`${cmd}: handed off with its arguments, before any secret is read`, () => {
       const dir = mkdtempSync(join(tmpdir(), "kb-dispatch-"));
       try {
@@ -966,7 +999,9 @@ test.describe("the real entrypoint dispatch", () => {
         chmodSync(join(dir, cmd), 0o755);
         const p = spawnSync("sh", [join(IMAGE, "webapp-entrypoint.sh"), cmd, "a", "b"], {
           // No secrets at all: reaching the reader would refuse with exit 1.
-          env: { ...process.env, KINBOARD_BIN_DIR: dir, POSTGRES_PASSWORD: "", JWT_SECRET: "", KINBOARD_SECRETS_DIR: join(dir, "none") },
+          env: cmd.startsWith("kinboard")
+            ? { ...process.env, TW_ENV_NAMES: ENV_NAMES, KINBOARD_BIN_DIR: dir, POSTGRES_PASSWORD: "", JWT_SECRET: "", KINBOARD_SECRETS_DIR: join(dir, "none") }
+            : { ...process.env, TIEDENWERK_BIN_DIR: dir, POSTGRES_PASSWORD: "", JWT_SECRET: "", TIEDENWERK_SECRETS_DIR: join(dir, "none") },
           encoding: "utf8",
         });
         expect(p.status, p.stderr).toBe(0);
@@ -983,7 +1018,9 @@ test.describe("the real entrypoint dispatch", () => {
     try {
       writeFileSync(join(dir, "kinboard-init"), "#!/bin/sh\necho DISPATCHED\n");
       chmodSync(join(dir, "kinboard-init"), 0o755);
-      for (const args of [[], ["kinboard-initX"], ["node"]]) {
+      writeFileSync(join(dir, "tiedenwerk-init"), "#!/bin/sh\necho DISPATCHED\n");
+      chmodSync(join(dir, "tiedenwerk-init"), 0o755);
+      for (const args of [[], ["kinboard-initX"], ["tiedenwerk-initX"], ["node"]]) {
         const p = spawnSync("sh", [join(IMAGE, "webapp-entrypoint.sh"), ...args], {
           env: { ...process.env, KINBOARD_BIN_DIR: dir, POSTGRES_PASSWORD: "", JWT_SECRET: "", KINBOARD_SECRETS_DIR: join(dir, "none"), PATH: process.env.PATH ?? "" },
           encoding: "utf8",

@@ -1,28 +1,32 @@
 #!/usr/bin/env node
 /**
- * kinboard export / kinboard import: moving an install between the two shapes
+ * tiedenwerk export / tiedenwerk import: moving an install between the two shapes
  * (RFC-024 §4.4). Never by sharing a data folder: a compose install runs
  * supabase/postgres (glibc, PostgreSQL 15), the all-in-one image Alpine's
  * PostgreSQL 17 (musl), and a folder opens only under the major that wrote it,
  * and even then text indexes built under another C library can be silently
  * out of order. So the move is logical, and the same command runs in both
- * images:
+ * images (also as `kinboard export` / `kinboard import`, the name before the
+ * rename, until 2.0):
  *
- *   kinboard export [<file> | -]   one archive (.tar.gz): every table of the
+ *   tiedenwerk export [<file> | -] one archive (.tar.gz): every table of the
  *                                  `public` and `kinboard` schemas, the
  *                                  uploaded files and the secrets that must
  *                                  travel (the JWT secret, so tokens and keys
  *                                  stay valid; the VAPID pair, so push keeps
  *                                  working; the cron secret and the presence
  *                                  sensor token, which other systems hold)
- *   kinboard import <file | ->     restores it into a FRESH install of the same
+ *   tiedenwerk import <file | ->   restores it into a FRESH install of the same
  *                                  Tiedenwerk version, before its first family:
  *                                  refuses a database with a family in it, an
  *                                  archive from another version, a files
  *                                  folder that is not empty
  *
  * The archive (format 1):
- *   manifest.json   the version, the source's PostgreSQL, the migrations it
+ *   manifest.json   `format: "tiedenwerk-export"` and `tiedenwerk: {version,
+ *                   shape}` (an archive made before the rename says
+ *                   "kinboard-export" and `kinboard: {…}`, and imports the
+ *                   same way: sourceOf, FORMATS), the version, the source's PostgreSQL, the migrations it
  *                   had (name and checksum), and per table its columns (by
  *                   name; since 1.18.0-rc.2 sorted, with their types), row
  *                   count and checksum; per sequence its value; per file its
@@ -59,10 +63,12 @@
  * Env (the images set them; a `docker exec` sees them):
  *   POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DB   the database (db, 5432, postgres)
  *   POSTGRES_PASSWORD / the secrets store       the superuser's password
- *   KINBOARD_SECRETS_DIR                        the secrets store (/kinboard/secrets)
+ *   TIEDENWERK_SECRETS_DIR                      the secrets store (/tiedenwerk/secrets;
+ *                                               image-env.mjs secretsDir)
  *   FILES_DIR                                   the uploaded files (/var/lib/storage/files)
- *   KINBOARD_AIO                                set in the all-in-one image: the import
+ *   TIEDENWERK_AIO                              set in the all-in-one image: the import
  *                                               restarts PostgREST and the webapp itself
+ * Each TIEDENWERK_ variable is read under its KINBOARD_ name too, until 2.0.
  */
 import { createHash, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -73,11 +79,24 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_SECRETS_DIR, STORED, resolveSecrets } from "./secrets-store.mjs";
+import { env as setting, isMain, secretsDir as defaultSecretsDir } from "./image-env.mjs";
+import { STORED, resolveSecrets } from "./secrets-store.mjs";
 
-export const FORMAT = "kinboard-export";
+export const FORMAT = "tiedenwerk-export";
+/** What an archive made before the rename says; read until 2.0. */
+export const LEGACY_FORMAT = "kinboard-export";
+/** Every format an import accepts, the one this writes first. */
+export const FORMATS = Object.freeze([FORMAT, LEGACY_FORMAT]);
 export const FORMAT_VERSION = 1;
-const TAG = "[kinboard]";
+const TAG = "[tiedenwerk]";
+
+/**
+ * The manifest's record of the install it came from ({version, shape}):
+ * `tiedenwerk`, or `kinboard` in an archive made before the rename.
+ */
+export function sourceOf(m) {
+  return m?.tiedenwerk ?? m?.kinboard;
+}
 
 /** The secrets that travel with an install, by variable. Never POSTGRES_PASSWORD. */
 export const TRANSFERRED_SECRETS = ["JWT_SECRET", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "CRON_SECRET", "PRESENCE_SENSOR_TOKEN"];
@@ -107,7 +126,25 @@ export const LEFTOVER_TABLES = {
  * server's user while the secrets belong to root: a record there would let
  * that user make the import remove or swap root's secrets.
  */
-export const PENDING = ".kinboard-import-pending.json";
+export const PENDING = ".tiedenwerk-import-pending.json";
+/** The same record as an image from before the rename wrote it; read and honoured until 2.0. */
+export const LEGACY_PENDING = ".kinboard-import-pending.json";
+
+/** The record an import cut off left in the secrets folder, new name first, or null. */
+export function pendingIn(secretsDir) {
+  for (const name of [PENDING, LEGACY_PENDING]) {
+    if (existsSync(join(secretsDir, name))) return join(secretsDir, name);
+  }
+  return null;
+}
+
+/**
+ * The staging folder an import makes in FILES_DIR is named with this prefix
+ * (`.kinboard-import-` before the rename); a leftover of either is removed.
+ */
+export const STAGE_PREFIX = ".tiedenwerk-import-";
+export const STAGE_PREFIXES = Object.freeze([STAGE_PREFIX, ".kinboard-import-"]);
+const isStage = (n) => STAGE_PREFIXES.some((p) => n.startsWith(p));
 
 /**
  * Before an import: an earlier one cut off before its commit is undone (its
@@ -116,8 +153,9 @@ export const PENDING = ".kinboard-import-pending.json";
  * folder counts. Returns a sentence for the log, or "".
  */
 export function resumeLeftover({ filesDir, secretsDir, families, dbNonce = "" }) {
-  const pending = join(secretsDir, PENDING);
-  if (!existsSync(secretsDir) || !existsSync(pending)) return "";
+  if (!existsSync(secretsDir)) return "";
+  const pending = pendingIn(secretsDir);
+  if (!pending) return "";
   const rec = JSON.parse(asOwnerOf(secretsDir, () => readPlain(pending, "utf8")));
   if (typeof rec?.nonce === "string" && rec.nonce !== "" && rec.nonce === dbNonce) {
     asOwnerOf(secretsDir, () => rmSync(pending, { force: true }));
@@ -156,7 +194,7 @@ export function undoPlaced(rec, filesDir, secretsDir) {
  * At a start of the all-in-one image, before PostgREST and the webapp read
  * the secrets (db-ready.sh, as PUID): an import cut off before its commit
  * (the container killed, the power gone) is undone here rather than only by
- * the next `kinboard import`. Until then the install ran, with no family, on
+ * the next `tiedenwerk import`. Until then the install ran, with no family, on
  * the archive's keys (a VAPID pair possibly half of one install and half of
  * the other) and with the other install's photos in its files folder; a
  * household that gave up on the import and created a family kept them for
@@ -164,15 +202,15 @@ export function undoPlaced(rec, filesDir, secretsDir) {
  * never placed). Returns sentences for the log, or "".
  */
 export function resumeAtStart({ env = process.env } = {}) {
-  const secretsDir = env.KINBOARD_SECRETS_DIR || DEFAULT_SECRETS_DIR;
+  const secretsDir = defaultSecretsDir(env);
   const filesDir = env.FILES_DIR || "/var/lib/storage/files";
   const said = [];
   if (existsSync(filesDir) && !lstatSync(filesDir).isSymbolicLink()) {
-    const staged = readdirSync(filesDir).filter((n) => n.startsWith(".kinboard-import-"));
+    const staged = readdirSync(filesDir).filter(isStage);
     for (const n of staged) asOwnerOf(filesDir, () => rmSync(join(filesDir, n), { recursive: true, force: true }));
     if (staged.length) said.push(`removed ${staged.length} staging folder(s) an import cut off before placing its files had left in ${filesDir}.`);
   }
-  if (existsSync(secretsDir) && existsSync(join(secretsDir, PENDING))) {
+  if (existsSync(secretsDir) && pendingIn(secretsDir)) {
     const { pg } = dbEnv(env);
     const families = Number(psql(pg, "SELECT count(*) FROM public.families;\n").trim());
     const done = resumeLeftover({ filesDir, secretsDir, families, dbNonce: readNonce(pg) });
@@ -307,9 +345,9 @@ const BIGINT = /^-?\d{1,19}$/;
 export function manifestProblems(m) {
   const p = [];
   if (!m || typeof m !== "object") return ["manifest.json is not a JSON object"];
-  if (m.format !== FORMAT) p.push(`not a Tiedenwerk export (format ${JSON.stringify(m.format)})`);
+  if (!FORMATS.includes(m.format)) p.push(`not a Tiedenwerk export (format ${JSON.stringify(m.format)})`);
   if (m.formatVersion !== FORMAT_VERSION) p.push(`export format ${m.formatVersion}, this Tiedenwerk reads ${FORMAT_VERSION}`);
-  if (typeof m.kinboard?.version !== "string") p.push("no Tiedenwerk version");
+  if (typeof sourceOf(m)?.version !== "string") p.push("no Tiedenwerk version");
   if (!Array.isArray(m.migrations)) p.push("no migration list");
   if (!Array.isArray(m.tables) || m.tables.length === 0) p.push("no tables");
   for (const t of m.tables ?? []) {
@@ -406,7 +444,7 @@ export function targetProblems(manifest, target) {
   const onlyTarget = b.filter((x) => !a.includes(x));
   if (onlySource.length || onlyTarget.length) {
     p.push(
-      `the archive is from Tiedenwerk ${manifest.kinboard.version} and this install runs another version: ` +
+      `the archive is from Tiedenwerk ${sourceOf(manifest).version} and this install runs another version: ` +
       `${onlySource.length} migration(s) only in the archive, ${onlyTarget.length} only here` +
       `${onlySource[0] ? ` (e.g. ${onlySource[0].split(" ")[0]})` : onlyTarget[0] ? ` (e.g. ${onlyTarget[0].split(" ")[0]})` : ""}. ` +
       "Export and import with the same Tiedenwerk version: update the old install first, or install this one at the archive's version.",
@@ -430,7 +468,7 @@ export function targetProblems(manifest, target) {
 /* ---------------------------------------------------------- the database */
 
 function dbEnv(env) {
-  const { values, errors } = resolveSecrets(env, { dir: env.KINBOARD_SECRETS_DIR || DEFAULT_SECRETS_DIR });
+  const { values, errors } = resolveSecrets(env, { dir: defaultSecretsDir(env) });
   if (!values.POSTGRES_PASSWORD) throw new Error(`no database password: ${errors.join("; ") || "not in the environment or the secrets store"}`);
   return {
     values,
@@ -618,7 +656,7 @@ export function oddEntries(root) {
 export function exportArchive({ out, env = process.env, log = (s) => process.stderr.write(`${TAG} ${s}\n`) }) {
   const { values, pg } = dbEnv(env);
   const filesDir = env.FILES_DIR || "/var/lib/storage/files";
-  const work = mkdtempSync(join(tmpdir(), "kinboard-export-"));
+  const work = mkdtempSync(join(tmpdir(), "tiedenwerk-export-"));
   let stage = "";
   const oldUmask = process.umask(0o077);
   try {
@@ -650,7 +688,7 @@ export function exportArchive({ out, env = process.env, log = (s) => process.std
       format: FORMAT,
       formatVersion: FORMAT_VERSION,
       createdAt: new Date().toISOString(),
-      kinboard: { version: pkg.version, shape: env.KINBOARD_AIO === "1" ? "all-in-one" : "compose" },
+      tiedenwerk: { version: pkg.version, shape: setting("AIO", env) === "1" ? "all-in-one" : "compose" },
       postgres: catalog.server,
       migrations: catalog.migrations,
       tables,
@@ -673,7 +711,7 @@ export function exportArchive({ out, env = process.env, log = (s) => process.std
       // from root with the owner's ids (a child spawned while the euid is
       // dropped could not take a gid: no capability left to do so).
       const as = ownerIds(parent);
-      stage = asOwnerOf(parent, () => mkdtempSync(join(parent, ".kinboard-export-")));
+      stage = asOwnerOf(parent, () => mkdtempSync(join(parent, ".tiedenwerk-export-")));
       tarAs = as;
       const ok = (spawnSync("cp", ["-al", filesDir, join(stage, "files")], as).status === 0
           || spawnSync("cp", ["-a", filesDir, join(stage, "files")], as).status === 0)
@@ -770,8 +808,8 @@ function writeSecretFile(dir, file, value, like) {
 export function importArchive({ archive, env = process.env, restart = true, log = (s) => process.stderr.write(`${TAG} ${s}\n`) }) {
   const { pg } = dbEnv(env);
   const filesDir = env.FILES_DIR || "/var/lib/storage/files";
-  const secretsDir = env.KINBOARD_SECRETS_DIR || DEFAULT_SECRETS_DIR;
-  const work = mkdtempSync(join(tmpdir(), "kinboard-import-"));
+  const secretsDir = defaultSecretsDir(env);
+  const work = mkdtempSync(join(tmpdir(), "tiedenwerk-import-"));
   const oldUmask = process.umask(0o077);
   const undo = [];
   let pendingWritten = false;
@@ -809,7 +847,7 @@ export function importArchive({ archive, env = process.env, restart = true, log 
     // Unpacked by an unprivileged user (nobody) into a folder of its own: as
     // root, a hard link or an odd entry the listing missed could reach a file
     // of the container's. Then everything is checked once more as it landed.
-    const x = mkdtempSync(join(tmpdir(), "kinboard-import-x-"));
+    const x = mkdtempSync(join(tmpdir(), "tiedenwerk-import-x-"));
     cleanupX = x;
     const asRoot = process.getuid?.() === 0;
     // The unpacking user is reserved: nothing of Tiedenwerk's runs as it (the
@@ -840,7 +878,7 @@ export function importArchive({ archive, env = process.env, restart = true, log 
       if (ids.uid === UNPACK) throw new Error(`refusing to import: ${filesDir} belongs to uid ${UNPACK}, the user archives are unpacked as`);
       const resumed = resumeLeftover({ filesDir, secretsDir, families: target0.families, dbNonce: readNonce(pg) });
       if (resumed) log(resumed);
-      for (const n of readdirSync(filesDir).filter((n) => n.startsWith(".kinboard-import-"))) {
+      for (const n of readdirSync(filesDir).filter(isStage)) {
         asOwnerOf(filesDir, () => rmSync(join(filesDir, n), { recursive: true, force: true }));
       }
     }
@@ -861,7 +899,7 @@ export function importArchive({ archive, env = process.env, restart = true, log 
     }
     const dataBytes = manifest.tables.reduce((n, t) => n + lstatSync(join(x, t.file)).size, 0);
     const needs = [{ path: filesDir, bytes: manifest.files.reduce((n, f) => n + f.size, 0) + 16 * MB, what: "uploaded files" }];
-    if (env.KINBOARD_AIO === "1" && env.KINBOARD_DATA) needs.push({ path: join(env.KINBOARD_DATA, "db"), bytes: 3 * dataBytes + 64 * MB, what: "the database, about" });
+    if (setting("AIO", env) === "1" && setting("DATA", env)) needs.push({ path: join(setting("DATA", env), "db"), bytes: 3 * dataBytes + 64 * MB, what: "the database, about" });
     const sp = spaceProblems(needs);
     if (sp.length) throw new Error(`refusing to import; nothing was changed: ${sp.join("; ")}`);
     if (!existsSync(filesDir)) asOwnerOf(dirname(filesDir), () => mkdirSync(filesDir));
@@ -869,7 +907,7 @@ export function importArchive({ archive, env = process.env, restart = true, log 
     // would answer for the real uid, root).
     const secretsWritable = existsSync(secretsDir) && asOwnerOf(secretsDir, () => {
       try {
-        const probe = join(secretsDir, `.kinboard-import-probe-${process.pid}`);
+        const probe = join(secretsDir, `.tiedenwerk-import-probe-${process.pid}`);
         writeFileSync(probe, "", { flag: "wx", mode: 0o600 });
         rmSync(probe, { force: true });
         return true;
@@ -883,7 +921,7 @@ export function importArchive({ archive, env = process.env, restart = true, log 
     // 3. The files, checked against the manifest, written as the folder's
     // owner into a staging folder inside it (the same filesystem), each one
     // new (O_EXCL: never over an existing name or link), and checked again.
-    stage = asOwnerOf(filesDir, () => mkdtempSync(join(filesDir, ".kinboard-import-")));
+    stage = asOwnerOf(filesDir, () => mkdtempSync(join(filesDir, STAGE_PREFIX)));
     for (const f of manifest.files) {
       const src = join(x, "files", f.path);
       if (!existsSync(src)) throw new Error(`refusing to import; nothing was changed: files/${f.path}, listed in the archive's manifest, is missing from the archive. Export again on the old install and copy the whole file.`);
@@ -906,7 +944,7 @@ export function importArchive({ archive, env = process.env, restart = true, log 
     // The nonce is also written inside the transaction: the next run knows
     // for certain whether this one committed (instance_settings.import_nonce).
     const record = { nonce: randomBytes(16).toString("hex"), files: readdirSync(stage), secrets: [] };
-    if (existsSync(join(secretsDir, PENDING))) throw new Error(`refusing to import: ${join(secretsDir, PENDING)} is still there`);
+    if (pendingIn(secretsDir)) throw new Error(`refusing to import: ${pendingIn(secretsDir)} is still there`);
     asOwnerOf(secretsDir, () => writeSecretFile(secretsDir, PENDING, JSON.stringify(record), null));
     pendingWritten = true;
     asOwnerOf(filesDir, () => {
@@ -971,7 +1009,7 @@ export function importArchive({ archive, env = process.env, restart = true, log 
       if (!BIGINT.test(v)) throw new Error(`sequence ${sq.schema}.${sq.name}: not a number`);
       lines.push(`SELECT setval(${literal(`${ident(h.schema)}.${ident(h.name)}`)}, ${v}, ${called});`);
     }
-    lines.push("DO $kinboard_verify$ DECLARE n bigint; h text; BEGIN");
+    lines.push("DO $tiedenwerk_verify$ DECLARE n bigint; h text; BEGIN");
     for (const t of imported) {
       const h = inArchiveOrder(t, have.get(keyOf(t)));
       const sel = checksumSelect(h).replace(/^SELECT count\(\*\)::bigint AS n, (.*) AS h FROM/, "SELECT count(*)::bigint, $1 INTO n, h FROM");
@@ -979,7 +1017,7 @@ export function importArchive({ archive, env = process.env, restart = true, log 
       lines.push(`  IF n <> ${Number(t.rows)} OR h <> ${literal(t.checksum)} THEN RAISE EXCEPTION 'table % differs after the import: % rows, the archive says ${Number(t.rows)}', ${literal(keyOf(t))}, n; END IF;`);
     }
     // NOTIFY inside: it is delivered on commit, and psql's exit status is then the commit's.
-    lines.push("END $kinboard_verify$;",
+    lines.push("END $tiedenwerk_verify$;",
       `INSERT INTO public.instance_settings (key, value) VALUES ('import_nonce', ${literal(record.nonce)}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;`,
       "NOTIFY pgrst, 'reload schema';", "COMMIT;");
     try {
@@ -993,8 +1031,8 @@ export function importArchive({ archive, env = process.env, restart = true, log 
     try { asOwnerOf(secretsDir, () => rmSync(join(secretsDir, PENDING), { force: true })); } catch { /* the next import removes it */ }
 
     const rows = imported.reduce((n, t) => n + t.rows, 0);
-    log(`imported Tiedenwerk ${manifest.kinboard.version} (${manifest.kinboard.shape ?? "?"}, PostgreSQL ${manifest.postgres}): ${imported.length} tables, ${rows} rows, every table's count and checksum verified; ${manifest.files.length} file(s); ${manifest.secrets.length} secret(s).`);
-    if (env.KINBOARD_AIO === "1" && restart && existsSync("/run/service/webapp")) {
+    log(`imported Tiedenwerk ${sourceOf(manifest).version} (${sourceOf(manifest).shape ?? "?"}, PostgreSQL ${manifest.postgres}): ${imported.length} tables, ${rows} rows, every table's count and checksum verified; ${manifest.files.length} file(s); ${manifest.secrets.length} secret(s).`);
+    if (setting("AIO", env) === "1" && restart && existsSync("/run/service/webapp")) {
       for (const svc of ["postgrest", "webapp"]) spawnSync("s6-svc", ["-r", `/run/service/${svc}`]);
       log("PostgREST and the webapp restart with the imported keys; the app is back in a few seconds.");
     } else {
@@ -1006,7 +1044,7 @@ export function importArchive({ archive, env = process.env, restart = true, log 
     for (const fn of undo.reverse()) { try { fn(); } catch { undoFailed++; } }
     // The record stays while anything could not be taken out, so the next run tries again.
     if (pendingWritten && undoFailed === 0) { try { asOwnerOf(secretsDir, () => rmSync(join(secretsDir, PENDING), { force: true })); } catch { /* the next run removes it */ } }
-    if (undoFailed) err = new Error(`${err?.message ?? err}\n(${undoFailed} step(s) of putting things back failed; the next \`kinboard import\` tries again)`);
+    if (undoFailed) err = new Error(`${err?.message ?? err}\n(${undoFailed} step(s) of putting things back failed; the next \`tiedenwerk import\` tries again)`);
     throw err;
   } finally {
     process.umask(oldUmask);
@@ -1021,11 +1059,12 @@ export function importArchive({ archive, env = process.env, restart = true, log 
 function usage() {
   process.stderr.write(
     "usage:\n" +
-    "  kinboard export [<file> | -]   write this install to an archive (- for stdout)\n" +
-    "  kinboard import <file> | -     restore an archive into this fresh install\n" +
-    "        --no-restart             (all-in-one) leave PostgREST and the webapp running\n" +
-    "  kinboard resume                undo an import that was cut off before its commit\n" +
-    "                                 (the all-in-one image runs it at every start)\n",
+    "  tiedenwerk export [<file> | -]   write this install to an archive (- for stdout)\n" +
+    "  tiedenwerk import <file> | -     restore an archive into this fresh install\n" +
+    "        --no-restart               (all-in-one) leave PostgREST and the webapp running\n" +
+    "  tiedenwerk resume                undo an import that was cut off before its commit\n" +
+    "                                   (the all-in-one image runs it at every start)\n" +
+    "  (`kinboard` is the same command under the name before the rename, until 2.0.)\n",
   );
 }
 
@@ -1034,7 +1073,7 @@ function main(argv) {
   try {
     if (cmd === "export") {
       const stampNow = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
-      const def = process.env.KINBOARD_AIO === "1" ? `/data/backups/kinboard-export-${stampNow}.tar.gz` : `kinboard-export-${stampNow}.tar.gz`;
+      const def = setting("AIO") === "1" ? `/data/backups/tiedenwerk-export-${stampNow}.tar.gz` : `tiedenwerk-export-${stampNow}.tar.gz`;
       const out = rest[0] ?? def;
       exportArchive({ out });
       if (out !== "-") process.stdout.write(`${out}\n`);
@@ -1063,4 +1102,4 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) process.exit(main(process.argv.slice(2)));
+if (isMain(import.meta.url)) process.exit(main(process.argv.slice(2)));

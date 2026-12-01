@@ -2,7 +2,7 @@
  * Which version of the one-file `compose.yml` an install runs, and whether
  * this image needs a newer one (RFC-023 §4.6, §4.11.3).
  *
- * The file declares itself with KINBOARD_COMPOSE_REVISION on the webapp
+ * The file declares itself with TIEDENWERK_COMPOSE_REVISION on the webapp
  * service. The revision goes up only when the file itself must change: an
  * image pin for the database, PostgREST or go2rtc, a new service, port,
  * volume or health check. Everything else ships in the image, so most
@@ -12,7 +12,7 @@
  * git install never sees the notice.
  *
  * To raise the revision:
- *   1. change compose.yml and its KINBOARD_COMPOSE_REVISION;
+ *   1. change compose.yml and its TIEDENWERK_COMPOSE_REVISION;
  *   2. add an entry below with every line a household has to change, exactly
  *      as it appears in the file, and a message for each change under
  *      settings.composeRevision.changes.<id> in all four languages;

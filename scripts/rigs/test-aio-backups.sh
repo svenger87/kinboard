@@ -225,8 +225,8 @@ if want unraid; then
   LS="$(host_ls "$WORK/a-backups")"
   echo "$LS" | sed 's/^/     /'
   check "A: one backup in /backups, 0600, owned 99:100, nothing half-written" \
-    test "$(echo "$LS" | awk '$1 == "600" && $2 == "99:100" && $4 ~ /^kinboard-backup-[0-9]{8}T[0-9]{6}Z-.*\.tar\.gz$/' | wc -l) $(echo "$LS" | grep -c ' \.')" = "1 0"
-  build_rev="$(docker exec $A sed -n 's/^revision=//p' /etc/kinboard-aio/build | cut -c1-7)"
+    test "$(echo "$LS" | awk '$1 == "600" && $2 == "99:100" && $4 ~ /^tiedenwerk-backup-[0-9]{8}T[0-9]{6}Z-.*\.tar\.gz$/' | wc -l) $(echo "$LS" | grep -c ' \.')" = "1 0"
+  build_rev="$(docker exec $A sed -n 's/^revision=//p' /etc/tiedenwerk-aio/build | cut -c1-7)"
   [ -z "$build_rev" ] || check "A: the name says the image a restore starts (sha-$build_rev)" grep -q -- "-sha-$build_rev\.tar\.gz" <<<"$LS"
   check "A: the household's /backups folder kept its own mode (0777) and owner" test "$(docker run --rm -v "$WORK/a-backups:/b:ro" alpine:3 stat -c '%a %u:%g' /b)" = "777 99:100"
   check "A: the next run is tomorrow at $SLOT_HM" test "$(TZ=$TZ_HOUSE date -d "$(jq -r '.scheduledBackup.nextRunAt' <<<"$(status_of "$BASE_A" "$JAR_A")")" +%H:%M)" = "$SLOT_HM"
@@ -321,7 +321,7 @@ if want restore && want unraid; then
   r="$(backup_now "$BASE_R" "$JAR_R")"
   check "B: a backup of the restored install, with the restored PIN: $r" test "$r" = ok
   check "B: ...in a 0700 folder, the file 0600 and the server's own (1000)" \
-    test "$(docker exec $R sh -c 'stat -c "%a %u" /data/backups/scheduled; stat -c "%a %u" /data/backups/scheduled/kinboard-backup-*' | tr '\n' ' ')" = "700 1000 600 1000 "
+    test "$(docker exec $R sh -c 'stat -c "%a %u" /data/backups/scheduled; stat -c "%a %u" /data/backups/scheduled/tiedenwerk-backup-*' | tr '\n' ' ')" = "700 1000 600 1000 "
 fi
 
 # ============================================================== C: diskfull
@@ -356,5 +356,5 @@ if want diskfull; then
   r="$(backup_now "$BASE_F" "$JAR_F")"
   check "C: with room again, the next one is good: $r" test "$r" = ok
   check "C: ...and the failure is cleared" test "$(status_of "$BASE_F" "$JAR_F" | jq -r .scheduledBackup.failing)" = false
-  check "C: two backups now, both 0600" test "$(docker exec $F sh -c 'stat -c %a /backups/kinboard-backup-*' | sort -u | tr '\n' ' ')$(docker exec $F sh -c 'ls /backups | wc -l')" = "600 2"
+  check "C: two backups now, both 0600" test "$(docker exec $F sh -c 'stat -c %a /backups/tiedenwerk-backup-*' | sort -u | tr '\n' ' ')$(docker exec $F sh -c 'ls /backups | wc -l')" = "600 2"
 fi

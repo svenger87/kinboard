@@ -1,9 +1,9 @@
 -- The role bootstrap for stock PostgreSQL (RFC-024 §4.2.1).
 --
--- Run by kinboard-db-init as the image's superuser (supabase_admin), in one
--- transaction, once: on stock PostgreSQL (kinboard-postgres), before init.sql,
+-- Run by tiedenwerk-db-init as the image's superuser (supabase_admin), in one
+-- transaction, once: on stock PostgreSQL (tiedenwerk-postgres), before init.sql,
 -- when `authenticator` does not exist yet. Never on supabase/postgres, whose
--- own init creates all of this; kinboard-db-init tells the two apart first.
+-- own init creates all of this; tiedenwerk-db-init tells the two apart first.
 --
 -- It reproduces what supabase/postgres:15.14.1.159 has and Tiedenwerk relies on,
 -- value for value (read from pg_roles, pg_auth_members, pg_db_role_setting,
@@ -15,7 +15,7 @@
 -- policy, grant and role comparison in scripts/rigs/test-stock-postgres.sh
 -- checks this file against supabase/postgres on every change (RFC-024 §6.5).
 --
--- :'pw' is the database password, passed by kinboard-db-init as a psql
+-- :'pw' is the database password, passed by tiedenwerk-db-init as a psql
 -- variable so it is never part of the SQL text.
 
 -- The API roles. Every attribute is spelled out, defaults included, so the
@@ -42,7 +42,7 @@ ALTER ROLE authenticator SET lock_timeout = '8s';
 -- Every session through PostgREST refuses an UPDATE or DELETE without a WHERE
 -- clause, the service role's included. supabase/postgres preloads
 -- `supautils, safeupdate`; supautils does not exist here and is not needed
--- (RFC-024 §4.2.1). kinboard-postgres carries safeupdate.so; kinboard-db-init
+-- (RFC-024 §4.2.1). tiedenwerk-postgres carries safeupdate.so; tiedenwerk-db-init
 -- refuses a database that cannot load it before this file runs.
 ALTER ROLE authenticator SET session_preload_libraries = 'safeupdate';
 ALTER ROLE postgres      SET search_path = "$user", public, extensions;

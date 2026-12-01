@@ -22,10 +22,13 @@ const IMAGE = join(__dirname, "..", "image");
 const PG = join(IMAGE, "postgres");
 const read = (p: string) => readFileSync(p, "utf8");
 
-test.describe("kinboard-postgres-guard.sh", () => {
-  const GUARD = join(PG, "kinboard-postgres-guard.sh");
+test.describe("tiedenwerk-postgres-guard.sh", () => {
+  const GUARD = join(PG, "tiedenwerk-postgres-guard.sh");
 
-  function guard(o: { version?: string; marker?: boolean; args?: string[] }) {
+  // marker: true writes the marker this image writes (both names); "old" only
+  // the one a tiedenwerk-postgres image from before the rename wrote;
+  // "new" only the new one.
+  function guard(o: { version?: string; marker?: boolean | "old" | "new"; args?: string[] }) {
     const dir = mkdtempSync(join(tmpdir(), "kb-pgguard-"));
     try {
       const bin = join(dir, "bin");
@@ -33,7 +36,8 @@ test.describe("kinboard-postgres-guard.sh", () => {
       mkdirSync(bin);
       mkdirSync(data);
       if (o.version !== undefined) writeFileSync(join(data, "PG_VERSION"), `${o.version}\n`);
-      if (o.marker) writeFileSync(join(data, "KINBOARD_POSTGRES"), "kinboard-postgres\nmajor=17\n");
+      if (o.marker && o.marker !== "new") writeFileSync(join(data, "KINBOARD_POSTGRES"), "kinboard-postgres\nmajor=17\n");
+      if (o.marker && o.marker !== "old") writeFileSync(join(data, "TIEDENWERK_POSTGRES"), "tiedenwerk-postgres\nmajor=17\n");
       // The official entrypoint, stubbed: reaching it means the guard let go.
       writeFileSync(join(bin, "docker-entrypoint.sh"), `#!/bin/sh\necho "ENTRY $*"\n`);
       chmodSync(join(bin, "docker-entrypoint.sh"), 0o755);
@@ -68,7 +72,7 @@ test.describe("kinboard-postgres-guard.sh", () => {
   test("a PostgreSQL 17 folder this image did not write is refused too: another C library", () => {
     const r = guard({ version: "17", marker: false });
     expect(r.status).toBe(1);
-    expect(r.err).toContain("not created by kinboard-postgres");
+    expect(r.err).toContain("not created by tiedenwerk-postgres");
     expect(r.untouched).toBe(true);
   });
 
@@ -76,6 +80,14 @@ test.describe("kinboard-postgres-guard.sh", () => {
     const r = guard({ version: "17", marker: true });
     expect(r.status, r.err).toBe(0);
     expect(r.out.trim()).toBe("ENTRY postgres");
+  });
+
+  test("a folder with either marker starts: one from before the rename has only KINBOARD_POSTGRES", () => {
+    for (const marker of ["old", "new"] as const) {
+      const r = guard({ version: "17", marker });
+      expect(r.status, `${marker}: ${r.err}`).toBe(0);
+      expect(r.out.trim()).toBe("ENTRY postgres");
+    }
   });
 
   test("server flags count as starting the server; other commands (pg_dump, psql) are not checked", () => {
@@ -88,23 +100,28 @@ test.describe("kinboard-postgres-guard.sh", () => {
   test("the marker is written once, when the official entrypoint creates the folder", () => {
     const dir = mkdtempSync(join(tmpdir(), "kb-pgmarker-"));
     try {
-      const p = spawnSync("sh", ["-c", `. "${join(PG, "00-kinboard-marker.sh")}"`], {
+      const p = spawnSync("sh", ["-c", `. "${join(PG, "00-tiedenwerk-marker.sh")}"`], {
         env: { ...process.env, PGDATA: dir, PG_MAJOR: "17" },
         encoding: "utf8",
       });
       expect(p.status, p.stderr).toBe(0);
-      const marker = read(join(dir, "KINBOARD_POSTGRES"));
-      expect(marker).toMatch(/^kinboard-postgres\nmajor=17\nlibc=musl\ncreated=\d{4}-/);
-      expect(statSync(join(dir, "KINBOARD_POSTGRES")).mode & 0o777).toBe(0o600);
-      // And the guard reads the same name.
-      expect(read(join(PG, "kinboard-postgres-guard.sh"))).toContain('MARKER="$PGDATA/KINBOARD_POSTGRES"');
+      // Under both names: an image from before the rename, which a household
+      // may go back to, looks for KINBOARD_POSTGRES.
+      for (const name of ["TIEDENWERK_POSTGRES", "KINBOARD_POSTGRES"]) {
+        expect(read(join(dir, name)), name).toMatch(/^tiedenwerk-postgres\nmajor=17\nlibc=musl\ncreated=\d{4}-/);
+        expect(statSync(join(dir, name)).mode & 0o777, name).toBe(0o600);
+      }
+      // And the guard reads the same names.
+      const g = read(join(PG, "tiedenwerk-postgres-guard.sh"));
+      expect(g).toContain('MARKER="$PGDATA/TIEDENWERK_POSTGRES"');
+      expect(g).toContain('LEGACY_MARKER="$PGDATA/KINBOARD_POSTGRES"');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 });
 
-test.describe("the kinboard-postgres image", () => {
+test.describe("the tiedenwerk-postgres image", () => {
   const dockerfile = read(join(PG, "Dockerfile"));
 
   test("the base is postgres:17-alpine pinned by digest", () => {
@@ -126,10 +143,12 @@ test.describe("the kinboard-postgres image", () => {
   });
 
   test("the guard is the entrypoint, the marker script runs at initdb, the superuser is supabase_admin", () => {
-    expect(dockerfile).toContain('ENTRYPOINT ["kinboard-postgres-guard.sh"]');
-    expect(dockerfile).toContain("COPY 00-kinboard-marker.sh /docker-entrypoint-initdb.d/00-kinboard-marker.sh");
+    expect(dockerfile).toContain('ENTRYPOINT ["tiedenwerk-postgres-guard.sh"]');
+    expect(dockerfile).toContain("COPY 00-tiedenwerk-marker.sh /docker-entrypoint-initdb.d/00-tiedenwerk-marker.sh");
+    // The old name stays as a link: a compose.yml from before the rename starts the guard by it.
+    expect(dockerfile).toContain("ln -s tiedenwerk-postgres-guard.sh /usr/local/bin/kinboard-postgres-guard.sh");
     expect(dockerfile).toMatch(/^ENV POSTGRES_USER=supabase_admin$/m);
-    expect(read(join(PG, "kinboard-postgres-guard.sh"))).toContain('exec docker-entrypoint.sh "$@"');
+    expect(read(join(PG, "tiedenwerk-postgres-guard.sh"))).toContain('exec docker-entrypoint.sh "$@"');
   });
 });
 
@@ -184,9 +203,9 @@ test.describe("the role bootstrap (stock-postgres-bootstrap.sql)", () => {
     expect(sql).toContain("ALTER DATABASE %I OWNER TO postgres");
   });
 
-  test("it reaches the image next to init.sql, and kinboard-db-init runs it from there", () => {
+  test("it reaches the image next to init.sql, and tiedenwerk-db-init runs it from there", () => {
     expect(read(join(IMAGE, "Dockerfile"))).toContain("COPY image/stock-postgres-bootstrap.sql ./initdb/stock-postgres-bootstrap.sql");
-    expect(read(join(IMAGE, "kinboard-db-init.sh"))).toContain('BOOTSTRAP_SQL="${KINBOARD_BOOTSTRAP_SQL:-/app/initdb/stock-postgres-bootstrap.sql}"');
+    expect(read(join(IMAGE, "tiedenwerk-db-init.sh"))).toContain('BOOTSTRAP_SQL="${TIEDENWERK_BOOTSTRAP_SQL:-${KINBOARD_BOOTSTRAP_SQL:-/app/initdb/stock-postgres-bootstrap.sql}}"');
   });
 });
 

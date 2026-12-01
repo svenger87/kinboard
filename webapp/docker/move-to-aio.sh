@@ -734,7 +734,7 @@ dry_run() {
   local t0=$SECONDS
   export_to "$archive" "$tmp/export.err"
   rc=$?
-  grep -E '\[kinboard\] exported' "$tmp/export.err" | sed 's/^/    /'
+  grep -E '\[(kinboard|tiedenwerk)\] exported' "$tmp/export.err" | sed 's/^/    /'
   if [[ $rc -ne 0 ]]; then
     err "the export failed (exit $rc):"; sed 's/^/    /' "$tmp/export.err" | tail -n 10 >&2
     dry_cleanup; exit 1
@@ -985,7 +985,7 @@ step_export() {
   state_set archive_pending "$a"
   export_to "$a" "$a.err"
   rc=$?
-  grep -E '\[kinboard\] exported' "$a.err" | sed 's/^/    /'
+  grep -E '\[(kinboard|tiedenwerk)\] exported' "$a.err" | sed 's/^/    /'
   if [[ $rc -ne 0 || ! -s "$a" ]]; then
     err "the export failed (exit $rc): $(tail -n 3 "$a.err")"; rm -f "$a" "$a.err"; return 1
   fi

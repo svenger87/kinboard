@@ -24,7 +24,7 @@
 # database before PostgreSQL starts; the new `webapp` moves the uploaded
 # files before its server starts. Compose stops every old container before
 # it starts the first new one, so nothing writes what is copied. init
-# installs this file into the config volume (/kinboard/bin/), because the
+# installs this file into the config volume (/tiedenwerk/bin/), because the
 # database image is not ours.
 #
 # The states, recorded in NEW/.tiedenwerk-move (state=…), written last at each
@@ -74,7 +74,7 @@ NOTE=MOVED-TO-TIEDENWERK.txt
 PROBE_STAMP="2000-01-01 00:00:00"
 # Where init records a passed check, so that the db container doesn't wait a
 # second time (the config volume: written by init, read-only in db).
-CHECK_RECORD="${TIEDENWERK_MOVE_CHECK_RECORD:-/kinboard/bin/.db-checked}"
+CHECK_RECORD="${TIEDENWERK_MOVE_CHECK_RECORD:-/tiedenwerk/bin/.db-checked}"
 
 kind="${1:-}"
 new="${2:-}"

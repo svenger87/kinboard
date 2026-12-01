@@ -531,7 +531,7 @@ if [ "$B_UP" = 1 ]; then
   say "B: export, a new all-in-one, import"
   t0=$(now)
   ( umask 077; docker exec kbmig-legacy-webapp kinboard export - >"$LEGACY_ARCHIVE" 2>"$WORK/export-legacy.log" )
-  check "B: kinboard export ($(tail -n2 "$WORK/export-legacy.log" | head -n1 | sed 's/^\[kinboard\] //'))" bash -c "tar -tzf '$LEGACY_ARCHIVE' | grep -qx manifest.json"
+  check "B: kinboard export ($(tail -n2 "$WORK/export-legacy.log" | head -n1 | sed -E 's/^\[(kinboard|tiedenwerk)\] //'))" bash -c "tar -tzf '$LEGACY_ARCHIVE' | grep -qx manifest.json"
   metric "B.export_s" "$(since "$t0")"; metric "B.archive_bytes" "$(stat -c %s "$LEGACY_ARCHIVE")"
   check "B: the archive carries no database password" bash -c "! tar -tzf '$LEGACY_ARCHIVE' | grep -q postgres_password"
   t0=$(now); aio_run kbmig-aio-b "$P_AIO" "$WORK/aio-b"
@@ -539,7 +539,7 @@ if [ "$B_UP" = 1 ]; then
     metric "B.aio_first_start_s" "$(since "$t0")"
     IMPORT_AT=$(date +%s); t0=$(now)
     docker exec -i kbmig-aio-b kinboard import - <"$LEGACY_ARCHIVE" >"$WORK/import-b.log" 2>&1
-    check "B: kinboard import ($(grep -m1 imported "$WORK/import-b.log" | sed 's/^\[kinboard\] //' | cut -c1-140))" grep -q 'count and checksum verified' "$WORK/import-b.log"
+    check "B: kinboard import ($(grep -m1 imported "$WORK/import-b.log" | sed -E 's/^\[(kinboard|tiedenwerk)\] //' | cut -c1-140))" grep -q 'count and checksum verified' "$WORK/import-b.log"
     metric "B.import_s" "$(since "$t0")"
     sleep 5; wait_http "http://127.0.0.1:$P_AIO" || fail "B: not answering after the import's restart"
     verify_aio "B legacy->aio" legacy-before "$WORK/legacy.files" "$LEG_SECRETS" kbmig-aio-b
@@ -590,7 +590,7 @@ if want onefile; then
     check "C: the server has its identity, as an app asks for it" ask_identity "$ONE_URL"
     snapshot kbmig-one-db one-before
     ( umask 077; docker exec kbmig-one-webapp kinboard export - >"$WORK/one.tar.gz" 2>"$WORK/export-one.log" )
-    check "C: kinboard export ($(tail -n2 "$WORK/export-one.log" | head -n1 | sed 's/^\[kinboard\] //'))" bash -c "tar -tzf '$WORK/one.tar.gz' | grep -qx manifest.json"
+    check "C: kinboard export ($(tail -n2 "$WORK/export-one.log" | head -n1 | sed -E 's/^\[(kinboard|tiedenwerk)\] //'))" bash -c "tar -tzf '$WORK/one.tar.gz' | grep -qx manifest.json"
     aio_run kbmig-aio-c "$P_AIO" "$WORK/aio-c"
     if wait_healthy kbmig-aio-c; then
       IMPORT_AT=$(date +%s); t0=$(now)
@@ -761,7 +761,7 @@ for root, _, names in os.walk("files"):
           test -z "$(docker exec "$K" find /data/storage/files -type f -print -quit)"
         t0=$(now)
         docker exec -i "$K" kinboard import - <"$BIG" >"$WORK/$K.again.log" 2>&1
-        check "D/kill $stage: importing again succeeds ($(grep -m1 -E 'cut off|imported' "$WORK/$K.again.log" | sed 's/^\[kinboard\] //' | cut -c1-120))" grep -q 'count and checksum verified' "$WORK/$K.again.log"
+        check "D/kill $stage: importing again succeeds ($(grep -m1 -E 'cut off|imported' "$WORK/$K.again.log" | sed -E 's/^\[(kinboard|tiedenwerk)\] //' | cut -c1-120))" grep -q 'count and checksum verified' "$WORK/$K.again.log"
         metric "D.kill_$stage.reimport_s" "$(since "$t0")"
         sleep 5; wait_http "http://127.0.0.1:$P_KILL"
         check "D/kill $stage: then every table as on the source" diff "$WORK/big.sums" <(checksums "$K" | grep -vE "$VOLATILE")
@@ -857,19 +857,19 @@ if want docs; then
   MOVE="$(section '## Moving between the compose file and the all-in-one image' | blocks)"
   run_cmd="$(section '## Start it' | blocks | cmds_of 1)"
   # The short recipe after Start it (its container: tiedenwerk, or kinboard on a wiki from before the rename).
-  to_n="$(awk -F'\t' '/docker exec -i (kinboard|tiedenwerk) kinboard import - < kinboard-export/ {print $1; exit}' <<<"$MOVE")"
+  to_n="$(awk -F'\t' '/docker exec -i (kinboard|tiedenwerk) (kinboard|tiedenwerk) import - < (kinboard|tiedenwerk)-export/ {print $1; exit}' <<<"$MOVE")"
   back_n="$(awk -F'\t' '/docker run --rm -i/ {print $1; exit}' <<<"$MOVE")"
   to_aio="$(cmds_of "$to_n" <<<"$MOVE")"; back="$(cmds_of "$back_n" <<<"$MOVE")"
   check "E: the wiki has the docker run, the move to the all-in-one image and the way back" bash -c "[ -n \"\$1\" ] && [ -n \"\$2\" ] && [ -n \"\$3\" ]" _ "$run_cmd" "$to_aio" "$back"
   # Only names, ports, folders and image tags change; each is listed here.
   subst() {
     sed -e "s#--name \(kinboard\|tiedenwerk\) #--name kbmig-docs #; s#docker exec -i \(kinboard\|tiedenwerk\) #docker exec -i kbmig-docs #; s#docker exec \(kinboard\|tiedenwerk\) #docker exec kbmig-docs #" \
-        -e "s#kinboard-webapp#kbmig-docscmp-webapp#g; s#kinboard-db\b#kbmig-docscmp2-db#g; s#tiedenwerk-db\b#kbmig-docscmp2-db#g; s#-p 3001:3000#-p 127.0.0.1:$P_DOCS:3000#; s#/srv/\(kinboard\|tiedenwerk\):/data#$WORK/docs-data:/data#" \
+        -e "s#kinboard-webapp#kbmig-docscmp-webapp#g; s#tiedenwerk-webapp#kbmig-docscmp-webapp#g; s#kinboard-db\b#kbmig-docscmp2-db#g; s#tiedenwerk-db\b#kbmig-docscmp2-db#g; s#-p 3001:3000#-p 127.0.0.1:$P_DOCS:3000#; s#/srv/\(kinboard\|tiedenwerk\):/data#$WORK/docs-data:/data#" \
         -e "s#kinboard_kinboard#kbmig-docscmp2_kinboard#g; s#-v kinboard-config:#-v kbmig-docscmp2-config:#; s#-v kinboard-storage:#-v kbmig-docscmp2-storage:#; s#-v tiedenwerk-config:#-v kbmig-docscmp2-config:#; s#-v tiedenwerk-storage:#-v kbmig-docscmp2-storage:#" \
         -e "s#ghcr.io/svenger87/\(kinboard\|tiedenwerk\)-aio:[a-z0-9.-]*#$AIO_IMAGE#; s#ghcr.io/svenger87/\(kinboard\|tiedenwerk\):<the same version>#$RIG_IMAGE#; s#ghcr.io/svenger87/\(kinboard\|tiedenwerk\):next#$RIG_IMAGE#" \
         -e "s#--restart unless-stopped ##" <<<"$1"
   }
-  step "changed for the rig: kinboard / kinboard-webapp / kinboard-db -> kbmig-docs / kbmig-docscmp-webapp / kbmig-docscmp2-db, port 3001 -> $P_DOCS, /srv/kinboard -> a temp folder, the volumes and network -> kbmig-docscmp2-*, image tags -> the images under test, no --restart"
+  step "changed for the rig: kinboard or tiedenwerk / kinboard-webapp / kinboard-db -> kbmig-docs / kbmig-docscmp-webapp / kbmig-docscmp2-db, port 3001 -> $P_DOCS, /srv/kinboard -> a temp folder, the volumes and network -> kbmig-docscmp2-*, image tags -> the images under test, no --restart"
   doc_tag="$(grep -oE 'ghcr.io/svenger87/(kinboard|tiedenwerk)-aio:[a-z0-9.-]+' <<<"$run_cmd" | head -1)"
   # Before the launch the new name's package is private: the same release is
   # published under the old name too, so that one is what a pull can show.
@@ -882,15 +882,16 @@ if want docs; then
     docker exec -i kbmig-docscmp-db psql -X -q -U postgres -d postgres <"$SEED_SQL" >/dev/null 2>&1
     mkdir -p "$WORK/docs-cwd" "$WORK/docs-data"; cd "$WORK/docs-cwd" || exit 1
     while IFS= read -r c; do
-      if grep -q 'kinboard import' <<<"$c"; then
+      if grep -qE '(kinboard|tiedenwerk) import' <<<"$c"; then
         bash -c "$(subst "$run_cmd")" >/dev/null
         wait_healthy kbmig-docs || { fail "E: the wiki's docker run never became healthy"; break; }
       fi
       out="$(bash -c "$(subst "$c")" 2>&1)"; rc=$?
       check "E: '$(cut -c1-100 <<<"$c")' (exit $rc)" test "$rc" = 0
       [ $rc = 0 ] || sed 's/^/     /' <<<"$out" | tail -5
-      if grep -q 'kinboard export' <<<"$c"; then
-        check "E: the archive it writes is private (mode $(stat -c %a kinboard-export.tar.gz 2>/dev/null))" test "$(stat -c %a kinboard-export.tar.gz 2>/dev/null)" = 600
+      if grep -qE '(kinboard|tiedenwerk) export' <<<"$c"; then
+        a="$(ls -1 kinboard-export.tar.gz tiedenwerk-export.tar.gz 2>/dev/null | head -1)"
+        check "E: the archive it writes is private (${a:-none}, mode $(stat -c %a "${a:-/nonexistent}" 2>/dev/null))" test "$(stat -c %a "${a:-/nonexistent}" 2>/dev/null)" = 600
       fi
     done <<<"$to_aio"
     if wait_http "http://127.0.0.1:$P_DOCS"; then
@@ -911,7 +912,7 @@ if want docs; then
   else
     fail "E: the compose stack the wiki's export starts from"
   fi
-  check "E: Self-hosting.md does not call export/import 'planned' any more" bash -c "! grep -q 'kinboard import\` for this move is planned' '$DOCS/Self-hosting.md'"
+  check "E: Self-hosting.md does not call export/import 'planned' any more" bash -c "! grep -qE '(kinboard|tiedenwerk) import\` for this move is planned' '$DOCS/Self-hosting.md'"
   check "E: the wiki says how a git install gets onto the same version (TIEDENWERK_TAG)" bash -c "section() { awk -v h=\"\$1\" '\$0 == h {f = 1; next} /^## /{f = 0} f' '$DOC'; }; section '## Moving between the compose file and the all-in-one image' | grep -qE '(TIEDENWERK|KINBOARD)_TAG'"
   check "E: the wiki says to stop the old install once the new one runs" grep -qiE 'stop it|stop the old' "$DOC"
   one_compose kbmig-docscmp "$P_DOCSCMP" down -v >/dev/null 2>&1; one_compose kbmig-docscmp2 "$P_ONE2" down -v >/dev/null 2>&1

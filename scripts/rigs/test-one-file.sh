@@ -393,7 +393,7 @@ if want fresh; then
     # The file declares its revision; for this image it is current, so the
     # operator (the only family) gets "not outdated" and no notice.
     rev="$(curl -s -b "$SCRATCH/one.first.jar" "$BASE_URL/api/compose-revision")"
-    want_rev="$(sed -n 's/^ *KINBOARD_COMPOSE_REVISION: "\([0-9]*\)"$/\1/p' "$INSTALL/compose.yml")"
+    want_rev="$(sed -n 's/^ *TIEDENWERK_COMPOSE_REVISION: "\([0-9]*\)"$/\1/p' "$INSTALL/compose.yml")"
     jq -e --argjson r "${want_rev:-0}" '.revision.declared == $r and .revision.outdated == false' >/dev/null 2>&1 <<<"$rev" \
       && pass "fresh: the webapp reads the file's revision ($want_rev), not outdated" || fail "fresh: /api/compose-revision: $(head -c 200 <<<"$rev")"
     # process-notifications runs every 30 s; evaluate-attention, the job the

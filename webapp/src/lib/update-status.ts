@@ -116,7 +116,7 @@ export function showsRollbackNotice(s: UpdateStatus | null | undefined): boolean
 /**
  * Whether Settings shows that an automatic update is held for a newer compose
  * file: a held_compose record made while the install ran the file revision it
- * still runs (`declared`, KINBOARD_COMPOSE_REVISION). Once the household has
+ * still runs (`declared`, TIEDENWERK_COMPOSE_REVISION). Once the household has
  * replaced the file and started it, the revision differs and the notice goes
  * by itself.
  */

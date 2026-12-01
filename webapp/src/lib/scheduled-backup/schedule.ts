@@ -8,13 +8,14 @@
  *
  * - **Off unless switched on.** In Settings → Data & safety (stored in
  *   instance_settings under `scheduled_backup`), or by the server with
- *   KINBOARD_BACKUP_SCHEDULE (`off`, `daily`, `weekly`), plus
- *   KINBOARD_BACKUP_TIME (`HH:MM`, 03:00), KINBOARD_BACKUP_DAY (`mon`…`sun`,
- *   for weekly, Sunday) and KINBOARD_BACKUP_KEEP (1–365, 7). When
- *   KINBOARD_BACKUP_SCHEDULE is set, the server's values win over Settings
+ *   TIEDENWERK_BACKUP_SCHEDULE (`off`, `daily`, `weekly`), plus
+ *   TIEDENWERK_BACKUP_TIME (`HH:MM`, 03:00), TIEDENWERK_BACKUP_DAY (`mon`…`sun`,
+ *   for weekly, Sunday) and TIEDENWERK_BACKUP_KEEP (1–365, 7). When
+ *   TIEDENWERK_BACKUP_SCHEDULE is set, the server's values win over Settings
  *   entirely, and Settings shows them as set by the server; a value it does
  *   not understand switches the backups off and says why, rather than
- *   guessing.
+ *   guessing. Each is read under its KINBOARD_ name too (its name before the
+ *   rename), until 2.0.
  * - **The household's time.** `03:00` is 03:00 on the wall clock of the
  *   container's TZ (Europe/Berlin by default), not UTC: a household sets the
  *   hour its server is idle. On the night the clocks go forward a time that
@@ -42,7 +43,7 @@ export interface BackupConfig {
 }
 
 export interface ResolvedConfig extends BackupConfig {
-  /** "server": KINBOARD_BACKUP_SCHEDULE is set and wins; "settings": chosen in Settings; "default": neither. */
+  /** "server": TIEDENWERK_BACKUP_SCHEDULE is set and wins; "settings": chosen in Settings; "default": neither. */
   source: "server" | "settings" | "default";
   /** Why the server's values were not understood (the backups are then off); null when they were. */
   error: string | null;
@@ -55,10 +56,10 @@ export const MAX_ATTEMPTS_PER_SLOT = 3;
 export const RETRY_AFTER_MS = 60 * 60_000;
 export const RETRY_AFTER_CUT_OFF_MS = 10 * 60_000;
 
-export const ENV_SCHEDULE = "KINBOARD_BACKUP_SCHEDULE";
-export const ENV_TIME = "KINBOARD_BACKUP_TIME";
-export const ENV_DAY = "KINBOARD_BACKUP_DAY";
-export const ENV_KEEP = "KINBOARD_BACKUP_KEEP";
+export const ENV_SCHEDULE = "TIEDENWERK_BACKUP_SCHEDULE";
+export const ENV_TIME = "TIEDENWERK_BACKUP_TIME";
+export const ENV_DAY = "TIEDENWERK_BACKUP_DAY";
+export const ENV_KEEP = "TIEDENWERK_BACKUP_KEEP";
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
@@ -104,17 +105,34 @@ export function parseConfig(input: unknown): BackupConfig | null {
 }
 
 /**
- * What applies: the server's variables when KINBOARD_BACKUP_SCHEDULE is set
+ * One of the server's variables, under its new name or, when that is unset
+ * or empty, its name before the rename (KINBOARD_…, until 2.0): the value,
+ * trimmed ("" when neither is set), and the name it was read under, for the
+ * messages. The rule of lib/env.ts, without importing it: this module stays
+ * pure (a client component imports its types).
+ */
+function setting(env: Record<string, string | undefined>, name: string): { name: string; value: string } {
+  const rest = name.replace(/^(?:TIEDENWERK|KINBOARD)_/, "");
+  for (const n of [`TIEDENWERK_${rest}`, `KINBOARD_${rest}`]) {
+    const v = (env[n] ?? "").trim();
+    if (v !== "") return { name: n, value: v };
+  }
+  return { name, value: "" };
+}
+
+/**
+ * What applies: the server's variables when TIEDENWERK_BACKUP_SCHEDULE is set
  * (not empty), otherwise what Settings stored, otherwise off.
  */
 export function resolveConfig(env: Record<string, string | undefined>, stored: unknown): ResolvedConfig {
-  const raw = (env[ENV_SCHEDULE] ?? "").trim();
+  const schedule = setting(env, ENV_SCHEDULE);
+  const raw = schedule.value;
   if (raw !== "") {
     const errors: string[] = [];
     const frequency = parseFrequency(raw);
-    if (frequency === null) errors.push(`${ENV_SCHEDULE}=${JSON.stringify(raw)} is not off, daily or weekly`);
-    const pick = <T,>(name: string, parse: (s: unknown) => T | null, def: T, what: string): T => {
-      const v = (env[name] ?? "").trim();
+    if (frequency === null) errors.push(`${schedule.name}=${JSON.stringify(raw)} is not off, daily or weekly`);
+    const pick = <T,>(key: string, parse: (s: unknown) => T | null, def: T, what: string): T => {
+      const { name, value: v } = setting(env, key);
       if (v === "") return def;
       const p = parse(v);
       if (p === null) {

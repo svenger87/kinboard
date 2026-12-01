@@ -18,7 +18,7 @@ while :; do
   if curl -sf -o /dev/null --max-time 10 "http://127.0.0.1:${PORT:-3000}/api/health"; then
     now="$(date +%s)"
     [ -n "$healthy_since" ] || healthy_since="$now"
-    [ $((now - healthy_since)) -ge "${KINBOARD_HEALTHY_SECONDS:-60}" ] && break
+    [ $((now - healthy_since)) -ge "${TIEDENWERK_HEALTHY_SECONDS:-60}" ] && break
   else
     healthy_since=""
   fi

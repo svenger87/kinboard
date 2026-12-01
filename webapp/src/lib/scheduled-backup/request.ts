@@ -15,7 +15,7 @@ import { parseConfig, type BackupConfig, type ResolvedConfig } from "./schedule"
  *      shared limiter: an unlocked settings screen is not enough to take
  *      every family's data and keys home. A family without a PIN sets one
  *      first;
- *   5. then the action: a schedule the server sets (KINBOARD_BACKUP_SCHEDULE)
+ *   5. then the action: a schedule the server sets (TIEDENWERK_BACKUP_SCHEDULE)
  *      is not changed from here (409); a backup already running is not
  *      started twice (409); no backup yet, nothing to download (404).
  *
@@ -99,7 +99,7 @@ interface Ticket {
   expires: number;
 }
 
-const KEY = Symbol.for("kinboard.scheduled-backup.downloads");
+const KEY = Symbol.for("tiedenwerk.scheduled-backup.downloads");
 function tickets(): Map<string, Ticket> {
   const g = globalThis as { [KEY]?: Map<string, Ticket> };
   g[KEY] ??= new Map();

@@ -184,11 +184,11 @@ jobs:
             bash -n "$f"
           done
           # POSIX sh: these run inside the Alpine webhook container.
-          # kinboard-db-init and kinboard-postgres's guard run in Alpine images too.
+          # tiedenwerk-db-init and tiedenwerk-postgres's guard run in Alpine images too.
           for f in webapp/docker/tiedenwerk-self-update.sh webapp/docker/tiedenwerk-entry.sh webapp/docker/tiedenwerk-updater.sh \
                    webapp/docker/kinboard-self-update.sh webapp/docker/kinboard-entry.sh webapp/docker/kinboard-updater.sh webapp/docker/migrate.sh webapp/image/webapp-entrypoint.sh \
-                   webapp/image/kinboard-db-init.sh webapp/image/postgres/kinboard-postgres-guard.sh webapp/image/postgres/00-kinboard-marker.sh \
-                   webapp/image/kinboard-backup.sh webapp/image/storage-api-move.sh webapp/image/aio/rootfs/usr/local/lib/kinboard-aio/*.sh; do
+                   webapp/image/tiedenwerk-db-init.sh webapp/image/postgres/tiedenwerk-postgres-guard.sh webapp/image/postgres/00-tiedenwerk-marker.sh \
+                   webapp/image/tiedenwerk-backup.sh webapp/image/storage-api-move.sh webapp/image/aio/rootfs/usr/local/lib/tiedenwerk-aio/*.sh; do
             echo "checking $f"
             sh -n "$f"
           done
@@ -471,9 +471,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          guarded="webapp/image/aio/ webapp/image/kinboard-transfer.mjs webapp/image/kinboard-backup.sh
-                   webapp/image/webapp-entrypoint.sh webapp/docker/migrate.sh webapp/image/kinboard-init.mjs
-                   webapp/image/kinboard-db-init.sh webapp/image/stock-postgres-bootstrap.sql webapp/docker/init.sql
+          guarded="webapp/image/aio/ webapp/image/tiedenwerk-transfer.mjs webapp/image/tiedenwerk-backup.sh
+                   webapp/image/webapp-entrypoint.sh webapp/docker/migrate.sh webapp/image/tiedenwerk-init.mjs
+                   webapp/image/image-env.mjs webapp/image/tiedenwerk-db-init.sh webapp/image/stock-postgres-bootstrap.sql webapp/docker/init.sql
                    webapp/docker/migrations/ webapp/image/Dockerfile scripts/rigs/test-aio.sh scripts/rigs/stock-postgres/
                    webapp/e2e/rls-matrix.spec.ts .github/workflows/ci.yml"
           # The arm64 smoke builds FROM main's published webapp image, so only

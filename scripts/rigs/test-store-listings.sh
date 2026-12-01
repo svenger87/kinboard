@@ -201,7 +201,7 @@ rehearse() {  # rehearse <store> <compose file the store runs> <data root to mov
   # another app's).
   local want_host uri_host
   want_host="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$(cname init)" | sed -n 's/^POSTGRES_HOST=//p')"
-  uri_host="$(docker exec "$web" sh -c 'cat /kinboard/secrets/db_uri' 2>/dev/null | sed -E 's#^[^@]*@([^:/]+).*#\1#')"
+  uri_host="$(docker exec "$web" sh -c 'cat /tiedenwerk/secrets/db_uri' 2>/dev/null | sed -E 's#^[^@]*@([^:/]+).*#\1#')"
   [ "$uri_host" = "${want_host:-db}" ] && pass "$store: PostgREST reaches the database as $uri_host" \
     || fail "$store: PostgREST's db_uri names $uri_host, the listing ${want_host:-db}"
   local body; body="$(curl -s "$BASE_URL/api/health")"
@@ -220,7 +220,7 @@ rehearse() {  # rehearse <store> <compose file the store runs> <data root to mov
     fail "$store: could not create a family: $(head -c 200 <<<"$created")"
   fi
 
-  local secret; secret="$(docker exec "$(cname webapp)" cat /kinboard/secrets/jwt_secret 2>/dev/null)"
+  local secret; secret="$(docker exec "$(cname webapp)" cat /tiedenwerk/secrets/jwt_secret 2>/dev/null)"
   [ -n "$secret" ] || { fail "$store: cannot read the JWT secret from the config volume"; return; }
   if [ "$RIG_MATRIX" = 1 ]; then
     step "e2e/rls-matrix.spec.ts against it"
@@ -239,12 +239,12 @@ rehearse() {  # rehearse <store> <compose file the store runs> <data root to mov
 
   # The secrets are kept across a restart of everything.
   local before after
-  before="$(docker exec "$(cname webapp)" sh -c 'cat /kinboard/secrets/* | sha256sum')"
+  before="$(docker exec "$(cname webapp)" sh -c 'cat /tiedenwerk/secrets/* | sha256sum')"
   dc stop >/dev/null 2>&1 && dc up -d >"$WORK/$store.up2.log" 2>&1
   for ((i = 0; i < 180; i += 5)); do
     [ "$(docker inspect -f '{{.State.Health.Status}}' "$(cname webapp)" 2>/dev/null)" = healthy ] && break; sleep 5
   done
-  after="$(docker exec "$(cname webapp)" sh -c 'cat /kinboard/secrets/* | sha256sum' 2>/dev/null)"
+  after="$(docker exec "$(cname webapp)" sh -c 'cat /tiedenwerk/secrets/* | sha256sum' 2>/dev/null)"
   joined="$(curl -s -X POST "$BASE_URL/api/session/join" -H 'content-type: application/json' \
     -d "{\"joinCode\":\"$code\",\"hardwareId\":\"rig-store-$store-3\",\"deviceName\":\"rig-store-$store-3\"}")"
   if [ -n "$before" ] && [ "$before" = "$after" ] && [ "$(jq -r '.family.id // empty' <<<"$joined")" = "$fam" ]; then

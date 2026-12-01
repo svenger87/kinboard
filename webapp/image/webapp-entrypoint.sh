@@ -25,48 +25,63 @@
 
 set -e
 
-# The renamed settings: every TIEDENWERK_<X> that is set is copied over
-# KINBOARD_<X>, so this script, the one-shot steps and the server read the
-# KINBOARD_ names and get the new name's value (webapp/docker/env-names.sh,
-# the same file a git install's scripts source). Before anything else, so
-# kinboard-init and `tiedenwerk import` see it too.
-if [ -f /usr/local/lib/env-names.sh ]; then
+# The renamed settings: after tw_env_alias the two names of every setting
+# agree (TIEDENWERK_<X> wins; a KINBOARD_<X> set alone, as a container from
+# before the rename has it, is copied to TIEDENWERK_<X>), so this script reads
+# the TIEDENWERK_ names, and the one-shot steps and the server inherit both
+# (webapp/docker/env-names.sh, the same file a git install's scripts source).
+# Before anything else, so tiedenwerk-init and `tiedenwerk import` see it too.
+# (TW_ENV_NAMES: another copy of the file, for the tests outside the image.)
+if [ -f "${TW_ENV_NAMES:-/usr/local/lib/env-names.sh}" ]; then
   # shellcheck source=/dev/null
-  . /usr/local/lib/env-names.sh
+  . "${TW_ENV_NAMES:-/usr/local/lib/env-names.sh}"
   tw_env_alias
   tw_env_note_legacy
 fi
 
 # The one-shot steps of a one-file install (RFC-023 §4.1, §4.2), run from this
-# image as `command: ["kinboard-init"]` and `command: ["kinboard-db-init"]`.
-# They run before any secret exists and start no server, so they go first.
-# Without a command (every existing install), nothing here applies.
+# image as `command: ["tiedenwerk-init"]` and `command: ["tiedenwerk-db-init"]`
+# (`kinboard-init` and `kinboard-db-init` in a compose.yml from before the
+# rename: the same steps, until 2.0). They run before any secret exists and
+# start no server, so they go first. Without a command (every existing
+# install), nothing here applies.
 #
-# `kinboard export` / `kinboard import` (RFC-024 §4.4) the same way, for a
-# one-off container (`docker compose run … webapp kinboard import -`), and
-# under the new name, `tiedenwerk export` / `tiedenwerk import`.
+# `tiedenwerk export` / `tiedenwerk import` (RFC-024 §4.4) the same way, for a
+# one-off container (`docker compose run … webapp tiedenwerk import -`), and
+# under the old name, `kinboard export` / `kinboard import`.
 #
-# kinboard-init first moves the config out of the kinboard-config volume of a
+# The config volume is mounted at /tiedenwerk, and the database volume (for
+# init, read-only) at /tiedenwerk-db; a compose.yml from before the rename
+# mounts them at /kinboard and /kinboard-db, which are used when only they
+# are there (image-env.mjs does the same for the node steps).
+if [ -n "${TIEDENWERK_CONFIG_ROOT:-}" ]; then CONFIG_ROOT="$TIEDENWERK_CONFIG_ROOT"
+elif [ ! -d /tiedenwerk ] && [ -d /kinboard ]; then CONFIG_ROOT=/kinboard
+else CONFIG_ROOT=/tiedenwerk; fi
+if [ -n "${TIEDENWERK_DB_MOUNT:-}" ]; then DB_MOUNT="$TIEDENWERK_DB_MOUNT"
+elif [ ! -d /tiedenwerk-db ] && [ -d /kinboard-db ]; then DB_MOUNT=/kinboard-db
+else DB_MOUNT=/tiedenwerk-db; fi
+#
+# tiedenwerk-init first moves the config out of the kinboard-config volume of a
 # one-file install from before the rename (compose.yml mounts it at
-# /kinboard-legacy/config; nothing to do without it), after checking that no
+# /tiedenwerk-legacy/config; nothing to do without it), after checking that no
 # PostgreSQL still runs on the old database, and puts the move
 # script into the config volume, where the database container, whose image
 # isn't ours, runs it before PostgreSQL starts (compose.yml's `db`).
-VOLUME_MOVE="${KINBOARD_BIN_DIR:-/usr/local/bin}/tiedenwerk-volume-move"
-LEGACY_ROOT="${KINBOARD_LEGACY_ROOT:-/kinboard-legacy}"
+VOLUME_MOVE="${TIEDENWERK_BIN_DIR:-/usr/local/bin}/tiedenwerk-volume-move"
+LEGACY_ROOT="${TIEDENWERK_LEGACY_ROOT:-/tiedenwerk-legacy}"
 case "${1:-}" in
-  kinboard-init)
+  tiedenwerk-init | kinboard-init)
     # First whether a PostgreSQL still runs on the old database (another
     # stack): then nothing moves, the config included.
     if [ -d "$LEGACY_ROOT/db" ]; then
-      TIEDENWERK_MOVE_CHECK_RECORD="${KINBOARD_CONFIG_ROOT:-/kinboard}/bin/.db-checked" \
-        sh "$VOLUME_MOVE" db-precheck "${KINBOARD_DB_MOUNT:-/kinboard-db}" "$LEGACY_ROOT/db" || exit 1
+      TIEDENWERK_MOVE_CHECK_RECORD="$CONFIG_ROOT/bin/.db-checked" \
+        sh "$VOLUME_MOVE" db-precheck "$DB_MOUNT" "$LEGACY_ROOT/db" || exit 1
     fi
     if [ -d "$LEGACY_ROOT/config" ]; then
-      sh "$VOLUME_MOVE" config "${KINBOARD_CONFIG_ROOT:-/kinboard}" "$LEGACY_ROOT/config" || exit 1
+      sh "$VOLUME_MOVE" config "$CONFIG_ROOT" "$LEGACY_ROOT/config" || exit 1
     fi
     if [ -d "$LEGACY_ROOT" ]; then
-      bin_dir="${KINBOARD_CONFIG_ROOT:-/kinboard}/bin"
+      bin_dir="$CONFIG_ROOT/bin"
       mkdir -p "$bin_dir"
       cp "$VOLUME_MOVE" "$bin_dir/.tiedenwerk-volume-move.tmp"
       chmod 0755 "$bin_dir/.tiedenwerk-volume-move.tmp"
@@ -75,16 +90,16 @@ case "${1:-}" in
     ;;
 esac
 case "${1:-}" in
-  kinboard-init | kinboard-db-init | kinboard | tiedenwerk)
+  tiedenwerk-init | tiedenwerk-db-init | tiedenwerk | kinboard-init | kinboard-db-init | kinboard)
     cmd="$1"
     shift
-    exec "${KINBOARD_BIN_DIR:-/usr/local/bin}/$cmd" "$@"
+    exec "${TIEDENWERK_BIN_DIR:-/usr/local/bin}/$cmd" "$@"
     ;;
 esac
 
 # The uploaded files of a one-file install from before the rename: moved out
 # of the kinboard-storage volume (compose.yml mounts it at
-# /kinboard-legacy/storage) once, before anything here touches the files and
+# /tiedenwerk-legacy/storage) once, before anything here touches the files and
 # before the server starts. Compose has stopped the old webapp by now, so
 # nothing writes there.
 if [ -d "$LEGACY_ROOT/storage" ]; then
@@ -150,7 +165,8 @@ start_server() {
 
 # ---------------------------------------------------------------------------
 # The secrets (RFC-023 §4.1), before anything else. Per secret: the
-# environment wins; otherwise /kinboard/secrets/<name> from the config volume;
+# environment wins; otherwise /tiedenwerk/secrets/<name> from the config volume
+# (/kinboard/secrets in a container from before the rename);
 # otherwise, for the anon and service-role keys only, minted from JWT_SECRET.
 # Every existing install sets them all in its environment, so for them this
 # changes nothing. A required one missing everywhere stops the container here,
@@ -203,13 +219,13 @@ MIGRATION_ATTEMPTS="${MIGRATION_ATTEMPTS:-6}"
 # the image sets them (webapp/image/aio/Dockerfile); a compose install never
 # does, and for it nothing in this block runs.
 #
-#   KINBOARD_MIGRATE_BACKUP_DIR  a verified dump (kinboard-backup.sh) before
+#   TIEDENWERK_MIGRATE_BACKUP_DIR  a verified dump (tiedenwerk-backup.sh) before
 #       any migration that will run on a database that already has some: no
 #       verified dump, no migration, no start, and the log says why. A start
 #       that tries the same version on the same pending files again (a
 #       restart after a failure) reuses that dump rather than rotating it out
 #       with dumps of a half-migrated database.
-#   KINBOARD_START_STATE_DIR  `attempt` (the version starting now), `failed`
+#   TIEDENWERK_START_STATE_DIR  `attempt` (the version starting now), `failed`
 #       (a version whose migrations failed, and which file), `last-good`
 #       (written by the image after its first healthy minute). A failure
 #       names the version to go back to; the version that then starts again
@@ -218,9 +234,12 @@ MIGRATION_ATTEMPTS="${MIGRATION_ATTEMPTS:-6}"
 #
 # Exit status 100 means "stop the container": the all-in-one image's s6
 # service halts on it instead of restarting into the same refusal.
+#
+# (KINBOARD_ under the names from before the rename, which tw_env_alias above
+# copied to these.)
 # ---------------------------------------------------------------------------
 SELF_VERSION="$(node -p 'require("/app/package.json").version' 2>/dev/null || echo unknown)"
-START_STATE="${KINBOARD_START_STATE_DIR:-}"
+START_STATE="${TIEDENWERK_START_STATE_DIR:-}"
 # The records and the dumps live in the data folder, which belongs to the
 # user the server runs as. Root never reads, writes, moves or removes a file
 # there itself: a symlink that user (or a compromised server) planted under
@@ -240,7 +259,7 @@ if [ -n "$START_STATE" ]; then
   as_run_user mkdir -p "$START_STATE" 2>/dev/null || true
 fi
 
-if [ -n "${KINBOARD_MIGRATE_BACKUP_DIR:-}" ] && [ -d "$MIGRATIONS_DIR" ]; then
+if [ -n "${TIEDENWERK_MIGRATE_BACKUP_DIR:-}" ] && [ -d "$MIGRATIONS_DIR" ]; then
   attempt=1
   until pending="$(MIGRATIONS_DIR="$MIGRATIONS_DIR" sh /app/migrate.sh --pending)"; do
     if [ "$attempt" -ge "$MIGRATION_ATTEMPTS" ]; then
@@ -267,7 +286,7 @@ if [ -n "${KINBOARD_MIGRATE_BACKUP_DIR:-}" ] && [ -d "$MIGRATIONS_DIR" ]; then
         reuse=""
         if [ -n "$START_STATE" ] && [ "$(state_get pre-migrate key)" = "$key" ]; then
           reuse="$(state_get pre-migrate file)"
-          case "$reuse" in "$KINBOARD_MIGRATE_BACKUP_DIR"/pre-migrate-*.sql.gz) ;; *) reuse="" ;; esac
+          case "$reuse" in "$TIEDENWERK_MIGRATE_BACKUP_DIR"/pre-migrate-*.sql.gz) ;; *) reuse="" ;; esac
           [ -n "$reuse" ] && as_run_user gzip -t "$reuse" 2>/dev/null || reuse=""
         fi
         if [ -n "$reuse" ]; then
@@ -275,8 +294,8 @@ if [ -n "${KINBOARD_MIGRATE_BACKUP_DIR:-}" ] && [ -d "$MIGRATIONS_DIR" ]; then
         else
           echo "[entrypoint] $count migration(s) pending ($(printf '%s' "$pending" | head -n 3 | tr '\n' ' ')...): taking a verified backup first"
           if ! backup="$(PGHOST="$POSTGRES_HOST" PGPORT="$POSTGRES_PORT" PGUSER=supabase_admin PGDATABASE="$POSTGRES_DB" \
-                         as_run_user sh /app/kinboard-backup.sh "$KINBOARD_MIGRATE_BACKUP_DIR" pre-migrate)"; then
-            echo "[entrypoint] REFUSING to migrate without a verified backup: no migration ran and the server is not started. Free space in $KINBOARD_MIGRATE_BACKUP_DIR, or fix what the line above says, then start again." >&2
+                         as_run_user sh /app/tiedenwerk-backup.sh "$TIEDENWERK_MIGRATE_BACKUP_DIR" pre-migrate)"; then
+            echo "[entrypoint] REFUSING to migrate without a verified backup: no migration ran and the server is not started. Free space in $TIEDENWERK_MIGRATE_BACKUP_DIR, or fix what the line above says, then start again." >&2
             exit 100
           fi
           if [ -n "$START_STATE" ]; then
@@ -325,7 +344,7 @@ if [ -d "$MIGRATIONS_DIR" ]; then
 
   # A version that failed here before this one started (RFC-024 §4.7): this
   # one ran its migrations, so the household went back. Settings shows the
-  # rollback notice from this record, as after kinboard-updater's rollback.
+  # rollback notice from this record, as after the updater's rollback.
   failed_version=""
   if [ -n "$START_STATE" ]; then failed_version="$(state_get failed version)"; fi
   if [ -n "$failed_version" ]; then
@@ -334,7 +353,7 @@ if [ -d "$MIGRATIONS_DIR" ]; then
         BK="$(state_get failed backup)" AT="$(state_get failed at)" node -e '
         const e = process.env, b = e.BK || "";
         process.stdout.write(JSON.stringify({ status: "rolled_back", at: e.AT || new Date().toISOString(), from: e.FROM, to: e.TO,
-          services: "kinboard-aio", backup: b.split("/").pop(), backup_dir: b ? b.slice(0, b.lastIndexOf("/")) : "", backup_at: "",
+          services: "tiedenwerk-aio", backup: b.split("/").pop(), backup_dir: b ? b.slice(0, b.lastIndexOf("/")) : "", backup_at: "",
           migration: e.MIG || "", severe: Boolean(e.MIG), log_file: "", log: "" }));')"
       if printf '%s\n' "INSERT INTO public.instance_settings (key, value) VALUES ('update_status', :'v')
           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();" \

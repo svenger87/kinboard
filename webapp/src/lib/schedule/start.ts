@@ -1,6 +1,6 @@
 /**
  * Starts the internal scheduler in the server process when
- * KINBOARD_SCHEDULER=internal (RFC-023 §4.5). Called from
+ * TIEDENWERK_SCHEDULER=internal (RFC-023 §4.5). Called from
  * src/instrumentation.ts, once per server, Node runtime only.
  *
  * Off by default: the legacy docker-compose.yml never sets the variable, so
@@ -87,7 +87,7 @@ export function startInternalScheduler(): Scheduler | null {
   const mode = readEnv("TIEDENWERK_SCHEDULER") ?? "";
   if (mode !== "internal") {
     if (mode !== "") {
-      console.log(`internal-scheduler: KINBOARD_SCHEDULER="${mode}" is not "internal"; not starting`);
+      console.log(`internal-scheduler: TIEDENWERK_SCHEDULER="${mode}" is not "internal"; not starting`);
     }
     return null;
   }
@@ -125,7 +125,7 @@ export function startInternalScheduler(): Scheduler | null {
   if (readEnv("TIEDENWERK_SCHEDULER_RUN_ON_START") === "1") {
     void serverUp(120_000).then(async (up) => {
       if (!up) {
-        console.log("internal-scheduler: the server never answered; KINBOARD_SCHEDULER_RUN_ON_START skipped");
+        console.log("internal-scheduler: the server never answered; TIEDENWERK_SCHEDULER_RUN_ON_START skipped");
         return;
       }
       await Promise.all(JOBS.map((j) => scheduler.run(j.name).catch(() => "failed")));

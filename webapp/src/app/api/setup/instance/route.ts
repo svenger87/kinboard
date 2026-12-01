@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
       siteUrl,
       pushContact: { value: vapid.value ? subjectForDisplay(vapid.value) : null, source: vapid.source },
       pushReady: isVapidConfigured(),
-      // The all-in-one image (KINBOARD_AIO=1): its data is the folder mapped
+      // The all-in-one image (TIEDENWERK_AIO=1): its data is the folder mapped
       // to /data, not a compose install's DATA_DIR.
       aio: aioDataDir() !== null,
     });

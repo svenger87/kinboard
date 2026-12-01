@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  *
  * GET → { scheduledBackup: ScheduledBackupStatus | null }: the schedule (and
  * whether the server sets it), where the backups go, the last one, the last
- * error, the next run. Null on a compose install (no KINBOARD_AIO) and for
+ * error, the next run. Null on a compose install (no TIEDENWERK_AIO) and for
  * every family but the install's operator: the backups are the install's.
  *
  * POST { action: "save", config, pin } | { action: "run", pin } |
