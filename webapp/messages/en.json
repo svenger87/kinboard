@@ -3733,7 +3733,8 @@
           "timers": "Timers",
           "media": "Media",
           "messages": "Messages",
-          "countdown": "Countdown"
+          "countdown": "Countdown",
+          "calendar": "Calendar"
         },
         "homeWidgetForChild": "{widget} · {name}",
         "homeWidgetForEveryone": "{widget} · all children",
