@@ -129,7 +129,10 @@ const server = http.createServer(async (req, res) => {
   if (path.startsWith("/api/history/period") && req.method === "GET") {
     const ids = (url.searchParams.get("filter_entity_id") || "").split(",").filter(Boolean);
     const start = new Date(url.searchParams.get("start") || decodeURIComponent(path.split("/").pop() || "") || Date.now() - 86400000);
-    const end = new Date(url.searchParams.get("end_time") || Date.now());
+    // With no end_time HA answers up to now. The screenshots pin the
+    // browser's clock to another day, so "up to now" would span weeks:
+    // without an end_time, answer at most the 24 hours after start.
+    const end = new Date(url.searchParams.get("end_time") || Math.min(Date.now(), start.getTime() + 86400000));
     const data = ids.map((id) => generateHistory(id, start, end));
     return send(res, 200, data);
   }

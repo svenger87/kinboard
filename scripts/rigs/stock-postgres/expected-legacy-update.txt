@@ -1,0 +1,14 @@
+# Reviewed differences between a supabase/postgres install made by the
+# previous image (FROM_IMAGE, left "<") and the same install after this
+# build's migrations, or a fresh one made by this build (right ">"): what the
+# migrations since that image add to the security surface. Same format as
+# expected-supabase15-vs-stock15.txt. Each line must still match something:
+# once FROM_IMAGE carries the migration, the rig says so and the line goes.
+
+# 098_server_identity.sql (RFC-025 §4): the server's identity key pair, in
+# the kinboard schema, which PostgREST does not serve. Like the other
+# server-only tables (schema_migrations, integration_tokens, oauth_clients,
+# …) it relies on grants, not RLS: REVOKE ALL from PUBLIC, anon and
+# authenticated; the diff carries no relacl line for it, so no API role can
+# touch it. A grant to any API role would show as a relacl line and fail.
+> ^rls\|kinboard\.server_identity\|f\|f$

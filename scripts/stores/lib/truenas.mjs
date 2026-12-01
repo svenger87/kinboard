@@ -58,7 +58,19 @@ const serviceTitle = (service, appTitle) =>
 /** A JSON literal is a valid Jinja literal for the strings and lists used here. */
 const lit = (v) => JSON.stringify(v);
 const jinjaName = (service) => `c_${service.replace(/[^A-Za-z0-9]/g, "_")}`;
-const seconds = (v) => Number(String(v).replace(/s$/, ""));
+/**
+ * A Compose duration ("20m", "1m30s", "500ms", "5s", or a bare number of
+ * seconds) in whole seconds, rounded up. Anything else throws: a NaN here
+ * renders a template TrueNAS refuses (`time: invalid duration "s"`).
+ */
+export const seconds = (v) => {
+  const text = String(v).trim();
+  if (/^\d+(\.\d+)?$/.test(text)) return Math.ceil(Number(text));
+  const unit = { h: 3600, m: 60, s: 1, ms: 0.001, us: 0.000001, "µs": 0.000001, ns: 0.000000001 };
+  const parts = [...text.matchAll(/(\d+(?:\.\d+)?)(ms|us|µs|ns|h|m|s)/g)];
+  if (parts.length === 0 || parts.map((m) => m[0]).join("") !== text) throw new Error(`not a Compose duration: ${v}`);
+  return Math.ceil(parts.reduce((sum, m) => sum + Number(m[1]) * unit[m[2]], 0));
+};
 
 export function truenas(src) {
   const { meta, images: names, root } = src;

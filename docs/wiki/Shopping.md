@@ -2,7 +2,7 @@
 
 The `/shopping` page — collaborative real-time shopping list with cross-device sync and **offline support** out of the box. No third-party account required.
 
-For families that already use [Bring!](https://www.getbring.com/), the Bring integration is **optional** — connect it and Kinboard will keep its list and your Bring list in two-way sync. But the built-in shopping list works fully on its own and is the recommended path for new users (one less account, one less moving part).
+For families that already use [Bring!](https://www.getbring.com/), the Bring integration is **optional** — connect it and Tiedenwerk will keep its list and your Bring list in two-way sync. But the built-in shopping list works fully on its own and is the recommended path for new users (one less account, one less moving part).
 
 ![Shopping list — items grouped by category, mixed checked + unchecked states](images/shopping-list-mixed.png)
 
@@ -12,7 +12,7 @@ There's also a legacy `/einkaufen` route for German URL muscle-memory; both rend
 
 ## Built-in cross-device sync + offline
 
-The built-in list runs entirely on your Kinboard instance — no external service:
+The built-in list runs entirely on your Tiedenwerk instance — no external service:
 
 - **Real-time across devices** — adding "milk" on the kitchen kiosk shows up on every family phone within ~1 s, and vice versa
 - **Offline-tolerant** — runs as a PWA with a service worker + IndexedDB queue. When the supermarket has no cell reception (basement Lidl, anyone?), you can still add items, tap items off the list, and check items as bought. Changes queue locally and replay automatically when the device gets connectivity back.
@@ -20,15 +20,15 @@ The built-in list runs entirely on your Kinboard instance — no external servic
 
 ## Standalone shopping-list PWA
 
-Kinboard ships with a **dedicated PWA just for the shopping list**, separate from the main Kinboard PWA. Installing it gives you:
+Tiedenwerk ships with a **dedicated PWA just for the shopping list**, separate from the main Tiedenwerk PWA. Installing it gives you:
 
-- A **separate home-screen icon** (shopping logo, distinct from the main Kinboard icon)
+- A **separate home-screen icon** (shopping logo, distinct from the main Tiedenwerk icon)
 - A **scoped install** — opens directly to the shopping list every time, no nav drawer, no other surfaces
 - Its own splash screen and green theme color (`#22c55e`)
 - A "Quick add item" home-screen shortcut (long-press the icon on Android) that jumps straight to the add field
 - Full offline support out of the gate
 
-This is the **recommended phone install** for any family member whose only need on their phone is the shopping list. Power user pattern: parents who do the shopping install just the shopping PWA, kids install the full Kinboard PWA.
+This is the **recommended phone install** for any family member whose only need on their phone is the shopping list. Power user pattern: parents who do the shopping install just the shopping PWA, kids install the full Tiedenwerk PWA.
 
 ### How to install the shopping PWA
 
@@ -39,15 +39,15 @@ When you open `/shopping` on a phone, a green banner appears after ~2 seconds of
 
 > Why is the dedicated manifest served from `/einkaufen`? Historic — that's the original German URL where this feature shipped. Both `/einkaufen` and `/shopping` render the same UI, but only `/einkaufen` exposes the shopping-specific manifest. The install prompt automatically routes you there.
 
-If you've **already installed the main Kinboard PWA** and want the shopping one too: open `/einkaufen` directly in your browser (not via the existing PWA icon), then install — both icons coexist on the home screen.
+If you've **already installed the main Tiedenwerk PWA** and want the shopping one too: open `/einkaufen` directly in your browser (not via the existing PWA icon), then install — both icons coexist on the home screen.
 
-### Main Kinboard PWA vs shopping-only PWA
+### Main Tiedenwerk PWA vs shopping-only PWA
 
-| | Main Kinboard PWA | Shopping-only PWA |
+| | Main Tiedenwerk PWA | Shopping-only PWA |
 |---|---|---|
-| Install from | Anywhere in Kinboard | `/einkaufen` (banner deep-links you there) |
+| Install from | Anywhere in Tiedenwerk | `/einkaufen` (banner deep-links you there) |
 | Manifest | `/manifest.json` | `/manifest-shopping.json` |
-| Icon | Kinboard logo | Shopping logo |
+| Icon | Tiedenwerk logo | Shopping logo |
 | Scope | Whole app | Just the shopping page |
 | Theme color | Per monthly theme | Green (`#22c55e`) |
 | Push notifications | All types | All types (same origin = same permission) |
@@ -83,7 +83,7 @@ Each add leaves the scanner open for the next package. Retail barcodes are read:
 
 **When no database knows it** (a local bakery's bread, a store brand), you name it once. It goes on the list, and your family's catalog remembers the barcode, so the next scan finds it under that name. The dialog also links to Open Food Facts, should you want to add it there for everyone.
 
-The lookup is made by your Kinboard server and sends Open Food Facts only the barcode, nothing about your family. The product's picture is then loaded by the phone from Open Food Facts' image server, as for other catalog suggestions.
+The lookup is made by your Tiedenwerk server and sends Open Food Facts only the barcode, nothing about your family. The product's picture is then loaded by the phone from Open Food Facts' image server, as for other catalog suggestions.
 
 ## Categories
 
@@ -134,7 +134,7 @@ Below the input field, the most-frequently-added items show as one-tap chips. Th
 
 ## Item catalog memory
 
-Kinboard remembers items per family in `public.item_catalog`. When you add "Müsli," Kinboard offers the suggestion next time without recomputing the keyword match. Edits to category / unit / preferred brand stick across re-additions.
+Tiedenwerk remembers items per family in `public.item_catalog`. When you add "Müsli," Tiedenwerk offers the suggestion next time without recomputing the keyword match. Edits to category / unit / preferred brand stick across re-additions.
 
 ## Notifications
 
@@ -148,7 +148,7 @@ Tweak in **Settings → Notifications**.
 ## Patterns that work well
 
 - **The wall display is the family checklist.** Mom adds milk while cooking; the kid checks it off when he opens the fridge and sees only one bottle left.
-- **Phone PWA in the supermarket**: install the Kinboard PWA on your phone, walk the aisles ticking items as you grab them. Works offline, syncs as soon as you're back in range.
+- **Phone PWA in the supermarket**: install the Tiedenwerk PWA on your phone, walk the aisles ticking items as you grab them. Works offline, syncs as soon as you're back in range.
 - **Bring on-top (only if you already use it)**: families that prefer Bring's mature mobile UX can connect it and have items round-trip both ways. Otherwise stick with the built-in.
 - **Recipe-driven shopping**: from a recipe page, tap "Add ingredients to shopping list" — adds all required ingredients in one go (with quantities).
 

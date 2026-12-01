@@ -33,7 +33,7 @@ export async function POST(
       // acknowledge; no assistant clears it.
       if (await isTrustNotice(context.familyId, id)) {
         return NextResponse.json(
-          { error: "This message records an action an assistant ran without confirmation. Only a person can acknowledge it, on a Kinboard screen.", code: "forbidden" },
+          { error: "This message records an action an assistant ran without confirmation. Only a person can acknowledge it, on a Tiedenwerk screen.", code: "forbidden" },
           { status: 403 },
         );
       }

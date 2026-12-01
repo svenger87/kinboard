@@ -3,7 +3,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as joinPath } from "node:path";
-import { getDemoJoinCode, killAnimations, setTheme, snap, waitForReady, SCREENSHOT_THEME } from "./helpers";
+import { getDemoJoinCode, killAnimations, pinClockToSchoolDay, setTheme, snap, waitForReady, SCREENSHOT_THEME } from "./helpers";
+// @ts-expect-error plain ESM module shared with the node scripts
+import { captureDay, captureMoment } from "../scripts/capture-date.mjs";
+/** The capture day as a SQL date: the events below are relative to it, as the pinned clock is. */
+const DAY = `DATE '${captureDay()}'`;
 
 /**
  * Layouts (wiki page Layouts.md): the editor, Settings → Layouts, a screen's
@@ -166,6 +170,7 @@ async function open(browser: Browser, who: Joined, path: string, viewport: { wid
     { name: "NEXT_LOCALE", value: UI_LANG, url: BASE },
   ]);
   const page = await ctx.newPage();
+  await pinClockToSchoolDay(page);
   await stub(page);
   await setTheme(page, kiosk ? "dark" : SCREENSHOT_THEME);
   await killAnimations(page);
@@ -186,7 +191,7 @@ async function open(browser: Browser, who: Joined, path: string, viewport: { wid
 
 /** Believable weather and news, so the widgets show what a family's would. */
 async function stub(page: Page) {
-  const now = Date.now();
+  const now = captureMoment().getTime();
   const slot = 3 * 3600e3;
   const hourly = Array.from({ length: 8 }, (_, i) => {
     const at = Math.floor(now / slot) * slot + (i + 1) * slot;
@@ -204,13 +209,13 @@ async function stub(page: Page) {
   const news = (UI_LANG === "de" ? [
     ["Neue Radwege in der Innenstadt sollen bis zum Frühjahr fertig sein", "Lokal"],
     ["Stadtbibliothek verlängert Öffnungszeiten am Samstag", "Kultur"],
-    ["Weihnachtsmarkt öffnet eine Woche früher", "Lokal"],
+    ["Wochenmarkt bekommt drei neue Stände", "Lokal"],
     ["Wetterdienst erwartet ein mildes Wochenende", "Wetter"],
     ["Schwimmbad im Stadtpark öffnet nach der Sanierung wieder", "Lokal"],
   ] : [
     ["New cycle lanes downtown due to be finished by spring", "Local"],
     ["City library extends its Saturday opening hours", "Culture"],
-    ["Christmas market opens a week early", "Local"],
+    ["Farmers' market gets three new stalls", "Local"],
     ["Forecasters expect a mild weekend", "Weather"],
     ["Park swimming pool reopens after renovation", "Local"],
   ]).map(([title, category], i) => ({
@@ -291,10 +296,10 @@ test.beforeAll(async () => {
   const calendar = psql(`SELECT id FROM calendars WHERE family_id = ${q(familyId)} ORDER BY created_at LIMIT 1`);
   if (calendar) {
     const out = psql(`INSERT INTO events (calendar_id, title, start_at, end_at) VALUES
-      (${q(calendar)}, ${q(say("Fußballtraining", "Football practice"))}, date_trunc('day', now()) + interval '1 day 16 hours', date_trunc('day', now()) + interval '1 day 17 hours 30 minutes'),
-      (${q(calendar)}, ${q(say("Zahnarzt Kontrolle", "Dentist check-up"))}, date_trunc('day', now()) + interval '2 days 9 hours', date_trunc('day', now()) + interval '2 days 10 hours'),
-      (${q(calendar)}, ${q(say("Elternabend Klasse 3b", "Parents' evening, class 3b"))}, date_trunc('day', now()) + interval '3 days 19 hours', date_trunc('day', now()) + interval '3 days 21 hours'),
-      (${q(calendar)}, ${q(say("Schwimmkurs", "Swimming lesson"))}, date_trunc('day', now()) + interval '5 days 15 hours', date_trunc('day', now()) + interval '5 days 16 hours')
+      (${q(calendar)}, ${q(say("Fußballtraining", "Football practice"))}, (${DAY})::timestamp AT TIME ZONE 'Europe/Berlin' + interval '1 day 16 hours', (${DAY})::timestamp AT TIME ZONE 'Europe/Berlin' + interval '1 day 17 hours 30 minutes'),
+      (${q(calendar)}, ${q(say("Zahnarzt Kontrolle", "Dentist check-up"))}, (${DAY})::timestamp AT TIME ZONE 'Europe/Berlin' + interval '2 days 9 hours', (${DAY})::timestamp AT TIME ZONE 'Europe/Berlin' + interval '2 days 10 hours'),
+      (${q(calendar)}, ${q(say("Elternabend Klasse 3b", "Parents' evening, class 3b"))}, (${DAY})::timestamp AT TIME ZONE 'Europe/Berlin' + interval '3 days 19 hours', (${DAY})::timestamp AT TIME ZONE 'Europe/Berlin' + interval '3 days 21 hours'),
+      (${q(calendar)}, ${q(say("Schwimmkurs", "Swimming lesson"))}, (${DAY})::timestamp AT TIME ZONE 'Europe/Berlin' + interval '5 days 15 hours', (${DAY})::timestamp AT TIME ZONE 'Europe/Berlin' + interval '5 days 16 hours')
       RETURNING id`);
     state.eventIds.push(...out.split("\n").filter((l) => /^[0-9a-f-]{36}$/.test(l)));
     saveState();
@@ -371,6 +376,13 @@ test("designed screensaver → screensaver-designed.png", async ({ browser }) =>
   if (state.ringing) psql(`UPDATE timers SET dismissed_at = now() WHERE id IN (${state.ringing.split(",").map(q).join(",")})`);
   // Both put back by cleanUp (also by the next run, should this one die).
   const page = await open(browser, kitchen, "/", PORTRAIT, true);
+  // With the clock pinned to the capture day, the family's real messages and
+  // timers carry later dates and read as "just arrived", which (rightly) holds
+  // the idle screensaver off. Ask for it the way Settings -> Screensaver's
+  // Preview button does (lib/screensaver-gate.ts): same screen, same layout.
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => window.dispatchEvent(new Event("kinboard:preview-screensaver")));
   await page.waitForSelector("[data-layout-item=clock]", { timeout: 60_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(3000);

@@ -2,7 +2,7 @@
 
 Part of the [AI assistants](AI-Assistants) guide.
 
-An assistant works through *tools*: small, named actions Kinboard offers it.
+An assistant works through *tools*: small, named actions Tiedenwerk offers it.
 This page lists every one, grouped by area. You never call a tool yourself;
 you ask in your own words, and the assistant picks the tools. Each tool needs
 one permission (scope), which you grant on the consent page. An assistant
@@ -10,13 +10,13 @@ without it is told which permission is missing, and nothing happens. The
 permissions themselves are explained in [Permissions and
 safety](AI-Assistants-Permissions-and-Safety#permissions).
 
-Kinboard also tells the assistant which tools only read, which add, which
-change or remove something, and which reach outside Kinboard (Google,
+Tiedenwerk also tells the assistant which tools only read, which add, which
+change or remove something, and which reach outside Tiedenwerk (Google,
 CalDAV, Bring! or Home Assistant). What the assistant does with that, such as
 asking you before it runs one, depends on the assistant.
 
 In the tables, **Reads**, **Adds** and **Changes** say which kind each tool
-is. *Outside Kinboard* means the change is also written to another service.
+is. *Outside Tiedenwerk* means the change is also written to another service.
 
 Text that comes from your family's data (note text, event titles, recipe
 steps, names, message text) is handed to the assistant as data, and every
@@ -56,9 +56,9 @@ family's screens (`announcements:write`).
 | `list_calendar_events` | Events overlapping a date and time range | `family:read` | Reads |
 | `search_calendar_events` | Find appointments by name: the title, place or description contains the words, ignoring case | `family:read` | Reads. From today to 365 days ahead unless a range is given (at most 370 days); at most 100 events, earliest first |
 | `list_writable_calendars` | The calendars an event can be added to, including connected Google and CalDAV calendars | `family:read` | Reads. An event is always created on a calendar picked from this list |
-| `create_calendar_event` | Add a timed or all-day event, optionally for someone | `calendar:write` | Adds, outside Kinboard: written through to Google or CalDAV when the calendar is connected; the assistant is told to report a sync failure. Without a time it asks first (all day, or when?); without a person it adds the event, then asks once who it's for |
-| `update_calendar_event` | Change an event's title, time, all-day dates, place, description or who it is for | `calendar:write` | Changes, outside Kinboard. The previous values are overwritten, in Kinboard and in Google or CalDAV, and cannot be restored. One occurrence of a repeating CalDAV event can't be edited |
-| `delete_calendar_event` | Delete an event, including from Google or CalDAV | `calendar:write` | Changes, outside Kinboard. Cannot be undone: calendar events have no recycle bin. If the provider refuses, the event is kept. One occurrence of a repeating CalDAV event can't be deleted |
+| `create_calendar_event` | Add a timed or all-day event, optionally for someone | `calendar:write` | Adds, outside Tiedenwerk: written through to Google or CalDAV when the calendar is connected; the assistant is told to report a sync failure. Without a time it asks first (all day, or when?); without a person it adds the event, then asks once who it's for |
+| `update_calendar_event` | Change an event's title, time, all-day dates, place, description or who it is for | `calendar:write` | Changes, outside Tiedenwerk. The previous values are overwritten, in Tiedenwerk and in Google or CalDAV, and cannot be restored. One occurrence of a repeating CalDAV event can't be edited |
+| `delete_calendar_event` | Delete an event, including from Google or CalDAV | `calendar:write` | Changes, outside Tiedenwerk. Cannot be undone: calendar events have no recycle bin. If the provider refuses, the event is kept. One occurrence of a repeating CalDAV event can't be deleted |
 
 > "What's on the calendar tomorrow?" · "Was steht morgen im Kalender?"
 >
@@ -89,7 +89,7 @@ settings. See [Calendar](Calendar).
 
 | Tool | What it does | Permission | Notes |
 |---|---|---|---|
-| `list_school_holidays` | The school holidays and public holidays over a range of days, the next 12 months unless you name others: each with its name, first and last day, and whether it is a school break or a public holiday | `family:read` | Reads. The same days `get_school_timetable` treats as no school, from the same sources. Kinboard keeps one set of school holidays per family, so a break applies to all the children; public holidays are your region's (none in the US). Public holidays are named in your family's language |
+| `list_school_holidays` | The school holidays and public holidays over a range of days, the next 12 months unless you name others: each with its name, first and last day, and whether it is a school break or a public holiday | `family:read` | Reads. The same days `get_school_timetable` treats as no school, from the same sources. Tiedenwerk keeps one set of school holidays per family, so a break applies to all the children; public holidays are your region's (none in the US). Public holidays are named in your family's language |
 
 > "When are the autumn holidays?" · "Wann sind die Herbstferien?"
 >
@@ -110,7 +110,7 @@ own permission.
 | `create_task` | Add a task. Optionally for someone, with a due date, repeating (once, daily, weekly, every other week, monthly, or on picked weekdays), with a priority (high, medium, low), an icon and points (0 to 10,000). A repeating task can also go round between people who take turns | `tasks:write` | Adds. The assistant never invents a due date, an assignee or a repetition; when you left them out it asks once afterwards |
 | `create_tasks` | Add several tasks at once, up to 15, each with the same choices as `create_task`: a morning routine, a packing list, the chores for the week | `tasks:write` | Adds. All are added or none: if one of them can't be saved, none is, and the assistant hears which one and why. It shows you the list and waits for your yes before adding them |
 | `complete_task` | Mark a task done. A repeating task is done for today, in the family's time zone, and comes due again on its next day | `tasks:write` | Changes. A child's task with points awards them, just as ticking it off on a screen does |
-| `reopen_task` | Mark a one-off task not done again | `tasks:write` | Changes. Repeating tasks can't be reopened; Kinboard has no undo for a day already marked done |
+| `reopen_task` | Mark a one-off task not done again | `tasks:write` | Changes. Repeating tasks can't be reopened; Tiedenwerk has no undo for a day already marked done |
 | `update_task` | Change a task's title, due date, assignee, repetition, priority, icon or points, or who takes turns (or stop the turns) | `tasks:write` | Changes. A changed field's previous value is not kept |
 | `delete_task` | Delete a task | `tasks:write` | Changes. Goes to the recycle bin; `restore_task` or **Settings → Recycle bin** brings it back |
 
@@ -151,7 +151,7 @@ for example) it asks once for the whole list, not task by task.
 | Tool | What it does | Permission | Notes |
 |---|---|---|---|
 | `list_shopping_items` | The shopping list, with how much of each item | `family:read` | Reads |
-| `add_shopping_item` | Add an item, optionally with a quantity ("2", "500 g", "1 Packung") | `shopping:write` | Adds, outside Kinboard when Bring! sync is on. If the item is already on the list and not ticked off, it is merged into it instead (see below) |
+| `add_shopping_item` | Add an item, optionally with a quantity ("2", "500 g", "1 Packung") | `shopping:write` | Adds, outside Tiedenwerk when Bring! sync is on. If the item is already on the list and not ticked off, it is merged into it instead (see below) |
 | `check_shopping_item` | Mark an item bought | `shopping:write` | Changes |
 | `uncheck_shopping_item` | Mark an item not bought | `shopping:write` | Changes |
 | `rename_shopping_item` | Change an item's name | `shopping:write` | Changes. The previous name is not kept |
@@ -166,7 +166,7 @@ for example) it asks once for the whole list, not task by task.
 ### Adding something that's already on the list
 
 When an assistant adds something that is already on the shopping list and
-not yet ticked off, Kinboard doesn't add it a second time. It adds to the
+not yet ticked off, Tiedenwerk doesn't add it a second time. It adds to the
 item that's there, and the assistant is told so, so it can say "milk was
 already on the list, it's 3 now".
 
@@ -188,7 +188,7 @@ already on the list, it's 3 now".
 
 The same applies to `add_recipe_to_shopping_list`, so two recipes that both
 need milk leave one milk on the list, and to Home Assistant's shopping
-to-do list. Items added on a Kinboard screen are not merged: there you can
+to-do list. Items added on a Tiedenwerk screen are not merged: there you can
 see the list and use the + button on the item that's already there.
 
 ## Notes
@@ -213,7 +213,7 @@ see the list and use the + button on the item that's already there.
 | `get_recipe` | One recipe: servings, times, tags, ingredients and the steps | `family:read` | Reads |
 | `create_recipe` | Save a recipe to your collection: title, a short description, servings, prep and cook time, tags, ingredients (quantity, unit, name, group, notes) and the steps in order. No picture | `meals:write` | Adds. The assistant looks for a saved recipe first and asks before saving a second one with the same name |
 | `update_recipe` | Change a saved recipe: its title, description, servings, times, tags, ingredients or steps | `meals:write` | Changes. Only what you asked for; a new ingredient list or new steps replace the old ones whole, and the assistant says in one line what will change first. All or nothing. The previous version is not kept |
-| `add_recipe_to_shopping_list` | Put a recipe's ingredients on the shopping list, all of them or only the ones picked, scaled to the servings asked for (up to 50) | `shopping:write` | Adds, outside Kinboard when Bring! sync is on, and Kinboard can't take them back off the Bring! list. Each ingredient keeps its quantity. One that's already on the list and not ticked off is [merged into that item](#adding-something-thats-already-on-the-list) rather than added again |
+| `add_recipe_to_shopping_list` | Put a recipe's ingredients on the shopping list, all of them or only the ones picked, scaled to the servings asked for (up to 50) | `shopping:write` | Adds, outside Tiedenwerk when Bring! sync is on, and Tiedenwerk can't take them back off the Bring! list. Each ingredient keeps its quantity. One that's already on the list and not ticked off is [merged into that item](#adding-something-thats-already-on-the-list) rather than added again |
 
 > "Put the ingredients for the lasagne recipe on the shopping list." ·
 > "Pack die Zutaten vom Lasagne-Rezept auf die Einkaufsliste."
@@ -224,7 +224,7 @@ see the list and use the + button on the item that's already there.
 > "Come up with a nice dinner for tonight." ·
 > "Denk dir ein schönes Abendessen für heute aus."
 >
-> "Save that recipe to Kinboard." · "Speicher das Rezept in Kinboard."
+> "Save that recipe to Tiedenwerk." · "Speicher das Rezept in Tiedenwerk."
 >
 > "Save this recipe" (with a photo of a cookbook page, or a link) ·
 > "Speicher dieses Rezept" (mit Foto einer Kochbuchseite oder einem Link)
@@ -306,7 +306,7 @@ See [Birthdays](Birthdays).
 | Tool | What it does | Permission | Notes |
 |---|---|---|---|
 | `list_pocket_money` | Each child's pocket money: balance, what they've saved in total, their allowance, and their saving goals with how far along each one is | `family:read` | Reads. Only children with a pocket money account |
-| `book_pocket_money` | Ask to add money to a child's pocket money or take some out: 0.01 to 500 at a time, at most two decimals, with an optional note of up to 100 characters | `pocket_money:write` | Adds, **after confirmation**. Nothing is booked until a family member allows it on a Kinboard screen with the settings PIN. A withdrawal larger than the balance is refused. Once booked, a mistake needs a booking the other way |
+| `book_pocket_money` | Ask to add money to a child's pocket money or take some out: 0.01 to 500 at a time, at most two decimals, with an optional note of up to 100 characters | `pocket_money:write` | Adds, **after confirmation**. Nothing is booked until a family member allows it on a Tiedenwerk screen with the settings PIN. A withdrawal larger than the balance is refused. Once booked, a mistake needs a booking the other way |
 | `get_action_status` | What became of a booking, a reward decision (or a home action) that waited for confirmation | `pocket_money:write` or `home:control` | Reads. Only this connection's own requests |
 
 > "Give Enno €5 pocket money for mowing the lawn." ·
@@ -324,7 +324,7 @@ See also [Pocket Money](Pocket-Money).
 |---|---|---|---|
 | `get_rewards` | For each child with a creature: the points they can spend, have earned, owe and have waiting, and their creature's species and stage, with the stage's name in your language and how far it is to the next one. Also the family's rewards and the requests waiting for a parent, each with its id | `family:read` | Reads. Never the creature's name or how it looks; those stay on the family's own screens |
 | `request_reward` | Ask for a reward for a child, as the child's own *Redeem* does. The child is named by name or id, the reward by title or id | `pocket_money:write` | **Only asks.** Nothing is spent until a parent approves it with the settings PIN in Settings → Creatures & rewards, and a parent may decline it. The parents' phones are told. Refused when the child has no creature or not enough points left over after what is already waiting. An assistant can't approve or decline a request itself; `decide_reward_request` asks a parent to |
-| `decide_reward_request` | Ask a parent to approve or decline one of the requests waiting for a parent, by its id from `get_rewards` | `pocket_money:write` | **After confirmation.** Nothing is approved or declined until a parent allows it on a Kinboard screen with the settings PIN; anyone at the screen may refuse it, and it expires after 2 minutes. It then counts exactly as if the parent had pressed Approve or Decline in Settings → Creatures & rewards. Refused when the request was already answered in Kinboard, when a decision on it is already waiting, or, to approve, when the child no longer has the points. Refunds stay in the app |
+| `decide_reward_request` | Ask a parent to approve or decline one of the requests waiting for a parent, by its id from `get_rewards` | `pocket_money:write` | **After confirmation.** Nothing is approved or declined until a parent allows it on a Tiedenwerk screen with the settings PIN; anyone at the screen may refuse it, and it expires after 2 minutes. It then counts exactly as if the parent had pressed Approve or Decline in Settings → Creatures & rewards. Refused when the request was already answered in Tiedenwerk, when a decision on it is already waiting, or, to approve, when the child no longer has the points. Refunds stay in the app |
 
 > "How many points does Mia have?" · "Wie viele Punkte hat Mia?"
 >
@@ -358,7 +358,7 @@ See [Recycle bin](Recycle-Bin).
 
 | Tool | What it does | Permission | Notes |
 |---|---|---|---|
-| `send_message` | Put a message of up to 200 characters on every Kinboard screen and push it to every phone, marked **via** the assistant's name | `announcements:write` | Adds. At most 5 per 10 minutes per connection. It interrupts whoever is looking at a screen |
+| `send_message` | Put a message of up to 200 characters on every Tiedenwerk screen and push it to every phone, marked **via** the assistant's name | `announcements:write` | Adds. At most 5 per 10 minutes per connection. It interrupts whoever is looking at a screen |
 | `list_screen_messages` | The 20 newest messages on the screens, whether someone has seen each, and which assistant sent one | `family:read` | Reads |
 | `acknowledge_message` | Mark a message as seen, like tapping "Got it", so it leaves every screen | `announcements:write` | Changes. Cannot be undone. If someone already tapped it, theirs stands |
 | `list_attention_items` | The hints the attention panel is showing now ("Rain likely today"), most important first, in the family's language | `family:read` | Reads. A hint from Home Assistant, such as doors still open at bedtime, only says how many unless the connection also has `home:read` |
@@ -408,7 +408,7 @@ See [Troubleshooting](AI-Assistants-Troubleshooting#energy-today-looks-wrong-or-
 |---|---|---|---|
 | `list_home_devices` | The devices in the family's catalogue, with their name, room, state and the actions each is allowed, each marked sensitive or not | `home:read` | Reads. Devices outside the catalogue are not visible |
 | `get_device_state` | One catalogue device's state and allowed actions | `home:read` | Reads. A device outside the catalogue is reported as not found |
-| `control_device` | Run an allowed action on a catalogue device: turn a light on and dim it, set a thermostat, pause the music, close a blind | `home:control` | Changes, outside Kinboard: it acts on the real home and can't be undone. Most actions run immediately; a sensitive one (a lock, an alarm, a garage door, a scene, a script…) waits for a family member to allow it with the settings PIN. At most 2 waiting and 5 per 10 minutes per connection |
+| `control_device` | Run an allowed action on a catalogue device: turn a light on and dim it, set a thermostat, pause the music, close a blind | `home:control` | Changes, outside Tiedenwerk: it acts on the real home and can't be undone. Most actions run immediately; a sensitive one (a lock, an alarm, a garage door, a scene, a script…) waits for a family member to allow it with the settings PIN. At most 2 waiting and 5 per 10 minutes per connection |
 | `get_action_status` | Whether a sensitive action that waited for confirmation was allowed, denied or expired, and whether it ran | `home:control` or `pocket_money:write` | Reads. Only `done` means it ran. Listed under Pocket money too |
 
 > "Turn the living room lights down to 30 per cent." ·

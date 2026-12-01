@@ -10,10 +10,10 @@ The `/calendar` page — month and week views of your family's calendar, synced 
 
 The calendar surface unifies events from:
 
-1. **Google Calendar (two-way sync)** — any calendar you've enabled in [Settings → Google Calendar](Google-Calendar). Events created or edited in Kinboard are pushed back to Google; edits made on the Google side flow down at the next sync interval. Subject to Google's per-calendar permissions: a read-only subscribed calendar (holidays, sports schedules, etc.) stays read-only in Kinboard too.
+1. **Google Calendar (two-way sync)** — any calendar you've enabled in [Settings → Google Calendar](Google-Calendar). Events created or edited in Tiedenwerk are pushed back to Google; edits made on the Google side flow down at the next sync interval. Subject to Google's per-calendar permissions: a read-only subscribed calendar (holidays, sports schedules, etc.) stays read-only in Tiedenwerk too.
 2. **CalDAV (two-way sync)** — any calendar connected in [Settings → Calendar → CalDAV](CalDAV). Nextcloud, Radicale, Baïkal, Fastmail, iCloud and friends: username + password, events written back on save. The recommended option if you're not in the Google ecosystem.
 3. **iCalendar (`.ics`) feeds (read-only)** — any feed subscribed in [Settings → ICS](Calendar#icalendar-ics-feeds). iCloud Family Sharing, a school's published calendar, a club fixture list. Pulled on a schedule and never written back, because a published `.ics` URL is a snapshot, not an API.
-4. **Local events** — added directly in the Kinboard UI without selecting a Google, CalDAV or ICS calendar. Lives in `public.events` with no external link and never round-trips anywhere.
+4. **Local events** — added directly in the Tiedenwerk UI without selecting a Google, CalDAV or ICS calendar. Lives in `public.events` with no external link and never round-trips anywhere.
 5. **Holidays** — calendars marked with the "holidays" badge get rendered with the 🎉 indicator and slightly different styling.
 6. **Waste-pickup calendars** — calendars marked with the "waste pickup" badge are *hidden* from the calendar view and show up only on the waste widget. Avoids cluttering month view with weekly bin reminders.
 
@@ -54,10 +54,10 @@ The blue "+ New event" button opens a dialog:
 - All-day toggle
 - Start + end (date picker)
 - Person assignment (or "family")
-- **Calendar** — pick any of your Google calendars (event will round-trip to Google) or "Local only" (stays inside Kinboard)
-- **Location** (optional) — type three letters or more for place and address suggestions from OpenStreetMap, through [Photon](https://photon.komoot.io): shops, schools, doctors and landmarks as well as streets. Places near your [weather location](OpenWeatherMap) come first, and well-known places elsewhere still show, so "Eiffel Tower" finds Paris. With no weather location, suggestions come from the country of your [holiday region](#holidays), or the whole world when none is picked. Names come in the app's language (English, German or French; other languages get each place's local name), and each address is written the way its country writes it, led by the place's name when it has one. Kinboard makes the searches from its own server and keeps answers for a day, so a repeated search stays on your network
+- **Calendar** — pick any of your Google calendars (event will round-trip to Google) or "Local only" (stays inside Tiedenwerk)
+- **Location** (optional) — type three letters or more for place and address suggestions from OpenStreetMap, through [Photon](https://photon.komoot.io): shops, schools, doctors and landmarks as well as streets. Places near your [weather location](OpenWeatherMap) come first, and well-known places elsewhere still show, so "Eiffel Tower" finds Paris. With no weather location, suggestions come from the country of your [holiday region](#holidays), or the whole world when none is picked. Names come in the app's language (English, German or French; other languages get each place's local name), and each address is written the way its country writes it, led by the place's name when it has one. Tiedenwerk makes the searches from its own server and keeps answers for a day, so a repeated search stays on your network
 - Notes
-- **Repeat** (Kinboard's own calendars) — daily, weekly, every 2 weeks, monthly, yearly or on custom days, with an optional last day; see [Repeating events](#repeating-events)
+- **Repeat** (Tiedenwerk's own calendars) — daily, weekly, every 2 weeks, monthly, yearly or on custom days, with an optional last day; see [Repeating events](#repeating-events)
 
 Events show up immediately for everyone in the family. If you picked a Google calendar, the event lands on Google within a few seconds and the next sync round-trip cements it. Edits and deletes also propagate.
 
@@ -65,7 +65,7 @@ Tap any existing event → edit dialog with the same fields. Delete via the tras
 
 ## Repeating events
 
-An event in one of Kinboard's own (local) calendars can repeat: daily, weekly, every 2 weeks, monthly, yearly, or weekly on the days you pick, until a last day or with no end. The event's details say how it repeats ("Repeats weekly on Mon, Wed, until 31 December 2027").
+An event in one of Tiedenwerk's own (local) calendars can repeat: daily, weekly, every 2 weeks, monthly, yearly, or weekly on the days you pick, until a last day or with no end. The event's details say how it repeats ("Repeats weekly on Mon, Wed, until 31 December 2027").
 
 - **Changing an occurrence** asks whether the change is for **this event** or **all events**. For all events:
   - a new title, place or person goes to every occurrence, except one where you changed that on its own;
@@ -75,9 +75,9 @@ An event in one of Kinboard's own (local) calendars can repeat: daily, weekly, e
 - **A plain event becomes a repeating one** by giving it a repeat when you edit it.
 - **The clock stays put.** Occurrences keep their wall-clock time across daylight-saving changes, in the time zone of the device that made the series. A monthly event on the 31st falls on the last day of shorter months, and a yearly one on 29 February on the 28th in other years.
 
-Each occurrence is an ordinary event, so it shows everywhere events do: the calendar, the Home widgets, reminders, the published feed and the Integration API. Kinboard keeps occurrences about four months ahead for a daily repeat, thirteen months for weekly, three years for monthly and ten years for yearly; the `extend-event-series` job (every night at 03:20, in the `cron` container) tops each series up about once a month, and an occurrence you deleted on its own is never made again.
+Each occurrence is an ordinary event, so it shows everywhere events do: the calendar, the Home widgets, reminders, the published feed and the Integration API. Tiedenwerk keeps occurrences about four months ahead for a daily repeat, thirteen months for weekly, three years for monthly and ten years for yearly; the `extend-event-series` job (every night at 03:20, in the `cron` container) tops each series up about once a month, and an occurrence you deleted on its own is never made again.
 
-Google and CalDAV calendars keep their own repeats: set those up in Google Calendar or your CalDAV app, and they sync into Kinboard as usual.
+Google and CalDAV calendars keep their own repeats: set those up in Google Calendar or your CalDAV app, and they sync into Tiedenwerk as usual.
 
 ## Day-detail panel
 
@@ -105,7 +105,7 @@ Every event also has a shareable link that deep-links to its date and opens it d
 
 ## Publish your calendar (ICS feed)
 
-Settings → **Calendars & holidays** has a **Calendar feed (ICS)** card. Tap **Create feed link** to generate a secret, read-only ICS URL for your family's events, then paste it into Google Calendar ("From URL"), Apple Calendar, or Outlook to subscribe — external calendar apps pull your Kinboard events on their own refresh schedule from there.
+Settings → **Calendars & holidays** has a **Calendar feed (ICS)** card. Tap **Create feed link** to generate a secret, read-only ICS URL for your family's events, then paste it into Google Calendar ("From URL"), Apple Calendar, or Outlook to subscribe — external calendar apps pull your Tiedenwerk events on their own refresh schedule from there.
 
 The link is a shared secret: anyone who has it can read your family's events (title, time, location), so treat it like a password. If it leaks, tap **Rotate link** on the same card — that invalidates the old URL and issues a new one, and you'll need to re-subscribe every calendar app that was using it.
 
@@ -115,13 +115,13 @@ Public holidays follow the country and state picked under **Settings → Holiday
 
 ### School holidays from OpenHolidays
 
-Once someone picks where the family lives, in a country the [OpenHolidays API](https://www.openholidaysapi.org) covers (every offered country except the UK and the US), Kinboard fetches that region's school holidays about once a week, and **Refresh now** fetches them straight away. The request goes to `openholidaysapi.org` and carries only the country, the region and the school type, never anything about the family. The switch on the same page turns it off for your family and removes the fetched holidays; your own entries and holiday calendars are never touched by the sync, on or off. The data is from OpenHolidays under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Region, school-type and holiday names come in the family's language, so they match what the household reads on the calendar, whichever language a device's interface is in. That is the language last picked under **Settings → Language**; until someone picks one, it is the language of the holiday country: German for Germany, Austria, Liechtenstein and Switzerland (Switzerland's majority language, so a family in Geneva picks French there), French for France, Monaco, Luxembourg and Belgium, and English for everywhere else. Public-holiday names in the schedule, the family summary and for assistants follow the same rule.
+Once someone picks where the family lives, in a country the [OpenHolidays API](https://www.openholidaysapi.org) covers (every offered country except the UK and the US), Tiedenwerk fetches that region's school holidays about once a week, and **Refresh now** fetches them straight away. The request goes to `openholidaysapi.org` and carries only the country, the region and the school type, never anything about the family. The switch on the same page turns it off for your family and removes the fetched holidays; your own entries and holiday calendars are never touched by the sync, on or off. The data is from OpenHolidays under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Region, school-type and holiday names come in the family's language, so they match what the household reads on the calendar, whichever language a device's interface is in. That is the language last picked under **Settings → Language**; until someone picks one, it is the language of the holiday country: German for Germany, Austria, Liechtenstein and Switzerland (Switzerland's majority language, so a family in Geneva picks French there), French for France, Monaco, Luxembourg and Belgium, and English for everywhere else. Public-holiday names in the schedule, the family summary and for assistants follow the same rule.
 
 The weekly fetch is a job of the scheduler (the `cron` container, ofelia), which reads its jobs from the webapp container's labels only when it starts. After upgrading to the release that brought the sync, recreate the scheduler as well as the webapp — `docker compose up -d --no-deps --force-recreate cron` with the `-f` files you normally use, or `./start.sh restart` — or the weekly refresh never runs. The Diun self-update and `./start.sh up` do this themselves from that release on. The job runs every 24 hours counted from the scheduler's start, so the first run comes up to a day later.
 
 Self-hosters can turn the sync off for the whole install with `SCHOOL_HOLIDAY_SYNC=off` in `webapp/docker/.env` (then `docker compose up -d webapp`). Nothing is fetched after that and the switch and region controls disappear, but school holidays fetched before it stay and keep counting as no school: they are still correct, and a failed fetch keeps them the same way. Settings → Holidays still lists them, with OpenHolidays' attribution, and offers to remove them; they also go when the family picks a different region.
 
-Known gaps in OpenHolidays' data, not Kinboard's: Zürich (`CH-ZH`) has no Sportferien, and the Graubünden Region Maloja (`CH-GR-ML`) has only its autumn and Christmas breaks. Add the missing weeks as your own school holidays.
+Known gaps in OpenHolidays' data, not Tiedenwerk's: Zürich (`CH-ZH`) has no Sportferien, and the Graubünden Region Maloja (`CH-GR-ML`) has only its autumn and Christmas breaks. Add the missing weeks as your own school holidays.
 
 ## Calendar mapping rule editor
 
@@ -143,28 +143,28 @@ Read-only `.ics` feeds shipped in v1.0.19 and live alongside Google Calendar. Th
 Add a feed at `/settings/ics`:
 
 1. Paste the feed URL. `webcal://` links from iCloud and Google's "secret iCal address" are auto-rewritten to `https://`.
-2. Click **Test** — Kinboard fetches the feed and reports the event count + the first event's title so you can sanity-check before saving.
+2. Click **Test** — Tiedenwerk fetches the feed and reports the event count + the first event's title so you can sanity-check before saving.
 3. Set a name, color, and (optionally) the family member it represents.
 4. Click **Sync now** any time to refresh; otherwise the feed re-syncs every 30 minutes via cron. ETag conditional GETs mean a 304 from the upstream is a no-op (no re-parse).
 
 Recurring events are expanded server-side and capped at 200 instances per calendar. The sync window is −30 days to +60 days from "now" so multi-year feeds don't bloat the events table. Events present in a previous fetch but absent from the current one are removed.
 
-ICS sources Kinboard handles cleanly today: iCloud Family Sharing, Google's "secret iCal address", Outlook/Office 365 calendar publishing, most CalDAV providers (via their published `.ics` URL), school district calendars, sports league schedules.
+ICS sources Tiedenwerk handles cleanly today: iCloud Family Sharing, Google's "secret iCal address", Outlook/Office 365 calendar publishing, most CalDAV providers (via their published `.ics` URL), school district calendars, sports league schedules.
 
 If the calendar you want is served over CalDAV, prefer [CalDAV](CalDAV) over its published `.ics` URL — you get authentication and write access instead of an anonymous read-only snapshot.
 
 ## CalDAV
 
-Full two-way sync with any CalDAV server: Nextcloud, Radicale, Baïkal, SOGo, Synology, Fastmail, iCloud. Connect once with a username and password, pick which calendars to sync, and events created or edited in Kinboard are written straight back to the server. Conflicting edits are caught with ETag preconditions rather than silently overwritten.
+Full two-way sync with any CalDAV server: Nextcloud, Radicale, Baïkal, SOGo, Synology, Fastmail, iCloud. Connect once with a username and password, pick which calendars to sync, and events created or edited in Tiedenwerk are written straight back to the server. Conflicting edits are caught with ETag preconditions rather than silently overwritten.
 
 See [CalDAV](CalDAV) for setup, provider URLs and troubleshooting.
 
 ## What's not supported
 
-- **Attendees / invites.** Google events show their attendees in the day panel as read-only text; you can't RSVP or invite people from Kinboard, and CalDAV writes carry no `ATTENDEE` lines.
-- **Editing read-only subscribed calendars** — if the provider itself marks the calendar as read-only (someone else's calendar shared with you, public holiday calendars, etc.), Kinboard can't write to it either. CalDAV calendars in that state get a "Read-only" badge.
+- **Attendees / invites.** Google events show their attendees in the day panel as read-only text; you can't RSVP or invite people from Tiedenwerk, and CalDAV writes carry no `ATTENDEE` lines.
+- **Editing read-only subscribed calendars** — if the provider itself marks the calendar as read-only (someone else's calendar shared with you, public holiday calendars, etc.), Tiedenwerk can't write to it either. CalDAV calendars in that state get a "Read-only" badge.
 - **Writing to ICS feeds.** ICS support is read-only by design — feeds are published-only URLs with no write semantics. Use CalDAV or Google Calendar for editable family events.
-- **Editing one occurrence of a Google or CalDAV repeating event.** A series is a single resource on the server; Kinboard edits whole events, so it declines the edit rather than rewriting every occurrence. Change it in your calendar app instead.
+- **Editing one occurrence of a Google or CalDAV repeating event.** A series is a single resource on the server; Tiedenwerk edits whole events, so it declines the edit rather than rewriting every occurrence. Change it in your calendar app instead.
 
 ## Related
 

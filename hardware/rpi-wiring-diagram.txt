@@ -1,5 +1,5 @@
 ================================================================================
-         RASPBERRY PI 5 WIRING DIAGRAM - KINBOARD KIOSK
+         RASPBERRY PI 5 WIRING DIAGRAM - TIEDENWERK KIOSK
 ================================================================================
 
 RASPBERRY PI 5 GPIO HEADER (40-pin)

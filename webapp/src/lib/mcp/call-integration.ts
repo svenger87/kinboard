@@ -80,10 +80,10 @@ export async function callIntegration(handler: RouteHandler, opts: CallOptions):
 /** A status with no words from the route, in words the model can act on. */
 const STATUS_WORDS: Record<number, string> = {
   400: "the request was not accepted",
-  401: "the connection to Kinboard is no longer signed in; reconnecting the assistant fixes it",
+  401: "the connection to Tiedenwerk is no longer signed in; reconnecting the assistant fixes it",
   403: "this connection is not allowed to do that",
-  404: "not found in this family's Kinboard",
-  409: "it conflicts with the current state in Kinboard",
+  404: "not found in this family's Tiedenwerk",
+  409: "it conflicts with the current state in Tiedenwerk",
   429: "too many requests",
 };
 
@@ -102,13 +102,13 @@ function failureMessage(response: Response, routeError: string | null): string {
   const { status } = response;
   const parts: string[] = [];
   if (routeError) parts.push(routeError);
-  else if (status >= 500) parts.push(`Kinboard could not complete the request (HTTP ${status})`);
-  else parts.push(`Kinboard refused the request (HTTP ${status}): ${STATUS_WORDS[status] ?? "the request was not accepted"}`);
+  else if (status >= 500) parts.push(`Tiedenwerk could not complete the request (HTTP ${status})`);
+  else parts.push(`Tiedenwerk refused the request (HTTP ${status}): ${STATUS_WORDS[status] ?? "the request was not accepted"}`);
   const retryAfter = Number(response.headers.get("retry-after"));
   if (Number.isFinite(retryAfter) && retryAfter > 0) {
     parts.push(`Try again in ${Math.ceil(retryAfter)} seconds.`);
   } else if (status >= 500) {
-    parts.push("This was a problem on Kinboard's side, not with the request; trying again in a moment may work.");
+    parts.push("This was a problem on Tiedenwerk's side, not with the request; trying again in a moment may work.");
   }
   return parts.map((p, i) => (i < parts.length - 1 && !/[.!?]$/.test(p) ? `${p}.` : p)).join(" ");
 }

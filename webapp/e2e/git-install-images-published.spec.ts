@@ -73,11 +73,34 @@ function resolve(files: string[], extraEnv: Record<string, string> = {}): Record
   return Object.fromEntries(Object.entries(services).map(([svc, s]) => [svc, { image: s.image ?? "", buildable: s.build !== undefined }]));
 }
 
-/** start.sh's webhook fallback: the published repository and the pinned sha- build, as the script sets them. */
+/**
+ * start.sh's webhook fallback: the published repository and the pinned sha-
+ * build, as the script sets them. The pin may name the image's old name
+ * outright: sha- builds from before the rename exist only there.
+ */
 function startShFallback(startSh: string): { repo?: string; pinned?: string } {
   const repo = /^WEBHOOK_PUBLISHED=(\S+)$/m.exec(startSh)?.[1];
-  const pinnedRaw = /^WEBHOOK_PINNED_REF="?\$WEBHOOK_PUBLISHED:(sha-[0-9a-f]{7,})"?$/m.exec(startSh)?.[1];
-  return { repo, pinned: repo && pinnedRaw ? `${repo}:${pinnedRaw}` : undefined };
+  const m = /^WEBHOOK_PINNED_REF="?(\$WEBHOOK_PUBLISHED|ghcr\.io\/[a-z0-9/-]+):(sha-[0-9a-f]{7,})"?$/m.exec(startSh);
+  const pinnedRepo = m?.[1] === "$WEBHOOK_PUBLISHED" ? repo : m?.[1];
+  return { repo, pinned: pinnedRepo && m ? `${pinnedRepo}:${m[2]}` : undefined };
+}
+
+/**
+ * The rename: each image docker.yml publishes under a new name, with its old
+ * name as LEGACY_*, new → old. A release from before the rename published only
+ * the old name; the workflow's copy_existing_tags run (launch day, before this
+ * branch reaches anyone) gives every one of its tags to the new name, digest
+ * for digest. So an image under its new name counts as published by such a
+ * release when the release published the old name and the workflow copies it.
+ */
+function renamedCopies(dockerYml: string): Map<string, string> {
+  const env = Object.fromEntries(
+    [...dockerYml.matchAll(/^\s+([A-Z_]*IMAGE_NAME):\s*\$\{\{\s*github\.repository_owner\s*\}\}\/([a-z0-9-]+)\s*$/gm)].map((m) => [m[1], `${OURS}${m[2]}`]),
+  );
+  const out = new Map<string, string>();
+  if (!/^\s+copy-existing:$/m.test(dockerYml)) return out;
+  for (const [k, v] of Object.entries(env)) if (k.startsWith("LEGACY_") && env[k.slice(7)]) out.set(env[k.slice(7)], v);
+  return out;
 }
 
 /**
@@ -90,16 +113,20 @@ function problems(
   fallback: { repo?: string; pinned?: string },
   mainPublishes: Set<string>,
   commitExists: (sha: string) => boolean,
+  copies: Map<string, string> = new Map(),
 ): string[] {
   const out: string[] = [];
   for (const [svc, { image, buildable }] of Object.entries(resolved)) {
     if (buildable || !image.startsWith(OURS)) continue;
     const repo = image.replace(/[:@].*$/, "");
     if (stablePublishes.has(repo)) continue;
+    // Renamed: the stable release published it under the old name, which the workflow copies.
+    const old = copies.get(repo);
+    if (old && stablePublishes.has(old)) continue;
     // Not published by the stable release: only the webhook has a way around that.
     if (svc === "webhook" && fallback.repo === repo && fallback.pinned) {
-      const sha = fallback.pinned.split(":sha-")[1];
-      if (mainPublishes.has(repo) && commitExists(sha)) continue;
+      const [pinnedRepo, sha] = fallback.pinned.split(":sha-");
+      if (mainPublishes.has(pinnedRepo) && commitExists(sha)) continue;
       out.push(`${svc}: start.sh's fallback ${fallback.pinned} names no build of main that published ${repo}`);
       continue;
     }
@@ -131,8 +158,17 @@ test.describe("main's git-install compose files run on the stable release's imag
   const stable = stableTag();
   const stablePublishes = publishedBy(git("show", `${stable}:.github/workflows/docker.yml`));
   const mainPublishes = publishedBy(readFileSync(join(REPO, ".github/workflows/docker.yml"), "utf8"));
+  const copies = renamedCopies(readFileSync(join(REPO, ".github/workflows/docker.yml"), "utf8"));
   const startSh = readFileSync(join(DOCKER, "start.sh"), "utf8");
   const fallback = startShFallback(startSh);
+
+  test("red: without the workflow's copy of the old names, the renamed images are not there", () => {
+    // Launch day's first step (copy_existing_tags) is what makes them so.
+    const resolved = resolve(["docker-compose.yml"]);
+    expect(problems(resolved, stablePublishes, fallback, mainPublishes, () => false, new Map())).toEqual([
+      expect.stringMatching(/^webapp: ghcr\.io\/svenger87\/tiedenwerk:latest is neither published/),
+    ]);
+  });
 
   test(`the stable release (${stable}) publishes the webapp`, () => {
     // A sanity check on the parsing: an empty set would make every check below vacuous.
@@ -142,13 +178,14 @@ test.describe("main's git-install compose files run on the stable release's imag
   for (const files of FILE_SETS) {
     test(files.join(" + "), () => {
       const resolved = resolve(files);
-      expect(problems(resolved, stablePublishes, fallback, mainPublishes, commitPublishes(`${OURS}kinboard-webhook`))).toEqual([]);
+      expect(problems(resolved, stablePublishes, fallback, mainPublishes, commitPublishes(`${OURS}kinboard-webhook`), copies)).toEqual([]);
     });
   }
 
   test("the pinned fallback is a sha- build of main that published kinboard-webhook", () => {
-    expect(fallback.repo).toBe(`${OURS}kinboard-webhook`);
-    expect(fallback.pinned).toMatch(/:sha-[0-9a-f]{7}$/);
+    expect(fallback.repo).toBe(`${OURS}tiedenwerk-webhook`);
+    // Under the old name: sha- tags are not copied to the new one.
+    expect(fallback.pinned).toMatch(/^ghcr\.io\/svenger87\/kinboard-webhook:sha-[0-9a-f]{7}$/);
     expect(commitPublishes(`${OURS}kinboard-webhook`)(fallback.pinned!.split(":sha-")[1])).toBe(true);
   });
 
@@ -156,12 +193,12 @@ test.describe("main's git-install compose files run on the stable release's imag
     const resolved = resolve(["docker-compose.yml", "docker-compose.image.yml", "docker-compose.diun.yml"]);
     // 1.17.0's docker.yml published only the webapp.
     const v117 = publishedBy(git("show", "v1.17.0:.github/workflows/docker.yml"));
-    const found = problems(resolved, v117, {}, mainPublishes, commitPublishes(`${OURS}kinboard-webhook`));
+    const found = problems(resolved, v117, {}, mainPublishes, commitPublishes(`${OURS}kinboard-webhook`), copies);
     expect(found).toEqual([
-      "webhook: ghcr.io/svenger87/kinboard-webhook:latest is neither published by the stable release nor buildable, and start.sh has no fallback for it",
+      "webhook: ghcr.io/svenger87/tiedenwerk-webhook:latest is neither published by the stable release nor buildable, and start.sh has no fallback for it",
     ]);
     // A pin to a commit that never published the webhook is no way out either.
-    const bad = problems(resolved, v117, { repo: `${OURS}kinboard-webhook`, pinned: `${OURS}kinboard-webhook:sha-0000000` }, mainPublishes, commitPublishes(`${OURS}kinboard-webhook`));
+    const bad = problems(resolved, v117, { repo: `${OURS}tiedenwerk-webhook`, pinned: `${OURS}kinboard-webhook:sha-0000000` }, mainPublishes, commitPublishes(`${OURS}kinboard-webhook`), copies);
     expect(bad).toHaveLength(1);
   });
 
@@ -201,6 +238,8 @@ function prepare(opts: { want: string; local?: string[]; registry?: string[] }) 
              *) return 0 ;;
            esac
          }
+         # start.sh sources env-names.sh; prepare_webhook sets the image through it.
+         . "$(dirname "$1")/env-names.sh"
          ${fn("webhook_fallback_refs")}
          ${fn("prepare_webhook")}
          prepare_webhook >/dev/null 2>&1
@@ -222,7 +261,7 @@ function prepare(opts: { want: string; local?: string[]; registry?: string[] }) 
 test.describe("start.sh up: the webhook when its image can't be fetched", () => {
   const startSh = readFileSync(join(DOCKER, "start.sh"), "utf8");
   const { pinned } = startShFallback(startSh);
-  const HOOK = `${OURS}kinboard-webhook`;
+  const HOOK = `${OURS}tiedenwerk-webhook`;
 
   test("published: the files' own image, nothing else", () => {
     const r = prepare({ want: `${HOOK}:latest`, registry: [`${HOOK}:latest`] });
@@ -232,7 +271,8 @@ test.describe("start.sh up: the webhook when its image can't be fetched", () => 
 
   test("not published, and nothing on the machine (#539): the pinned build of main, with Diun", () => {
     const r = prepare({ want: `${HOOK}:latest`, registry: [pinned!] });
-    expect(r.out).toBe(`up_services=[] image=[${HOOK}] tag=[${pinned!.slice(pinned!.lastIndexOf(":") + 1)}]`);
+    // The pinned build, under the old name it was published as.
+    expect(r.out).toBe(`up_services=[] image=[${pinned!.slice(0, pinned!.lastIndexOf(":"))}] tag=[${pinned!.slice(pinned!.lastIndexOf(":") + 1)}]`);
   });
 
   test("not published, a 1.17 install's own kinboard-webhook:local: that one, nothing pulled", () => {

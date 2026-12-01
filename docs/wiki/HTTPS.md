@@ -1,6 +1,6 @@
 # HTTPS
 
-Kinboard doesn't come with HTTPS built in. A household that wants it picks one
+Tiedenwerk doesn't come with HTTPS built in. A household that wants it picks one
 of the ways below; on your own network, plain `http://` works for almost
 everything.
 
@@ -38,7 +38,7 @@ need to do anything.
 | [Synology DSM's reverse proxy](#synology-dsms-reverse-proxy) | anywhere, or your network only | a domain | not tested by us |
 | [Cloudflare Tunnel](#cloudflare-tunnel) | anywhere | a domain on Cloudflare | not tested by us |
 | [Caddy](#caddy) | anywhere, or your network only | a domain | not tested by us |
-| [Traefik (git installs)](#traefik-git-installs) | anywhere | a domain | Kinboard's own overlay; not re-tested for this page |
+| [Traefik (git installs)](#traefik-git-installs) | anywhere | a domain | Tiedenwerk's own overlay; not re-tested for this page |
 
 "Anywhere" means the whole internet can reach the address. Read
 [Security and threat model](Security-and-Threat-Model) first: the family code
@@ -50,19 +50,19 @@ Access).
 Four things are the same for every way. Each recipe below says how they apply
 to it.
 
-1. **`SITE_URL`.** The address Kinboard puts into links other apps get (the
+1. **`SITE_URL`.** The address Tiedenwerk puts into links other apps get (the
    calendar feed you subscribe to on a phone). Set it to the new `https://`
    address if the apps that use those links can reach it. The browser itself
-   doesn't need it: Kinboard always answers at the address a page was opened
+   doesn't need it: Tiedenwerk always answers at the address a page was opened
    at.
 2. **The proxy must say it was HTTPS.** A proxy that turns HTTPS into plain
-   HTTP for Kinboard has to send `X-Forwarded-Proto: https` with each request,
+   HTTP for Tiedenwerk has to send `X-Forwarded-Proto: https` with each request,
    or connecting an AI assistant fails. Most do it on their own; the recipes
    say which. Why, and the safety net `SITE_URL` gives:
-   [The address Kinboard advertises](AI-Assistants-Self-Hosting#the-address-kinboard-advertises).
+   [The address Tiedenwerk advertises](AI-Assistants-Self-Hosting#the-address-tiedenwerk-advertises).
 3. **Live updates.** Screens stay in sync over one long-running request,
    `GET /api/realtime` (Server-Sent Events, not a WebSocket). The proxy must
-   pass it through as it arrives instead of collecting it. Kinboard sends
+   pass it through as it arrives instead of collecting it. Tiedenwerk sends
    `X-Accel-Buffering: no`, which nginx-based proxies (SWAG, Nginx Proxy
    Manager, Synology) honour, and a heartbeat every 25 seconds, so the usual
    60-second timeouts don't cut it. If a screen only updates after a reload,
@@ -81,8 +81,8 @@ to it.
 
 Unraid 7 can put any container on your
 [Tailscale](https://tailscale.com) network (your *tailnet*) with one switch,
-and Tailscale Serve gives it an `https://kinboard.<your-tailnet>.ts.net`
-address with a real certificate. Kinboard's Unraid template has the fields
+and Tailscale Serve gives it an `https://tiedenwerk.<your-tailnet>.ts.net`
+address with a real certificate. Tiedenwerk's Unraid template has the fields
 filled in; the switch is off until you turn it on.
 
 **What you get:** an HTTPS address that works from every phone, tablet and
@@ -101,18 +101,18 @@ test showed.
 2. In the Tailscale admin console, under **DNS**: switch on **MagicDNS**, and
    under *HTTPS Certificates* click **Enable HTTPS**. Without both, Serve
    doesn't start, and the container log says so.
-3. Kinboard's container on the network type **Bridge** (the template's
+3. Tiedenwerk's container on the network type **Bridge** (the template's
    default). Unraid offers "Use Tailscale" only for Bridge and custom
    networks.
 
 ### Switch it on
 
-1. **Docker** → click Kinboard → **Edit**.
+1. **Docker** → click Tiedenwerk → **Edit**.
 2. Switch **Use Tailscale** on. Check the fields that appear:
 
    | Field | Value |
    |---|---|
-   | Tailscale Hostname | `kinboard` (becomes `kinboard.<your-tailnet>.ts.net`) |
+   | Tailscale Hostname | `tiedenwerk` (becomes `tiedenwerk.<your-tailnet>.ts.net`) |
    | Be a Tailscale Exit Node | No |
    | Tailscale Userspace Networking | Enabled |
    | Enable Tailscale SSH | No |
@@ -134,12 +134,12 @@ test showed.
 3. **Apply.**
 4. Open the container's **log**. It installs Tailscale, then shows
    `To authenticate, visit: https://login.tailscale.com/a/…`. Open that link
-   and add the machine to your tailnet. **Kinboard itself doesn't start until
+   and add the machine to your tailnet. **Tiedenwerk itself doesn't start until
    you have**: the script waits for the sign-in first, and the container shows
    as starting until then. This happens on the first start only; later
    starts find the sign-in in `/data/tailscale`.
 5. The log then says `Enabling Serve!` and `Generating Tailscale certs!`, and
-   Kinboard starts. The Docker page's menu for the container now offers the
+   Tiedenwerk starts. The Docker page's menu for the container now offers the
    `https://` address.
 
    **On the first start the log may also say `ERROR: Can't generate
@@ -151,12 +151,12 @@ test showed.
    and the message doesn't appear.
 6. Optional: the log warns that the machine's key expires in 180 days, after
    which it drops off your tailnet until you sign it in again. To avoid that,
-   open `kinboard` in the Tailscale admin console under **Machines** and
+   open `tiedenwerk` in the Tailscale admin console under **Machines** and
    choose **Disable key expiry**.
 
 ### Then, for this way
 
-- **`SITE_URL`**: set it to `https://kinboard.<your-tailnet>.ts.net` only if
+- **`SITE_URL`**: set it to `https://tiedenwerk.<your-tailnet>.ts.net` only if
   every phone that subscribes to the calendar feed runs Tailscale. Otherwise
   leave it empty or on the LAN address.
 - **`X-Forwarded-Proto`**: Tailscale Serve sends it (with `X-Forwarded-Host`
@@ -177,28 +177,28 @@ test showed.
   tablets and computers on your tailnet, which resolve it through Tailscale.
 - **Every update installs Tailscale again.** Unraid recreates the container
   on each update, and its script downloads Tailscale anew (about 40 MB) before
-  Kinboard starts. The container needs internet access at that moment. The
+  Tiedenwerk starts. The container needs internet access at that moment. The
   sign-in is kept in `/data/tailscale`.
 - **`/data/tailscale` holds this machine's Tailscale key.** It is part of your
   data folder and its backups; keep them private, as you already do. To sign
   the machine in afresh, stop the container, delete that folder and start it.
-- **Switching it off** (Use Tailscale off, Apply) leaves Kinboard on its
+- **Switching it off** (Use Tailscale off, Apply) leaves Tiedenwerk on its
   `http://` address only. Remove the machine in the Tailscale admin console.
 
 ### AI assistants and Tailscale
 
 **An address from Tailscale Serve is reachable only inside your tailnet.**
 ChatGPT, Claude on the web and the Claude desktop and phone apps' custom
-connectors call Kinboard from their makers' servers on the internet, so they
+connectors call Tiedenwerk from their makers' servers on the internet, so they
 **can't reach it**. For them, a Serve address counts as LAN-only. Claude Code
 and other MCP clients running on a computer in your tailnet *can* use it:
-`https://kinboard.<your-tailnet>.ts.net/api/mcp`. See
+`https://tiedenwerk.<your-tailnet>.ts.net/api/mcp`. See
 [Connecting an assistant](AI-Assistants-Connecting).
 
 **Tailscale Funnel** makes the same address public, so the cloud assistants
 could reach it. It is a deliberate choice, not a setting to flip in passing:
 
-- **Funnel puts all of Kinboard on the internet**, not only `/api/mcp`.
+- **Funnel puts all of Tiedenwerk on the internet**, not only `/api/mcp`.
   Connecting an assistant also needs the `/.well-known/` addresses, the
   sign-in routes, and the approval page that opens in your browser; Funnel
   can't publish only those, and it can't put a login in front. Anyone who
@@ -222,7 +222,7 @@ sudo tailscale serve --bg http://127.0.0.1:3001
 tailscale serve status    # shows https://<this-machine>.<your-tailnet>.ts.net
 ```
 
-`3001` is the port Kinboard is published on, on the host. The address uses
+`3001` is the port Tiedenwerk is published on, on the host. The address uses
 the host's own Tailscale name. `sudo tailscale serve reset` switches it off.
 Serve sends `X-Forwarded-Proto` and passes live updates through; `SITE_URL`
 and moving screens as [above](#whichever-way-you-choose); the
@@ -232,18 +232,18 @@ and moving screens as [above](#whichever-way-you-choose); the
 ## SWAG or Nginx Proxy Manager on Unraid
 
 Both give a certificate from Let's Encrypt for a domain of your own. A domain
-reachable from the internet means the whole internet can reach Kinboard
+reachable from the internet means the whole internet can reach Tiedenwerk
 ([read this first](#the-ways-shortest-first)); with DNS validation (SWAG's
 `VALIDATION=dns`, Nginx Proxy Manager's *Use a DNS Challenge*) you can get the
 certificate for a name that only resolves on your network instead.
 
-**SWAG**: create `/mnt/user/appdata/swag/nginx/proxy-confs/kinboard.subdomain.conf`:
+**SWAG**: create `/mnt/user/appdata/swag/nginx/proxy-confs/tiedenwerk.subdomain.conf`:
 
 ```nginx
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-    server_name kinboard.*;
+    server_name tiedenwerk.*;
     include /config/nginx/ssl.conf;
     client_max_body_size 0;
 
@@ -251,7 +251,7 @@ server {
         include /config/nginx/proxy.conf;
         include /config/nginx/resolver.conf;
         set $upstream_app 192.168.1.50;   # your Unraid server
-        set $upstream_port 3001;          # Kinboard's port on the server
+        set $upstream_port 3001;          # Tiedenwerk's port on the server
         set $upstream_proto http;
         proxy_pass $upstream_proto://$upstream_app:$upstream_port;
     }
@@ -265,7 +265,7 @@ scheme `http`, forward hostname your Unraid server's address, port `3001`.
 On the *SSL* tab request a Let's Encrypt certificate and switch on *Force
 SSL*. It sends `X-Forwarded-Proto` on its own.
 
-For both: live updates pass through (they honour Kinboard's
+For both: live updates pass through (they honour Tiedenwerk's
 `X-Accel-Buffering: no`). `SITE_URL` and moving screens as
 [above](#whichever-way-you-choose). **Not tested by us.**
 
@@ -275,7 +275,7 @@ For both: live updates pass through (they honour Kinboard's
    Let's Encrypt** for your domain (DSM needs port 80 reachable for this, or
    use a `synology.me` name).
 2. **Control Panel → Login Portal → Advanced → Reverse Proxy → Create**:
-   - Source: protocol `HTTPS`, hostname `kinboard.example.com`, port `443`.
+   - Source: protocol `HTTPS`, hostname `tiedenwerk.example.com`, port `443`.
    - Destination: protocol `HTTP`, hostname `localhost`, port `3001`.
    - *Custom Header* tab: add `X-Forwarded-Proto` with the value `https`.
 3. Back in **Certificate → Settings**, pick the Let's Encrypt certificate for
@@ -297,7 +297,7 @@ hostname at `http://<your server>:3001`.
 Cloudflare sends `X-Forwarded-Proto` and passes live updates through.
 Cloudflare Access can put a login in front; exempt the paths an AI assistant
 calls if you connect one
-([A login page in front of Kinboard](AI-Assistants-Self-Hosting#a-login-page-in-front-of-kinboard)).
+([A login page in front of Tiedenwerk](AI-Assistants-Self-Hosting#a-login-page-in-front-of-tiedenwerk)).
 `SITE_URL` and moving screens as [above](#whichever-way-you-choose).
 **Not tested by us.**
 
@@ -306,7 +306,7 @@ calls if you connect one
 Caddy gets and renews the certificate itself. A `Caddyfile`:
 
 ```caddy
-kinboard.example.com {
+tiedenwerk.example.com {
     reverse_proxy 192.168.1.50:3001
 }
 ```
@@ -320,7 +320,7 @@ certificate authority, whose root you then have to trust on every device.
 ## Traefik (git installs)
 
 A git install ships a Traefik overlay that sends everything for your domain
-to Kinboard, with a Let's Encrypt certificate:
+to Tiedenwerk, with a Let's Encrypt certificate:
 [Self-hosting → Behind Traefik](Self-hosting#behind-traefik), and
 [From scratch: Traefik + Let's Encrypt](Self-hosting#from-scratch-traefik--lets-encrypt)
 if you don't run Traefik yet. Traefik sends `X-Forwarded-Proto` and passes

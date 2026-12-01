@@ -115,7 +115,7 @@ function describeDiscoveryError(err: unknown): string {
     return "Connection refused — check the port and that the server is running";
   }
   if (/certificate|self.signed|SSL|TLS/i.test(raw)) {
-    return "TLS certificate rejected — a self-signed certificate needs to be trusted by the Kinboard container";
+    return "TLS certificate rejected — a self-signed certificate needs to be trusted by the Tiedenwerk container";
   }
   if (/abort|timeout/i.test(raw)) {
     return "Timed out while contacting the server";

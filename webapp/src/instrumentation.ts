@@ -16,7 +16,9 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    if (!process.env.KINBOARD_SCHEDULER) return;
+    // Both names, inline: lib/env.ts is not for this file (it loads in edge
+    // too). TIEDENWERK_SCHEDULER is the new name, KINBOARD_SCHEDULER the old.
+    if (!process.env.TIEDENWERK_SCHEDULER && !process.env.KINBOARD_SCHEDULER) return;
     const { startInternalScheduler } = await import("./lib/schedule/start");
     startInternalScheduler();
   }

@@ -2,7 +2,8 @@
 # kinboard-self-update.sh
 #
 # Runs the FULL Kinboard upgrade path. Triggered by the webhook
-# container when Diun detects a new ghcr.io/svenger87/kinboard:* image,
+# container when Diun detects a new ghcr.io/svenger87/tiedenwerk:* image
+# (or ghcr.io/svenger87/kinboard:*, the same images under the old name),
 # or run by hand from the host for one-off updates.
 #
 # Steps (in order, halting on first error):
@@ -30,7 +31,7 @@
 #      one does not, the recreated services go back to the image ids they ran
 #      before this run, that version is held back until a newer one appears,
 #      and Settings says so. See "Health and rollback" below.
-#   5. docker restart kinboard-diun        — only if diun.yml changed.
+#   5. docker compose restart diun        — only if diun.yml changed.
 #
 # `--tick` (RFC-023 §4.11.5) is the reconciliation run the webhook container
 # starts every 30 minutes on its own: no git, no setup.sh, only "does what
@@ -74,6 +75,24 @@
 # updated from here: see "No git checkout" below.
 
 set -eu
+
+# The renamed settings (env-names.sh, next to this script in a checkout and in
+# the webhook and updater image): every TIEDENWERK_<X> that is set is copied
+# over KINBOARD_<X>, so everything below reads the KINBOARD_ names and gets
+# the new name's value. Without the file (a copy of this script on its own)
+# the old names still work and the new ones are not read; that is said in
+# the log, and nothing else changes.
+TW_ENV_HELPER="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/env-names.sh"
+if [ -f "$TW_ENV_HELPER" ]; then
+  # shellcheck source=env-names.sh
+  . "$TW_ENV_HELPER"
+  tw_env_alias
+  TW_ENV_HELPER_MISSING=""
+else
+  TW_ENV_HELPER_MISSING=1
+  tw_env_note_legacy() { :; }
+  tw_env_file_value() { grep -E "^$2=" "$1" 2>/dev/null | tail -n1 | cut -d= -f2- | tr -d '"' || true; }
+fi
 
 # KINBOARD_UPDATER=1: this is the published kinboard-updater (RFC-023
 # §4.11.3), the `updater` service of compose.yml's `autoupdate` profile, on an
@@ -326,9 +345,10 @@ AIO_SVC=aio
 KB_SVC=webapp
 
 # The value of $1 in the stack's .env, as written there (quotes removed), or
-# nothing.
+# nothing. For a renamed setting, the new name's line wins over the old one.
 env_value() {
-  grep -E "^$1=" "$STACK_ENV_FILE" 2>/dev/null | tail -n1 | cut -d= -f2- | tr -d '"' || true
+  # TIEDENWERK_<X>'s line first for a KINBOARD_<X> (env-names.sh).
+  tw_env_file_value "$STACK_ENV_FILE" "$1"
 }
 
 # The container of service $1, in any state; with $2 = running, only a running
@@ -511,15 +531,15 @@ take_backup() {
 
   if [ "$STACK_MODE" = compose ] || [ "$STACK_MODE" = container ]; then
     # compose.yml has no DATA_DIR. The uploaded files are wherever the webapp
-    # mounts /var/lib/storage (KINBOARD_STORAGE_DIR, or the kinboard-storage
-    # volume), read from the container, not from a file (RFC-023 §4.11.3
+    # mounts /var/lib/storage (TIEDENWERK_STORAGE_DIR, or the tiedenwerk-storage
+    # volume; kinboard-* on a compose.yml from before the rename), read from the container, not from a file (RFC-023 §4.11.3
     # step 6). The backups go next to that folder: beside a folder called
     # storage, into backups (as $DATA_DIR/backups is beside $DATA_DIR/storage,
     # which is also where they land for a git install that moved to
     # compose.yml with RFC-023 §5.2's layout, and for install.sh's
     # ./data/storage); beside any other folder, into <that folder>-backups,
     # never a parent's generic backups/ shared with other apps; for a named
-    # volume, into the volume kinboard-backups.
+    # volume <name>-storage, into the volume <name>-backups.
     data_dir=""
     storage_src="$(mount_source webapp /var/lib/storage)"
     if [ -z "$storage_src" ]; then
@@ -532,6 +552,9 @@ take_backup() {
       case "$storage_src" in
         /*/storage) backup_dir="${storage_src%/storage}/backups" ;;
         /*) backup_dir="$storage_src-backups" ;;
+        # A named volume <name>-storage: <name>-backups (tiedenwerk-backups,
+        # or kinboard-backups beside a compose.yml from before the rename).
+        *-storage) backup_dir="${storage_src%-storage}-backups" ;;
         *) backup_dir=kinboard-backups ;;
       esac
     fi
@@ -590,7 +613,7 @@ take_backup() {
   # no auth schema, and every good dump of such an install would be refused.
   tables="$(grep -cE '^CREATE TABLE' "$tmp_sql" 2>/dev/null || echo 0)"
   if ! grep -qm1 '^CREATE TABLE public\.families (' "$tmp_sql"; then
-    log "ERROR: the dump has no families table — it is not a backup of Kinboard; refusing to upgrade"
+    log "ERROR: the dump has no families table — it is not a backup of Tiedenwerk; refusing to upgrade"
     rm -f "$tmp_sql"
     return 1
   fi
@@ -1328,7 +1351,11 @@ secret_values() {
     BEGIN {
       gsub(/\n/, " ", allow)
       na = split(allow, a, " ")
-      for (i = 1; i <= na; i++) ok[a[i]] = 1
+      for (i = 1; i <= na; i++) {
+        ok[a[i]] = 1
+        # The renamed twin of every KINBOARD_ setting is a setting too.
+        if (a[i] ~ /^KINBOARD_/) ok["TIEDENWERK_" substr(a[i], 10)] = 1
+      }
       nw = split("true false yes no on off none null", w, " ")
       for (i = 1; i <= nw; i++) word[w[i]] = 1
       n = 0
@@ -1586,7 +1613,7 @@ tick_switch() {
   # webapp/docker/.env); else webapp/docker/.env, as always.
   v=""
   if [ "$STACK_MODE" = legacy ]; then
-    v="$(grep -E '^KINBOARD_UPDATE_TICK=' "$PROJECT_DIR/.env" 2>/dev/null | tail -n1 | cut -d= -f2- | tr -d '"' || true)"
+    v="$(tw_env_file_value "$PROJECT_DIR/.env" KINBOARD_UPDATE_TICK)"
   fi
   [ -n "$v" ] || v="$(env_value KINBOARD_UPDATE_TICK)"
   echo "${v:-${KINBOARD_UPDATE_TICK:-on}}"
@@ -1707,7 +1734,7 @@ fi
 # another user) goes on and fails at `git fetch`, as it always has.
 if [ -z "$UPDATER" ] && git -C "$PROJECT_DIR" rev-parse --git-dir >/dev/null 2>&1 \
    && ! git -C "$PROJECT_DIR" ls-files --error-unmatch webapp/docker/kinboard-self-update.sh >/dev/null 2>&1; then
-  log "$PROJECT_DIR is a git checkout, but not of Kinboard (it does not track webapp/docker/kinboard-self-update.sh), so it is not updated from here; nothing was pulled, run or changed. Update it with Pull and Up in your Compose UI, or: docker compose pull && docker compose up -d"
+  log "$PROJECT_DIR is a git checkout, but not of Tiedenwerk (it does not track webapp/docker/kinboard-self-update.sh), so it is not updated from here; nothing was pulled, run or changed. Update it with Pull and Up in your Compose UI, or: docker compose pull && docker compose up -d"
   exit 0
 fi
 
@@ -1918,7 +1945,7 @@ EOF
       unset COMPOSE_FILES
       COMPOSE_FILES=""
       unset TZ
-      STACK_NOTE="container mode: $gone (a Portainer web-editor stack keeps it inside Portainer); the Kinboard containers are recreated from their own configuration, with only the image changed"
+      STACK_NOTE="container mode: $gone (a Portainer web-editor stack keeps it inside Portainer); the Tiedenwerk containers are recreated from their own configuration, with only the image changed"
       return 0
     fi
   fi
@@ -2322,10 +2349,14 @@ updater_log_location() {
     src="$(mount_source webapp /kinboard)"
   fi
   rel="${LOG_FILE#"$root"/}"
+  # The updater's own container name: tiedenwerk-updater, or kinboard-updater
+  # on a compose.yml from before the rename.
+  un="$(docker inspect -f '{{.Name}}' "$(updater_self)" 2>/dev/null | sed 's|^/||' || true)"
+  case "$un" in "" | *[!A-Za-z0-9_.-]*) un=tiedenwerk-updater ;; esac
   case "$src" in
     /*) printf '%s/%s\n' "${src%/}" "$rel" ;;
-    "") printf '%s (in the config volume; also: docker logs kinboard-updater)\n' "$rel" ;;
-    *) printf '%s in the Docker volume %s (also: docker logs kinboard-updater)\n' "$rel" "$src" ;;
+    "") printf '%s (in the config volume; also: docker logs %s)\n' "$rel" "$un" ;;
+    *) printf '%s in the Docker volume %s (also: docker logs %s)\n' "$rel" "$src" "$un" ;;
   esac
 }
 
@@ -2368,7 +2399,7 @@ updater_revision_ok() {
   else
     why="it needs compose file revision $needed; this file declares $FILE_REVISION"
   fi
-  log "held: Kinboard $to ($new_id) is not applied: $why. Nothing was backed up or recreated; $from keeps running. Replace the compose file with the current one (keep your port, folders and time zone), then Pull and Up; Settings says the same"
+  log "held: Tiedenwerk $to ($new_id) is not applied: $why. Nothing was backed up or recreated; $from keeps running. Replace the compose file with the current one (keep your port, folders and time zone), then Pull and Up; Settings says the same"
   digest="$(image_digest "$new_id" "$(ref_repo "$kref")")"
   hold="${digest:-$new_id}|$FILE_REVISION|${needed:-none}|$to|$kref"
   if [ "$(state_get compose_hold)" != "$hold" ]; then
@@ -2765,7 +2796,7 @@ cm_swap() {
   old_img="$(jq -r '.Image // empty' "$CM_DIR/$svc.json")"
   # Never anything but the Kinboard image, whatever decided this.
   if [ -z "$ref" ] || [ "$(ref_repo "$ref")" != "$KB_REPO" ]; then
-    CM_ERR="$svc runs ${ref:-no image reference}, not the Kinboard image ($KB_REPO); container mode recreates the Kinboard containers only"
+    CM_ERR="$svc runs ${ref:-no image reference}, not the Tiedenwerk image ($KB_REPO); container mode recreates the Tiedenwerk containers only"
     cm_forget "$svc"
     return 1
   fi
@@ -2938,7 +2969,7 @@ cm_finish() {
       elif docker rm "$2" >>"$LOG_FILE" 2>&1; then
         log "container mode: $1: removed the original ($(printf '%.12s' "$2")); its volumes stay"
       else
-        log "WARN: could not remove $3$CM_SUFFIX ($2); remove it by hand once Kinboard runs well"
+        log "WARN: could not remove $3$CM_SUFFIX ($2); remove it by hand once Tiedenwerk runs well"
         fin_ok=1
         continue
       fi
@@ -3105,7 +3136,7 @@ aio_is() {
   ai_out="$(docker container inspect -f '{{index .Config.Labels "app.kinboard.aio"}}{{range .Config.Env}}{{println}}{{.}}{{end}}' "$1" 2>/dev/null || true)"
   [ -n "$ai_out" ] || return 1
   [ "$(printf '%s\n' "$ai_out" | head -n1)" != 1 ] || return 0
-  printf '%s\n' "$ai_out" | tail -n +2 | grep -qx 'KINBOARD_AIO=1'
+  printf '%s\n' "$ai_out" | tail -n +2 | grep -qxE '(KINBOARD|TIEDENWERK)_AIO=1'
 }
 
 # "<id> aio <name>" for the all-in-one container ($1 = running: only when it
@@ -3139,7 +3170,7 @@ aio_find() {
         AIO_NAME="$an"
         return 0
       fi
-      AIO_ERR="KINBOARD_AIO_CONTAINER names $ac, which does not run the all-in-one image (no app.kinboard.aio label, no KINBOARD_AIO=1)"
+      AIO_ERR="KINBOARD_AIO_CONTAINER names $ac, which does not run the all-in-one image (no app.kinboard.aio label, no KINBOARD_AIO=1 or TIEDENWERK_AIO=1)"
       return 1
     done
     AIO_ERR="KINBOARD_AIO_CONTAINER names $an, and there is no container of that name on this Docker"
@@ -3150,9 +3181,9 @@ aio_find() {
   # One inspect for all; one that went in the meantime is left out by Docker.
   # An original set aside by a swap counts under its real name.
   # shellcheck disable=SC2086
-  names="$(docker container inspect -f '{{.Name}}|{{index .Config.Labels "app.kinboard.aio"}}|{{range .Config.Env}}{{if eq . "KINBOARD_AIO=1"}}env{{end}}{{end}}' $ids 2>/dev/null \
+  names="$(docker container inspect -f '{{.Name}}|{{index .Config.Labels "app.kinboard.aio"}}|{{range .Config.Env}}{{if eq . "KINBOARD_AIO=1"}}env{{end}}{{if eq . "TIEDENWERK_AIO=1"}}env{{end}}{{end}}' $ids 2>/dev/null \
     | awk -F'|' -v sfx="$CM_SUFFIX" '
-        $2 == "1" || $3 == "env" {
+        $2 == "1" || $3 ~ /^(env)+$/ {
           n = substr($1, 2)
           if (length(n) > length(sfx) && substr(n, length(n) - length(sfx) + 1) == sfx) n = substr(n, 1, length(n) - length(sfx))
           if (n != "" && !seen[n]++) print n
@@ -3160,7 +3191,7 @@ aio_find() {
   count="$(printf '%s\n' "$names" | grep -c . || true)"
   [ "${count:-0}" -gt 0 ] || return 1
   if [ "$count" -gt 1 ]; then
-    AIO_ERR="this Docker runs $count all-in-one Kinboard containers ($(printf '%s' "$names" | tr '\n' ' ')); set KINBOARD_AIO_CONTAINER on the updater to the one it updates (one updater for each)"
+    AIO_ERR="this Docker runs $count all-in-one Tiedenwerk containers ($(printf '%s' "$names" | tr '\n' ' ')); set KINBOARD_AIO_CONTAINER on the updater to the one it updates (one updater for each)"
     return 1
   fi
   AIO_NAME="$names"
@@ -3336,7 +3367,7 @@ aio_keep_new() {
   kn_new="$(svc_container "$AIO_SVC")"
   kn_ref="$(field_for "$AIO_SVC" "$CONFIG_IMAGES")"
   kn_img="$(docker inspect -f '{{.Image}}' "$kn_new" 2>/dev/null || true)"
-  log "ERROR: NOT ROLLED BACK: the database in $AIO_NAME was upgraded to PostgreSQL $AIO_PG_TO, and $AIO_KEEP_WHY; going back would leave Kinboard stopped. The new version is started again and kept. The dump from before the upgrade is /data/backups/pre-pg$AIO_PG_TO-upgrade-*.sql.gz; the one from before this update is $BACKUP_DIR/$BACKUP_FILE"
+  log "ERROR: NOT ROLLED BACK: the database in $AIO_NAME was upgraded to PostgreSQL $AIO_PG_TO, and $AIO_KEEP_WHY; going back would leave Tiedenwerk stopped. The new version is started again and kept. The dump from before the upgrade is /data/backups/pre-pg$AIO_PG_TO-upgrade-*.sql.gz; the one from before this update is $BACKUP_DIR/$BACKUP_FILE"
   if [ -n "$kn_img" ] && [ -n "$kn_ref" ]; then
     docker tag "$kn_img" "$kn_ref" >>"$LOG_FILE" 2>&1 || log "WARN: could not point $kn_ref back at $kn_img"
   fi
@@ -3540,6 +3571,13 @@ if [ "$MODE" = tick ]; then
   log "=== tick ==="
 else
   log "=== self-update fired ==="
+  # Once per update run, not per tick: which settings are still read under
+  # their old KINBOARD_ name (env-names.sh), names only.
+  if [ -n "${TW_ENV_HELPER_MISSING:-}" ]; then
+    log "note: env-names.sh is not next to this script, so TIEDENWERK_* settings are not read in this run; the KINBOARD_* ones work as before"
+  else
+    tw_env_note_legacy log
+  fi
   log "PROJECT_DIR=$PROJECT_DIR"
   log "COMPOSE_FILES=$COMPOSE_FILES"
 fi
@@ -4418,7 +4456,7 @@ roll_back() {
   else
     OUTCOME=rollback_failed
     printf '%s' "$UNHEALTHY" | while IFS= read -r line; do log "ERROR: after the rollback: $line"; done
-    log "ERROR: THE ROLLBACK DID NOT COME UP EITHER. Kinboard may be down. The backup from before the update is $BACKUP_DIR/$BACKUP_FILE"
+    log "ERROR: THE ROLLBACK DID NOT COME UP EITHER. Tiedenwerk may be down. The backup from before the update is $BACKUP_DIR/$BACKUP_FILE"
   fi
 }
 
@@ -4487,8 +4525,11 @@ DIUN_AFTER="$(stat -c %Y diun/diun.yml 2>/dev/null || echo 0)"
 if [ -n "$AIO" ]; then
   :
 elif [ "$DIUN_AFTER" != "$DIUN_BEFORE" ]; then
-  log "diun.yml changed (mtime $DIUN_BEFORE → $DIUN_AFTER); restarting kinboard-diun"
-  docker restart kinboard-diun >>"$LOG_FILE" 2>&1 || log "WARN: diun restart failed (diun may not be running)"
+  # By its compose service, not a container name: an install from before the
+  # rename has kinboard-diun, a new one tiedenwerk-diun (PROJECT_NAME).
+  log "diun.yml changed (mtime $DIUN_BEFORE → $DIUN_AFTER); restarting diun"
+  # shellcheck disable=SC2086
+  docker compose $COMPOSE_FILES restart diun >>"$LOG_FILE" 2>&1 || log "WARN: diun restart failed (diun may not be running)"
 else
   log "diun.yml unchanged; skipping diun restart"
 fi

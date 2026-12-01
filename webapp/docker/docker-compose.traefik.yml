@@ -8,7 +8,7 @@
 #   - DOMAIN and TRAEFIK_CERT_RESOLVER set in .env
 #
 # Variables read from .env:
-#   DOMAIN                  e.g. kinboard.example.com
+#   DOMAIN                  e.g. tiedenwerk.example.com
 #   TRAEFIK_CERT_RESOLVER   your Traefik cert resolver (default: letsencrypt)
 #   TRAEFIK_NETWORK         external network Traefik watches (default: proxy)
 #
@@ -21,7 +21,6 @@
 services:
   webapp:
     networks:
-      - kinboard
       - traefik
     labels:
       - "traefik.enable=true"

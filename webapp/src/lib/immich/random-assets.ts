@@ -70,7 +70,7 @@ export async function readImmichRandomAssets(
     if (response.ok) {
       const assets = assetsFrom(await response.json());
       if (assets) return assets.filter((asset) => asset.type === "IMAGE");
-      console.error("Immich: search/random answered in a shape Kinboard does not know; showing no random photos");
+      console.error("Immich: search/random answered in a shape Tiedenwerk does not know; showing no random photos");
       return [];
     }
 

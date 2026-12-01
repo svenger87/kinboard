@@ -6,6 +6,7 @@ import {
   type BackupState,
   EMPTY_STATE,
 } from "./schedule";
+import { envOf } from "@/lib/env";
 
 /**
  * Where the all-in-one image's scheduled backups go, the state the scheduler
@@ -36,8 +37,8 @@ export type AioBackupEnv = Record<string, string | undefined>;
 
 /** The data folder when this is the all-in-one image, else null. */
 export function backupDataDir(env: AioBackupEnv = process.env): string | null {
-  if (env.KINBOARD_AIO !== "1") return null;
-  const d = env.KINBOARD_DATA;
+  if (envOf(env, "KINBOARD_AIO") !== "1") return null;
+  const d = envOf(env, "KINBOARD_DATA");
   return d && d.startsWith("/") ? d : null;
 }
 
@@ -66,7 +67,7 @@ export interface BackupLocation {
 export function resolveBackupDir(env: AioBackupEnv = process.env, mounted: (p: string) => boolean = (p) => isMountPoint(p)): BackupLocation | null {
   const data = backupDataDir(env);
   if (!data) return null;
-  const p = (env.KINBOARD_BACKUP_PATH ?? "").trim();
+  const p = (envOf(env, "KINBOARD_BACKUP_PATH") ?? "").trim();
   if (p !== "") {
     const dir = p.replace(/\/+$/, "") || "/";
     const inside = (a: string, b: string) => a === b || a.startsWith(`${b}/`);

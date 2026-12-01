@@ -7,7 +7,7 @@ A 30,000-foot view of how the pieces fit together. Read this once before you cha
 ```
 ┌──────────────────┐    ┌──────────────────┐    ┌──────────────────┐
 │  Wall display    │    │  Phone / tablet  │    │  Desktop browser │
-│  (Edge --kiosk)  │    │  (PWA)           │    │                  │
+│  (desktop app)   │    │  (PWA)           │    │  or desktop app  │
 └────────┬─────────┘    └────────┬─────────┘    └────────┬─────────┘
          │                       │                       │
          └───────────────────────┴───────────────────────┘
@@ -97,7 +97,7 @@ Since 1.15 the webapp is the only thing a browser talks to. It serves the pages,
 ├── docs/wiki/                   # This wiki
 ├── setup.sh                     # First-run bootstrap
 ├── README.md
-├── LICENSE                      # PolyForm Noncommercial 1.0.0
+├── LICENSE                      # GNU AGPL 3.0 only
 └── …
 ```
 

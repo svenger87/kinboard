@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { readCurrentVersion } from "@/lib/app-version";
+import { legacyImageKind } from "@/lib/image-name";
 
 // Module-level cache: every container instance hits the GitHub API at
 // most once per 6h. Self-hoster's running stack does ~4 calls/day total,
@@ -61,9 +62,17 @@ function isNewer(latest: string, current: string): boolean {
   return lc > cc;
 }
 
+// Not cached with the rest: it is read from this process's environment, and
+// costs nothing. True when Settings should show the image-name note
+// (lib/image-name.ts).
+function withImageNotice(data: VersionCheckResult) {
+  const kind = legacyImageKind();
+  return { ...data, legacyImageName: kind !== null, legacyImageKind: kind };
+}
+
 export async function GET() {
   if (cache && cache.expiresAt > Date.now()) {
-    return NextResponse.json(cache.data);
+    return NextResponse.json(withImageNotice(cache.data));
   }
   const current = await readCurrentVersion();
   const latest = await fetchLatestRelease();
@@ -76,5 +85,5 @@ export async function GET() {
     fetchedAt: new Date().toISOString(),
   };
   cache = { data, expiresAt: Date.now() + CACHE_TTL_MS };
-  return NextResponse.json(data);
+  return NextResponse.json(withImageNotice(data));
 }

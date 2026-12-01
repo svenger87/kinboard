@@ -15,7 +15,7 @@ Pull screensaver and gallery photos from your self-hosted [Immich](https://immic
 ## What it does not
 
 - Doesn't upload to Immich; one-way read only
-- No album browsing UI in Kinboard — pick an album in /settings, that's the active one
+- No album browsing UI in Tiedenwerk — pick an album in /settings, that's the active one
 - Doesn't deduplicate photos already shown today
 
 ## Setup
@@ -24,7 +24,7 @@ Pull screensaver and gallery photos from your self-hosted [Immich](https://immic
 
 In Immich: your profile (top-right) → **Account Settings** → **API Keys** → **+ New API Key**. Copy the value.
 
-### 2. Configure in Kinboard
+### 2. Configure in Tiedenwerk
 
 1. Open Settings → Photos
 2. Choose **Immich** as the source
@@ -39,14 +39,14 @@ In Immich: your profile (top-right) → **Account Settings** → **API Keys** �
 
 The dropdown shows all albums you can access with that key. Two modes:
 
-- **Automatic (monthly album)** — Kinboard looks for an album whose name matches the current month + year (e.g. `2026-05`, `May 2026`, `Mai 2026`) and uses it. Falls back to a default album if none match.
+- **Automatic (monthly album)** — Tiedenwerk looks for an album whose name matches the current month + year (e.g. `2026-05`, `May 2026`, `Mai 2026`) and uses it. Falls back to a default album if none match.
 - **Specific album** — pick one and the screensaver always uses it.
 
 The **Refresh albums** button re-queries Immich if you've just created a new album.
 
 ## Album naming for monthly auto mode
 
-Kinboard matches against three patterns when picking the "current month" album:
+Tiedenwerk matches against three patterns when picking the "current month" album:
 
 ```
 ${year}-${MM}                     → "2026-05"
@@ -71,7 +71,7 @@ Settings → Photos → **Disconnect** (under the Immich connection panel). The 
 | **"Connection failed"** on connect | URL has `/api` suffix (drop it), or wrong protocol, or API key invalid |
 | **Album dropdown is empty** | API key has no album access — Immich permissions issue |
 | **Photos load slowly on the screensaver** | First load fetches asset metadata + thumbnails; subsequent loads are cached. If chronically slow, your Immich box may be the bottleneck |
-| **Photos rotate but always the same N** | The album has fewer photos than you expected. Kinboard caches the asset list per session. |
+| **Photos rotate but always the same N** | The album has fewer photos than you expected. Tiedenwerk caches the asset list per session. |
 
 ## Related
 

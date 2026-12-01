@@ -53,7 +53,7 @@ if [ ! -s "$DB/PG_VERSION" ]; then
   # here would hide the real one (and a later upgrade would remove db.old).
   for other in "$DB_OLD" "$DATA"/db.failed-pg*; do
     if [ -s "$other/PG_VERSION" ]; then
-      refuse "$DB is empty, but $other holds a PostgreSQL $(pg_version_of "$other") cluster. If that is this install's database, rename it to $DB; if it is not needed, move it out of $DATA. Kinboard does not create a new database beside it."
+      refuse "$DB is empty, but $other holds a PostgreSQL $(pg_version_of "$other") cluster. If that is this install's database, rename it to $DB; if it is not needed, move it out of $DATA. Tiedenwerk does not create a new database beside it."
     fi
   done
   log "new install: creating the PostgreSQL $CUR_MAJOR cluster"
@@ -89,7 +89,7 @@ fi
 
 if [ "$found" -lt "$CUR_MAJOR" ]; then
   if ! has_major "$found"; then
-    refuse "$DB is PostgreSQL $found, and this image runs $CUR_MAJOR without $found's programs, so it cannot upgrade it. Start a Kinboard version that carries both first (the release notes of the version that moved to PostgreSQL $CUR_MAJOR say which), or move with 'kinboard export' and 'kinboard import'."
+    refuse "$DB is PostgreSQL $found, and this image runs $CUR_MAJOR without $found's programs, so it cannot upgrade it. Start a Tiedenwerk version that carries both first (the release notes of the version that moved to PostgreSQL $CUR_MAJOR say which), or move with 'kinboard export' and 'kinboard import'."
   fi
   if [ "${KINBOARD_PG_UPGRADE:-auto}" = off ]; then
     refuse "$DB is PostgreSQL $found and this image runs $CUR_MAJOR; KINBOARD_PG_UPGRADE=off, so it was not upgraded. Run the previous image, or remove the setting to upgrade (a verified dump is taken first)."
@@ -107,4 +107,4 @@ if [ "$(kv_get "$UPGRADE_STATE" to)" = "$found" ] && [ -n "$(kv_get "$UPGRADE_ST
   detail=" The verified dump taken before that upgrade is $(kv_get "$UPGRADE_STATE" dump)."
 fi
 [ -z "${ROLLBACK_REFUSAL:-}" ] || refuse "$ROLLBACK_REFUSAL$detail"
-refuse "$DB is PostgreSQL $found, newer than this image's $CUR_MAJOR, and has been in use since its upgrade, so going back would lose what was written there. Run the newer Kinboard image again.$detail"
+refuse "$DB is PostgreSQL $found, newer than this image's $CUR_MAJOR, and has been in use since its upgrade, so going back would lose what was written there. Run the newer Tiedenwerk image again.$detail"

@@ -3,7 +3,7 @@
   "templates": [
     {
       "id": 1,
-      "title": "Kinboard",
+      "title": "Tiedenwerk",
       "description": "Self-hosted family dashboard for kitchen wall displays: calendars, shopping, weather, photos, smart home, energy and daily life in one screen.",
       "note": "Open the app and create your family; every other device joins with the family's code. The passwords and keys create themselves on the first start and are kept in the config folder: back up all three folders together, and keep the backups private. Open it at port 3001 of this machine. Documentation: https://github.com/svenger87/kinboard/wiki",
       "type": 3,
@@ -51,25 +51,25 @@
           "label": "The family that sees update notices, when there is more than one"
         },
         {
-          "name": "KINBOARD_CONFIG_DIR",
+          "name": "TIEDENWERK_CONFIG_DIR",
           "label": "Configuration and secrets: an absolute host folder instead of a Docker volume (set before the first start)"
         },
         {
-          "name": "KINBOARD_DB_DIR",
+          "name": "TIEDENWERK_DB_DIR",
           "label": "Database: an absolute host folder instead of a Docker volume (set before the first start)"
         },
         {
-          "name": "KINBOARD_STORAGE_DIR",
+          "name": "TIEDENWERK_STORAGE_DIR",
           "label": "Uploaded files: an absolute host folder instead of a Docker volume (set before the first start)"
         },
         {
-          "name": "KINBOARD_TAG",
+          "name": "TIEDENWERK_TAG",
           "label": "Image tag",
           "default": "latest",
           "preset": true
         },
         {
-          "name": "KINBOARD_POSTGRES_TAG",
+          "name": "TIEDENWERK_POSTGRES_TAG",
           "label": "Database image tag",
           "default": "17",
           "preset": true
@@ -77,7 +77,7 @@
         {
           "name": "COMPOSE_PROFILES",
           "label": "Automatic updates",
-          "description": "On starts the updater: every 30 minutes it looks for a newer image of the image tag, takes a verified backup, recreates only the app's containers and goes back to the previous version if the new one doesn't come up healthy. A pinned version never moves. It is the only container that gets the Docker socket, and only when this is on. Switched off later, the running updater stays until you remove kinboard-updater under Containers.",
+          "description": "On starts the updater: every 30 minutes it looks for a newer image of the image tag, takes a verified backup, recreates only the app's containers and goes back to the previous version if the new one doesn't come up healthy. A pinned version never moves. It is the only container that gets the Docker socket, and only when this is on. Switched off later, the running updater stays until you remove tiedenwerk-updater under Containers.",
           "select": [
             {
               "text": "Off",
@@ -94,7 +94,7 @@
     },
     {
       "id": 2,
-      "title": "Kinboard (release candidates)",
+      "title": "Tiedenwerk (release candidates)",
       "description": "Self-hosted family dashboard for kitchen wall displays: calendars, shopping, weather, photos, smart home, energy and daily life in one screen. Release candidates, for trying the next version before it is released.",
       "note": "Open the app and create your family; every other device joins with the family's code. The passwords and keys create themselves on the first start and are kept in the config folder: back up all three folders together, and keep the backups private. Release candidates change often; for a household's everyday screen, use the stable template.",
       "type": 3,
@@ -142,25 +142,25 @@
           "label": "The family that sees update notices, when there is more than one"
         },
         {
-          "name": "KINBOARD_CONFIG_DIR",
+          "name": "TIEDENWERK_CONFIG_DIR",
           "label": "Configuration and secrets: an absolute host folder instead of a Docker volume (set before the first start)"
         },
         {
-          "name": "KINBOARD_DB_DIR",
+          "name": "TIEDENWERK_DB_DIR",
           "label": "Database: an absolute host folder instead of a Docker volume (set before the first start)"
         },
         {
-          "name": "KINBOARD_STORAGE_DIR",
+          "name": "TIEDENWERK_STORAGE_DIR",
           "label": "Uploaded files: an absolute host folder instead of a Docker volume (set before the first start)"
         },
         {
-          "name": "KINBOARD_TAG",
+          "name": "TIEDENWERK_TAG",
           "label": "Image tag",
           "default": "next",
           "preset": true
         },
         {
-          "name": "KINBOARD_POSTGRES_TAG",
+          "name": "TIEDENWERK_POSTGRES_TAG",
           "label": "Database image tag",
           "default": "17-next",
           "preset": true
@@ -168,7 +168,7 @@
         {
           "name": "COMPOSE_PROFILES",
           "label": "Automatic updates",
-          "description": "On starts the updater: every 30 minutes it looks for a newer image of the image tag, takes a verified backup, recreates only the app's containers and goes back to the previous version if the new one doesn't come up healthy. A pinned version never moves. It is the only container that gets the Docker socket, and only when this is on. Switched off later, the running updater stays until you remove kinboard-updater under Containers.",
+          "description": "On starts the updater: every 30 minutes it looks for a newer image of the image tag, takes a verified backup, recreates only the app's containers and goes back to the previous version if the new one doesn't come up healthy. A pinned version never moves. It is the only container that gets the Docker socket, and only when this is on. Switched off later, the running updater stays until you remove tiedenwerk-updater under Containers.",
           "select": [
             {
               "text": "Off",
@@ -186,7 +186,7 @@
     {
       "id": 3,
       "type": 1,
-      "title": "Kinboard (all-in-one, release candidates)",
+      "title": "Tiedenwerk (all-in-one, release candidates)",
       "description": "Self-hosted family dashboard for kitchen wall displays: calendars, shopping, weather, photos, smart home, energy and daily life in one screen. One container with its database inside.",
       "note": "Everything runs in this one container: the app, its PostgreSQL database and the scheduled jobs. Give it one folder for its data; back up that folder, and keep the backups private. go2rtc is not included: snapshot and MJPEG cameras work without it, and RTSP cameras need a separate go2rtc container (set GO2RTC_URL). Open the app and create your family; every other device joins with the family's code. The passwords and keys create themselves on the first start and are kept in the data folder. Under Advanced, set the stop timeout to 60 seconds if your Portainer offers it, so the database always shuts down cleanly. Documentation: https://github.com/svenger87/kinboard/wiki",
       "categories": [
@@ -195,7 +195,7 @@
       ],
       "platform": "linux",
       "logo": "https://raw.githubusercontent.com/svenger87/kinboard/main/assets/logos/kinboard-logo-icon-512.png",
-      "image": "ghcr.io/svenger87/kinboard-aio:next",
+      "image": "ghcr.io/svenger87/tiedenwerk-aio:next",
       "restart_policy": "unless-stopped",
       "ports": [
         "3001:3000/tcp"
@@ -217,7 +217,7 @@
         },
         {
           "name": "PUID",
-          "label": "User that runs Kinboard and owns its data folder",
+          "label": "User that runs Tiedenwerk and owns its data folder",
           "default": "1000"
         },
         {
@@ -234,20 +234,26 @@
           "label": "Address of a separate go2rtc container, for RTSP cameras (snapshot and MJPEG cameras work without it)"
         },
         {
-          "name": "KINBOARD_BACKUP_SCHEDULE",
+          "name": "TIEDENWERK_BACKUP_SCHEDULE",
           "label": "Automatic backups: off, daily or weekly. Leave empty to choose in Settings, Data & safety"
         },
         {
-          "name": "KINBOARD_BACKUP_TIME",
+          "name": "TIEDENWERK_BACKUP_TIME",
           "label": "Time of the automatic backup, HH:MM in the time zone above (empty is 03:00)"
         },
         {
-          "name": "KINBOARD_BACKUP_DAY",
+          "name": "TIEDENWERK_BACKUP_DAY",
           "label": "Day of a weekly backup, mon to sun (empty is sun)"
         },
         {
-          "name": "KINBOARD_BACKUP_KEEP",
+          "name": "TIEDENWERK_BACKUP_KEEP",
           "label": "How many automatic backups to keep (empty is 7)"
+        },
+        {
+          "name": "TIEDENWERK_IMAGE",
+          "label": "TIEDENWERK_IMAGE",
+          "default": "tiedenwerk",
+          "preset": true
         }
       ]
     }

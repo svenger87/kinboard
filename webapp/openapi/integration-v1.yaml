@@ -1,6 +1,6 @@
 openapi: 3.1.0
 
-# The Kinboard Integration API, version 1.
+# The Tiedenwerk Integration API, version 1.
 #
 # This file is the contract, not documentation of it. RFC-001 §11.1 decided
 # that the Home Assistant component ships from its own repository, and the
@@ -17,25 +17,25 @@ openapi: 3.1.0
 # lists. A spec nobody checks is a spec that is wrong.
 
 info:
-  title: Kinboard Integration API
+  title: Tiedenwerk Integration API
   version: "1.0.0"
   description: |
-    Machine-to-machine access to a Kinboard household.
+    Machine-to-machine access to a Tiedenwerk household.
 
     Authentication is a bearer token created in **Settings → Integrations**.
     Tokens carry explicit scopes; no scope implies another, and every failure
     to authorise answers `401` — including "valid token, wrong scope", so a
     caller probing an endpoint cannot learn that its token is real.
   license:
-    name: PolyForm Noncommercial 1.0.0
-    identifier: PolyForm-Noncommercial-1.0.0
+    name: GNU Affero General Public License v3.0 only
+    identifier: AGPL-3.0-only
 
 servers:
-  - url: "{kinboard_url}/api/integration/v1"
+  - url: "{tiedenwerk_url}/api/integration/v1"
     variables:
-      kinboard_url:
-        default: "http://kinboard.local:3000"
-        description: The address of the Kinboard instance.
+      tiedenwerk_url:
+        default: "http://tiedenwerk.local:3000"
+        description: The address of the Tiedenwerk instance.
 
 security:
   - integrationToken: []
@@ -55,7 +55,7 @@ paths:
       description: |
         The first call a client makes. Answers what a setup screen must know
         before it can say anything useful: whether this is a new enough
-        Kinboard, which family the token joined, and what it may do.
+        Tiedenwerk, which family the token joined, and what it may do.
 
         `scopes` is returned rather than merely enforced so a config flow can
         say up front that a token cannot create tasks, instead of accepting the
@@ -93,7 +93,7 @@ paths:
       summary: Everything the sensors need, in one call
       description: |
         One endpoint rather than one per sensor. Clients poll on a fixed
-        interval and a self-hosted Kinboard is frequently a Raspberry Pi
+        interval and a self-hosted Tiedenwerk is frequently a Raspberry Pi
         sharing a disk with Postgres; eight requests where one would do is
         eight times the load for data read at the same moment anyway.
 
@@ -121,9 +121,9 @@ paths:
   /energy/current:
     get:
       tags: [state]
-      summary: Read every sensor selected in Kinboard's energy settings
+      summary: Read every sensor selected in Tiedenwerk's energy settings
       description: |
-        Returns the household energy sensors configured in Kinboard's energy
+        Returns the household energy sensors configured in Tiedenwerk's energy
         settings — power, energy today and battery charge — and nothing else.
         No Home Assistant entity ID may be supplied by a client: IDs come only
         from the settings, and only `sensor.*` IDs are read; a slot set to any
@@ -141,7 +141,7 @@ paths:
         Energy today (`energy_today` and `solar_energy_today`) is never the
         sensor's raw state. `value` is the change since local midnight in the
         family's time zone, from Home Assistant's statistics — the same
-        number Kinboard's energy screens show — so it is right whether the
+        number Tiedenwerk's energy screens show — so it is right whether the
         sensor resets daily or is a lifetime counter (Home Assistant's
         `total_increasing` convention). `total` is the counter's raw state:
         for a lifetime counter that is the lifetime total, not today's. When
@@ -204,7 +204,7 @@ paths:
       summary: List the Home Assistant devices in the family's catalogue
       description: |
         Catalogue only (RFC-011 §4.1): an entity appears here only if the
-        household added it to its Kinboard catalogue. Nothing else in Home
+        household added it to its Tiedenwerk catalogue. Nothing else in Home
         Assistant can be seen or controlled through this API.
 
         Each device carries its live state, a fixed whitelist of attributes
@@ -231,7 +231,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "502": { description: Home Assistant could not be reached or answered with an error. }
-        "503": { description: "Home Assistant is not connected to Kinboard, or the catalogue could not be read." }
+        "503": { description: "Home Assistant is not connected to Tiedenwerk, or the catalogue could not be read." }
 
   /home/devices/{entity}:
     get:
@@ -258,7 +258,7 @@ paths:
         "404": { description: No such device in this family's catalogue. }
         "429": { $ref: "#/components/responses/RateLimited" }
         "502": { description: Home Assistant could not be reached or answered with an error. }
-        "503": { description: "Home Assistant is not connected to Kinboard, or the catalogue could not be read." }
+        "503": { description: "Home Assistant is not connected to Tiedenwerk, or the catalogue could not be read." }
 
   /home/devices/{entity}/actions:
     post:
@@ -283,7 +283,7 @@ paths:
            curtain, damper, shade or shutter (including none).
         5. Not sensitive: Home Assistant is called once, `200`. Sensitive:
            it waits for a family member to confirm with the settings PIN on
-           a Kinboard screen — `202 pending_confirmation`, with a
+           a Tiedenwerk screen — `202 pending_confirmation`, with a
            `request_id` to follow at `GET /actions/{id}` (or `GET /home/actions/{id}`). It runs, as
            stored, only once approved; deny, expiry (2 minutes) or revoking
            the assistant end it without running anything.
@@ -347,7 +347,7 @@ paths:
                   request_id: { type: string, format: uuid }
                   allowed_by_trust: { type: boolean, enum: [true] }
         "202":
-          description: Sensitive — stored until a family member confirms it on a Kinboard screen with the settings PIN, or it expires
+          description: Sensitive — stored until a family member confirms it on a Tiedenwerk screen with the settings PIN, or it expires
           content:
             application/json:
               schema:
@@ -427,16 +427,16 @@ paths:
         `done` reward decision's is
         `{ status: 200, decided: approved | declined }`. A failure's is
         `{ status: 0, reason }`. `result.reason`
-        `not_available`: approved, but this Kinboard cannot run that kind of
+        `not_available`: approved, but this Tiedenwerk cannot run that kind of
         request, so nothing was done. For a pocket-money booking:
         `insufficient_funds` (a withdrawal larger than the balance by the
         time it was allowed) and `no_account` (the child or the account is
-        gone) — nothing was booked; `booking_failed` — Kinboard could not
+        gone) — nothing was booked; `booking_failed` — Tiedenwerk could not
         tell whether it was booked. For a reward decision:
-        `reward_already_decided` (answered in Kinboard meanwhile),
+        `reward_already_decided` (answered in Tiedenwerk meanwhile),
         `reward_request_gone` (the request or the child is gone) and
         `insufficient_points` (approving, and the points no longer cover
-        it) — nothing changed; `reward_decision_failed` — Kinboard could not
+        it) — nothing changed; `reward_decision_failed` — Tiedenwerk could not
         tell whether the decision was saved. A request the family's trust in
         this assistant ran without confirmation has `allowed_by_trust: true`.
       x-required-scope: [home:control, pocket_money:write]
@@ -517,7 +517,7 @@ paths:
       tags: [state]
       summary: Delete a note
       description: |
-        Moves the note to Kinboard's recycle bin through the same BEFORE
+        Moves the note to Tiedenwerk's recycle bin through the same BEFORE
         DELETE trigger as tasks (`migrations/056_soft_delete.sql`). A note
         already binned, missing, or belonging to another family answers
         `404` rather than being deleted again — a second delete on an
@@ -627,7 +627,7 @@ paths:
       tags: [state]
       summary: Remove a meal plan entry
       description: |
-        Moves the entry to Kinboard's recycle bin through the same BEFORE
+        Moves the entry to Tiedenwerk's recycle bin through the same BEFORE
         DELETE trigger as notes and tasks (`migrations/056_soft_delete.sql`).
         An entry already binned, missing, or belonging to another family
         answers `404` rather than being deleted again — a second delete on
@@ -672,7 +672,7 @@ paths:
         "500": { description: The messages could not be read. }
     post:
       tags: [state]
-      summary: Put a message on every Kinboard screen and push it to every phone
+      summary: Put a message on every Tiedenwerk screen and push it to every phone
       description: |
         The assistant equivalent of a person typing into the message bar:
         shown on every screen (realtime) and pushed to every device, naming
@@ -770,7 +770,7 @@ paths:
       tags: [state]
       summary: Read the family's cars - charge level, range and charging status
       description: |
-        One entry per vehicle in Kinboard, read live from the Home Assistant
+        One entry per vehicle in Tiedenwerk, read live from the Home Assistant
         entities its settings name - the same readings the Vehicles page
         shows. Numbers are finite or null; units are returned as Home
         Assistant reports them (no conversion), except `charger_power_kw`,
@@ -804,7 +804,7 @@ paths:
       tags: [state]
       summary: The weather where the family is - now, today by the hour, and the next days
       description: |
-        The forecast for the location chosen in Kinboard under Settings →
+        The forecast for the location chosen in Tiedenwerk under Settings →
         Weather, in the units chosen there, and with condition labels in the
         family's language - the same forecast the Weather widget shows. No
         place can be supplied by a client.
@@ -842,7 +842,7 @@ paths:
               schema: { $ref: "#/components/schemas/WeatherForecast" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404":
-          description: Weather is not set up in Kinboard, or the provider does not know the chosen location. Retrying will not help until the settings change.
+          description: Weather is not set up in Tiedenwerk, or the provider does not know the chosen location. Retrying will not help until the settings change.
           content:
             application/json:
               schema:
@@ -926,9 +926,9 @@ paths:
         the household's network and often carries its credentials, so it never
         leaves the server. A disabled camera is not listed.
 
-        `show_camera` takes either the `id` or the exact `name`. The Kinboard
+        `show_camera` takes either the `id` or the exact `name`. The Tiedenwerk
         integration for Home Assistant reads `doorbell_entity_id` and calls
-        `show_camera` with that camera when the bell rings; Kinboard itself
+        `show_camera` with that camera when the bell rings; Tiedenwerk itself
         does not watch Home Assistant.
       x-required-scope: family:read
       responses:
@@ -1430,7 +1430,7 @@ paths:
         Each entry has its first and last day (`start_date`, `end_date`,
         inclusive; a break already under way at `start` keeps its real
         first day), `days`, `kind` (`school` or `public`) and `source`.
-        Kinboard keeps one set of school holidays per family, not per child:
+        Tiedenwerk keeps one set of school holidays per family, not per child:
         every school break applies to all the children. `region` is the
         family's holiday region, null when none is chosen (and then no
         public holidays are listed).
@@ -1546,9 +1546,9 @@ paths:
         next one first; ties by name). `today` is the family's date in its
         time zone, which `next_date`, `days_until`, `age` and `turns` are
         computed from. 29 February falls on 1 March in a year without one,
-        as everywhere else in Kinboard.
+        as everywhere else in Tiedenwerk.
 
-        Kinboard has no separate "unknown year" field: the birthdays page
+        Tiedenwerk has no separate "unknown year" field: the birthdays page
         stores a blank year as the current year, and a stored year that is
         not before the current one reads as unknown. Such a birthday comes
         back as `--MM-DD` with `year_known: false` and `age`/`turns` null.
@@ -1664,7 +1664,7 @@ paths:
       tags: [state]
       summary: Delete a birthday
       description: |
-        Moves the birthday to Kinboard's recycle bin through the same BEFORE
+        Moves the birthday to Tiedenwerk's recycle bin through the same BEFORE
         DELETE trigger the birthdays page relies on;
         `POST /recycle-bin/birthday/{id}/restore` takes it back out. A
         birthday already binned, missing, or another family's answers `404`
@@ -1888,7 +1888,7 @@ paths:
       description: |
         RFC-012 §3. **Nothing is booked by this call.** Every booking an
         assistant asks for waits for a family member to allow it on a
-        Kinboard screen with the settings PIN — anyone may deny it, and it
+        Tiedenwerk screen with the settings PIN — anyone may deny it, and it
         expires after 2 minutes — exactly as a sensitive home action does.
         The answer is `202 pending_confirmation` with a `request_id` to
         follow at `GET /actions/{id}`; only `done` there means it was
@@ -1979,8 +1979,8 @@ paths:
         "404": { description: "No such person in this family (`reason: no_person`), or the child has no account (`reason: no_account`)." }
         "409": { description: "Idempotency key reused with different arguments; or a trusted assistant's booking refused before it ran (`allowed_by_trust`, `reason`), nothing booked." }
         "429": { $ref: "#/components/responses/RateLimited" }
-        "502": { description: "A trusted assistant's request ran, but Kinboard could not tell whether it took effect (`allowed_by_trust`, `reason`). It may or may not have happened." }
-        "503": { description: "Kinboard could not check the PIN or this assistant's pending requests. Nothing was done." }
+        "502": { description: "A trusted assistant's request ran, but Tiedenwerk could not tell whether it took effect (`allowed_by_trust`, `reason`). It may or may not have happened." }
+        "503": { description: "Tiedenwerk could not check the PIN or this assistant's pending requests. Nothing was done." }
 
   /rewards:
     get:
@@ -1994,7 +1994,7 @@ paths:
 
         `points` is the database's own count (`point_person_totals`):
         `balance` is earned − approved rewards − shop purchases, never
-        below zero; `purchased` is what the shop took (0 on a Kinboard
+        below zero; `purchased` is what the shop took (0 on a Tiedenwerk
         without the shop); `owed`
         is what was spent beyond what was earned (a task un-ticked after its
         points were spent), paid back first; `pending` is held by requests
@@ -2029,7 +2029,7 @@ paths:
       description: |
         RFC-017. Makes the same pending request the child's own "Redeem"
         button makes, held against the child's points. **It only asks:**
-        nothing is spent until a parent approves it on a Kinboard screen
+        nothing is spent until a parent approves it on a Tiedenwerk screen
         with the settings PIN, and a parent may decline it. The Integration
         API cannot approve or decline a request itself;
         `POST /rewards/requests/{id}/decision` asks a parent to. The parents' phones are
@@ -2039,7 +2039,7 @@ paths:
         its title (`GET /rewards`); a name or title is compared ignoring
         case and must match exactly one. An unknown or ambiguous one is a
         `400` with `reason` `no_child`, `ambiguous_child`, `no_reward` or
-        `ambiguous_reward` — never a 404, which would read as a Kinboard
+        `ambiguous_reward` — never a 404, which would read as a Tiedenwerk
         without this endpoint. A child without a creature switched on
         (`reason: no_creature`), or without enough available points
         (`reason: insufficient_points`, with `balance` and `pending`), is a
@@ -2091,7 +2091,7 @@ paths:
       description: |
         **Nothing is decided by this call.** It asks a family member to
         confirm a decision on one of the child's reward requests (`{id}`
-        from `GET /rewards`' `pending`) on a Kinboard screen with the
+        from `GET /rewards`' `pending`) on a Tiedenwerk screen with the
         settings PIN — anyone there may deny it, and it expires after
         2 minutes — exactly as a sensitive home action or a pocket-money
         booking does. The answer is `202 pending_confirmation` with a
@@ -2120,7 +2120,7 @@ paths:
         Allowing it decides the reward request on the server exactly as a
         parent's own Approve or Deny on the rewards page does: still
         pending, and for an approval the child's points still covering it,
-        checked under the child's lock. A request answered in Kinboard
+        checked under the child's lock. A request answered in Tiedenwerk
         meanwhile ends `failed` with `result.reason: reward_already_decided`
         and nothing changes. Refunds are not available here.
 
@@ -2194,8 +2194,8 @@ paths:
         "404": { description: "No such reward request in this family. Nothing was asked." }
         "409": { description: "Already approved or declined (`reason: already_decided`), not enough points to approve (`reason: insufficient_points`), a decision already waiting (`reason: already_asked`), or the idempotency key reused with different arguments. Nothing was asked." }
         "429": { $ref: "#/components/responses/RateLimited" }
-        "502": { description: "A trusted assistant's request ran, but Kinboard could not tell whether it took effect (`allowed_by_trust`, `reason`). It may or may not have happened." }
-        "503": { description: "Kinboard could not check the PIN or this assistant's pending requests. Nothing was asked." }
+        "502": { description: "A trusted assistant's request ran, but Tiedenwerk could not tell whether it took effect (`allowed_by_trust`, `reason`). It may or may not have happened." }
+        "503": { description: "Tiedenwerk could not check the PIN or this assistant's pending requests. Nothing was asked." }
 
   /people:
     get:
@@ -2299,7 +2299,7 @@ paths:
         `end_date` as plain dates, `end_date` being the **last** day
         (inclusive; it defaults to `start_date`). Timestamps are rejected for
         all-day events, because a midnight sent in the wrong zone lands on the
-        wrong day. Kinboard converts the dates in the family's time zone.
+        wrong day. Tiedenwerk converts the dates in the family's time zone.
       x-required-scope: calendar:write
       parameters:
         - name: Idempotency-Key
@@ -2387,7 +2387,7 @@ paths:
         `person_id` assigns the event to a person of this family, or to
         nobody with `null`; a person of another family is a `400`, worded
         as for one that does not exist. On a Google calendar the assignee is
-        written to the event in Google as well, as Kinboard's screens do, so
+        written to the event in Google as well, as Tiedenwerk's screens do, so
         the next sync keeps it. Clearing it (`null`) on a Google calendar
         that has its own person, or whose mapping rules match the event,
         gives the event that person again at the next sync, as clearing it
@@ -2446,7 +2446,7 @@ paths:
       tags: [state]
       summary: Delete an event, from Google or CalDAV first
       description: |
-        The provider is asked first, as Kinboard's own screens do: deleting
+        The provider is asked first, as Tiedenwerk's own screens do: deleting
         locally while the event survives upstream would let the next sync
         bring it straight back. If the provider refuses, the local event is
         **kept** and the answer is `502 upstream_unavailable` (or `409` for a
@@ -2514,7 +2514,7 @@ paths:
         the consumer never sees them.
 
         Events are produced by database triggers, so an action taken in the
-        Kinboard UI emits one just as an API call does.
+        Tiedenwerk UI emits one just as an API call does.
       x-required-scope: events:read
       parameters:
         - name: after
@@ -2786,7 +2786,7 @@ paths:
         to-do list ticks items constantly.
 
         On the `tasks` list, `status: completed` behaves differently for a
-        recurring task than for a one-off one, matching the Kinboard UI: a
+        recurring task than for a one-off one, matching the Tiedenwerk UI: a
         one-off task is simply marked `completed`, while a recurring task
         records today (in the family's time zone) as done and leaves
         `completed` false, so it is due again on its next occurrence. Setting
@@ -2895,10 +2895,10 @@ paths:
       summary: Remove an item
       description: |
         Each list keeps its own delete semantics. A task goes to the recycle
-        bin, exactly as deleting it in Kinboard does, so it is recoverable. A
+        bin, exactly as deleting it in Tiedenwerk does, so it is recoverable. A
         shopping item is removed for real, because the shopping list deletes on
         a single tap by design and has Undo in the UI. Removing from Home
-        Assistant behaves the same way as removing in Kinboard rather than
+        Assistant behaves the same way as removing in Tiedenwerk rather than
         inventing a third behaviour.
 
         On the `tasks` list, a task already in the recycle bin answers `404`
@@ -3168,7 +3168,7 @@ components:
             required: [service, sensitive]
             properties:
               service: { type: string }
-              sensitive: { type: boolean, description: A family member must confirm it on a Kinboard screen first. }
+              sensitive: { type: boolean, description: A family member must confirm it on a Tiedenwerk screen first. }
 
     HomeActionRequest:
       type: object
@@ -3192,7 +3192,7 @@ components:
               description: |
                 Set on some `failed` requests. The first three: approved, but
                 never sent to Home Assistant. `unknown_outcome`: approved and
-                possibly sent, but Kinboard never learned the answer — it may
+                possibly sent, but Tiedenwerk never learned the answer — it may
                 or may not have happened.
 
     PocketMoneyAccount:
@@ -4227,7 +4227,7 @@ components:
           type: array
           description: |
             Active goals with progress. Measured against the child's balance,
-            capped at the target — Kinboard keeps one account per child and
+            capped at the target — Tiedenwerk keeps one account per child and
             goals are targets on it, so a child with more than they need reads
             100% rather than 340%.
           items:

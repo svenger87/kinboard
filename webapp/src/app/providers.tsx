@@ -39,6 +39,7 @@ import { promptShownOn } from "@/lib/home/action-prompt";
 import { usePendingAssistantActions } from "@/hooks/use-assistant-actions";
 import { useAssistantActionNotices } from "@/stores/assistant-action-notices";
 import { AssistantActionPrompt } from "@/components/assistant-action-prompt";
+import { DesktopBridgeProvider } from "@/components/desktop-bridge-provider";
 
 // Helper functions for cookie migration
 function getCookie(name: string): string | null {
@@ -300,6 +301,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <SettingsUnlockReaper />
           <StorageMigration>
             <AuthGuard>
+              <DesktopBridgeProvider />
               <ThemeSettingsProvider>
                 <KioskProvider>
                   <PWAProvider>

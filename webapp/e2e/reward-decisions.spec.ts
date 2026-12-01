@@ -626,7 +626,7 @@ test.describe("decide_reward_request", () => {
   test("says a parent confirms on a Kinboard screen and get_action_status reports the outcome; saying so is in the server instructions", async () => {
     const { tool } = buildServer(["pocket_money:write"]);
     for (const words of [
-      "This tool does not decide it", "a parent confirms it on a Kinboard screen with the settings PIN",
+      "This tool does not decide it", "a parent confirms it on a Tiedenwerk screen with the settings PIN",
       "get_action_status reports the outcome", "only status done", "the family's own text",
       // A trusted assistant's decision runs at once (e2e/assistant-trust.spec.ts); the description says so.
       "When the family trusts this assistant", "allowed_by_trust", "pending_confirmation",
@@ -634,7 +634,7 @@ test.describe("decide_reward_request", () => {
       expect(tool.description, words).toContain(words);
     }
     const { KINBOARD_INSTRUCTIONS } = await import("../src/lib/mcp/server");
-    expect(KINBOARD_INSTRUCTIONS).toContain("When a family member must confirm on a Kinboard screen (pocket money, rewards");
+    expect(KINBOARD_INSTRUCTIONS).toContain("When a family member must confirm on a Tiedenwerk screen (pocket money, rewards");
     expect(KINBOARD_INSTRUCTIONS).toContain("say that nothing has happened yet");
   });
 });

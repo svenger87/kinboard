@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "calendar not found" }, { status: 404 });
   }
   if (!takesRepeatingEvents(calendar)) {
-    return NextResponse.json({ error: "repeating events are only for Kinboard's own calendars" }, { status: 400 });
+    return NextResponse.json({ error: "repeating events are only for Tiedenwerk's own calendars" }, { status: 400 });
   }
   if (input.value.fields.personId) {
     const { data: person } = await admin

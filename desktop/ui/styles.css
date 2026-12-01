@@ -1,0 +1,36 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; background: #f6f4ee; color: #172b2b; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; overflow: hidden; display: grid; place-items: center; }
+main { width: min(100%, 520px); padding: 38px 42px; }
+.mark { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: #225d59; color: white; font-size: 28px; font-weight: 700; }
+.eyebrow { margin: 26px 0 4px; color: #49716e; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+h1 { margin: 0; font-size: 38px; line-height: 1.15; letter-spacing: -.03em; }
+.intro { margin: 15px 0 28px; color: #4b605d; line-height: 1.5; }
+label { display: block; margin-bottom: 9px; font-size: 14px; font-weight: 700; }
+.row { display: flex; gap: 9px; }
+#found { margin-top: 18px; }
+.found-title { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #4b625d; }
+#found-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+#found-list button { width: 100%; min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; }
+#found-list small { font-weight: 500; opacity: .8; }
+input { min-width: 0; flex: 1; padding: 12px 14px; border: 1px solid #b8c6c0; border-radius: 9px; background: white; color: #172b2b; font: inherit; }
+input:focus { outline: 2px solid #225d59; outline-offset: 1px; }
+button { padding: 0 17px; border: 0; border-radius: 9px; background: #225d59; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+button:hover { background: #174945; }
+button:disabled { opacity: .6; cursor: wait; }
+.status { min-height: 21px; margin: 15px 0 0; font-size: 14px; color: #225d59; }
+.status.error { color: #ab3434; }
+.help { margin: 22px 0 0; color: #6a7a75; font-size: 13px; line-height: 1.5; }
+#offline-panel[hidden], form[hidden] { display: none; }
+body.offline .intro, body.offline .help, body.offline .status { display: none; }
+body.offline #offline-panel { margin-top: 28px; }
+.offline-title { margin: 0 0 8px; font-size: 20px; font-weight: 700; }
+.offline-address { margin: 0 0 10px; font-size: 14px; overflow-wrap: anywhere; }
+.offline-description { margin: 0 0 18px; color: #4b605d; font-size: 14px; line-height: 1.5; }
+#change-server { min-height: 42px; }
+#identity-panel[hidden] { display: none; }
+body.offline #identity-panel { margin-top: 28px; }
+#identity-panel .row { flex-wrap: wrap; }
+#identity-panel button, #crash-panel button { min-height: 42px; }
+button.secondary { background: transparent; color: #225d59; box-shadow: inset 0 0 0 2px #225d59; }
+button.secondary:hover { background: #e3efec; }

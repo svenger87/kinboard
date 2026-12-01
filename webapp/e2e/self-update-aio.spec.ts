@@ -66,7 +66,7 @@ test.describe("kinboard-updater and the all-in-one image (RFC-024 §4.7)", () =>
     try {
       const res = r.run();
       expect(res.status).toBe(1);
-      expect(res.log).toMatch(/this Docker runs 2 all-in-one Kinboard containers \((Kinboard Kinboard-Grandma|Kinboard-Grandma Kinboard)\); set KINBOARD_AIO_CONTAINER/);
+      expect(res.log).toMatch(/this Docker runs 2 all-in-one Tiedenwerk containers \((Kinboard Kinboard-Grandma|Kinboard-Grandma Kinboard)\); set KINBOARD_AIO_CONTAINER/);
       expect(changing(res.calls)).toEqual([]);
       const named = baseline(r, { KINBOARD_AIO_CONTAINER: "Kinboard-Grandma" });
       expect(named.log).toContain("all-in-one: Kinboard-Grandma runs the all-in-one image");

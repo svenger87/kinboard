@@ -69,7 +69,7 @@ Every value on the dashboard updates within ~100 ms of a database change anywher
 
 ## Behavior on the kiosk
 
-The dashboard is what the [kiosk](Kiosk-Windows-11-Mele-4C) shows when it's idle. The screensaver kicks in after the configured timeout (or when the LD2410 detects no presence — see [Presence-Sensor](Presence-Sensor)).
+The dashboard is what a [wall screen](Wall-Screen) shows when it's idle. The screensaver kicks in after the configured timeout (or when the LD2410 detects no presence — see [Presence-Sensor](Presence-Sensor)).
 
 ## Customization
 

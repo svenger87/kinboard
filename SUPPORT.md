@@ -1,6 +1,6 @@
-# Getting help with Kinboard
+# Getting help with Tiedenwerk
 
-Kinboard is maintained on personal time by one person. To make sure your question reaches the right place — and gets a response — pick the channel that matches what you're trying to do.
+Tiedenwerk is maintained on personal time by one person. To make sure your question reaches the right place — and gets a response — pick the channel that matches what you're trying to do.
 
 ## I want to ask a question, share an idea, or chat
 
@@ -18,7 +18,7 @@ Discussions is the right place for:
 
 → **[GitHub Issues — bug report](https://github.com/svenger87/kinboard/issues/new?template=bug_report.yml)**
 
-Open an issue if Kinboard does the wrong thing or doesn't do the thing it's supposed to do. The bug report template walks you through:
+Open an issue if Tiedenwerk does the wrong thing or doesn't do the thing it's supposed to do. The bug report template walks you through:
 
 - What went wrong + what you expected
 - Repro steps
@@ -37,7 +37,7 @@ If you've thought about it and have a concrete proposal, open an issue. If you'r
 
 → **[GitHub Issues — plugin request](https://github.com/svenger87/kinboard/issues/new?template=plugin_request.yml)**
 
-Kinboard already integrates with Google Calendar, Home Assistant, Immich, Bring!, OpenWeatherMap, and go2rtc cameras. New integrations belong in the plugin system. Use this template to propose a new one — what service, what user-visible value, what kind of API access is needed.
+Tiedenwerk already integrates with Google Calendar, Home Assistant, Immich, Bring!, OpenWeatherMap, and go2rtc cameras. New integrations belong in the plugin system. Use this template to propose a new one — what service, what user-visible value, what kind of API access is needed.
 
 ## I found a security issue
 
@@ -66,4 +66,4 @@ Honest reality:
 - **Security reports:** acknowledged within 7 days. High-severity fixes target a 30-day window.
 - **Sponsors:** thanked individually unless you opt out. Existing sponsors get input on roadmap priorities.
 
-Kinboard isn't a venture-funded SaaS. There's no support contract, no SLA, no on-call. What there is: a maintainer who actually uses the project on the kitchen wall every day, and who is genuinely glad you're trying it.
+Tiedenwerk isn't a venture-funded SaaS. There's no support contract, no SLA, no on-call. What there is: a maintainer who actually uses the project on the kitchen wall every day, and who is genuinely glad you're trying it.

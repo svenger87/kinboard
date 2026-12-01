@@ -23,6 +23,7 @@
  */
 import type { Database as Generated, Json } from "./database.generated";
 import type { DeviceScreen } from "@/lib/device-screen";
+import type { StoredDisplayPolicy } from "@/lib/desktop-display-policy";
 import type { HomeLayoutItem, LayoutItem } from "@/lib/layouts/types";
 
 export type { Json };
@@ -38,8 +39,8 @@ export interface TodoEventDetail {
 
 /** `jsonb` columns retyped, per table: the same type in Row, Insert and Update. */
 type ColumnTypes = {
-  /** Written only by POST /api/screen. */
-  devices: { screen: DeviceScreen };
+  /** screen: written only by POST /api/screen; display_policy: only by PUT /api/devices/[id]/display. */
+  devices: { screen: DeviceScreen; display_policy: StoredDisplayPolicy };
   layouts: { home: HomeLayoutItem[]; screensaver: LayoutItem[] };
   todo_events: { detail: TodoEventDetail };
 };

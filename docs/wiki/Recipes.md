@@ -31,7 +31,7 @@ Four paths:
 
 3. **Chefkoch.de search & import** (`/recipes/search`) — searches the [Chefkoch.de](https://www.chefkoch.de/) recipe database (Germany's largest recipe site, ~340k recipes) by keyword and one-tap-imports the chosen result with title, ingredients, instructions, hero image, prep time, and source URL. Best path for German-language recipes.
 
-4. **Import from any recipe URL (schema.org)** — paste a URL into the import dialog. Kinboard fetches the page, parses the embedded [schema.org/Recipe](https://schema.org/Recipe) JSON-LD, and creates a recipe entry from it. Works on any site that publishes structured recipe data: NYT Cooking, Serious Eats, Allrecipes, BBC Good Food, food blogs running standard recipe plugins, etc. Falls back gracefully if a site doesn't publish structured data — you get an error and can fall back to manual entry.
+4. **Import from any recipe URL (schema.org)** — paste a URL into the import dialog. Tiedenwerk fetches the page, parses the embedded [schema.org/Recipe](https://schema.org/Recipe) JSON-LD, and creates a recipe entry from it. Works on any site that publishes structured recipe data: NYT Cooking, Serious Eats, Allrecipes, BBC Good Food, food blogs running standard recipe plugins, etc. Falls back gracefully if a site doesn't publish structured data — you get an error and can fall back to manual entry.
 
    Both import paths preserve the source URL on the recipe so you can jump back to the original later.
 
@@ -59,7 +59,7 @@ The "Add to shopping list" pre-fills quantities by current serving size, so doub
 
 ### Tags
 
-Each recipe can have multiple tags. Kinboard's catalog suggests common ones (`schnell`, `vegetarisch`, `kinderfreundlich`, etc.) but tags are free-form. Tag a recipe `meal-prep` and you can quick-filter to it later.
+Each recipe can have multiple tags. Tiedenwerk's catalog suggests common ones (`schnell`, `vegetarisch`, `kinderfreundlich`, etc.) but tags are free-form. Tag a recipe `meal-prep` and you can quick-filter to it later.
 
 ## Meal planning
 

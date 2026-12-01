@@ -25,6 +25,8 @@ export default defineConfig({
     screenshot: "off", // we explicitly call page.screenshot
     video: "off",
     actionTimeout: 15000,
+    // framer-motion follows the user's preference: no half-faded entrances
+    reducedMotion: "reduce",
     navigationTimeout: 30000,
   },
 
@@ -43,6 +45,7 @@ export default defineConfig({
         hasTouch: true,
         userAgent: KIOSK_USER_AGENT,
         storageState: "./playwright/storageState.json",
+        serviceWorkers: "block",
       },
       testMatch: ["**/*.kiosk.spec.ts"],
     },
@@ -55,6 +58,7 @@ export default defineConfig({
         hasTouch: true,
         userAgent: KIOSK_USER_AGENT,
         storageState: "./playwright/storageState.json",
+        serviceWorkers: "block",
       },
       testMatch: ["**/*.kiosk.spec.ts"],
       // SCREENSHOT_THEME consumed by helpers.ts → setTheme + themedName.
@@ -75,6 +79,7 @@ export default defineConfig({
         hasTouch: true,
         userAgent: IPHONE_USER_AGENT,
         storageState: "./playwright/storageState.json",
+        serviceWorkers: "block",
       },
       testMatch: ["**/*.mobile.spec.ts"],
     },
@@ -87,8 +92,30 @@ export default defineConfig({
         hasTouch: true,
         userAgent: IPHONE_USER_AGENT,
         storageState: "./playwright/storageState.json",
+        serviceWorkers: "block",
       },
       testMatch: ["**/*.mobile.spec.ts"],
+    },
+
+    // ----------------------------------------------------------------
+    // Extras — phone shots with their own language/theme and the landing
+    // page's hero set (13-extras.spec.ts makes its own contexts).
+    // ----------------------------------------------------------------
+    {
+      name: "extras",
+      use: { storageState: "./playwright/storageState.json" },
+      testMatch: ["13-extras.spec.ts"],
+    },
+
+    // ----------------------------------------------------------------
+    // Moments — the landing page's festival, weather, creature, message,
+    // assistant, language and barcode shots (14-moments.spec.ts makes its
+    // own contexts and switches the family's settings per shot).
+    // ----------------------------------------------------------------
+    {
+      name: "moments",
+      use: { storageState: "./playwright/storageState.json" },
+      testMatch: ["14-moments.spec.ts"],
     },
 
     // ----------------------------------------------------------------

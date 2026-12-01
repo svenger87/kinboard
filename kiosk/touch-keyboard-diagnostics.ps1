@@ -20,7 +20,7 @@ function Read-RegistryValue {
     }
 }
 
-Write-Output 'Kinboard touch-keyboard diagnostics'
+Write-Output 'Tiedenwerk touch-keyboard diagnostics'
 Write-Output 'Run this in the signed-in kiosk account, not as SYSTEM or a different administrator.'
 Write-Output ''
 

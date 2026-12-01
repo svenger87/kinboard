@@ -1,0 +1,348 @@
+name: Desktop app
+
+# The desktop app's packages (RFC-025 §9), built for every version tag and
+# attached to that tag's GitHub release in this repository, next to the
+# server's. docker.yml calls this after its `release` job has created the
+# release, so the release exists (draft or not) when the packages arrive.
+#
+# The app's version is the tag's: v1.50.0 builds Tiedenwerk 1.50.0. The
+# version in tauri.conf.json (0.x) is for local builds only, and a 0.x app
+# never updates itself.
+#
+# Installed apps read
+#   https://github.com/svenger87/tiedenwerk/releases/latest/download/latest.json
+# and GitHub's "latest" is the newest published, non-pre-release release.
+# So release candidates (pre-releases) carry packages to test by hand, but
+# never reach an installed app by itself, and a stable release kept as a
+# draft until its notes are written updates nobody until it is published.
+#
+# What goes into latest.json: the AppImage, the NSIS installer and the macOS
+# app archive (one universal build for both architectures), the packages
+# that update themselves; the .dmg is for the first install. A .deb is updated through a newer .deb
+# (a wall screen under Cage has no way to ask for root), and is built for
+# stable tags only: Debian orders 1.50.0-rc.1 after 1.50.0, so an RC .deb
+# would make the stable one look like a downgrade.
+#
+# Run by hand (workflow_dispatch) it builds and checks the packages at a
+# 0.x version and publishes nothing.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The version tag, e.g. v1.50.0
+        required: true
+        type: string
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: true
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TAURI_CLI: "@tauri-apps/cli@2.13.0"
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - id: v
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ -z "$TAG" ]; then
+            # By hand: a build check only. 0.x keeps updates off in the app.
+            { echo "version=0.0.0-check.${GITHUB_RUN_NUMBER}"; echo "prerelease=true"; echo "publish=false"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          version=${TAG#v}
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::$TAG is not vX.Y.Z or vX.Y.Z-pre"; exit 1
+          fi
+          case "$version" in *-*) pre=true ;; *) pre=false ;; esac
+          { echo "version=$version"; echo "prerelease=$pre"; echo "publish=true"; } >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: Linux packages
+    needs: version
+    # The oldest supported Ubuntu, so the packages run on its glibc and
+    # everything newer.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tauri's Linux prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl file libayatana-appindicator3-dev \
+            libfuse2 librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev patchelf
+      - name: Build
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          bundles=appimage
+          [ "$PRERELEASE" = true ] || bundles=deb,appimage
+          npx --yes "$TAURI_CLI" build --ci --bundles "$bundles" \
+            --config "{\"version\":\"$VERSION\"}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux
+          path: |
+            desktop/src-tauri/target/release/bundle/deb/*.deb
+            desktop/src-tauri/target/release/bundle/deb/*.sig
+            desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            desktop/src-tauri/target/release/bundle/appimage/*.sig
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    name: Windows installer
+    needs: version
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build
+        working-directory: desktop
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          npx --yes "$TAURI_CLI" build --ci --bundles nsis \
+            --config "{\"version\":\"$VERSION\"}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: |
+            desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            desktop/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    name: macOS app (universal)
+    needs: version
+    # Apple silicon; the build covers Intel too (universal-apple-darwin).
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VERSION: ${{ needs.version.outputs.version }}
+        # Ad-hoc signed ("-" in tauri.conf.json): no Apple certificate, so
+        # Gatekeeper asks once (Desktop-App wiki), but Apple silicon runs it.
+        run: |
+          npx --yes "$TAURI_CLI" build --ci --target universal-apple-darwin --bundles app,dmg \
+            --config "{\"version\":\"$VERSION\"}"
+      - name: Smoke test on the runner's screen
+        env:
+          TIEDENWERK_MOCK_STATE: ${{ runner.temp }}/mock
+        run: |
+          set -euo pipefail
+          bundle=desktop/src-tauri/target/universal-apple-darwin/release/bundle
+          app="$bundle/macos/Tiedenwerk.app"
+          lipo -archs "$app/Contents/MacOS/tiedenwerk-desktop" | tee /dev/stderr | grep -q 'x86_64 arm64'
+          codesign --verify --deep "$app"
+          mkdir -p "$TIEDENWERK_MOCK_STATE"
+          python3 desktop/dev/mock-server.py > "$RUNNER_TEMP/mock.log" 2>&1 &
+          conf="$HOME/Library/Application Support/de.tiedenwerk.desktop"
+          mkdir -p "$conf" && printf 'http://127.0.0.1:8766/' > "$conf/server-url"
+          log="$HOME/Library/Logs/de.tiedenwerk.desktop/tiedenwerk.log"
+          "$app/Contents/MacOS/tiedenwerk-desktop" > "$RUNNER_TEMP/app.log" 2>&1 &
+          for _ in $(seq 1 120); do grep -q ' connected ' "$log" 2>/dev/null && break; sleep 0.5; done
+          mkdir -p "$RUNNER_TEMP/smoke"
+          sleep 3; screencapture -x "$RUNNER_TEMP/smoke/window.png" || true
+          cat "$log" || true
+          grep -q ' started {"os":"macos"' "$log"
+          grep -q ' identity-pinned ' "$log"
+          grep -q ' connected ' "$log"
+          # Two processes: the supervisor and the app (watchdog.rs).
+          [ "$(pgrep -f 'Tiedenwerk.app/Contents/MacOS/tiedenwerk-desktop' | wc -l | tr -d ' ')" = 2 ]
+          echo "ok: universal, ad-hoc signed, starts under its supervisor, pins the key, connects"
+      - name: Smoke test, wall screen refused
+        env:
+          TIEDENWERK_MOCK_STATE: ${{ runner.temp }}/mock
+        # macOS is a window app (RFC-025 §3, beta): asked to become a wall
+        # screen, it says no with the key the webapp translates.
+        run: |
+          echo kiosk > "$TIEDENWERK_MOCK_STATE/cmd"
+          for _ in $(seq 1 40); do grep -q '^mode-error:kiosk-unsupported$' "$TIEDENWERK_MOCK_STATE/reports" && break; sleep 0.5; done
+          grep -q '^mode-error:kiosk-unsupported$' "$TIEDENWERK_MOCK_STATE/reports"
+          if grep -q ' mode {"kiosk":true}' "$HOME/Library/Logs/de.tiedenwerk.desktop/tiedenwerk.log"; then exit 1; fi
+          echo "ok: wall-screen mode refused"
+      - name: Stop the app
+        if: always()
+        run: |
+          pkill -f tiedenwerk-desktop || true
+          mkdir -p "$RUNNER_TEMP/smoke"
+          # What the page saw and what the app printed, for a failed check.
+          cp "$RUNNER_TEMP/mock/reports" "$RUNNER_TEMP/app.log" "$RUNNER_TEMP/mock.log" \
+            "$HOME/Library/Logs/de.tiedenwerk.desktop/tiedenwerk.log" "$RUNNER_TEMP/smoke/" 2>/dev/null || true
+      - name: Update test (build checks only)
+        # 1.0.0 finds a signed 1.0.1, asks, replaces its own .app and starts
+        # again as 1.0.1: the macOS half of the README's "Testing an update",
+        # with a throwaway key and a manifest served on the runner. Not on a
+        # release: it builds twice more.
+        if: needs.version.outputs.publish != 'true'
+        env:
+          TIEDENWERK_MOCK_STATE: ${{ runner.temp }}/mock
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/upd"; mkdir -p "$work/serve" "$work/apps"
+          key="$work/test.key"
+          (cd desktop && npx --yes "$TAURI_CLI" signer generate --ci -p "" -w "$key" > /dev/null)
+          pub=$(cat "$key.pub")
+          for v in 1.0.0 1.0.1; do
+            cfg="{\"version\":\"$v\",\"plugins\":{\"updater\":{\"pubkey\":\"$pub\",\"endpoints\":[\"http://127.0.0.1:8790/latest.json\"],\"dangerousInsecureTransportProtocol\":true}}}"
+            (cd desktop && TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
+              npx --yes "$TAURI_CLI" build --ci --target aarch64-apple-darwin --bundles app --config "$cfg" > "$work/build-$v.log" 2>&1)
+            mkdir -p "$work/$v"
+            cp -R desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/. "$work/$v/"
+          done
+          cp "$work/1.0.1/Tiedenwerk.app.tar.gz" "$work/serve/"
+          python3 - "$work" <<'PY'
+          import json, sys
+          w = sys.argv[1]
+          sig = open(f"{w}/1.0.1/Tiedenwerk.app.tar.gz.sig").read()
+          entry = {"url": "http://127.0.0.1:8790/Tiedenwerk.app.tar.gz", "signature": sig}
+          json.dump({"version": "1.0.1", "pub_date": "2026-01-01T00:00:00Z",
+                     "platforms": {"darwin-aarch64": entry}}, open(f"{w}/serve/latest.json", "w"))
+          PY
+          python3 -m http.server 8790 --bind 127.0.0.1 -d "$work/serve" > "$work/serve.log" 2>&1 &
+          curl -s -m 2 http://127.0.0.1:8766/ > /dev/null || { python3 desktop/dev/mock-server.py > "$work/mock.log" 2>&1 & sleep 1; }
+          cp -R "$work/1.0.0/Tiedenwerk.app" "$work/apps/"
+          log="$HOME/Library/Logs/de.tiedenwerk.desktop/tiedenwerk.log"
+          : > "$log"
+          open "$work/apps/Tiedenwerk.app"
+          for _ in $(seq 1 120); do grep -q '"key":"update-available"' "$log" && break; sleep 1; done
+          grep -q ' started {"os":"macos","version":"1.0.0"}' "$log"
+          grep -q '"key":"update-available"' "$log"
+          sleep 2
+          osascript -e 'tell application id "de.tiedenwerk.desktop" to activate' \
+                    -e 'delay 1' -e 'tell application "System Events" to keystroke return'
+          for _ in $(seq 1 120); do grep -q ' started {"os":"macos","version":"1.0.1"}' "$log" && break; sleep 1; done
+          screencapture -x "$RUNNER_TEMP/smoke/updated.png" || true
+          tail -25 "$log"
+          grep -q ' started {"os":"macos","version":"1.0.1"}' "$log"
+          [ "$(defaults read "$work/apps/Tiedenwerk.app/Contents/Info.plist" CFBundleShortVersionString)" = 1.0.1 ]
+          grep -q 'GET /Tiedenwerk.app.tar.gz' "$work/serve.log"
+          pkill -f tiedenwerk-desktop || true
+          echo "ok: 1.0.0 updated itself to 1.0.1 and started again"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-macos
+          path: ${{ runner.temp }}/smoke
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macos
+          path: |
+            desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
+            desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
+            desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Attach to the release
+    needs: [version, linux, windows, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      VERSION: ${{ needs.version.outputs.version }}
+      PUBLISH: ${{ needs.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: bundle
+      - name: Arrange the bundle
+        run: |
+          mkdir -p out/appimage out/nsis out/deb out/macos out/dmg
+          find bundle -name '*.AppImage*' -exec mv {} out/appimage/ \;
+          find bundle -name '*-setup.exe*' -exec mv {} out/nsis/ \;
+          find bundle -name '*.deb*' -exec mv {} out/deb/ \;
+          find bundle -name '*.app.tar.gz*' -exec mv {} out/macos/ \;
+          find bundle -name '*.dmg' -exec mv {} out/dmg/ \;
+          find out -type f | sort
+      - name: Every signature verifies against the app's key
+        run: |
+          python3 -m pip install --quiet 'cryptography>=41'
+          python3 desktop/dev/verify-update-signature.py desktop/src-tauri/tauri.conf.json out
+      - name: latest.json and SHA256SUMS
+        run: |
+          # Only the self-updating packages go into the manifest.
+          mkdir -p manifest release && cp -r out/appimage out/nsis out/macos manifest/
+          python3 desktop/dev/make-update-manifest.py "$VERSION" \
+            "https://github.com/$REPO/releases/download/${TAG:-check}/" manifest > release/latest.json
+          find out -type f -exec cp {} release/ \;
+          (cd release && for f in *; do
+             case "$f" in *.sig|latest.json) ;; *) sha256sum -- "$f" ;; esac
+           done) > SHA256SUMS-desktop
+          mv SHA256SUMS-desktop release/
+          cat release/latest.json release/SHA256SUMS-desktop
+      - name: Upload to the release
+        if: env.PUBLISH == 'true' && github.repository == 'svenger87/tiedenwerk'
+        run: |
+          # `gh release upload` can't see a draft (it looks the tag up), so
+          # find the release by listing, drafts included.
+          id=$(gh api "repos/$REPO/releases?per_page=100" --paginate \
+                 --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1)
+          [ -n "$id" ] || { echo "::error::no release for $TAG (docker.yml's release job makes it)"; exit 1; }
+          existing=$(gh api "repos/$REPO/releases/$id/assets?per_page=100" --paginate --jq '.[] | "\(.id) \(.name)"')
+          find release -type f | sort | while read -r file; do
+            name=$(basename "$file")
+            # A re-run replaces what an earlier run of the same tag uploaded.
+            old=$(printf '%s\n' "$existing" | awk -v n="$name" '$2 == n {print $1}')
+            [ -z "$old" ] || gh api -X DELETE "repos/$REPO/releases/assets/$old"
+            curl -fsS --retry 3 -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/octet-stream" --data-binary "@$file" \
+              "https://uploads.github.com/repos/$REPO/releases/$id/assets?name=$name" -o /dev/null
+            echo "uploaded $name"
+          done

@@ -63,12 +63,14 @@ const DARK: Record<string, string> = {
   salbei: ".dark.palette-salbei",
   warmgrey: ".dark.palette-warmgrey",
   graphite: ".dark.palette-graphite",
+  tiedenwerk: ".dark.palette-tiedenwerk",
 };
 const LIGHT: Record<string, string> = {
   sand: ":root",
   salbei: ".palette-salbei",
   warmgrey: ".palette-warmgrey",
   graphite: ".palette-graphite",
+  tiedenwerk: ".palette-tiedenwerk",
 };
 
 test("in dark mode no two palettes look alike", () => {
@@ -83,7 +85,7 @@ test("in dark mode no two palettes look alike", () => {
 });
 
 test("the tinted dark palettes keep their text readable", () => {
-  for (const id of ["sand", "salbei", "warmgrey"]) {
+  for (const id of ["sand", "salbei", "warmgrey", "tiedenwerk"]) {
     const t = tokens(DARK[id]);
     for (const surface of ["background", "card", "secondary", "muted"]) {
       expect(contrast(t.foreground, t[surface]), `${id}: foreground on ${surface}`).toBeGreaterThanOrEqual(7);

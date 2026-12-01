@@ -135,7 +135,7 @@ test.describe("weather that is not set up", () => {
   const notSetUp = (result: Awaited<ReturnType<typeof readFamilyWeather>>) => {
     expect(result.status).toBe(404);
     expect(result.body).toMatchObject({ code: "not_found", reason: "weather_not_configured" });
-    expect((result.body as { error: string }).error).toMatch(/^Weather isn't set up in Kinboard yet/);
+    expect((result.body as { error: string }).error).toMatch(/^Weather isn't set up in Tiedenwerk yet/);
   };
 
   test("no API key on the server: a clear 404, and the provider is never asked", async () => {
@@ -361,11 +361,11 @@ test.describe("get_weather_forecast", () => {
 
   test("hands the not-set-up answer to the model as it is, to be explained", async () => {
     const { server } = buildServer(["family:read"], () => {
-      throw new IntegrationCallError("Weather isn't set up in Kinboard yet: no weather location is chosen in Settings → Weather.", 404, "not_found");
+      throw new IntegrationCallError("Weather isn't set up in Tiedenwerk yet: no weather location is chosen in Settings → Weather.", 404, "not_found");
     });
     const result = await tool(server).handler({});
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toMatch(/^Weather isn't set up in Kinboard yet/);
+    expect(result.content[0].text).toMatch(/^Weather isn't set up in Tiedenwerk yet/);
   });
 
   test("the server's instructions say to report a missing setup or an out-of-range date, not guess", async () => {
@@ -378,7 +378,7 @@ test.describe("get_weather_forecast", () => {
     const d = tool(server).description;
     for (const phrase of [
       "family's own location", "no location argument", "YYYY-MM-DD in the family's time zone", "temp_min", "temp_max",
-      "rain_chance_pct", "0 is a real figure", "partial", "hourly_today", "units", "isn't set up in Kinboard yet",
+      "rain_chance_pct", "0 is a real figure", "partial", "hourly_today", "units", "isn't set up in Tiedenwerk yet",
       "come from the family's settings and the weather service",
     ]) expect(d, phrase).toContain(phrase);
   });

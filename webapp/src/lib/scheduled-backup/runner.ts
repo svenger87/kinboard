@@ -23,6 +23,7 @@ import {
   type BackupFile,
   type BackupLocation,
 } from "./store";
+import { env, envFrom } from "@/lib/env";
 
 /**
  * Runs the all-in-one image's scheduled backups (./schedule.ts has the
@@ -54,15 +55,15 @@ export const FIRST_CHECK_MS = 5 * 60_000;
  * five minutes per look: KINBOARD_BACKUP_CHECK_SECONDS and
  * KINBOARD_BACKUP_FIRST_CHECK_SECONDS, 5 seconds at least. Nothing sets them.
  */
-export function intervalMs(name: string, fallback: number, env: Record<string, string | undefined> = process.env): number {
-  const v = env[name];
+export function intervalMs(name: string, fallback: number, source: Record<string, string | undefined> = process.env): number {
+  const v = envFrom(source, name);
   if (!v || !/^\d{1,6}$/.test(v)) return fallback;
   return Math.max(5, Number(v)) * 1000;
 }
 /** A backup that takes longer is stopped (a hung disk); the next look tries again. */
 export const RUN_TIMEOUT_MS = 6 * 60 * 60_000;
 
-const RUNNER = () => process.env.KINBOARD_BACKUP_RUNNER || "/app/kinboard-scheduled-backup.mjs";
+const RUNNER = () => env("KINBOARD_BACKUP_RUNNER") || "/app/kinboard-scheduled-backup.mjs";
 /** fd 9 on the lock file, flock'd without waiting: 75 when another backup holds it. */
 export const LOCKED = 'exec 9>>"$0" || exit 74; flock -n 9 || exit 75; exec "$@"';
 
@@ -126,7 +127,7 @@ export interface ChildResult {
 
 export function runChild(dir: string, keep: number): Promise<ChildResult> {
   const args = [RUNNER(), "--dir", dir, "--keep", String(keep)];
-  const lock = process.env.KINBOARD_BACKUP_LOCK;
+  const lock = env("KINBOARD_BACKUP_LOCK");
   const [cmd, argv] = lock ? ["sh", ["-c", LOCKED, lock, process.execPath, ...args]] : [process.execPath, args];
   return new Promise((resolve) => {
     const child = spawn(cmd, argv as string[], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } });
@@ -208,7 +209,7 @@ export function runBackup(
     }
     const error =
       r.result?.error ||
-      (r.code === 74 ? `could not open the backup lock ${process.env.KINBOARD_BACKUP_LOCK}` : "") ||
+      (r.code === 74 ? `could not open the backup lock ${env("KINBOARD_BACKUP_LOCK")}` : "") ||
       r.stderrTail.split("\n").pop() ||
       `the backup exited with ${r.code ?? "an error"}`;
     state = finished(state, deps.now(), { ok: false, error });
@@ -267,7 +268,7 @@ export function startBackupScheduler(): void {
       const cut = markCutOff(st, Date.now());
       if (cut !== st) {
         await writeState(data, cut);
-        log("the last backup was cut off when Kinboard stopped; it is tried again shortly");
+        log("the last backup was cut off when Tiedenwerk stopped; it is tried again shortly");
       }
     } catch {
       /* the first look reports it */

@@ -1,16 +1,18 @@
 #!/usr/bin/env node
-// generate-mock-entities.mjs — read every entity_id referenced anywhere in
-// public.settings (rooms_config, dashboards, energy_config, tesla_config,
-// dashboard_cards, etc.) and emit a matching mocks/ha/entities.json so
-// every reference resolves to a believable mock entity.
+// generate-mock-entities.mjs — read every entity_id the demo DB references
+// (settings.home_assistant, catalogue_items, media_players, vehicles) and
+// emit a matching mocks/ha/entities.json so every reference resolves to a
+// believable mock entity.
 //
-// Run AFTER 4-anonymize.mjs (the anonymized DB still has the same entity
-// IDs as prod — anonymization only scrubs auth, it doesn't rewrite IDs).
+// Run AFTER 4-anonymize.mjs, which maps every real entity id onto the generic
+// household in ha-generic.mjs (and runs this script itself). Ids from that
+// set get its names and states; anything else a default state.
 
 import { readFileSync, existsSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { CATALOGUE, ALWAYS, entityIdsIn } from "./ha-generic.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
@@ -24,28 +26,26 @@ const env = Object.fromEntries(
 const PROJECT = env.PROJECT_NAME || "kinboard-demo";
 const DB = `${PROJECT}-db`;
 
-// ---- Pull all settings JSON ----------------------------------------
-const settingsRaw = spawnSync("docker", [
-  "exec", DB, "psql", "-U", "postgres", "-d", "postgres", "-tA", "-c",
-  "SELECT value::text FROM public.settings WHERE key='home_assistant'",
-], { encoding: "utf8" });
-if (settingsRaw.status !== 0) {
-  console.error("Could not read home_assistant settings from demo DB:", settingsRaw.stderr);
-  process.exit(1);
+// ---- Every entity id the demo references --------------------------
+// settings.home_assistant (dashboards, rooms_config, energy_config,
+// tesla_config, dashboard_cards …) and the tables that point at entities:
+// the device catalogue, media players and vehicles.
+function query(sql) {
+  const r = spawnSync("docker", ["exec", DB, "psql", "-U", "postgres", "-d", "postgres", "-tA", "-c", sql], { encoding: "utf8" });
+  if (r.status !== 0) {
+    console.error("Could not read the demo DB:", r.stderr);
+    process.exit(1);
+  }
+  return r.stdout.split("\n").filter(Boolean);
 }
-const haSettings = JSON.parse(settingsRaw.stdout.trim());
-
-// ---- Walk the tree, collect every entity_id ----------------------
-const ids = new Set();
-const ENTITY_RE = /^[a-z_]+\.[a-z0-9_]+$/;
-function walk(node) {
-  if (typeof node === "string" && ENTITY_RE.test(node)) ids.add(node);
-  if (Array.isArray(node)) for (const v of node) walk(v);
-  else if (node && typeof node === "object") for (const v of Object.values(node)) walk(v);
-}
-walk(haSettings);
-
-console.log(`Collected ${ids.size} unique entity IDs from settings`);
+const sources = [
+  ...query("SELECT value::text FROM public.settings WHERE key='home_assistant'"),
+  ...query("SELECT json_build_array(entity_id)::text FROM public.catalogue_items WHERE entity_id IS NOT NULL"),
+  ...query("SELECT config::text FROM public.media_players"),
+  ...query("SELECT config::text FROM public.vehicles"),
+].map((t) => JSON.parse(t));
+const ids = new Set(entityIdsIn(sources));
+console.log(`Collected ${ids.size} unique entity IDs from settings, catalogue, media players and vehicles`);
 
 // ---- Generate believable mock states ------------------------------
 function defaultState(id) {
@@ -124,23 +124,13 @@ function defaultState(id) {
   }
 }
 
-const entities = [...ids].sort().map((id) => {
+const entities = [...new Set([...ids, ...ALWAYS])].sort().map((id) => {
+  const known = CATALOGUE.get(id);
+  if (known) return { entity_id: id, state: known.state, attributes: { friendly_name: known.name, ...known.attrs } };
   const { state, attrs } = defaultState(id);
   return { entity_id: id, state, attributes: attrs };
 });
 
-// Always also keep a baseline of common entities the camera mock + a few
-// other features expect even if not in prod settings.
-const DEFAULTS = [
-  "person.parent_a", "person.parent_b",
-];
-for (const id of DEFAULTS) {
-  if (!ids.has(id)) {
-    const { state, attrs } = defaultState(id);
-    entities.push({ entity_id: id, state, attributes: attrs });
-  }
-}
-
 const out = resolve(ROOT, "mocks/ha/entities.json");
-writeFileSync(out, JSON.stringify(entities, null, 2));
+writeFileSync(out, JSON.stringify(entities, null, 2) + "\n");
 console.log(`Wrote ${entities.length} entities to ${out}`);

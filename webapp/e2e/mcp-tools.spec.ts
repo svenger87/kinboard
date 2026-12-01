@@ -423,7 +423,7 @@ test.describe("taking turns", () => {
       for (const phrase of [
         "rotation_person_ids",
         "the kids take turns washing up",
-        "Kinboard has no default for who takes part",
+        "Tiedenwerk has no default for who takes part",
         "recurrence other than once",
         "person_id is left out",
       ]) expect(d, `${name}: ${phrase}`).toContain(phrase);
@@ -865,7 +865,7 @@ test.describe("send_message", () => {
   test("says what it does and to use it sparingly", async () => {
     const { server } = buildServer(["announcements:write"]);
     const t = tool(server, "send_message") as unknown as { description?: string };
-    expect(t.description?.toLowerCase()).toContain("every kinboard screen");
+    expect(t.description?.toLowerCase()).toContain("every tiedenwerk screen");
     expect(t.description?.toLowerCase()).toContain("interrupts whoever is looking at a screen");
   });
 
@@ -971,7 +971,7 @@ test.describe("control_device", () => {
   test("says which devices need confirmation on a Kinboard screen with the PIN, and that nothing has happened yet", () => {
     const { server } = buildServer(["home:control"]);
     const description = (registeredTools(server).control_device as unknown as { description: string }).description;
-    for (const word of ["locks", "alarm", "garage doors", "scripts", "buttons", "sirens", "lawn mowers", "PIN", "Kinboard screen", "nothing has happened yet"]) {
+    for (const word of ["locks", "alarm", "garage doors", "scripts", "buttons", "sirens", "lawn mowers", "PIN", "Tiedenwerk screen", "nothing has happened yet"]) {
       expect(description, word).toContain(word);
     }
   });
@@ -1616,7 +1616,7 @@ test.describe("energy", () => {
     await t.handler({});
     expect(calls).toEqual([{ path: "/energy/current" }]);
     const description = (registeredTools(server).get_energy_status as unknown as { description: string }).description;
-    expect(description).toContain("Kinboard's configured household energy sensors");
+    expect(description).toContain("Tiedenwerk's configured household energy sensors");
   });
 
   test("both energy tools say today is the change since local midnight and total is the raw state", () => {
@@ -1684,7 +1684,7 @@ test.describe("pocket money", () => {
   test("its description says it is a ledger entry, no money moves, and the family must allow it with the PIN", () => {
     const { server } = buildServer(["pocket_money:write"]);
     const description = (registeredTools(server).book_pocket_money as unknown as { description: string }).description;
-    for (const words of ["pocket-money ledger inside Kinboard", "No money moves", "settings PIN", "get_action_status", "Nothing is recorded straight away", "only status done means the entry was recorded", "not undone by Kinboard"]) {
+    for (const words of ["pocket-money ledger inside Tiedenwerk", "No money moves", "settings PIN", "get_action_status", "Nothing is recorded straight away", "only status done means the entry was recorded", "not undone by Tiedenwerk"]) {
       expect(description, words).toContain(words);
     }
   });
@@ -1725,7 +1725,7 @@ test.describe("points, creatures and rewards (RFC-017)", () => {
   test("its description says it only asks and a parent approves on Kinboard with the PIN", () => {
     const { server } = buildServer(["pocket_money:write"]);
     const text = description(server, "request_reward");
-    for (const words of ["it only asks", "a parent approves it on a Kinboard screen with the settings PIN", "may decline", "not that it was granted", "This tool cannot approve or decline", "Points are not money"]) {
+    for (const words of ["it only asks", "a parent approves it on a Tiedenwerk screen with the settings PIN", "may decline", "not that it was granted", "This tool cannot approve or decline", "Points are not money"]) {
       expect(text, words).toContain(words);
     }
   });
@@ -2041,12 +2041,12 @@ test.describe("update_recipe", () => {
     for (const phrase of [
       "update_recipe changes a saved one",
       "photo of a cookbook page or from a link",
-      "Kinboard itself does not fetch links or read photos",
+      "Tiedenwerk itself does not fetch links or read photos",
       "saved without one",
       "From: <book title or website>",
       "not a page's story or comments",
     ]) expect(d, phrase).toContain(phrase);
-    expect(d).not.toContain("is changed on Kinboard's recipe page");
+    expect(d).not.toContain("is changed on Tiedenwerk's recipe page");
   });
 
   test("the conduct for both is in the server instructions", async () => {

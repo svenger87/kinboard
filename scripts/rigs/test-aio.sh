@@ -98,7 +98,7 @@ GIT_BEFORE=""
 
 cleanup_all() {
   docker ps -a --format '{{.Names}}' | grep -E '^kbaio-' | xargs -r docker rm -f >/dev/null 2>&1 || true
-  for p in kbaio-cmp kbaio-cmp2; do docker network rm "${p}_kinboard" >/dev/null 2>&1 || true; done
+  for p in kbaio-cmp kbaio-cmp2; do docker network rm "${p}_kinboard" "${p}_tiedenwerk" >/dev/null 2>&1 || true; done
   docker network rm "$NET" >/dev/null 2>&1 || true
   docker volume ls --format '{{.Name}}' | grep -E '^kbaio-' | xargs -r docker volume rm >/dev/null 2>&1 || true
 }
@@ -497,9 +497,13 @@ services:
       SESSION_RATE_LIMIT_PER_MINUTE: "1000"
   go2rtc: { container_name: $p-go2rtc }
 volumes:
-  kinboard-db: { name: $p-db }
-  kinboard-storage: { name: $p-storage }
-  kinboard-config: { name: $p-config }
+  tiedenwerk-db: { name: $p-db }
+  tiedenwerk-storage: { name: $p-storage }
+  tiedenwerk-config: { name: $p-config }
+  # The old volumes the file moves from (until 2.0): empty here.
+  kinboard-db: { name: $p-old-db }
+  kinboard-storage: { name: $p-old-storage }
+  kinboard-config: { name: $p-old-config }
 YML
   ( cd "$d" && env -i PATH="$PATH" HOME="$HOME" KINBOARD_IMAGE="${RIG_IMAGE%:*}" KINBOARD_TAG="${RIG_IMAGE##*:}" WEBAPP_PORT="$port" \
       timeout 600 docker compose -p "$p" up -d init db db-init rest webapp ) >"$WORK/$p.up.log" 2>&1
@@ -657,7 +661,7 @@ PY
       if cmp_up kbaio-cmp2 "$P_CMP2" && wait_healthy kbaio-cmp2-webapp; then
         # compose.yml's webapp mounts the config read-only: the import runs in
         # a one-off container with the stack's network and volumes (the wiki's recipe).
-        docker run --rm -i --network kbaio-cmp2_kinboard -e POSTGRES_HOST=db -e FILES_DIR=/var/lib/storage/files \
+        docker run --rm -i --network kbaio-cmp2_tiedenwerk -e POSTGRES_HOST=db -e FILES_DIR=/var/lib/storage/files \
           -v kbaio-cmp2-config:/kinboard -v kbaio-cmp2-storage:/var/lib/storage "$RIG_IMAGE" kinboard import - \
           <"$WORK/aio-after.tar.gz" >"$WORK/import2.log" 2>&1
         check "transfer: kinboard import into a fresh compose stack ($(grep -m1 'imported' "$WORK/import2.log" | sed 's/^\[kinboard\] //' | cut -c1-120))" grep -q 'verified' "$WORK/import2.log"

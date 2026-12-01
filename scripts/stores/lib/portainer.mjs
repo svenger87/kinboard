@@ -51,24 +51,51 @@ export function portainer(src) {
   }
 
   const stack = structuredClone(compose);
+  // The volumes from before the rename stay in this stack, with the move
+  // (legacy_volumes; serviceModel says the same for the checks). Its mounts
+  // keep both variable names, so a stack whose household set the old one for
+  // a folder keeps that folder (the move then sees one folder twice and
+  // skips), and the database runs the move step before the stock image's own
+  // entrypoint and command.
+  const keepsLegacy = !!meta.legacy_volumes?.stores?.includes("portainer");
+  if (keepsLegacy) {
+    for (const [name, svc] of Object.entries(stack.services)) {
+      const raw = src.composeRaw?.services?.[name]?.volumes;
+      if (raw) svc.volumes = structuredClone(raw);
+    }
+  }
   for (const key of Object.keys(stack)) if (key.startsWith("x-")) delete stack[key];
   for (const [name, why] of Object.entries(meta.omit_services ?? {})) if (why?.portainer !== undefined) delete stack.services[name];
   // The profiles the stack keeps, each with its switch (opt_in), checked by
   // profileProblems in sources.mjs: no other profile reaches here.
   const offered = [...new Set(Object.values(stack.services).flatMap((svc) => svc.profiles ?? []))];
   for (const pr of offered) if (!meta.opt_in?.[pr]?.stores?.includes("portainer")) throw new Error(`portainer: profile ${pr} has no switch (opt_in)`);
+  // A stack deployed before the rename has the old names in its variables
+  // (KINBOARD_TAG=next, …): with the old volumes kept, every image line
+  // reads the new name first and the old one as fallback, as compose.yml's.
+  const oldVar = (v) => (keepsLegacy ? `${meta.legacy_volumes.prefix.toUpperCase()}_${v.slice(v.indexOf("_") + 1)}` : null);
+  const ref = (v, def) => (oldVar(v) ? `\${${v}:-\${${oldVar(v)}:-${def}}}` : `\${${v}:-${def}}`);
   const volumeVars = {};
   for (const [name, svc] of Object.entries(stack.services)) {
     for (const dep of Object.keys(svc.depends_on ?? {})) if (!(dep in stack.services)) delete svc.depends_on[dep];
     if (svc.image === appImage) {
-      svc.image = `\${${imageVar}:-${images.app}}:\${${tagVar}:-${channels.app.stable}}`;
+      svc.image = `${ref(imageVar, images.app)}:${ref(tagVar, channels.app.stable)}`;
     } else if (name === "db") {
-      svc.image = `\${${pgImageVar}:-${images.postgres}}:\${${pgTagVar}:-${channels.postgres.stable}}`;
+      svc.image = `${ref(pgImageVar, images.postgres)}:${ref(pgTagVar, channels.postgres.stable)}`;
+      if (Array.isArray(svc.entrypoint) && svc.entrypoint.includes("--")) {
+        if (keepsLegacy) {
+          svc.entrypoint = [...svc.entrypoint.slice(0, svc.entrypoint.indexOf("--") + 1), ...src.postgresImage.entrypoint];
+          svc.command = src.postgresImage.cmd;
+        } else {
+          delete svc.entrypoint;
+          delete svc.command;
+        }
+      }
     } else if (updaterImage && svc.image === updaterImage) {
-      svc.image = `\${${updaterImageVar}:-${images.updater}}:\${${tagVar}:-${channels.app.stable}}`;
+      svc.image = `${ref(updaterImageVar, images.updater)}:${ref(tagVar, channels.app.stable)}`;
     }
     for (const v of svc.volumes ?? []) {
-      const m = new RegExp(`^\\$\\{([A-Z0-9_]+):-${meta.slug}-([a-z]+)\\}:`).exec(String(v));
+      const m = new RegExp(`^\\$\\{([A-Z0-9_]+):-(?:\\$\\{[A-Z0-9_]+:-)?${meta.slug}-([a-z]+)\\}+:`).exec(String(v));
       if (m) volumeVars[m[2]] = m[1];
     }
   }
@@ -169,6 +196,10 @@ function aioTemplate(src) {
     restart_policy: "unless-stopped",
     ports: [`${meta.ports.web.host}:${meta.ports.web.container}/tcp`],
     volumes: [{ container: meta.aio.data }],
-    env: Object.entries(aioEnv(meta)).map(([name, v]) => ({ name, label: v.label, ...(v.default !== undefined ? { default: v.default } : {}) })),
+    env: [
+      ...Object.entries(aioEnv(meta)).map(([name, v]) => ({ name, label: v.label, ...(v.default !== undefined ? { default: v.default } : {}) })),
+      // Fixed and hidden (preset): set on the container, never by the image.
+      ...Object.entries(meta.aio.marker_env ?? {}).map(([name, value]) => ({ name, label: name, default: value, preset: true })),
+    ],
   };
 }

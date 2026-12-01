@@ -35,7 +35,7 @@ Besides the accent, the month puts a **wash** over every page: a soft glow of it
 
 ## Neutral tone (palettes)
 
-Settings → Design → **Neutral tone** sets the colour of the whole screen: background, cards, borders and muted text. *Sand* (warm brown, the default), *Sage* (olive green), *Warm grey* (grey with a little warmth) and *Graphite* (no tint). The month keeps the accent and the wash, so the two combine. Per family, like the month.
+Settings → Design → **Neutral tone** sets the colour of the whole screen: background, cards, borders and muted text. *Tiedenwerk* (the brand's own palette, the default), *Sand* (warm brown, the default before the rename), *Sage* (olive green), *Warm grey* (grey with a little warmth) and *Graphite* (no tint). The month keeps the accent and the wash, so the two combine. Per family, like the month.
 
 In dark mode the palettes carry their tint at 20–30% saturation (Warm grey less, Graphite none), so they stay apart on a wall display: any two dark palettes' cards are at least 5 ΔE apart, and muted text stays at 4.5:1 or more on every surface (`e2e/palette-tint.spec.ts`). The picker's swatches show the mode the device is in.
 
@@ -69,7 +69,7 @@ For contributors: the level is on `<html data-motion="full|reduced|off">`. Anyth
 
 ## Locales
 
-Kinboard ships **English (en)**, **German (de)**, and **French (fr)** out of the box. The whole UI is translated — 2200+ strings, parity-checked in CI. Push notification text also follows the family's chosen language (with correct pluralization in all three), not just the UI.
+Tiedenwerk ships **English (en)**, **German (de)**, and **French (fr)** out of the box. The whole UI is translated — 2200+ strings, parity-checked in CI. Push notification text also follows the family's chosen language (with correct pluralization in all three), not just the UI.
 
 ### Switching locale
 
@@ -153,7 +153,7 @@ For inline-styled chunks, use `t.rich()` with named tags:
 ## German-specific gotchas
 
 - The original repo was German-first; many internal IDs in DB still use German keys (e.g. `obst_gemuese` for the fruits-and-vegetables shopping category). Don't rename these — they're stable identifiers; only the displayed labels are translated.
-- Holidays come from the bundled date-holidays data (`webapp/src/lib/holidays/`, regenerated with `npm run holidays:data` from the pinned package); Kinboard's own names, emoji and deliberate differences live in `curated.ts` and `overrides.ts`.
+- Holidays come from the bundled date-holidays data (`webapp/src/lib/holidays/`, regenerated with `npm run holidays:data` from the pinned package); Tiedenwerk's own names, emoji and deliberate differences live in `curated.ts` and `overrides.ts`.
 
 ## Related
 

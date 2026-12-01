@@ -18,7 +18,7 @@ Nothing here is submitted anywhere: when and where is the owner's decision
 **Unraid's template repository** (RFC-024 §5.1, §11.9). CA wants a repository
 with `ca_profile.xml` at its root and the templates under `templates/`, so the
 template lives in its own repository holding only `dist/unraid/` (the
-metadata's `aio.unraid.repository`, `svenger87/kinboard-unraid`). The
+metadata's `aio.unraid.repository`, `svenger87/tiedenwerk-unraid`). The
 maintainer creates it once, public, with two-factor authentication on the
 account (CA's policy), and from then on copies `dist/unraid/` into it after
 each regeneration; nothing pushes there automatically. The template's
@@ -79,7 +79,7 @@ tags instead (`latest`/`17`, `next`/`17-next`) and are not pinned.
 ## How each listing updates
 
 Automatic updates reach every install shape (RFC-024 §4.7), but not by the
-same road. compose.yml's `updater` service (`kinboard-updater`, RFC-023
+same road. compose.yml's `updater` service (`tiedenwerk-updater`, RFC-023
 §4.11.3) needs the Docker socket, so it is in a listing only where nothing
 else updates the app. The metadata's `omit_services.updater` says why for
 each store that leaves it out; `opt_in.autoupdate` holds the Portainer
@@ -91,8 +91,8 @@ one way or the other, or the generator refuses.
 | TrueNAS | the catalog: a new app version, offered in TrueNAS's UI | left out: TrueNAS replaces the app itself, and an updater recreating containers behind its back would fight it |
 | CasaOS / ZimaOS | the store, when the listing's `version` changes | left out, for the same reason |
 | Umbrel | the store, when the manifest's `version` changes | left out: Umbrel updates the app itself, and its rules forbid the Docker socket |
-| Unraid | Unraid's Docker page shows "update ready", and *Apply Update* recreates the container from the template; nothing happens on its own without a plugin | **a second template, `kinboard-updater`, installed by choice.** It gets the Docker socket and a folder of its own (`/mnt/user/appdata/kinboard-updater`), names the container it looks after (`KINBOARD_AIO_CONTAINER`, the all-in-one template's Name) and runs `kinboard-updater`. It recreates that one container with its own settings and the new image, after the image's own verified dump, and puts the original back if the new one isn't healthy (RFC-024 §4.7; the wiki's All-in-one page). After an update it records the new digest in Unraid's update status, as *Apply Update* does, so the Docker page doesn't go on showing "update ready". The Auto Update Applications plugin should leave Kinboard out: it takes no backup and has no way back |
-| Portainer | nothing of Portainer's own for a template's stack, beyond a redeploy by hand | **kept, off by default.** The template's *Automatic updates* field sets `COMPOSE_PROFILES` to `autoupdate`; only then does Compose start `kinboard-updater`, the one container with the socket. Portainer keeps the template's file in its own volume, out of the updater's reach, so it works in container mode: it recreates only `kinboard-init`, `kinboard-db-init` and `kinboard-webapp`, with their own settings and the new image, after a verified backup, and rolls back if the new one isn't healthy. The stack page keeps listing every container. Switching it off again and redeploying leaves the running updater in place (Compose doesn't remove a service whose profile is no longer active); the field's description says to remove `kinboard-updater` by hand, as the wiki says for `compose.yml` |
+| Unraid | Unraid's Docker page shows "update ready", and *Apply Update* recreates the container from the template; nothing happens on its own without a plugin | **a second template, `tiedenwerk-updater`, installed by choice.** It gets the Docker socket and a folder of its own (`/mnt/user/appdata/tiedenwerk-updater`), names the container it looks after (`TIEDENWERK_AIO_CONTAINER`, the all-in-one template's Name; an updater installed before the rename keeps its `KINBOARD_AIO_CONTAINER`, which is read too) and runs `kinboard-updater`. It recreates that one container with its own settings and the new image, after the image's own verified dump, and puts the original back if the new one isn't healthy (RFC-024 §4.7; the wiki's All-in-one page). After an update it records the new digest in Unraid's update status, as *Apply Update* does, so the Docker page doesn't go on showing "update ready". The Auto Update Applications plugin should leave Tiedenwerk out: it takes no backup and has no way back |
+| Portainer | nothing of Portainer's own for a template's stack, beyond a redeploy by hand | **kept, off by default.** The template's *Automatic updates* field sets `COMPOSE_PROFILES` to `autoupdate`; only then does Compose start `tiedenwerk-updater`, the one container with the socket. Portainer keeps the template's file in its own volume, out of the updater's reach, so it works in container mode: it recreates only `tiedenwerk-init`, `tiedenwerk-db-init` and `tiedenwerk-webapp`, with their own settings and the new image, after a verified backup, and rolls back if the new one isn't healthy. The stack page keeps listing every container. Switching it off again and redeploying leaves the running updater in place (Compose doesn't remove a service whose profile is no longer active); the field's description says to remove `tiedenwerk-updater` by hand, as the wiki says for `compose.yml` |
 
 In all three pinned listings the image itself still takes a verified backup
 before a migration and runs the migrations once (§4.7, "what the image
@@ -107,7 +107,7 @@ all-in-one template must not mention the socket at all.
 
 ```bash
 scripts/stores/validate-upstream.sh             # all four, or name some
-KINBOARD_RIG=1 scripts/rigs/test-store-listings.sh   # start them (below)
+TIEDENWERK_RIG=1 scripts/rigs/test-store-listings.sh   # start them (below)
 ```
 
 `validate-upstream.sh` runs each store's own tooling at the commit pinned in
@@ -186,7 +186,7 @@ explanation: that goes into the metadata's texts or the wiki.
 **CasaOS / ZimaOS** (a third-party store holding `dist/casaos`)
 
 - Every variable is editable in the app's settings; the data lands in
-  `/DATA/AppData/kinboard/`.
+  `/DATA/AppData/tiedenwerk/`.
 - The `before_install` tip shows, in English and German.
 
 **Umbrel** (a community app store holding `dist/umbrel`, §11.10)
@@ -201,26 +201,26 @@ until CA can list it)
 
 - The template installs from `/boot/config/plugins/dockerMan/templates-user/`
   and from the template repository added on the Docker page; the form shows
-  the port, the data path (`/mnt/user/appdata/kinboard-aio`), PUID 99 and PGID
+  the port, the data path (`/mnt/user/appdata/tiedenwerk-aio`), PUID 99 and PGID
   100, the advanced variables, and `--stop-timeout=60` survives in Extra
   Parameters.
 - *Use Tailscale* (Unraid 7) shows the template's presets (hostname
-  `kinboard`, Serve on port 3000, state in `/data/tailscale`); switched on,
-  the container log gives the sign-in link, Kinboard starts after it, and
-  `https://kinboard.<tailnet>.ts.net` opens the app (wiki: HTTPS).
+  `tiedenwerk`, Serve on port 3000, state in `/data/tailscale`); switched on,
+  the container log gives the sign-in link, Tiedenwerk starts after it, and
+  `https://tiedenwerk.<tailnet>.ts.net` opens the app (wiki: HTTPS).
 - *Apply Update* recreates the container from the template; the start
   guarantees hold (a verified dump before a pending migration).
 - The rls-matrix spec against the installed instance.
-- The updater's template installs beside it: its log names the Kinboard
+- The updater's template installs beside it: its log names the Tiedenwerk
   container, the first check records a baseline, and an update of `next`
   replaces the container (the Docker page keeps its icon, WebUI link and
   autostart), with `pre-update-….sql.gz` in the data folder's `backups`.
-  Afterwards the Docker page shows Kinboard up to date (Unraid's
+  Afterwards the Docker page shows Tiedenwerk up to date (Unraid's
   `/var/lib/docker/unraid-update-status.json` holds the new digest) and
   *Apply Update* is not offered.
-- In the updater: `docker exec kinboard-updater kinboard-updater --help`
+- In the updater: `docker exec tiedenwerk-updater kinboard-updater --help`
   prints the usage and exits 0, `--check-now` runs one check and exits, and
-  `docker top kinboard-updater` still shows a single loop afterwards.
+  `docker top tiedenwerk-updater` still shows a single loop afterwards.
 - **A scripted rehearsal** that builds the `docker run` line with
   dockerMan's `xmlToCommand()` alone misses one thing *Apply* does: for a
   container with *Use Tailscale* on, `CreateDocker.php` adds
@@ -233,11 +233,15 @@ until CA can list it)
 `dist/portainer/templates.json`)
 
 - The stable template deploys from the template form, with the variables'
-  defaults; "Pull and redeploy" updates it. No `kinboard-updater` and no
+  defaults; "Pull and redeploy" updates it. No `tiedenwerk-updater` and no
   socket mount while *Automatic updates* is off.
-- With *Automatic updates* on: `kinboard-updater` runs, its log says
+- With *Automatic updates* on: `tiedenwerk-updater` runs, its log says
   "container mode", a newer image under the tag is applied with a backup,
   and the stack page still lists every container.
+- A stack deployed from the template before the rename (`kinboard-*`
+  volumes): "Pull and redeploy" moves its data into the `tiedenwerk-*`
+  volumes, once (UPGRADING.md); the only listing that keeps the old volumes
+  for that (the metadata's `legacy_volumes`).
 - The release-candidate template deploys `next` and `17-next`.
-- The all-in-one template (type 1) deploys `kinboard-aio` with a `/data`
+- The all-in-one template (type 1) deploys `tiedenwerk-aio` (with `TIEDENWERK_IMAGE=tiedenwerk` set, hidden) with a `/data`
   volume; set the stop timeout to 60 s by hand where Portainer offers it.

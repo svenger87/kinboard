@@ -633,6 +633,7 @@ export type Database = {
       devices: {
         Row: {
           created_at: string | null
+          display_policy: Json | null
           family_id: string
           fingerprint: string | null
           fingerprint_history: string[]
@@ -649,6 +650,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string | null
+          display_policy?: Json | null
           family_id: string
           fingerprint?: string | null
           fingerprint_history?: string[]
@@ -665,6 +667,7 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
+          display_policy?: Json | null
           family_id?: string
           fingerprint?: string | null
           fingerprint_history?: string[]

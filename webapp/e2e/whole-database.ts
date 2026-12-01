@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { envVar } from "../src/lib/env";
 
 /**
  * A mutex for the specs whose unit of work is the entire database.
@@ -174,14 +175,15 @@ function clearGaveUp(): void {
  *
  * These specs used to name `kbfresh-db`, which is the compose project on the
  * dev box and exists nowhere else. In CI the same stack boots as
- * `kinboard-db`, so every migration case failed there — 24 of them in the
+ * `tiedenwerk-db` (a fresh .env; `kinboard-db` before the rename and on
+ * installs from before it), so every migration case failed there — 24 of them in the
  * smoke job, and the same set again in the stack-free job, which has no
  * database at all. Both read as a broken migration; neither was one.
  *
- * Set `KINBOARD_DB_CONTAINER` to override. Otherwise the candidates are tried
+ * Set `TIEDENWERK_DB_CONTAINER` (or the old `KINBOARD_DB_CONTAINER`) to override. Otherwise the candidates are tried
  * once, at import, and the first that answers `SELECT 1` wins.
  */
-const DB_CANDIDATES = ["kbfresh-db", "kinboard-db"];
+const DB_CANDIDATES = ["kbfresh-db", "tiedenwerk-db", "kinboard-db"];
 
 function probe(name: string): boolean {
   try {
@@ -196,7 +198,7 @@ function probe(name: string): boolean {
 }
 
 export const DB_CONTAINER: string | null = (() => {
-  const named = process.env.KINBOARD_DB_CONTAINER;
+  const named = envVar("DB_CONTAINER");
   if (named) return probe(named) ? named : null;
   return DB_CANDIDATES.find(probe) ?? null;
 })();
@@ -215,7 +217,7 @@ export function dbContainer(): string {
   if (DB_CONTAINER === null) {
     throw new Error(
       `no database container answered (tried ${DB_CANDIDATES.join(", ")}), but FAMILY_CODE is set, ` +
-        `so this job promised a running stack. Set KINBOARD_DB_CONTAINER if the compose project was renamed.`,
+        `so this job promised a running stack. Set TIEDENWERK_DB_CONTAINER if the compose project was renamed.`,
     );
   }
   return DB_CONTAINER;

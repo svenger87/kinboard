@@ -91,8 +91,9 @@
  *   --only a,b        screen ids to run (default all)
  *   --locales a,b     de,en,fr by default
  *   --views a,b       home,saver,saver-large by default; saver-layout and home-layout on request
- *   --pin PIN         the family's settings PIN, if it has one (or $KINBOARD_SETTINGS_PIN)
- *   --db CONTAINER    database container (default $KINBOARD_DB_CONTAINER or kbfresh-db)
+ *   --pin PIN         the family's settings PIN, if it has one (or $TIEDENWERK_SETTINGS_PIN)
+ *   --db CONTAINER    database container (default $TIEDENWERK_DB_CONTAINER or kbfresh-db)
+ *                     The old KINBOARD_* names of both still work.
  *   --strict          exit 1 when any shot has a finding
  */
 import { chromium, request as pwRequest } from "playwright";
@@ -116,9 +117,9 @@ const list = (name, fallback) => (opt(name, null)?.split(",").filter(Boolean) ??
 const BASE = opt("base", "http://localhost:3157");
 const CODE = opt("code", null);
 const OUT = resolve(opt("out", "e2e/screen-matrix"));
-const DB = opt("db", process.env.KINBOARD_DB_CONTAINER || "kbfresh-db");
+const DB = opt("db", process.env.TIEDENWERK_DB_CONTAINER || process.env.KINBOARD_DB_CONTAINER || "kbfresh-db");
 const STRICT = args.includes("--strict");
-const PIN = opt("pin", process.env.KINBOARD_SETTINGS_PIN || null);
+const PIN = opt("pin", process.env.TIEDENWERK_SETTINGS_PIN || process.env.KINBOARD_SETTINGS_PIN || null);
 if (!CODE) {
   console.error("--code <family join code> is required");
   process.exit(2);

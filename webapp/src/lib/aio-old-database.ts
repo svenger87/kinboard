@@ -1,6 +1,7 @@
 import { constants as fsc } from "node:fs";
 import { lstat, open, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { envOf } from "@/lib/env";
 
 /**
  * The database folder a PostgreSQL major upgrade leaves behind in the
@@ -83,8 +84,8 @@ export interface AioEnv {
 
 /** The data folder, only in the all-in-one image. */
 export function aioDataDir(env: AioEnv = process.env as AioEnv): string | null {
-  if (env.KINBOARD_AIO !== "1") return null;
-  const dir = env.KINBOARD_DATA?.trim() || "/data";
+  if (envOf(env, "KINBOARD_AIO") !== "1") return null;
+  const dir = envOf(env, "KINBOARD_DATA")?.trim() || "/data";
   return dir.startsWith("/") ? dir : null;
 }
 
@@ -114,7 +115,7 @@ export function parseUpgradeRecord(text: string): UpgradeRecord {
 }
 
 function windowSeconds(env: AioEnv): number {
-  const raw = env.KINBOARD_PG_ROLLBACK_WINDOW ?? "";
+  const raw = envOf(env, "KINBOARD_PG_ROLLBACK_WINDOW") ?? "";
   // Any number, as the shell's `-gt "$window"` takes it.
   return /^\d+$/.test(raw) ? Number(raw) : DEFAULT_WINDOW_S;
 }

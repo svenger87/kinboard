@@ -370,7 +370,7 @@ export function markCutOff(state: BackupState, now: number): BackupState {
   const at = new Date(now).toISOString();
   return {
     ...state,
-    lastAttempt: { ...a, finishedAt: at, ok: false, cutOff: true, error: "cut off: Kinboard stopped while the backup ran (a restart or an update)" },
+    lastAttempt: { ...a, finishedAt: at, ok: false, cutOff: true, error: "cut off: Tiedenwerk stopped while the backup ran (a restart or an update)" },
     failingSince: state.failingSince ?? at,
   };
 }

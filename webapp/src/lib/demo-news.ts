@@ -1,5 +1,5 @@
 // Synthetic news feed used by /api/news on public demo deployments
-// (when KINBOARD_DEMO_FAMILY_CODE is set on the server). All content
+// (when TIEDENWERK_DEMO_FAMILY_CODE is set on the server). All content
 // here is fictional — no real publisher, no real journalist, no
 // copyrighted material. The point is to render the news widget with
 // believable headlines so visitors can see the feature working,
@@ -8,6 +8,8 @@
 //
 // Self-hosters running their own household never see this — their
 // /api/news fetches real RSS feeds as before.
+
+import { envVar } from "@/lib/env";
 
 export interface DemoNewsItem {
   title: string;
@@ -202,5 +204,5 @@ export function findDemoArticle(url: string): DemoNewsItem | null {
 }
 
 export function isDemoMode(): boolean {
-  return Boolean(process.env.KINBOARD_DEMO_FAMILY_CODE?.trim());
+  return Boolean(envVar("DEMO_FAMILY_CODE")?.trim());
 }

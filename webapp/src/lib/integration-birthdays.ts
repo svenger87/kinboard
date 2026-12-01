@@ -142,7 +142,7 @@ export function parseBirthdayDate(value: unknown, today: string): Outcome<string
 
   if (full && year > thisYear) return bad(`\`date\` is in the future: ${value}`);
   if (full && year === thisYear) {
-    return bad(`a birth year of ${thisYear} cannot be told apart from an unknown year in Kinboard; send --${full[2]}-${full[3]}, which is stored the same way and shows no age`);
+    return bad(`a birth year of ${thisYear} cannot be told apart from an unknown year in Tiedenwerk; send --${full[2]}-${full[3]}, which is stored the same way and shows no age`);
   }
   if (full && year < MIN_BIRTH_YEAR) {
     return bad(`the birth year must be from ${MIN_BIRTH_YEAR} to ${thisYear - 1}; use --MM-DD when it is unknown`);
@@ -150,7 +150,7 @@ export function parseBirthdayDate(value: unknown, today: string): Outcome<string
   if (month < 1 || month > 12 || day < 1) return bad(`\`date\` is not a real date: ${value}`);
   if (day > daysInMonth(year, month)) {
     if (!full && month === 2 && day === 29) {
-      return bad(`29 February needs a birth year: without one Kinboard stores the date in ${thisYear}, which has no 29 February`);
+      return bad(`29 February needs a birth year: without one Tiedenwerk stores the date in ${thisYear}, which has no 29 February`);
     }
     return bad(`\`date\` is not a real date: ${value}`);
   }

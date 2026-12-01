@@ -17,7 +17,7 @@
  *
  *   - The image's name is docker.yml's, so a release can't hand out a file
  *     that pulls an image the release didn't publish. So is the updater's
- *     (RFC-023 §4.11.3), on its own x-kinboard-updater-image line.
+ *     (RFC-023 §4.11.3), on its own x-tiedenwerk-updater-image line.
  *   - The default tag is the release's channel: `latest` for a stable
  *     release, `next` for a release candidate. Not the version itself:
  *     `releases/latest/download/compose.yml` is the link households paste
@@ -34,9 +34,10 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The one line every Kinboard image reference in compose.yml goes through. */
-const IMAGE_LINE = /^x-kinboard-image: &kinboard-image \$\{KINBOARD_IMAGE:-([^}]+)\}:\$\{KINBOARD_TAG:-([^}]+)\}$/m;
-const UPDATER_LINE = /^x-kinboard-updater-image: &kinboard-updater-image \$\{KINBOARD_UPDATER_IMAGE:-([^}]+)\}:\$\{KINBOARD_TAG:-([^}]+)\}$/m;
+/** The one line every Tiedenwerk image reference in compose.yml goes through. */
+// The new name first, the old one as its fallback (until 2.0): ${TIEDENWERK_X:-${KINBOARD_X:-default}}.
+const IMAGE_LINE = /^x-tiedenwerk-image: &tiedenwerk-image \$\{TIEDENWERK_IMAGE:-\$\{KINBOARD_IMAGE:-([^}]+)\}\}:\$\{TIEDENWERK_TAG:-\$\{KINBOARD_TAG:-([^}]+)\}\}$/m;
+const UPDATER_LINE = /^x-tiedenwerk-updater-image: &tiedenwerk-updater-image \$\{TIEDENWERK_UPDATER_IMAGE:-\$\{KINBOARD_UPDATER_IMAGE:-([^}]+)\}\}:\$\{TIEDENWERK_TAG:-\$\{KINBOARD_TAG:-([^}]+)\}\}$/m;
 const REVISION = /^\s+KINBOARD_COMPOSE_REVISION: "([1-9][0-9]*)"$/m;
 const TAG = /^v(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$/;
 const IMAGE = /^[a-z0-9]+(?:[._-][a-z0-9]+)*(?::[0-9]+)?(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)+$/;
@@ -75,11 +76,11 @@ export function releaseCompose(text, { tag, image, updaterImage, repo = "svenger
 
   const lines = text.match(new RegExp(IMAGE_LINE.source, "gm")) ?? [];
   if (lines.length !== 1) {
-    throw new Error(`compose.yml must name the Kinboard image on exactly one x-kinboard-image line; found ${lines.length}`);
+    throw new Error(`compose.yml must name the Tiedenwerk image on exactly one x-tiedenwerk-image line; found ${lines.length}`);
   }
   const updaterLines = text.match(new RegExp(UPDATER_LINE.source, "gm")) ?? [];
   if (updaterLines.length !== 1) {
-    throw new Error(`compose.yml must name the updater's image on exactly one x-kinboard-updater-image line; found ${updaterLines.length}`);
+    throw new Error(`compose.yml must name the updater's image on exactly one x-tiedenwerk-updater-image line; found ${updaterLines.length}`);
   }
   const revisions = text.match(new RegExp(REVISION.source, "gm")) ?? [];
   if (revisions.length !== 1) {
@@ -89,10 +90,10 @@ export function releaseCompose(text, { tag, image, updaterImage, repo = "svenger
   if (!text.startsWith("# ")) throw new Error("compose.yml must start with its comment header");
 
   const body = text
-    .replace(IMAGE_LINE, `x-kinboard-image: &kinboard-image \${KINBOARD_IMAGE:-${image}}:\${KINBOARD_TAG:-${channel}}`)
+    .replace(IMAGE_LINE, `x-tiedenwerk-image: &tiedenwerk-image \${TIEDENWERK_IMAGE:-\${KINBOARD_IMAGE:-${image}}}:\${TIEDENWERK_TAG:-\${KINBOARD_TAG:-${channel}}}`)
     .replace(
       UPDATER_LINE,
-      `x-kinboard-updater-image: &kinboard-updater-image \${KINBOARD_UPDATER_IMAGE:-${updaterImage}}:\${KINBOARD_TAG:-${channel}}`,
+      `x-tiedenwerk-updater-image: &tiedenwerk-updater-image \${TIEDENWERK_UPDATER_IMAGE:-\${KINBOARD_UPDATER_IMAGE:-${updaterImage}}}:\${TIEDENWERK_TAG:-\${KINBOARD_TAG:-${channel}}}`,
     );
   const header = `# compose.yml from ${name} ${tag}, revision ${revision}. Current file: ` +
     `https://github.com/${repo}/releases/latest/download/compose.yml\n`;

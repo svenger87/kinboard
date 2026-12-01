@@ -1,21 +1,21 @@
 # Self-hosting
 
-This is the deeper deployment guide. If you just want to bring up the stack, see [Quick-start](Quick-start) first. To run Kinboard from a Compose UI (OpenMediaVault, Portainer, Unraid, Dockge) with the one-file install, from 1.18, see [Compose UIs](Compose-UIs).
+This is the deeper deployment guide. If you just want to bring up the stack, see [Quick-start](Quick-start) first. To run Tiedenwerk from a Compose UI (OpenMediaVault, Portainer, Unraid, Dockge) with the one-file install, from 1.18, see [Compose UIs](Compose-UIs).
 
 A git install stays supported; moving it to the all-in-one image (one container, for release candidates for now) is optional, and step by step in [All-in-one: Moving between the compose file and the all-in-one image](All-in-one#moving-between-the-compose-file-and-the-all-in-one-image).
 
 ## What URL should I use?
 
-**Whichever address reaches your server.** The browser talks to Kinboard's API at the address it opened Kinboard from, so there is nothing to get right in advance: the kitchen tablet can use `http://192.168.1.50:3001`, your phone `https://kinboard.example.com`, and both work against the same stack at the same time.
+**Whichever address reaches your server.** The browser talks to Tiedenwerk's API at the address it opened Tiedenwerk from, so there is nothing to get right in advance: the kitchen tablet can use `http://192.168.1.50:3001`, your phone `https://tiedenwerk.example.com`, and both work against the same stack at the same time.
 
-| Your setup | Open Kinboard at |
+| Your setup | Open Tiedenwerk at |
 |---|---|
 | **Just trying it on the same machine** | `http://localhost:3001` |
 | **Home server / NAS** (phones and tablets in the house) | `http://<your-server-LAN-IP>:3001` (find it with `hostname -I`, or in your router) |
 | **Cloud server with no domain** | `http://<your-server-public-IP>:3001` |
-| **A domain, through Traefik or a Cloudflare Tunnel** | `https://kinboard.your-domain.com` |
+| **A domain, through Traefik or a Cloudflare Tunnel** | `https://tiedenwerk.your-domain.com` |
 
-`setup.sh` no longer asks. It prints the address it expects you to use and stores it as `SITE_URL`, which is only used for links Kinboard hands to other apps (the calendar feed you subscribe to on your phone). `./setup.sh --url https://kinboard.example.com` changes it.
+`setup.sh` no longer asks. It prints the address it expects you to use and stores it as `SITE_URL`, which is only used for links Tiedenwerk hands to other apps (the calendar feed you subscribe to on your phone). `./setup.sh --url https://tiedenwerk.example.com` changes it.
 
 ### How it works
 
@@ -25,7 +25,7 @@ There is nothing to configure for this. The webapp also refuses the `service_rol
 
 ### Installs from before 1.15
 
-Until 1.15 a separate API gateway (Kong) sat in the stack, and some installs had it answering on port 3001 (`KINBOARD_ENTRY=kong`) or kept the API on its own port and address (`API_EXTERNAL_URL`, port 8100). Those settings are ignored now: a line left in `.env` does no harm, and an old `API_EXTERNAL_URL` pointing at port 8100 is simply not used, because the browser no longer goes there. If a reverse proxy sent `/rest`, `/storage` or `/realtime` to Kong, send everything to the webapp instead. [UPGRADING.md](https://github.com/svenger87/kinboard/blob/main/UPGRADING.md#115--one-container-serves-everything) has the full upgrade notes.
+Until 1.15 a separate API gateway (Kong) sat in the stack, and some installs had it answering on port 3001 (`TIEDENWERK_ENTRY=kong`) or kept the API on its own port and address (`API_EXTERNAL_URL`, port 8100). Those settings are ignored now: a line left in `.env` does no harm, and an old `API_EXTERNAL_URL` pointing at port 8100 is simply not used, because the browser no longer goes there. If a reverse proxy sent `/rest`, `/storage` or `/realtime` to Kong, send everything to the webapp instead. [UPGRADING.md](https://github.com/svenger87/kinboard/blob/main/UPGRADING.md#115--one-container-serves-everything) has the full upgrade notes.
 
 ### Common gotchas
 
@@ -45,7 +45,7 @@ The repo ships a base compose file and a few overlays; you opt into them as your
 | File | Purpose | Default? |
 |---|---|---|
 | `compose.yml` (repository root) | **From 1.18.** The one-file install: the whole stack in one file for a Compose UI or `docker compose up -d`, with no git checkout and no `.env`. Not an overlay, and not read by `start.sh`; see [Compose UIs](Compose-UIs). The Traefik overlay applies to it too. | For one-file installs |
-| `webapp/docker/docker-compose.yml` | Base stack: `db`, `db-init`, `rest`, `webapp`, `cron`, `go2rtc`. Runs the published image `ghcr.io/svenger87/kinboard:${KINBOARD_TAG:-latest}`; ports forwarded directly to the host. | Yes |
+| `webapp/docker/docker-compose.yml` | Base stack: `db`, `db-init`, `rest`, `webapp`, `cron`, `go2rtc`. Runs the published image `ghcr.io/svenger87/tiedenwerk:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}`; ports forwarded directly to the host. | Yes |
 | `webapp/docker/docker-compose.traefik.yml` | Traefik labels: one router, everything on `DOMAIN` to the webapp (go2rtc optional). | No |
 | `webapp/docker/docker-compose.build.yml` | Builds the webapp from this checkout instead of pulling it (tagged `kinboard-webapp:local`). | No |
 | `webapp/docker/docker-compose.image.yml` | Optional since 1.15: only adds `pull_policy: always`. Kept so `COMPOSE_FILES` lines that name it keep working. | No |
@@ -70,13 +70,45 @@ In a git install, all driven from `webapp/docker/.env`. The shipped `.env.exampl
 
 | Variable | Default | What |
 |---|---|---|
-| `PROJECT_NAME` | `kinboard` | Container name prefix (e.g. `kinboard-db`) |
+| `PROJECT_NAME` | `tiedenwerk` | Container name prefix (e.g. `tiedenwerk-db`). See [Container names](#container-names) |
+| `COMPOSE_PROJECT_NAME` | `tiedenwerk` | The compose project, which also names the network (`tiedenwerk_kinboard`) |
 | `DATA_DIR` | `./data` | Bind path root for db + storage volumes |
-| `WEBAPP_PORT` | `3001` | The port the family opens Kinboard at — the app, its API, uploaded files and live updates all answer here |
-| `KINBOARD_TAG` | `latest` | Which published image to run: `latest` (stable), `next` (release candidates) or an exact version. See [Pre-release channel](#pre-release-channel) |
+| `WEBAPP_PORT` | `3001` | The port the family opens Tiedenwerk at — the app, its API, uploaded files and live updates all answer here |
+| `TIEDENWERK_TAG` | `latest` | Which published image to run: `latest` (stable), `next` (release candidates) or an exact version. See [Pre-release channel](#pre-release-channel) |
 | `NETWORK_SUBNET` | `10.200.0.0/24` | Internal Docker network subnet (change if it collides) |
 | `TZ` | `UTC` | Timezone passed to go2rtc |
-| `DOMAIN` | `kinboard.example.com` | Public domain — only consumed by the Traefik overlay |
+| `DOMAIN` | `tiedenwerk.example.com` | Public domain — only consumed by the Traefik overlay |
+
+The desktop app finds the server on the home network through an mDNS
+announcement from the webapp container (`TIEDENWERK_ANNOUNCE*`, see
+[Desktop app → Being found on the network](Desktop-App#being-found-on-the-network));
+it reaches the app only with host networking or macvlan.
+
+Settings called `KINBOARD_*` before the rename (`KINBOARD_TAG`,
+`KINBOARD_PROJECT_DIR`, …) are `TIEDENWERK_*` now. The old names keep working
+until 2.0; where both are set, the new one wins. `./start.sh migrate-env`
+renames them in `.env` for you, after a backup copy.
+
+### Container names
+
+A new install's containers are called `tiedenwerk-db`, `tiedenwerk-webapp`,
+`tiedenwerk-rest`, `tiedenwerk-cron`, `tiedenwerk-go2rtc` (and
+`tiedenwerk-diun`, `tiedenwerk-webhook` with the auto-update overlay): the
+`PROJECT_NAME` prefix, which `setup.sh` takes from `.env.example`. The compose
+project is `COMPOSE_PROJECT_NAME`, also `tiedenwerk`.
+
+> **If your install is older:** an install from before the rename to
+> Tiedenwerk keeps its `kinboard-*` containers (`kinboard-db`,
+> `kinboard-webapp`, …), and that's fine — nothing needs renaming, now or on
+> any update. Wherever this wiki says `tiedenwerk-…`, use `kinboard-…`.
+> `docker ps` shows which you have.
+>
+> Leave `PROJECT_NAME` and `COMPOSE_PROJECT_NAME` as they are on an existing
+> install. Compose recognises its containers and network by them, so changing
+> either makes it start a second stack next to the first instead of updating
+> it. `setup.sh` never changes them, `--force` included. A `.env` without
+> `PROJECT_NAME` means `kinboard`; one without `COMPOSE_PROJECT_NAME` keeps the
+> project compose has always given it.
 | `TRAEFIK_CERT_RESOLVER` | `letsencrypt` | Name of your Traefik cert resolver |
 | `TRAEFIK_NETWORK` | `proxy` | External network Traefik watches |
 | `PHOTON_URL` | *(empty)* | The place search behind the calendar's Location field. Empty: komoot's public [Photon](https://photon.komoot.io) (free, no key). Point it at your own Photon to keep those searches on your network |
@@ -84,7 +116,7 @@ In a git install, all driven from `webapp/docker/.env`. The shipped `.env.exampl
 
 ### Secrets
 
-Where they live depends on how Kinboard was installed.
+Where they live depends on how Tiedenwerk was installed.
 
 | Install | Secrets in | Made by |
 |---|---|---|
@@ -109,14 +141,14 @@ The anon and service-role keys are not stored: the webapp works them out from `j
 
 For each secret, `kinboard-init` takes the first of:
 
-1. a value passed in under its `KINBOARD_` name (`KINBOARD_JWT_SECRET` for `jwt_secret`, and so on). Only an install moved over from git sets these. It is written into the file, and a different file that was there is kept as `<name>.previous-<time>`;
+1. a value passed in under its `KINBOARD_` name (`TIEDENWERK_JWT_SECRET` for `jwt_secret`, and so on). Only an install moved over from git sets these. It is written into the file, and a different file that was there is kept as `<name>.previous-<time>`;
 2. the file that is already there;
 3. a new random value (32 random bytes as hex; for push, a new key pair).
 
 It logs one line per secret, `kept`, `generated`, `taken from .env` or `replaced from .env (previous kept)`, and never a value. Two cases make it refuse, and then nothing starts, because the database takes its password at its first start and never reads it again:
 
-- `KINBOARD_POSTGRES_PASSWORD` differs from the stored `postgres_password`. The log says which to remove.
-- `postgres_password` is missing while the database already exists (a database restored without its config). Restore `config/secrets/postgres_password` from the backup, or set `KINBOARD_POSTGRES_PASSWORD` to the database's password.
+- `TIEDENWERK_POSTGRES_PASSWORD` differs from the stored `postgres_password`. The log says which to remove.
+- `postgres_password` is missing while the database already exists (a database restored without its config). Restore `config/secrets/postgres_password` from the backup, or set `TIEDENWERK_POSTGRES_PASSWORD` to the database's password.
 
 **What a file may contain.** One value. Its value is the content without a leading byte-order mark and without trailing line breaks (`\n`, `\r\n`); spaces and tabs count, wherever they are. A file saved by Windows Notepad, with a byte-order mark or a Windows line ending, is rewritten without them at the next start, because the database would read it differently from the webapp. A value passed in that starts with a byte-order mark or ends in a line break is refused. Symlinks and anything else that isn't a plain file are refused. Half a push key pair passed in, with the other half neither passed in nor stored, is refused; half a pair on disk makes `kinboard-init` generate both again, and every device then has to turn notifications on again.
 
@@ -128,19 +160,19 @@ It logs one line per secret, `kept`, `generated`, `taken from .env` or `replaced
 
 API keys for integrations (OpenWeatherMap, the Google Calendar client, the presence sensor's token) can be set per family in Settings, which wins over `.env`. See [OpenWeatherMap](OpenWeatherMap), [Google Calendar](Google-Calendar) and [Presence sensor](Presence-Sensor).
 
-`SECRET_KEY_BASE`, `API_EXTERNAL_URL`, `KINBOARD_ENTRY`, `ADDITIONAL_REDIRECT_URLS` and the `KONG_*` settings belonged to containers that were retired in 1.15. Nothing reads them any more; a line left in `.env` is harmless.
+`SECRET_KEY_BASE`, `API_EXTERNAL_URL`, `TIEDENWERK_ENTRY`, `ADDITIONAL_REDIRECT_URLS` and the `KONG_*` settings belonged to containers that were retired in 1.15. Nothing reads them any more; a line left in `.env` is harmless.
 
 ## Behind Traefik
 
 The repo ships a Traefik overlay that wires the webapp + (optional) go2rtc into an external Traefik instance. **It assumes Traefik is already running on the host with a cert resolver configured.** If you don't have Traefik yet, follow [From scratch: Traefik + Let's Encrypt](#from-scratch-traefik--lets-encrypt) below first.
 
-### Wiring kinboard into your existing Traefik
+### Wiring Tiedenwerk into your existing Traefik
 
 Set in `.env`:
 
 ```
-DOMAIN=kinboard.example.com
-SITE_URL=https://kinboard.example.com
+DOMAIN=tiedenwerk.example.com
+SITE_URL=https://tiedenwerk.example.com
 TRAEFIK_CERT_RESOLVER=letsencrypt
 TRAEFIK_NETWORK=proxy
 COMPOSE_FILES="-f docker-compose.yml -f docker-compose.traefik.yml"
@@ -201,7 +233,7 @@ networks:
     external: true
 ```
 
-Create the external network kinboard's overlay also references, then bring Traefik up:
+Create the external network Tiedenwerk's overlay also references, then bring Traefik up:
 
 ```bash
 docker network create proxy
@@ -212,7 +244,7 @@ docker compose up -d
 
 Replace `you@example.com` with a real address — Let's Encrypt sends expiry warnings there if auto-renewal stalls.
 
-Then follow [Wiring kinboard into your existing Traefik](#wiring-kinboard-into-your-existing-traefik) above.
+Then follow [Wiring Tiedenwerk into your existing Traefik](#wiring-tiedenwerk-into-your-existing-traefik) above.
 
 **Firewall (UFW):** open 80/tcp and 443/tcp publicly. Close 3001 — Traefik fronts it. If you've applied Docker-level firewall rules per [Security-and-Threat-Model → Recommended hardening](Security-and-Threat-Model#recommended-hardening), mirror the port change there too (drop `3001`, add `80` and `443`).
 
@@ -236,7 +268,7 @@ Measured on an amd64 machine on 2026-11-26, the compose install on the image aft
 
 | | Download | On disk | Memory, idle |
 |---|---|---|---|
-| webapp (`ghcr.io/svenger87/kinboard`) | 108 MB | 348 MB | 78 MiB |
+| webapp (`ghcr.io/svenger87/tiedenwerk`) | 108 MB | 348 MB | 78 MiB |
 | database (`supabase/postgres:15.14.1.159`) | 367 MB | 1.24 GB | 70 MiB |
 | PostgREST (`postgrest/postgrest:v14.16`) | 6 MB | 21 MB | 28 MiB |
 | go2rtc (`alexxit/go2rtc:1.9.14`, cameras) | 95 MB | 255 MB | 3 MiB |
@@ -252,7 +284,7 @@ How it was measured: download is the sum of the image's compressed layers in the
 
 ## Health endpoint
 
-`GET /api/health` is an unauthenticated liveness probe — no family data, just `{ status, version, db }`. It's the one API route that intentionally breaks Kinboard's usual "always return 200, degrade gracefully" convention: a healthcheck needs a real failure signal, so it returns HTTP 503 (`status: "degraded", db: false`) if the database probe fails or times out (3s), and HTTP 200 (`status: "ok", db: true`) otherwise.
+`GET /api/health` is an unauthenticated liveness probe — no family data, just `{ status, version, db }`. It's the one API route that intentionally breaks Tiedenwerk's usual "always return 200, degrade gracefully" convention: a healthcheck needs a real failure signal, so it returns HTTP 503 (`status: "degraded", db: false`) if the database probe fails or times out (3s), and HTTP 200 (`status: "ok", db: true`) otherwise.
 
 The webapp container's `docker-compose.yml` entry wires this in directly:
 
@@ -288,7 +320,7 @@ ${DATA_DIR}/storage/    # Uploaded files: family photos, recipe images, vehicle 
 For a clean backup, snapshot the DB with `pg_dump` rather than copying `db/` while Postgres is running:
 
 ```bash
-docker exec kinboard-db pg_dump -U supabase_admin -F c postgres > /backups/kinboard-$(date +%F).pgdump
+docker exec tiedenwerk-db pg_dump -U supabase_admin -F c postgres > /backups/tiedenwerk-$(date +%F).pgdump
 ```
 
 Two details in that line are load-bearing.
@@ -308,7 +340,7 @@ Verify every backup. Both failure modes above produce a file, and neither says
 anything is wrong:
 
 ```bash
-docker exec -i kinboard-db pg_restore -l < /backups/kinboard-$(date +%F).pgdump | head
+docker exec -i tiedenwerk-db pg_restore -l < /backups/tiedenwerk-$(date +%F).pgdump | head
 ```
 
 A good dump prints a table of contents (`; Archive created at …`, `TOC
@@ -329,7 +361,7 @@ so on its own it is half a backup — and the half that is missing is the one
 nobody can recreate. A family's photographs are only ever in `${DATA_DIR}/storage/`.
 
 ```bash
-tar -czf /backups/kinboard-storage-$(date +%F).tar.gz -C "${DATA_DIR}" storage
+tar -czf /backups/tiedenwerk-storage-$(date +%F).tar.gz -C "${DATA_DIR}" storage
 ```
 
 Since 1.15 uploaded files are plain files at
@@ -354,7 +386,7 @@ Per-family settings live in `public.settings` (JSONB) and come along with the `p
 An install on the one-file layout (`compose.yml`, from 1.18) keeps its
 secrets as files instead of in `.env`: the database password, the JWT secret, the cron and presence tokens,
 and the push (VAPID) key pair, under `secrets/` in the config folder
-(`KINBOARD_CONFIG_DIR`, or `${DATA_DIR}/config` for an install moved over from
+(`TIEDENWERK_CONFIG_DIR`, or `${DATA_DIR}/config` for an install moved over from
 the git layout). For such an install that folder is the third part of a backup:
 
 - a restored **database folder** does not start without it: the start step
@@ -367,15 +399,17 @@ only root can read it, since it holds every secret of the install:
 
 ```bash
 umask 077
-sudo tar --numeric-owner -czf /backups/kinboard-config-$(date +%F).tar.gz -C "${DATA_DIR}/config" .
-sudo chmod 600 /backups/kinboard-config-$(date +%F).tar.gz
+sudo tar --numeric-owner -czf /backups/tiedenwerk-config-$(date +%F).tar.gz -C "${DATA_DIR}/config" .
+sudo chmod 600 /backups/tiedenwerk-config-$(date +%F).tar.gz
 ```
 
-With named volumes instead of a folder, the same through a container:
+With named volumes instead of a folder, the same through a container
+(`kinboard-config` on a one-file install still on a file from before the
+rename):
 
 ```bash
-docker run --rm -v kinboard-config:/config:ro -v /backups:/out --entrypoint sh supabase/postgres:15.14.1.159 \
-  -c 'umask 077; tar --numeric-owner -czf /out/kinboard-config-'"$(date +%F)"'.tar.gz -C /config .'
+docker run --rm -v tiedenwerk-config:/config:ro -v /backups:/out --entrypoint sh supabase/postgres:15.14.1.159 \
+  -c 'umask 077; tar --numeric-owner -czf /out/tiedenwerk-config-'"$(date +%F)"'.tar.gz -C /config .'
 ```
 
 A git install on the legacy compose file (`webapp/docker/docker-compose.yml`
@@ -401,12 +435,12 @@ cd webapp/docker
 #    scheduler a heartbeat; the backup's replace them (otherwise pg_restore
 #    stops on the heartbeat's row), and the next start records the time
 #    zone again.
-docker exec -i kinboard-db psql -U supabase_admin -d postgres -c "TRUNCATE public.instance_settings, public.system_heartbeats"
-docker exec -i kinboard-db pg_restore -U supabase_admin -d postgres \
-  --data-only --disable-triggers -n public < /backups/kinboard-2026-08-09.pgdump
+docker exec -i tiedenwerk-db psql -U supabase_admin -d postgres -c "TRUNCATE public.instance_settings, public.system_heartbeats"
+docker exec -i tiedenwerk-db pg_restore -U supabase_admin -d postgres \
+  --data-only --disable-triggers -n public < /backups/tiedenwerk-2026-08-09.pgdump
 
 # 3. put the uploaded files back
-tar -xzf /backups/kinboard-storage-2026-08-09.tar.gz -C "${DATA_DIR}"
+tar -xzf /backups/tiedenwerk-storage-2026-08-09.tar.gz -C "${DATA_DIR}"
 ```
 
 **An install with a config folder** puts that folder back **before the first
@@ -416,7 +450,7 @@ come back as they were and never wider:
 
 ```bash
 sudo mkdir -p "${DATA_DIR}/config"
-sudo tar --numeric-owner -xzpf /backups/kinboard-config-2026-08-09.tar.gz -C "${DATA_DIR}/config"
+sudo tar --numeric-owner -xzpf /backups/tiedenwerk-config-2026-08-09.tar.gz -C "${DATA_DIR}/config"
 ```
 
 The automatic update's own archive (`pre-upgrade-<timestamp>-config.tar.gz`,
@@ -430,7 +464,7 @@ are back the pictures load; there is nothing to restart.
 
 **A backup taken before 1.15** has the files only in the old layout, and the
 rows describing them in the `storage` schema of the dump. Restore it into the
-version it was taken with (`KINBOARD_TAG=<that version>` and that version's
+version it was taken with (`TIEDENWERK_TAG=<that version>` and that version's
 compose file, `git checkout v<that version>`), following the restore steps of
 that version's documentation, and then upgrade: the upgrade moves the files
 across exactly as it does on a running install.
@@ -438,7 +472,7 @@ across exactly as it does on a running install.
 Three things about the database restore are load-bearing, and each of them
 fails quietly if you get it wrong.
 
-**Start the stack before restoring, not after.** Kinboard's schema arrives in
+**Start the stack before restoring, not after.** Tiedenwerk's schema arrives in
 two halves: the baseline is mounted into the database image and runs when the
 data directory is first created, and every migration on top of it is applied by
 the *webapp* container as it starts. Restore into a database that has only had
@@ -459,7 +493,7 @@ order, which it does not. This needs superuser, which is the other reason for
 A good restore prints nothing and exits 0. Check that, then check the data:
 
 ```bash
-docker exec kinboard-db psql -U postgres -d postgres \
+docker exec tiedenwerk-db psql -U postgres -d postgres \
   -c "SELECT count(*) FROM families;" -c "SELECT count(*) FROM events;"
 ```
 
@@ -472,17 +506,17 @@ current schema, so the procedure above is verified rather than remembered.
 Every install so far, the git install and the one-file `compose.yml`, runs the
 database image `supabase/postgres` 15, and keeps it: nothing moves an existing
 install to another database (RFC-024 §11.4). New installs from the app-store
-listings (planned) run `ghcr.io/svenger87/kinboard-postgres:17` instead: plain
-PostgreSQL 17 plus the one extension Kinboard relies on, `safeupdate`, which
+listings (planned) run `ghcr.io/svenger87/tiedenwerk-postgres:17` instead: plain
+PostgreSQL 17 plus the one extension Tiedenwerk relies on, `safeupdate`, which
 makes the database refuse an `UPDATE` or `DELETE` that has no `WHERE`. The
-first start creates the roles Kinboard's row-level security needs, and every
+first start creates the roles Tiedenwerk's row-level security needs, and every
 start checks them; a database whose roles are wrong is refused with the reason.
 
 For backups, nothing changes: the superuser is called `supabase_admin` there
 too, so the `pg_dump` and restore commands above work as written. One thing
 does: there is no `auth` schema (nor `storage` or `realtime`), so a backup
 script of your own that checks a dump for `CREATE SCHEMA auth` rejects every
-good dump of such an install. Check for Kinboard's own tables instead:
+good dump of such an install. Check for Tiedenwerk's own tables instead:
 
 ```bash
 docker exec -i kinboard-db pg_restore -l < /backups/kinboard-$(date +%F).pgdump | grep -cE '^[0-9]+; [0-9]+ [0-9]+ TABLE public '
@@ -504,8 +538,8 @@ and a restore into a new install, never the same folder:
 1. On the old install, take the three backups above: the database dump, the
    uploaded files and, for a one-file install, the config folder.
 2. Set up the new install with an **empty** database folder (a new volume, or
-   a new `KINBOARD_DB_DIR`), the database image
-   `ghcr.io/svenger87/kinboard-postgres:17`, and the old config folder put
+   a new `TIEDENWERK_DB_DIR`), the database image
+   `ghcr.io/svenger87/tiedenwerk-postgres:17`, and the old config folder put
    back before the first start, so the secrets (and with them the push keys)
    stay the same.
 3. Start it and wait until `/api/health` answers, then restore the dump and
@@ -537,7 +571,7 @@ cd webapp/docker
 ./start.sh up        # pulls/recreates what changed, removes retired containers
 ```
 
-That is the whole update. `webapp/docker/test-upgrade.sh` is not an updater: it only says so and points here. The test it used to be lives in `scripts/rigs/` with the other developer tests, which build a separate throwaway copy of Kinboard and refuse to run unless a developer asks for one.
+That is the whole update. `webapp/docker/test-upgrade.sh` is not an updater: it only says so and points here. The test it used to be lives in `scripts/rigs/` with the other developer tests, which build a separate throwaway copy of Tiedenwerk and refuse to run unless a developer asks for one.
 
 `./start.sh restart` pulls (or, with `docker-compose.build.yml`, rebuilds) just the webapp and restarts it and `cron`.
 
@@ -545,11 +579,11 @@ The scheduler (`cron`, ofelia) reads its jobs from the webapp container's labels
 
 ### The scheduler: ofelia or internal
 
-Kinboard has 18 scheduled jobs: calendar syncs, reminders and notifications, pocket-money interest, emptying the recycle bin and the like. Two things can run them, never both:
+Tiedenwerk has 18 scheduled jobs: calendar syncs, reminders and notifications, pocket-money interest, emptying the recycle bin and the like. Two things can run them, never both:
 
 | | Git install (`webapp/docker/docker-compose.yml`) | One-file install (`compose.yml`, from 1.18) |
 |---|---|---|
-| Runs the jobs | the `kinboard-cron` container (ofelia), which calls into the webapp | the webapp itself (`KINBOARD_SCHEDULER=internal`, set in the file) |
+| Runs the jobs | the `kinboard-cron` container (ofelia), which calls into the webapp | the webapp itself (`TIEDENWERK_SCHEDULER=internal`, set in the file) |
 | Where the job list comes from | labels on the webapp container, read when `cron` starts | the image |
 | After an update | `cron` has to be recreated after the webapp (above) | nothing: a new image is a new job list |
 | Docker socket | `cron` has it | no container has it |
@@ -557,7 +591,7 @@ Kinboard has 18 scheduled jobs: calendar syncs, reminders and notifications, poc
 
 Both run the jobs at the same times: the fixed-time ones (`todo-reminders` at 08:00, `birthday-reminders` at 07:00) in UTC, whatever `TZ` says. The internal scheduler never starts a job while its previous run is still going, and after the server was down it does not make up the runs it missed; a job that fails is logged and runs again at its next time.
 
-**Never set `KINBOARD_SCHEDULER=internal` in a git install while `kinboard-cron` runs**: every job would run twice, and every reminder arrive twice.
+**Never set `TIEDENWERK_SCHEDULER=internal` in a git install while `kinboard-cron` runs**: every job would run twice, and every reminder arrive twice.
 
 Schema changes ship as numbered files in `webapp/docker/migrations/` (`NNN_topic.sql`). **You do not normally need to run them**: the webapp container applies every migration it has not applied before when it starts, records it (with a checksum) in `kinboard.schema_migrations`, and refuses to start rather than serve against a half-applied schema. Pulling a new image and restarting is enough.
 
@@ -580,9 +614,9 @@ docker inspect kinboard-webapp --format '{{ index .Config.Labels "com.docker.com
 
 | What they show | What it means | What to do |
 |---|---|---|
-| `kinboard-webapp` with a bare image id (such as `9ce8c0e45da6`) instead of `ghcr.io/svenger87/kinboard:…` | The new image was pulled, but the container still runs the old one: nothing recreated it | Up again in the place it came from (next row). From the git folder: `cd webapp/docker && docker compose up -d --force-recreate webapp`, then `docker compose up -d --no-deps --force-recreate cron`, with your `-f` files |
+| `kinboard-webapp` with a bare image id (such as `9ce8c0e45da6`) instead of `ghcr.io/svenger87/tiedenwerk:…` | The new image was pulled, but the container still runs the old one: nothing recreated it | Up again in the place it came from (next row). From the git folder: `cd webapp/docker && docker compose up -d --force-recreate webapp`, then `docker compose up -d --no-deps --force-recreate cron`, with your `-f` files |
 | The folder in the third line is not the one you updated, or the file is not the one you think (an OpenMediaVault, Portainer, Dockge or Unraid folder, say) | The containers were started from somewhere else, and `git pull` or `./start.sh` in another folder doesn't touch them | Update where they come from: in a Compose UI, Pull, then Up there ([Compose UIs](Compose-UIs)). A git folder next to it is a second, unused copy |
-| The second line ends in a version (`:1.16.0`) or a `sha-…` tag | The tag is pinned, and a pinned tag never moves | Set `KINBOARD_TAG=latest` (in `.env`, or your tool's variables), or remove it, then Up |
+| The second line ends in a version (`:1.16.0`) or a `sha-…` tag | The tag is pinned, and a pinned tag never moves | Set `TIEDENWERK_TAG=latest` (in `.env`, or your tool's variables), or remove it, then Up |
 | `.env` in `webapp/docker` has `PROJECT_NAME=kbupg` (or `kbinstall`, `kbbak`), or `kbupg-…` containers run | A developer test (`test-upgrade.sh` before 1.18) rewrote `.env` to point at its own throwaway copy. Your data is untouched, but `docker compose` and `./start.sh` there act on the test copy, and a fresh start would come up empty | Remove the test copy: `docker compose -p kbupg down -v --remove-orphans` (only the test's containers go). Put your own values back into `.env`; from 1.18 `./start.sh up` stops on such an `.env` and lists the lines. Then update as usual |
 | `kinboard-webapp:local` | The webapp is built from the source checkout | See [Troubleshooting](Troubleshooting#the-version-in-settings-doesnt-change-after-an-upgrade) |
 
@@ -592,7 +626,7 @@ To check the result, read the version off the running container:
 docker inspect kinboard-webapp --format '{{ index .Config.Labels "org.opencontainers.image.version" }}'
 ```
 
-A Kinboard on another machine updates the same way, on that machine: the published image, pulled there by the steps above or by the auto-update below. Don't build an image from a working copy and copy it across: Next.js bakes the `NEXT_PUBLIC_*` values of a `webapp/.env.local` into the page at build time, and such a page loads and then never gets past "Loading…". To build from source on purpose, use `docker-compose.build.yml` from a clean checkout.
+A Tiedenwerk on another machine updates the same way, on that machine: the published image, pulled there by the steps above or by the auto-update below. Don't build an image from a working copy and copy it across: Next.js bakes the `NEXT_PUBLIC_*` values of a `webapp/.env.local` into the page at build time, and such a page loads and then never gets past "Loading…". To build from source on purpose, use `docker-compose.build.yml` from a clean checkout.
 
 ### Auto-updates
 
@@ -603,7 +637,7 @@ A Kinboard on another machine updates the same way, on that machine: the publish
 > directory immediately before it recreates anything, verifies both, and
 > **refuses to upgrade if either cannot be verified**. Backups land in
 > `${DATA_DIR}/backups` as `pre-upgrade-<timestamp>.sql.gz` and
-> `pre-upgrade-<timestamp>-storage.tar.gz`; set `KINBOARD_BACKUP_DIR` to put
+> `pre-upgrade-<timestamp>-storage.tar.gz`; set `TIEDENWERK_BACKUP_DIR` to put
 > them elsewhere, and `BACKUP_KEEP` (default 5) for how many to keep. Nothing
 > is dumped on a run where no image changed.
 >
@@ -613,7 +647,7 @@ A Kinboard on another machine updates the same way, on that machine: the publish
 > against the folder before the update goes on, and kept and pruned with the
 > other two. If the backup folder can't keep that mode (a network share that
 > ignores permissions), the update stops rather than leave the secrets
-> readable there; point `KINBOARD_BACKUP_DIR` at a folder that keeps them. An install without one (every git install on the legacy compose
+> readable there; point `TIEDENWERK_BACKUP_DIR` at a folder that keeps them. An install without one (every git install on the legacy compose
 > file) gets exactly the two files it always has. `.env` is never copied into
 > a backup.
 >
@@ -643,14 +677,14 @@ The recommended path is the **Diun + webhook overlay** (`docker-compose.diun.yml
 5. `docker compose up -d --remove-orphans` (with webhook + diun excluded — see below) — recreates only services whose image or definition changed, and removes containers of services a release retired; the webapp's entrypoint applies new migrations on boot
 6. **the health wait** — every recreated service must come up healthy within 10 minutes (the webapp's health check, then its smoke check, `/api/health?deep=1`: the tables and columns this version needs are there, and a write goes through). If one doesn't, the recreated services go back to the exact images they ran before, that version is held back until a newer one is published, and Settings says so (see [When an update doesn't start](#when-an-update-doesnt-start))
 7. `docker compose up -d --no-deps --force-recreate cron` — whenever the webapp container is a new one, because the scheduler reads its jobs from the webapp's labels only when it starts
-8. `docker restart kinboard-diun` — only when `diun/diun.yml` changed during the run
-9. **the webhook follows its image** — when the webhook runs another image than the compose files name (a newer one under its tag, another `KINBOARD_TAG`, or the old locally built `kinboard-webhook:local`), a short-lived container (`kinboard-webhook-refresh`) recreates it once the run has ended. The run can't do that itself: it runs inside the webhook. If the new webhook doesn't stay up for 30 seconds, it goes back to the image it ran before
+8. `docker restart tiedenwerk-diun` (`kinboard-diun` on an install from before the rename) — only when `diun/diun.yml` changed during the run
+9. **the webhook follows its image** — when the webhook runs another image than the compose files name (a newer one under its tag, another `TIEDENWERK_TAG`, or the old locally built `kinboard-webhook:local`), a short-lived container (`tiedenwerk-webhook-refresh`, or `kinboard-webhook-refresh` on an older install) recreates it once the run has ended. The run can't do that itself: it runs inside the webhook. If the new webhook doesn't stay up for 30 seconds, it goes back to the image it ran before
 
-Besides Diun's call, the webhook container runs a **reconciliation tick** every 30 minutes: no `git pull`, only "does each running container use the image reference that `.env` and the compose files name?". A newer image under the same tag stays Diun's to announce. Diun watches the tag the running container was created from, so if you deploy a pinned `KINBOARD_TAG=sha-…` and later set `KINBOARD_TAG=next` again, Diun sees nothing; the tick applies it, with the same backup and health wait. Its first run only records a baseline. A pinned tag never moves, so it never changes anything there, and a service you stopped stays stopped. When the registry or the network is down it touches nothing and waits, longer each time, up to 6 hours. `KINBOARD_UPDATE_TICK=off` in `.env` switches it off (read at every tick). A webhook container created before this ran starts the tick after its next update run, or at once with `up -d webhook`.
+Besides Diun's call, the webhook container runs a **reconciliation tick** every 30 minutes: no `git pull`, only "does each running container use the image reference that `.env` and the compose files name?". A newer image under the same tag stays Diun's to announce. Diun watches the tag the running container was created from, so if you deploy a pinned `TIEDENWERK_TAG=sha-…` and later set `TIEDENWERK_TAG=next` again, Diun sees nothing; the tick applies it, with the same backup and health wait. Its first run only records a baseline. A pinned tag never moves, so it never changes anything there, and a service you stopped stays stopped. When the registry or the network is down it touches nothing and waits, longer each time, up to 6 hours. `TIEDENWERK_UPDATE_TICK=off` in `.env` (or the old `KINBOARD_UPDATE_TICK=off`) switches it off (read at every tick). A webhook container created before this ran starts the tick after its next update run, or at once with `up -d webhook`.
 
 Two containers do this:
 - **Diun** (`crazymax/diun`) — image notifier. Polls GHCR every 30 min, detects new digests on services labeled `diun.enable=true`, fires a webhook. Read-only docker socket.
-- **Webhook** — `ghcr.io/svenger87/kinboard-webhook`, published with every Kinboard build from `Dockerfile.webhook` (~70 MB Alpine + git + docker CLI + openssl + the webhook binary from adnanh/webhook) and pulled under your `KINBOARD_TAG`, so it follows the webapp's channel or pin. Nothing is built on your machine. Validates the HMAC token in the `X-Diun-Token` header against `DIUN_WEBHOOK_SECRET`, then executes the checkout's `kinboard-self-update.sh` — never a copy inside the image, so the update logic is always the one `git pull` brought, whichever image runs. RW docker socket + RW project bind-mount.
+- **Webhook** — `ghcr.io/svenger87/tiedenwerk-webhook`, published with every Tiedenwerk build from `Dockerfile.webhook` (~70 MB Alpine + git + docker CLI + openssl + the webhook binary from adnanh/webhook) and pulled under your `TIEDENWERK_TAG`, so it follows the webapp's channel or pin. Nothing is built on your machine. Validates the HMAC token in the `X-Diun-Token` header against `DIUN_WEBHOOK_SECRET`, then executes the checkout's `kinboard-self-update.sh` — never a copy inside the image, so the update logic is always the one `git pull` brought, whichever image runs. RW docker socket + RW project bind-mount.
 
 Neither container is exposed externally; both sit on the internal `kinboard` docker network.
 
@@ -661,8 +695,8 @@ Neither container is exposed externally; both sit on the internal `kinboard` doc
 | Key | What it is |
 |---|---|
 | `DIUN_WEBHOOK_SECRET` | HMAC shared between Diun and webhook. Auto-generated. |
-| `KINBOARD_PROJECT_DIR` | Absolute host path to the kinboard repo. The webhook bind-mounts this AT THE SAME PATH inside the container so docker-compose's relative paths resolve identically inside and outside. Auto-detected from `setup.sh`'s own location. |
-| `COMPOSE_PROJECT_NAME` | Should be `kinboard`. Without this, compose derives the project name from the cwd (`docker` if you `cd webapp/docker` first), which renames the network and breaks subnet reuse if you migrated from an older flat layout. |
+| `TIEDENWERK_PROJECT_DIR` (or the old `KINBOARD_PROJECT_DIR`) | Absolute host path to the checkout. The webhook bind-mounts this AT THE SAME PATH inside the container so docker-compose's relative paths resolve identically inside and outside. Auto-detected from `setup.sh`'s own location. |
+| `COMPOSE_PROJECT_NAME` | `tiedenwerk` on a new install (`setup.sh` writes it). On an older install, keep whatever it has, including no line at all: without it compose derives the project name from the folder (`docker`, from `webapp/docker`), and changing it renames the network, which then collides with the old one's subnet. An install migrated from the older flat layout should have `kinboard` (see below). |
 | `COMPOSE_FILES` | Space-separated `-f …` overlay flags, such as `COMPOSE_FILES="-f docker-compose.yml -f docker-compose.diun.yml"`. Quotes around the whole value are optional: `.env` is read the way Docker Compose reads it, so the line works with or without them (before 1.18, `./start.sh` needed them). Don't put quotes *inside* the value (`-f "docker-compose.yml"`): those reach `docker compose` as part of the file name. |
 
 #### Bring up the overlay
@@ -672,8 +706,8 @@ cd webapp/docker
 # docker-compose.diun.yml is used as it is: don't edit or replace it (see below).
 # Make sure these are set in .env (setup.sh auto-creates them on first run):
 #   DIUN_WEBHOOK_SECRET=<random hex>
-#   KINBOARD_PROJECT_DIR=/absolute/host/path/to/kinboard
-#   COMPOSE_PROJECT_NAME=kinboard
+#   TIEDENWERK_PROJECT_DIR=/absolute/host/path/to/tiedenwerk
+#   COMPOSE_PROJECT_NAME=tiedenwerk   (an older install: leave it as it is)
 #   COMPOSE_FILES="-f docker-compose.yml -f docker-compose.traefik.yml -f docker-compose.diun.yml"
 # Then, from the project root:
 ./setup.sh --non-interactive
@@ -681,9 +715,9 @@ cd webapp/docker
 docker compose -f docker-compose.yml -f docker-compose.traefik.yml -f docker-compose.diun.yml up -d
 ```
 
-The overlay adds a `diun.enable=true` label to the kinboard-webapp service so Diun knows to watch its image. Only that container is watched by default — auto-bumping the Postgres image is not safe; if you want Diun to watch additional services, add the same label to them in `docker-compose.override.yml`.
+The overlay adds a `diun.enable=true` label to the webapp service so Diun knows to watch its image. Only that container is watched by default — auto-bumping the Postgres image is not safe; if you want Diun to watch additional services, add the same label to them in `docker-compose.override.yml`.
 
-**Use `docker-compose.diun.yml` as it is.** It is a tracked file, and git refuses an update that changes a file with local edits, so an edited copy stops the self-update's `git pull` (Kinboard then keeps updating the image, but not the compose files). Settings of your own go in an overlay of your own, named after it in `COMPOSE_FILES`.
+**Use `docker-compose.diun.yml` as it is.** It is a tracked file, and git refuses an update that changes a file with local edits, so an edited copy stops the self-update's `git pull` (Tiedenwerk then keeps updating the image, but not the compose files). Settings of your own go in an overlay of your own, named after it in `COMPOSE_FILES`.
 
 **If you copied `docker-compose.diun.yml.example` over it** (as this page, the overlay's header and some replies said before 1.18): 1.18 deleted the example, because `docker-compose.diun.yml` now has everything it had, the log limits included. An install on 1.17 or older still runs the old self-update when 1.18 arrives, and that one cannot get past the copy: its log says `git still behind`, and the stack keeps running the new image on the old compose files. Put the tracked file back once, then run the update by hand:
 
@@ -693,42 +727,42 @@ git checkout -- webapp/docker/docker-compose.diun.yml
 docker exec kinboard-webhook sh -c 'sh "$PROJECT_DIR/webapp/docker/kinboard-self-update.sh"'
 ```
 
-From 1.18 on, the self-update does this itself: a tracked file whose content is exactly a version Kinboard shipped (at that path, or the old `.example` beside it) is put back before the pull, with a copy in `.git/kinboard-local-copies/`. An edit of your own is left as it is, and the log names the file and the command.
+From 1.18 on, the self-update does this itself: a tracked file whose content is exactly a version Tiedenwerk shipped (at that path, or the old `.example` beside it) is put back before the pull, with a copy in `.git/kinboard-local-copies/`. An edit of your own is left as it is, and the log names the file and the command.
 
-The webhook's image is pulled, never built: `ghcr.io/svenger87/kinboard-webhook`, under `KINBOARD_TAG` (`latest`, `next`, a version, a `sha-…` build). The upstream `almir/webhook` image ships only the webhook binary (no git, no docker CLI), so `Dockerfile.webhook` layers those on an Alpine base, and Kinboard's own build publishes it for amd64 and arm64.
+The webhook's image is pulled, never built: `ghcr.io/svenger87/tiedenwerk-webhook`, under `TIEDENWERK_TAG` (`latest`, `next`, a version, a `sha-…` build). The upstream `almir/webhook` image ships only the webhook binary (no git, no docker CLI), so `Dockerfile.webhook` layers those on an Alpine base, and Tiedenwerk's own build publishes it for amd64 and arm64.
 
-- **No webhook image under your tag** (before 1.18 is out, or `KINBOARD_TAG=1.17.0` pinned): that version has no `kinboard-webhook` of its own. `./start.sh up` then runs the published `latest`, the `kinboard-webhook:local` built here before, or a published build of main, in that order, says which, and writes nothing; the webhook moves to its own image once there is one. `KINBOARD_WEBHOOK_TAG=latest` (or `next`) in `.env` names one for good. A plain `docker compose up` has no such fallback and stops on the missing image.
+- **No webhook image under your tag** (before 1.18 is out, or `TIEDENWERK_TAG=1.17.0` pinned): that version has no `kinboard-webhook` of its own. `./start.sh up` then runs the published `latest`, the `kinboard-webhook:local` built here before, or a published build of main, in that order, says which, and writes nothing; the webhook moves to its own image once there is one. `TIEDENWERK_WEBHOOK_TAG=latest` (or `next`) in `.env` names one for good. A plain `docker compose up` has no such fallback and stops on the missing image.
 - **To build it on this machine anyway** (a host that can reach Alpine's mirrors but not ghcr.io, or a change to `Dockerfile.webhook` you're trying out), add `-f docker-compose.webhook-build.yml` after `docker-compose.diun.yml` in `COMPOSE_FILES`. It builds `kinboard-webhook:local` at `up`, as every install did until 1.18. The self-update never builds it.
 - **Until 1.18 every install built it on its first `up`.** An install from before keeps its `kinboard-webhook:local` until the first update after 1.18 (or its next `./start.sh up`) moves it to the published image by itself; nothing to do by hand. The old local image can be removed afterwards with `docker rmi kinboard-webhook:local`.
 
 #### A git checkout that runs `compose.yml`
 
-A git install that moved to the root `compose.yml` ([RFC-023 §5.2](../rfc/023-one-file-install.md)) keeps this overlay. Bring it up from the checkout's root, naming the overlay by its absolute path, with `KINBOARD_PROJECT_DIR` and `DIUN_WEBHOOK_SECRET` (the value already in `webapp/docker/.env` and `diun/diun.yml`) in the root's `.env`:
+A git install that moved to the root `compose.yml` ([RFC-023 §5.2](../rfc/023-one-file-install.md)) keeps this overlay. Bring it up from the checkout's root, naming the overlay by its absolute path, with `TIEDENWERK_PROJECT_DIR` and `DIUN_WEBHOOK_SECRET` (the value already in `webapp/docker/.env` and `diun/diun.yml`) in the root's `.env`:
 
 ```bash
 cd /absolute/host/path/to/kinboard
 docker compose -f compose.yml -f "$PWD/webapp/docker/docker-compose.diun.yml" up -d
 ```
 
-The overlay names its own files from `KINBOARD_PROJECT_DIR`, so it works whichever compose file comes first. `COMPOSE_FILES` needs no change: the self-update reads which files, which project and which `.env` the stack was started with from its containers' Compose labels, and runs every step against those. On such a stack it does not run `setup.sh` (which writes `webapp/docker/.env`, a file `compose.yml` doesn't read), and its pre-update backup finds the data from the containers' mounts: the uploaded files from the webapp's `/var/lib/storage`, the config folder from `/kinboard`, and puts the archives beside the storage folder: into `backups` next to a folder called `storage` (the same place as `$DATA_DIR/backups` with §5.2's layout), into `<folder>-backups` next to any other folder, or into the Docker volume `kinboard-backups` when the files are in a named volume. `KINBOARD_BACKUP_DIR` in the root's `.env` names another folder. A git checkout that is not Kinboard's (a Compose UI's own stacks repository) is left alone in the same way as a folder without git.
+The overlay names its own files from `TIEDENWERK_PROJECT_DIR`, so it works whichever compose file comes first. `COMPOSE_FILES` needs no change: the self-update reads which files, which project and which `.env` the stack was started with from its containers' Compose labels, and runs every step against those. On such a stack it does not run `setup.sh` (which writes `webapp/docker/.env`, a file `compose.yml` doesn't read), and its pre-update backup finds the data from the containers' mounts: the uploaded files from the webapp's `/var/lib/storage`, the config folder from `/kinboard`, and puts the archives beside the storage folder: into `backups` next to a folder called `storage` (the same place as `$DATA_DIR/backups` with §5.2's layout), into `<folder>-backups` next to any other folder, or into the Docker volume `tiedenwerk-backups` when the files are in a named volume (`kinboard-backups` beside a `kinboard-storage` volume, a file from before the rename). `TIEDENWERK_BACKUP_DIR` in the root's `.env` names another folder. A git checkout that is not Tiedenwerk's (a Compose UI's own stacks repository) is left alone in the same way as a folder without git.
 
 A `compose.yml` in a folder **without** a git checkout (pasted into a Compose UI) is never updated by the Diun overlay: it says so in its log and changes nothing. Such an install has its own updater, below.
 
 #### Automatic updates of a one-file install
 
-A one-file install (`compose.yml`, no git checkout) turns on automatic updates with one variable, `COMPOSE_PROFILES=autoupdate`, in its UI's variables or in `.env` beside the file, and **Up**; or `docker compose --profile autoupdate up -d`. That starts `kinboard-updater` (`ghcr.io/svenger87/kinboard-updater`, published with the same tags as Kinboard), the file's `updater` service. Without the variable the service never starts, and no container of the stack has the Docker socket. [Compose UIs → Automatic updates](Compose-UIs#automatic-updates) says it in each tool's words; in short:
+A one-file install (`compose.yml`, no git checkout) turns on automatic updates with one variable, `COMPOSE_PROFILES=autoupdate`, in its UI's variables or in `.env` beside the file, and **Up**; or `docker compose --profile autoupdate up -d`. That starts `kinboard-updater` (`ghcr.io/svenger87/tiedenwerk-updater`, published with the same tags as Tiedenwerk), the file's `updater` service. Without the variable the service never starts, and no container of the stack has the Docker socket. [Compose UIs → Automatic updates](Compose-UIs#automatic-updates) says it in each tool's words; in short:
 
-- **No Diun, no git, no `setup.sh`.** The updater checks the registry itself, 2 minutes after it starts and then every 30 minutes (plus up to 5 minutes of jitter): one manifest `HEAD` for the Kinboard image under `KINBOARD_TAG`. Its first check only records what runs.
-- **What it compares:** the digest the registry serves for the tag against the digest the running image was pulled as, and the image reference the file and its variables name against the one the container was created from (a `KINBOARD_TAG` changed without Up). A pinned tag (`1.18.0`, `sha-…`, a digest) never moves and is never asked about. Only the Kinboard image is the updater's: the database, PostgREST and go2rtc images are pins in the file, and a changed pin is applied by the household's own Up, never by the updater (it logs the difference). A 401 or 404 for the tag is a warning about that tag, not a reason to back off.
-- **What it refuses:** a stack whose webapp declares no `KINBOARD_COMPOSE_REVISION` (not the one-file file); a stack that also runs the Diun overlay's webhook (a git install on `compose.yml`: that one updates it); a webapp someone stopped (init and db-init wait with it); and a recreate that would give a container other folders or volumes than it has, which happens when the stack was started with variables the updater can't see (typed in a shell rather than kept in `.env` or the UI). Each is logged, and nothing is touched.
-- **Then the same steps as the git install's update:** pull, a verified backup of the database, the uploaded files and the config volume, recreating only `init`, `db-init` and `webapp`, the health wait and smoke check, the rollback to the exact previous image, the record Settings shows. The backups go where a git install on `compose.yml` puts them (above): the volume `kinboard-backups`, or beside the storage folder; `KINBOARD_BACKUP_DIR` and `BACKUP_KEEP` work as there.
-- **The compose revision.** The image carries the compose file revision it ships (the label `app.kinboard.compose-revision`). The updater applies a release only when that equals the file's `KINBOARD_COMPOSE_REVISION`. Otherwise it holds: the tag goes back to what runs (when the webapp runs that tag), nothing is backed up or recreated, its log says so at every check, and Settings shows *"Your compose file is older than this version of Kinboard expects"* until the household replaces the file and starts it. That record has its own key (`update_hold`), so a rollback notice still showing stays, and the updater removes it once the hold is over.
+- **No Diun, no git, no `setup.sh`.** The updater checks the registry itself, 2 minutes after it starts and then every 30 minutes (plus up to 5 minutes of jitter): one manifest `HEAD` for the Tiedenwerk image under `TIEDENWERK_TAG`. Its first check only records what runs.
+- **What it compares:** the digest the registry serves for the tag against the digest the running image was pulled as, and the image reference the file and its variables name against the one the container was created from (a `TIEDENWERK_TAG` changed without Up). A pinned tag (`1.18.0`, `sha-…`, a digest) never moves and is never asked about. Only the Tiedenwerk image is the updater's: the database, PostgREST and go2rtc images are pins in the file, and a changed pin is applied by the household's own Up, never by the updater (it logs the difference). A 401 or 404 for the tag is a warning about that tag, not a reason to back off.
+- **What it refuses:** a stack whose webapp declares no `TIEDENWERK_COMPOSE_REVISION` (not the one-file file); a stack that also runs the Diun overlay's webhook (a git install on `compose.yml`: that one updates it); a webapp someone stopped (init and db-init wait with it); and a recreate that would give a container other folders or volumes than it has, which happens when the stack was started with variables the updater can't see (typed in a shell rather than kept in `.env` or the UI). Each is logged, and nothing is touched.
+- **Then the same steps as the git install's update:** pull, a verified backup of the database, the uploaded files and the config volume, recreating only `init`, `db-init` and `webapp`, the health wait and smoke check, the rollback to the exact previous image, the record Settings shows. The backups go where a git install on `compose.yml` puts them (above): the volume `tiedenwerk-backups` (`kinboard-backups` on a file from before the rename), or beside the storage folder; `TIEDENWERK_BACKUP_DIR` and `BACKUP_KEEP` work as there.
+- **The compose revision.** The image carries the compose file revision it ships (the label `app.kinboard.compose-revision`). The updater applies a release only when that equals the file's `TIEDENWERK_COMPOSE_REVISION`. Otherwise it holds: the tag goes back to what runs (when the webapp runs that tag), nothing is backed up or recreated, its log says so at every check, and Settings shows *"Your compose file is older than this version of Tiedenwerk expects"* until the household replaces the file and starts it. That record has its own key (`update_hold`), so a rollback notice still showing stays, and the updater removes it once the hold is over.
 - **Registry trouble** (no network, HTTP 429): nothing pulled or touched; the next check waits 30 minutes, then twice as long each time, up to 6 hours.
-- **Where it keeps things:** its state, lock and log in `updater/` of the config volume (`kinboard-config`, or `KINBOARD_CONFIG_DIR`); the pre-update backup of that volume leaves `updater/` out. Its log is also the container's: `docker logs kinboard-updater`.
+- **Where it keeps things:** its state, lock and log in `updater/` of the config volume (`tiedenwerk-config`, or `TIEDENWERK_CONFIG_DIR`); the pre-update backup of that volume leaves `updater/` out. Its log is also the container's: `docker logs tiedenwerk-updater` (`kinboard-updater` on a file from before the rename).
 - **How it reaches the stack:** from its own container's Compose labels (project, folder, files, `.env`). It runs each check in a short-lived sibling container of its own image that mounts the stack's folder read-only at the same path, so every `docker compose` call sees the files exactly as your UI does.
 - **Container mode, when the file is not on the host's disk** (Portainer's web editor keeps it in `/data/compose/<id>/` inside its own volume; a stack started from stdin, or whose file was deleted, has none either). Docker refuses to mount the folder, so the updater works from the containers: it reads each Kinboard container's configuration through the Docker API and creates its replacement with that configuration and only the image changed. What the old image itself supplied (its `ENV` lines, labels, entrypoint and command, health check, user, working directory) is left for the new image to supply; everything the stack set is copied: variables, mounts (an unnamed volume is mounted again by its name), networks with their aliases and fixed addresses, ports, labels including Compose's (so the UI still owns the container), restart policy, health check, user, command, log options and the rest of the host configuration. Compose's `com.docker.compose.image` label gets the new image, so a later redeploy from the UI doesn't recreate anything. The order is `init` (must exit 0), then `db-init` (must exit 0), then `webapp`; the database, PostgREST, go2rtc and the updater are never touched. Each swap renames the old container to `<name>-before-update`, creates the new one under the real name, sets the old one's restart policy to `no`, stops it and starts the new one; a refused create or start puts the old one back at once. After the health wait and smoke check the old containers are removed (`docker rm`, never their volumes); on a failure they are renamed back and started, so the exact containers from before run again, and the release is held as usual. A journal (`updater/swap`) records each swap first: if the updater is killed or the host reboots in the middle, its next check (at once when the updater starts again) puts the originals back, or, when the update had already come up healthy, removes them. It only ever removes a container the update itself made: if the stack was redeployed from the UI in the meantime, it leaves what the UI made alone and says so in its log. The check runs in a sibling container (as in compose-file mode, without the folders), so a Pull and redeploy that recreates the updater itself does not cut an update short. The reference a container runs never changes in this mode, so a pinned stack stays pinned and a `KINBOARD_TAG` changed in the UI arrives with the UI's own redeploy. Needs `jq` and `curl` in the updater image (both are there) and the socket (or a plain `tcp://` `DOCKER_HOST`, without TLS). What the copy cannot tell apart from the old image's defaults it leaves to the new image: a variable, label, command, user or working directory the stack set to exactly the old image's own value, and a fixed `mac_address`, which Docker reports like an assigned one. `compose.yml` sets none of these.
 - **The socket.** It is the one container with `/var/run/docker.sock`, only under the profile; it opens no port and accepts no request. Anything with the socket is root on the host, as with the Diun overlay's webhook.
-- `KINBOARD_UPDATE_TICK=off` in the variables pauses it (read at every check). It never recreates its own container: Pull and Up update it.
+- `TIEDENWERK_UPDATE_TICK=off` in the variables pauses it (read at every check). It never recreates its own container: Pull and Up update it.
 - `docker exec kinboard-updater kinboard-updater --check-now` runs a check now, through the same lock as the loop's (`kinboard-self-update.sh` there does the same). `kinboard-updater --help` lists the options; only the container's own start runs the loop.
 
 #### Tuning the cadence
@@ -745,11 +779,11 @@ sudo tail -f /var/lib/kinboard-update/kinboard-update.log
 
 #### When an update doesn't start
 
-If a new version doesn't come up healthy, the self-update puts back the images that ran before, on its own, and the top of Settings says *"The update to … didn't start, so Kinboard went back to …"*, with the backup it took and the log under **Details**. Your data is as it was: the backup is from just before the update, and any database change the new version made stays, because migrations are additive and the older version runs on them. If a migration failed partway, the notice names it and the log says so in plain words.
+If a new version doesn't come up healthy, the self-update puts back the images that ran before, on its own, and the top of Settings says *"The update to … didn't start, so Tiedenwerk went back to …"*, with the backup it took and the log under **Details**. Your data is as it was: the backup is from just before the update, and any database change the new version made stays, because migrations are additive and the older version runs on them. If a migration failed partway, the notice names it and the log says so in plain words.
 
 The notice is shown to the install's household: the one family on the install (remembered the first time it opens Settings), or, on an install with several families, the family whose id you put in `INSTANCE_ADMIN_FAMILY_ID` in `.env`; nobody else sees it. The log excerpt and folders show only with the settings unlocked, and passwords, tokens, keys and database rows are taken out of the excerpt before it is stored. When the update cannot read where those secrets are (the containers' settings, say), it stores no excerpt at all, only a line saying so; the full log is still on the host.
 
-That version is then skipped. Kinboard tries again when a newer one is published, or at its next check after **Try again now** in Settings (the 30-minute tick, or the next update Diun announces). The log has every step:
+That version is then skipped. Tiedenwerk tries again when a newer one is published, or at its next check after **Try again now** in Settings (the 30-minute tick, or the next update Diun announces). The log has every step:
 
 ```bash
 sudo grep -E 'ERROR|ROLLED BACK|held' /var/lib/kinboard-update/kinboard-update.log
@@ -758,7 +792,7 @@ sudo grep -E 'ERROR|ROLLED BACK|held' /var/lib/kinboard-update/kinboard-update.l
 #### Manually trigger an update (without waiting for Diun)
 
 ```bash
-docker exec kinboard-webhook sh -c 'sh "$PROJECT_DIR/webapp/docker/kinboard-self-update.sh"'
+docker exec tiedenwerk-webhook sh -c 'sh "$PROJECT_DIR/webapp/docker/kinboard-self-update.sh"'
 ```
 
 Same script, same code path. Useful right after pushing a hotfix when you don't want to wait for the next 30-min Diun tick.
@@ -824,12 +858,12 @@ docker rm -f kinboard-watchtower
 
 ## Pre-release channel
 
-Kinboard publishes release candidates ahead of stable releases. Running one is how you try a fix before it ships — and how you help catch the problem it *didn't* fix.
+Tiedenwerk publishes release candidates ahead of stable releases. Running one is how you try a fix before it ships — and how you help catch the problem it *didn't* fix.
 
 Add one line to `webapp/docker/.env`:
 
 ```bash
-KINBOARD_TAG=next
+TIEDENWERK_TAG=next
 ```
 
 then bring the stack up:
@@ -841,7 +875,7 @@ cd webapp/docker
 
 `next` always points at the newest release candidate, so you set it once. If you run the [Diun auto-update overlay](#updates), each new candidate arrives automatically.
 
-**Going back to stable** — delete the line (or set `KINBOARD_TAG=latest`) and `./start.sh up` again.
+**Going back to stable** — delete the line (or set `TIEDENWERK_TAG=latest`) and `./start.sh up` again. An older `.env` that says `KINBOARD_TAG` works the same way.
 
 > **Back up first.** Release candidates can contain schema migrations that a later stable release changes. Migrations are forward-only: downgrading the image does **not** undo a migration that has already run. Take a backup (Settings → Data & safety, or copy `DATA_DIR`) before switching to `next`, and keep it until you're back on stable.
 
@@ -850,7 +884,7 @@ cd webapp/docker
 Pinning one specific candidate works too, and is worth doing if you want a stable target while you investigate something:
 
 ```bash
-KINBOARD_TAG=1.6.0-rc.1
+TIEDENWERK_TAG=1.6.0-rc.1
 ```
 
 ## Common deployment shapes
@@ -871,19 +905,19 @@ KINBOARD_TAG=1.6.0-rc.1
 
 ### Reverse-proxied via Cloudflare Tunnel
 
-A Cloudflare Tunnel makes Kinboard reachable at `https://kinboard.example.com` from anywhere, without opening a port on your router. You get HTTPS for free, and with it push notifications and "Add to Home Screen" as a real app.
+A Cloudflare Tunnel makes Tiedenwerk reachable at `https://tiedenwerk.example.com` from anywhere, without opening a port on your router. You get HTTPS for free, and with it push notifications and "Add to Home Screen" as a real app.
 
-The tunnel needs **one route**, to the webapp, which serves the app and its API at the same address. Your screens at home can keep using the LAN address at the same time: every device talks to Kinboard at the address it opened it from.
+The tunnel needs **one route**, to the webapp, which serves the app and its API at the same address. Your screens at home can keep using the LAN address at the same time: every device talks to Tiedenwerk at the address it opened it from.
 
-You need a domain whose DNS is managed by Cloudflare (a free plan is enough) and a running Kinboard.
+You need a domain whose DNS is managed by Cloudflare (a free plan is enough) and a running Tiedenwerk.
 
 #### Step 1: Create the tunnel
 
 1. Open the [Cloudflare dashboard](https://one.dash.cloudflare.com/) → **Zero Trust** → **Networks** → **Tunnels** → **Create a tunnel**.
-2. Choose **Cloudflared**, give it a name such as `kinboard`, and click **Save tunnel**.
+2. Choose **Cloudflared**, give it a name such as `tiedenwerk`, and click **Save tunnel**.
 3. Under *Choose your environment*, pick **Docker**. Cloudflare shows a command with a long token after `--token`. **Copy only the token.** You need it in step 2. Don't run the command, and leave this page open.
 
-#### Step 2: Run cloudflared next to Kinboard
+#### Step 2: Run cloudflared next to Tiedenwerk
 
 1. In `webapp/docker/.env`, add the token:
 
@@ -897,7 +931,7 @@ You need a domain whose DNS is managed by Cloudflare (a free plan is enough) and
    services:
      cloudflared:
        image: cloudflare/cloudflared:latest
-       container_name: kinboard-cloudflared
+       container_name: tiedenwerk-cloudflared
        restart: unless-stopped
        command: tunnel --no-autoupdate run
        environment:
@@ -906,7 +940,7 @@ You need a domain whose DNS is managed by Cloudflare (a free plan is enough) and
          - kinboard
    ```
 
-   It joins Kinboard's own Docker network, so it can reach the webapp by name.
+   It joins Tiedenwerk's own Docker network, so it can reach the webapp by name.
 
 3. Start it. Pass the same `-f` files you always use, plus the override:
 
@@ -925,14 +959,14 @@ Under **Public Hostname**, add one entry:
 
 | Subdomain / Domain | Path | Service type | URL |
 |---|---|---|---|
-| `kinboard` / `example.com` | *(empty)* | HTTP | `kinboard-webapp:3000` |
+| `tiedenwerk` / `example.com` | *(empty)* | HTTP | `tiedenwerk-webapp:3000` |
 
 Using a config file instead of the dashboard? The same route looks like this:
 
 ```yaml
 ingress:
-  - hostname: kinboard.example.com
-    service: http://kinboard-webapp:3000
+  - hostname: tiedenwerk.example.com
+    service: http://tiedenwerk-webapp:3000
   - service: http_status:404
 ```
 
@@ -940,33 +974,33 @@ If you changed `PROJECT_NAME` in `.env`, the container is called `<PROJECT_NAME>
 
 > **Set up before 1.15?** Your route may point at `kinboard-kong:8000`, or you may have two routes (`^/(rest|auth|storage|realtime)/` to Kong, the rest to the webapp). Kong is gone: replace them with the single route above, or the tunnel answers with a 502.
 
-#### Step 4: Tell Kinboard its new address
+#### Step 4: Tell Tiedenwerk its new address
 
 From the repo root, run:
 
 ```bash
-./setup.sh --url https://kinboard.example.com
+./setup.sh --url https://tiedenwerk.example.com
 ```
 
-That sets `SITE_URL`, the address Kinboard puts into links it hands to other apps, such as the calendar feed. Then restart the webapp so it picks up the new `SITE_URL`: `cd webapp/docker && ./start.sh up`.
+That sets `SITE_URL`, the address Tiedenwerk puts into links it hands to other apps, such as the calendar feed. Then restart the webapp so it picks up the new `SITE_URL`: `cd webapp/docker && ./start.sh up`.
 
 #### Step 5: Check it
 
-1. Open `https://kinboard.example.com` on your phone with Wi-Fi switched off, so the request really comes from outside.
+1. Open `https://tiedenwerk.example.com` on your phone with Wi-Fi switched off, so the request really comes from outside.
 2. Join with the family code. Your calendar, tasks and so on should appear.
 3. If something is off:
-   - The tunnel shows a 502 or "Bad gateway": the route still points at `kinboard-kong`, or at a container name that doesn't match your `PROJECT_NAME`. Point it at `kinboard-webapp:3000`.
-   - Nothing loads at all: check `docker logs kinboard-cloudflared`.
+   - The tunnel shows a 502 or "Bad gateway": the route still points at `kinboard-kong`, or at a container name that doesn't match your `PROJECT_NAME`. Point it at `tiedenwerk-webapp:3000`.
+   - Nothing loads at all: check `docker logs tiedenwerk-cloudflared`.
 
 #### Step 6: Screens at home
 
-Nothing to do. A wall display can stay on `http://<server-ip>:3001` and keeps working when the internet is down; a phone outside uses the domain. Each one talks to Kinboard at the address it opened it from.
+Nothing to do. A wall display can stay on `http://<server-ip>:3001` and keeps working when the internet is down; a phone outside uses the domain. Each one talks to Tiedenwerk at the address it opened it from.
 
 #### Optional: a login in front (Cloudflare Access)
 
-With Access, anyone opening Kinboard first has to log in to Cloudflare or present a client certificate. This works because the webapp and the API share one address, and so one Access cookie.
+With Access, anyone opening Tiedenwerk first has to log in to Cloudflare or present a client certificate. This works because the webapp and the API share one address, and so one Access cookie.
 
-1. **Zero Trust** → **Access** → **Applications** → **Add an application** → **Self-hosted**, for `kinboard.example.com`, with a policy that allows your family's email addresses.
+1. **Zero Trust** → **Access** → **Applications** → **Add an application** → **Self-hosted**, for `tiedenwerk.example.com`, with a policy that allows your family's email addresses.
 2. Some callers can't log in. Add a second application for these paths with a **Bypass** policy:
 
    | Path | Who calls it |
@@ -988,7 +1022,7 @@ Live WebRTC camera streams use UDP, which a tunnel doesn't carry, so they only p
 - **Internal subnet `10.200.0.0/24`**: collides with some VPNs. Override via `NETWORK_SUBNET` in `.env`.
 - **`init.sql` runs once on first DB init**, never again. Subsequent schema changes ship as `webapp/docker/migrations/NNN_topic.sql` files; the webapp container applies the ones it hasn't applied yet on every start and records them in `kinboard.schema_migrations`.
 - **`webapp/docker/kong.yml` is unused since 1.15.** It stays in the repo so that `git pull --ff-only` keeps working on installs whose copy holds real keys. Leave it alone; nothing reads it.
-- **Browser shows 400 on `/rest/v1/devices?...&hardware_id=eq...`**: the migration that adds `devices.hardware_id` and `devices.fingerprint` didn't run. Run `cd webapp/docker && ./start.sh migrate` to apply all pending migrations + reload PostgREST's schema cache. (Normally the webapp does this on start; check `docker logs kinboard-webapp` for `[migrate]` lines if it didn't.)
+- **Browser shows 400 on `/rest/v1/devices?...&hardware_id=eq...`**: the migration that adds `devices.hardware_id` and `devices.fingerprint` didn't run. Run `cd webapp/docker && ./start.sh migrate` to apply all pending migrations + reload PostgREST's schema cache. (Normally the webapp does this on start; check `docker logs tiedenwerk-webapp` for `[migrate]` lines if it didn't.)
 
 ## Related
 

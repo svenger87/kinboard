@@ -109,7 +109,7 @@ export async function requestRewardDecision(
   const request = await deps.lookupRedemption(input.familyId, input.redemptionId);
   if (!request) return notFound();
   if (request.status !== "pending") {
-    return fail(409, "conflict", `This reward request has already been ${request.status === "approved" ? "approved" : "declined"} in Kinboard. Nothing was asked.`, {
+    return fail(409, "conflict", `This reward request has already been ${request.status === "approved" ? "approved" : "declined"} in Tiedenwerk. Nothing was asked.`, {
       reason: "already_decided", status: request.status === "approved" ? "approved" : "declined",
     });
   }
@@ -140,7 +140,7 @@ export async function requestRewardDecision(
   }
 
   if (await deps.decisionPending(input.familyId, request.id)) {
-    return fail(409, "conflict", "A decision on this reward request is already waiting for a family member on Kinboard. Wait for it, then check get_rewards. Nothing was asked.", {
+    return fail(409, "conflict", "A decision on this reward request is already waiting for a family member on Tiedenwerk. Wait for it, then check get_rewards. Nothing was asked.", {
       reason: "already_asked",
     });
   }
@@ -149,13 +149,13 @@ export async function requestRewardDecision(
   try {
     hasPin = await deps.familyHasPin(input.familyId);
   } catch {
-    return fail(503, "unavailable", "Kinboard could not check whether this decision can be confirmed, so nothing was asked");
+    return fail(503, "unavailable", "Tiedenwerk could not check whether this decision can be confirmed, so nothing was asked");
   }
   if (!hasPin) {
     return fail(
       403,
       "forbidden",
-      "A decision on a reward request needs a parent to confirm it on a Kinboard screen with the settings PIN, and this family has none. Set a settings PIN in Kinboard to allow this. Nothing was asked.",
+      "A decision on a reward request needs a parent to confirm it on a Tiedenwerk screen with the settings PIN, and this family has none. Set a settings PIN in Tiedenwerk to allow this. Nothing was asked.",
       { reason: "pin_required" },
     );
   }
@@ -164,7 +164,7 @@ export async function requestRewardDecision(
   try {
     budget = await deps.confirmationBudget(input.familyId, input.tokenId);
   } catch {
-    return fail(503, "unavailable", "Kinboard could not check this assistant's pending requests, so nothing was asked");
+    return fail(503, "unavailable", "Tiedenwerk could not check this assistant's pending requests, so nothing was asked");
   }
   if (!budget.ok) {
     return {

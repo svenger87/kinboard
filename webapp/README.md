@@ -1,4 +1,4 @@
-# Kinboard - Next.js Web Application
+# Tiedenwerk - Next.js Web Application
 
 A beautiful, real-time family calendar dashboard built with Next.js 14 and Supabase.
 
@@ -131,4 +131,4 @@ chromium-browser --kiosk --app=http://your-server:3001 \
 
 ## License
 
-PolyForm Noncommercial 1.0.0 — see [`LICENSE`](../LICENSE) and [`NOTICE`](../NOTICE).
+Tiedenwerk (formerly Kinboard) is licensed under the GNU AGPL 3.0 only (`AGPL-3.0-only`) — see [`LICENSE`](../LICENSE) and [`NOTICE`](../NOTICE). Earlier releases keep their original licences (MIT up to v1.12.1-rc.3, PolyForm Noncommercial 1.0.0 after that); a commercial license is available on request. The name Tiedenwerk and its logos are not covered by any of these licences; see [`TRADEMARK.md`](../TRADEMARK.md).

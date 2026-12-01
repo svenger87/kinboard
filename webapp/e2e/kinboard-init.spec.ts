@@ -585,7 +585,7 @@ test.describe("wiring", () => {
 
   test("the entrypoint hands kinboard-init and kinboard-db-init off before it reads a secret", () => {
     // (and `kinboard`, export/import, RFC-024 §4.4: e2e/aio-image.spec.ts)
-    const dispatch = entry.indexOf("kinboard-init | kinboard-db-init | kinboard)");
+    const dispatch = entry.indexOf("kinboard-init | kinboard-db-init | kinboard | tiedenwerk)");
     expect(dispatch).toBeGreaterThan(0);
     expect(dispatch).toBeLessThan(entry.indexOf("node /app/secrets-store.mjs"));
     expect(dispatch).toBeLessThan(entry.indexOf("PUID"));

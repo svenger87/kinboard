@@ -8,11 +8,14 @@ import { join, resolve } from "path";
  * install.sh: the git install as it was, and the one-file install behind an
  * opt-in (RFC-023 §4.9, PR 8).
  *
- * compose.yml needs an image with kinboard-init, i.e. Kinboard 1.18, so until
- * the 1.18 release flips the default (RELEASE.md) the one-file path runs only
- * with --one-file or KINBOARD_INSTALL_MODE=one-file, and refuses any image
- * older than 1.18: by the tag when it is a version, else by the pulled image's
- * version label, else by whether the image carries kinboard-init at all.
+ * compose.yml needs an image with kinboard-init, i.e. 1.18, so until the 1.18
+ * release flips the default (RELEASE.md) the one-file path runs only with
+ * --one-file or TIEDENWERK_INSTALL_MODE=one-file (KINBOARD_INSTALL_MODE, its
+ * old name, too), and refuses any image older than 1.18: by the tag when it
+ * is a version, else by the pulled image's version label, else by whether the
+ * image carries kinboard-init at all. The current file (tiedenwerk-* names,
+ * `x-tiedenwerk-image`) also needs the image's volume move; a release's file
+ * from before the rename (`x-kinboard-image`) gets the variables it reads.
  *
  * The script runs for real, with `docker`, `curl`, `git` and `openssl`
  * replaced by stand-ins that log their calls, so "never clones" and "pulls
@@ -50,8 +53,9 @@ case "$*" in
   "ps -a --format"*) printf '%s' "\${STUB_CONTAINERS:-}" | tr ',' '\\n'; exit 0 ;;
   "volume ls -q") printf '%s' "\${STUB_VOLUMES:-}" | tr ',' '\\n'; exit 0 ;;
   "image inspect"*) printf '%s\\n' "\${STUB_LABEL-1.18.0}"; exit 0 ;;
+  "run --rm --entrypoint /bin/sh"*tiedenwerk-volume-move*) [ -n "\${STUB_NO_MOVE:-}" ] && exit 1; exit 0 ;;
   "run --rm --entrypoint /bin/sh"*) [ -n "\${STUB_NO_INIT:-}" ] && exit 1; exit 0 ;;
-  "compose -p kinboard-install pull") [ -n "\${STUB_PULL_FAIL:-}" ] && exit 1; exit 0 ;;
+  "compose -p tiedenwerk-install pull") [ -n "\${STUB_PULL_FAIL:-}" ] && exit 1; exit 0 ;;
   "compose up -d") [ -n "\${STUB_UP_FAIL:-}" ] && exit 1; exit 0 ;;
 esac
 exit 0`,
@@ -82,7 +86,7 @@ if [ "$1" = clone ]; then
 fi`,
   );
   stub("openssl", `echo "openssl $*" >> "${log}"`);
-  return { dir, bin, log, target: join(dir, "kinboard") };
+  return { dir, bin, log, target: join(dir, "tiedenwerk") };
 }
 
 function run(sb: Sandbox, args: string[] = [], env: Record<string, string> = {}): Run {
@@ -90,7 +94,7 @@ function run(sb: Sandbox, args: string[] = [], env: Record<string, string> = {})
   // the stand-ins first on PATH, then what this test sets.
   const childEnv: NodeJS.ProcessEnv = { ...process.env, PATH: `${sb.bin}:/usr/bin:/bin`, STUB_COMPOSE: COMPOSE };
   for (const k of Object.keys(childEnv)) {
-    if (/^KINBOARD_/.test(k) || k === "WEBAPP_PORT" || k.startsWith("COMPOSE_")) delete childEnv[k];
+    if (/^(KINBOARD|TIEDENWERK)_/.test(k) || k === "WEBAPP_PORT" || k.startsWith("COMPOSE_")) delete childEnv[k];
   }
   Object.assign(childEnv, env);
   // No terminal: stdin is not a tty, so nothing is asked and defaults apply.
@@ -117,7 +121,7 @@ function withSandbox(fn: (sb: Sandbox) => void) {
 /** What a refused one-file run must leave: no folder, no staging, no pull, no start. */
 function expectNothingDone(sb: Sandbox, r: Run) {
   expect(existsSync(sb.target), r.out).toBe(false);
-  expect(readdirSync(sb.dir).filter((f) => f.startsWith(".kinboard-install"))).toEqual([]);
+  expect(readdirSync(sb.dir).filter((f) => f.startsWith(".tiedenwerk-install"))).toEqual([]);
   expect(r.calls.filter((c) => /^git /.test(c) || / compose (pull|up)/.test(c))).toEqual([]);
 }
 
@@ -132,8 +136,8 @@ test.describe("without the opt-in: the git install, as before", () => {
         "setup.sh --non-interactive",
         "start.sh up",
       ]);
-      expect(r.out).toContain(`Installing Kinboard in ${sb.target}`);
-      expect(r.out).toContain("Kinboard is ready: http://localhost:3001");
+      expect(r.out).toContain(`Installing Tiedenwerk in ${sb.target}`);
+      expect(r.out).toContain("Tiedenwerk is ready: http://localhost:3001");
       expect(r.out).toContain("Keep that directory: it contains your configuration and upgrade tools.");
     });
   });
@@ -178,7 +182,8 @@ test.describe("without the opt-in: the git install, as before", () => {
 test.describe("with the opt-in: compose.yml, no git", () => {
   for (const [how, args, env] of [
     ["--one-file", ["--one-file"], {}],
-    ["KINBOARD_INSTALL_MODE=one-file", [], { KINBOARD_INSTALL_MODE: "one-file" }],
+    ["TIEDENWERK_INSTALL_MODE=one-file", [], { TIEDENWERK_INSTALL_MODE: "one-file" }],
+    ["KINBOARD_INSTALL_MODE=one-file (the old name)", [], { KINBOARD_INSTALL_MODE: "one-file" }],
   ] as [string, string[], Record<string, string>][]) {
     test(`${how}: downloads the newest release's file, pulls, starts, waits for health; never clones`, () => {
       withSandbox((sb) => {
@@ -191,22 +196,37 @@ test.describe("with the opt-in: compose.yml, no git", () => {
         // Pulled in the staging folder, started in the install folder.
         const compose = r.calls.filter((c) => c.startsWith("docker compose") && !c.includes("version"));
         expect(compose).toEqual([
-          expect.stringMatching(/^docker compose -p kinboard-install pull \[in \.kinboard-install\.\w+\]$/),
-          "docker compose up -d [in kinboard]",
+          expect.stringMatching(/^docker compose -p tiedenwerk-install pull \[in \.tiedenwerk-install\.\w+\]$/),
+          "docker compose up -d [in tiedenwerk]",
         ]);
         expect(r.calls).toContain(
-          "docker run --rm --entrypoint /bin/sh ghcr.io/svenger87/kinboard:latest -c test -x /usr/local/bin/kinboard-init",
+          "docker run --rm --entrypoint /bin/sh ghcr.io/svenger87/tiedenwerk:latest -c test -x /usr/local/bin/kinboard-init",
+        );
+        expect(r.calls).toContain(
+          "docker run --rm --entrypoint /bin/sh ghcr.io/svenger87/tiedenwerk:latest -c test -x /usr/local/bin/tiedenwerk-volume-move",
         );
         // The folder holds the file, byte for byte, and its variables; nothing secret.
         expect(readdirSync(sb.target).sort()).toEqual([".env", "compose.yml"]);
         expect(readFileSync(join(sb.target, "compose.yml"), "utf8")).toBe(readFileSync(COMPOSE, "utf8"));
         const dotenv = readFileSync(join(sb.target, ".env"), "utf8");
-        expect(dotenv).toBe("# Written by install.sh. Every line is optional; compose.yml explains them.\nWEBAPP_PORT=3001\n");
+        // The old volume names point at the new volumes, so Compose creates no
+        // empty kinboard-* volumes for the move to look into.
+        expect(dotenv).toBe(
+          [
+            "# Written by install.sh. Every line is optional; compose.yml explains them.",
+            "WEBAPP_PORT=3001",
+            "# A new install: no kinboard-* volumes to move from (see compose.yml). Keep these three lines.",
+            "KINBOARD_DB_DIR=tiedenwerk-db",
+            "KINBOARD_STORAGE_DIR=tiedenwerk-storage",
+            "KINBOARD_CONFIG_DIR=tiedenwerk-config",
+            "",
+          ].join("\n"),
+        );
         expect(dotenv).not.toMatch(/PASSWORD|SECRET|KEY|TOKEN/);
-        expect(readdirSync(sb.dir).filter((f) => f.startsWith(".kinboard-install"))).toEqual([]);
-        expect(r.out).toMatch(/Kinboard is ready: http:\/\/\S+:3001/);
+        expect(readdirSync(sb.dir).filter((f) => f.startsWith(".tiedenwerk-install"))).toEqual([]);
+        expect(r.out).toMatch(/Tiedenwerk is ready: http:\/\/\S+:3001/);
         expect(r.out).toContain("create your family");
-        expect(r.out).toContain("kinboard-db, kinboard-storage and kinboard-config");
+        expect(r.out).toContain("tiedenwerk-db, tiedenwerk-storage and tiedenwerk-config");
         expect(r.out).toContain(`Update: ${ONE_FILE_UPDATE(sb.target)}`);
       });
     });
@@ -214,7 +234,7 @@ test.describe("with the opt-in: compose.yml, no git", () => {
 
   test("--port and --data-dir become the file's variables; a relative folder is made absolute", () => {
     withSandbox((sb) => {
-      const r = run(sb, ["--one-file", "--port", "3077", "--data-dir=data"], { KINBOARD_URL: "http://kb.lan:3077" });
+      const r = run(sb, ["--one-file", "--port", "3077", "--data-dir=data"], { TIEDENWERK_URL: "http://kb.lan:3077" });
       expect(r.code, r.out).toBe(0);
       const data = join(sb.dir, "data");
       expect(readFileSync(join(sb.target, ".env"), "utf8")).toBe(
@@ -222,6 +242,10 @@ test.describe("with the opt-in: compose.yml, no git", () => {
           "# Written by install.sh. Every line is optional; compose.yml explains them.",
           "WEBAPP_PORT=3077",
           "SITE_URL=http://kb.lan:3077",
+          `TIEDENWERK_DB_DIR=${data}/db`,
+          `TIEDENWERK_STORAGE_DIR=${data}/storage`,
+          `TIEDENWERK_CONFIG_DIR=${data}/config`,
+          "# A new install: no kinboard-* volumes to move from (see compose.yml). Keep these three lines.",
           `KINBOARD_DB_DIR=${data}/db`,
           `KINBOARD_STORAGE_DIR=${data}/storage`,
           `KINBOARD_CONFIG_DIR=${data}/config`,
@@ -230,7 +254,7 @@ test.describe("with the opt-in: compose.yml, no git", () => {
       );
       expect(existsSync(data)).toBe(true);
       expect(r.calls).toContain("curl -fsS -o /dev/null --max-time 5 http://localhost:3077/api/health");
-      expect(r.out).toContain("Kinboard is ready: http://kb.lan:3077");
+      expect(r.out).toContain("Tiedenwerk is ready: http://kb.lan:3077");
       expect(r.out).toContain(`${data} (db, storage, config)`);
       // With a folder, Docker volumes are none of its business.
       expect(r.calls).not.toContain("docker volume ls -q");
@@ -244,27 +268,77 @@ test.describe("with the opt-in: compose.yml, no git", () => {
       expect(r.calls.find((c) => c.startsWith("curl"))).toContain(
         "https://github.com/svenger87/kinboard/releases/download/v1.18.2/compose.yml",
       );
-      expect(readFileSync(join(sb.target, ".env"), "utf8")).toContain("KINBOARD_TAG=1.18.2\n");
-      expect(r.calls).toContain("docker image inspect --format {{ index .Config.Labels \"org.opencontainers.image.version\" }} ghcr.io/svenger87/kinboard:1.18.2");
+      expect(readFileSync(join(sb.target, ".env"), "utf8")).toContain("TIEDENWERK_TAG=1.18.2\n");
+      expect(r.calls).toContain("docker image inspect --format {{ index .Config.Labels \"org.opencontainers.image.version\" }} ghcr.io/svenger87/tiedenwerk:1.18.2");
     });
   });
 
-  test("KINBOARD_IMAGE and KINBOARD_TAG reach the file's variables and the image check", () => {
+  test("a release's file from before the rename (x-kinboard-image, KINBOARD_* only) gets the old names it reads, and no move check", () => {
     withSandbox((sb) => {
-      const r = run(sb, ["--one-file"], { KINBOARD_IMAGE: "registry.lan/kinboard", KINBOARD_TAG: "next", STUB_LABEL: "1.18.0-rc.1" });
+      const old = join(sb.dir, "old-compose.yml");
+      writeFileSync(old, [
+        "x-kinboard-image: &kinboard-image ${KINBOARD_IMAGE:-ghcr.io/svenger87/kinboard}:${KINBOARD_TAG:-latest}",
+        "services:",
+        "  webapp:",
+        "    image: *kinboard-image",
+        "",
+      ].join("\n"));
+      const r = run(sb, ["--one-file", "--version", "1.18.0", "--data-dir", join(sb.dir, "kb")], { STUB_COMPOSE: old });
       expect(r.code, r.out).toBe(0);
       const dotenv = readFileSync(join(sb.target, ".env"), "utf8");
-      expect(dotenv).toContain("KINBOARD_TAG=next\n");
-      expect(dotenv).toContain("KINBOARD_IMAGE=registry.lan/kinboard\n");
-      expect(r.calls.some((c) => c.includes("registry.lan/kinboard:next -c test -x /usr/local/bin/kinboard-init"))).toBe(true);
+      expect(dotenv).toContain("KINBOARD_TAG=1.18.0\n");
+      expect(dotenv).toContain(`KINBOARD_DB_DIR=${join(sb.dir, "kb")}/db\n`);
+      expect(dotenv).not.toContain("TIEDENWERK_");
+      expect(r.calls).toContain("docker run --rm --entrypoint /bin/sh ghcr.io/svenger87/kinboard:1.18.0 -c test -x /usr/local/bin/kinboard-init");
+      expect(r.calls.some((c) => c.includes("tiedenwerk-volume-move"))).toBe(false);
     });
   });
+
+  test("the current file with an image that has no volume move is refused before it starts", () => {
+    withSandbox((sb) => {
+      const r = run(sb, ["--one-file"], { TIEDENWERK_TAG: "sha-abc1234", STUB_LABEL: "<no value>", STUB_NO_MOVE: "1" });
+      expect(r.code).toBe(1);
+      expect(r.out).toContain("is older than this compose.yml (it has no tiedenwerk-volume-move, 1.50)");
+      expect(existsSync(sb.target)).toBe(false);
+      expect(r.calls.filter((c) => c.startsWith("docker compose up"))).toEqual([]);
+    });
+  });
+
+  test("red: the image line of the file in this repository is the one install.sh reads", () => {
+    // The nested default (TIEDENWERK_ first, KINBOARD_ as fallback) is what
+    // the old regex (#555) could not read; a file of another shape is refused.
+    const line = readFileSync(COMPOSE, "utf8").split("\n").find((l) => l.startsWith("x-tiedenwerk-image:"));
+    expect(line).toMatch(/^x-tiedenwerk-image: &tiedenwerk-image \$\{TIEDENWERK_IMAGE:-\$\{KINBOARD_IMAGE:-[^}]+\}\}:\$\{TIEDENWERK_TAG:-\$\{KINBOARD_TAG:-[^}]+\}\}$/);
+    withSandbox((sb) => {
+      const mixed = join(sb.dir, "mixed.yml");
+      writeFileSync(mixed, `${line!.replace("x-tiedenwerk-image: &tiedenwerk-image", "x-kinboard-image: &kinboard-image")}\nservices: {}\n`);
+      const r = run(sb, ["--one-file"], { STUB_COMPOSE: mixed });
+      expect(r.code).toBe(1);
+      expect(r.out).toContain("is not Tiedenwerk's compose.yml");
+      expectNothingDone(sb, r);
+    });
+  });
+
+  for (const p of ["TIEDENWERK", "KINBOARD"]) {
+    test(`${p}_IMAGE and ${p}_TAG reach the file's variables (under the new names) and the image check`, () => {
+      withSandbox((sb) => {
+        const r = run(sb, ["--one-file"], { [`${p}_IMAGE`]: "registry.lan/tiedenwerk", [`${p}_TAG`]: "next", STUB_LABEL: "1.18.0-rc.1" });
+        expect(r.code, r.out).toBe(0);
+        const dotenv = readFileSync(join(sb.target, ".env"), "utf8");
+        expect(dotenv).toContain("TIEDENWERK_TAG=next\n");
+        expect(dotenv).toContain("TIEDENWERK_IMAGE=registry.lan/tiedenwerk\n");
+        expect(r.calls.some((c) => c.includes("registry.lan/tiedenwerk:next -c test -x /usr/local/bin/kinboard-init"))).toBe(true);
+        if (p === "KINBOARD") expect(r.out).toContain("KINBOARD_TAG is the old name for TIEDENWERK_TAG");
+      });
+    });
+  }
 });
 
 test.describe("the version refusal: nothing older than 1.18", () => {
   for (const [what, args, env, shown] of [
     ["--version 1.17.0", ["--one-file", "--version", "1.17.0"], {}, "1.17.0"],
     ["--version v1.9.3", ["--one-file", "--version=v1.9.3"], {}, "1.9.3"],
+    ["TIEDENWERK_TAG=1.17.0", ["--one-file"], { TIEDENWERK_TAG: "1.17.0" }, "1.17.0"],
     ["KINBOARD_TAG=1.17.0", ["--one-file"], { KINBOARD_TAG: "1.17.0" }, "1.17.0"],
     ["KINBOARD_TAG=1.17", ["--one-file"], { KINBOARD_TAG: "1.17" }, "1.17"],
     ["KINBOARD_TAG=0.99.0", ["--one-file"], { KINBOARD_TAG: "0.99.0" }, "0.99.0"],
@@ -273,7 +347,7 @@ test.describe("the version refusal: nothing older than 1.18", () => {
       withSandbox((sb) => {
         const r = run(sb, args, env);
         expect(r.code).toBe(1);
-        expect(r.out).toContain(`Kinboard ${shown} is older than 1.18, the first release with the one-file install`);
+        expect(r.out).toContain(`Tiedenwerk ${shown} is older than 1.18, the first release with the one-file install`);
         expect(r.out).toContain("Install it without --one-file");
         expect(r.calls.filter((c) => c.startsWith("curl"))).toEqual([]);
         expectNothingDone(sb, r);
@@ -285,19 +359,19 @@ test.describe("the version refusal: nothing older than 1.18", () => {
     withSandbox((sb) => {
       const r = run(sb, ["--one-file"], { STUB_LABEL: "1.17.0" });
       expect(r.code).toBe(1);
-      expect(r.out).toContain("Kinboard 1.17.0 (image ghcr.io/svenger87/kinboard:latest) is older than 1.18");
-      expect(r.calls.some((c) => c.startsWith("docker compose -p kinboard-install pull"))).toBe(true);
+      expect(r.out).toContain("Tiedenwerk 1.17.0 (image ghcr.io/svenger87/tiedenwerk:latest) is older than 1.18");
+      expect(r.calls.some((c) => c.startsWith("docker compose -p tiedenwerk-install pull"))).toBe(true);
       expect(existsSync(sb.target)).toBe(false);
       expect(r.calls.filter((c) => c.startsWith("docker compose up"))).toEqual([]);
-      expect(readdirSync(sb.dir).filter((f) => f.startsWith(".kinboard-install"))).toEqual([]);
+      expect(readdirSync(sb.dir).filter((f) => f.startsWith(".tiedenwerk-install"))).toEqual([]);
     });
   });
 
   test("an image with no version (main, sha-) and no kinboard-init is refused", () => {
     withSandbox((sb) => {
-      const r = run(sb, ["--one-file"], { KINBOARD_TAG: "main", STUB_LABEL: "main", STUB_NO_INIT: "1" });
+      const r = run(sb, ["--one-file"], { TIEDENWERK_TAG: "main", STUB_LABEL: "main", STUB_NO_INIT: "1" });
       expect(r.code).toBe(1);
-      expect(r.out).toContain("Kinboard in ghcr.io/svenger87/kinboard:main is older than 1.18");
+      expect(r.out).toContain("Tiedenwerk in ghcr.io/svenger87/tiedenwerk:main is older than 1.18");
       expect(existsSync(sb.target)).toBe(false);
       expect(r.calls.filter((c) => c.startsWith("docker compose up"))).toEqual([]);
     });
@@ -313,11 +387,11 @@ test.describe("the version refusal: nothing older than 1.18", () => {
     ["sha-abc1234", "<no value>"],
     ["1", "1.18.0"],
   ]) {
-    test(`KINBOARD_TAG=${tag} (image label ${label}) is accepted`, () => {
+    test(`TIEDENWERK_TAG=${tag} (image label ${label}) is accepted`, () => {
       withSandbox((sb) => {
-        const r = run(sb, ["--one-file"], { KINBOARD_TAG: tag, STUB_LABEL: label });
+        const r = run(sb, ["--one-file"], { TIEDENWERK_TAG: tag, STUB_LABEL: label });
         expect(r.code, r.out).toBe(0);
-        expect(r.calls).toContain("docker compose up -d [in kinboard]");
+        expect(r.calls).toContain("docker compose up -d [in tiedenwerk]");
       });
     });
   }
@@ -327,18 +401,18 @@ test.describe("the version refusal: nothing older than 1.18", () => {
       const r = run(sb, ["--one-file"], { STUB_404: "1" });
       expect(r.code).toBe(1);
       expect(r.out).toContain(`couldn't download compose.yml (${LATEST})`);
-      expect(r.out).toContain("needs Kinboard 1.18 or newer; if the newest release is older, install without --one-file");
+      expect(r.out).toContain("needs 1.18 or newer; if the newest release is older, install without --one-file");
       expectNothingDone(sb, r);
     });
   });
 
-  test("a downloaded file that is not Kinboard's compose.yml is refused", () => {
+  test("a downloaded file that is not Tiedenwerk's compose.yml is refused", () => {
     withSandbox((sb) => {
       const other = join(sb.dir, "other.yml");
       writeFileSync(other, "services:\n  web:\n    image: nginx\n");
       const r = run(sb, ["--one-file"], { STUB_COMPOSE: other });
       expect(r.code).toBe(1);
-      expect(r.out).toContain("is not Kinboard's compose.yml");
+      expect(r.out).toContain("is not Tiedenwerk's compose.yml");
       expectNothingDone(sb, r);
     });
   });
@@ -365,7 +439,7 @@ test.describe("existing installs are refused, with their own update command", ()
     [
       "any other folder",
       (d) => mkdirSync(d),
-      (d) => ["choose another folder with KINBOARD_DIR", GIT_UPDATE(d), ONE_FILE_UPDATE(d)],
+      (d) => ["choose another folder with TIEDENWERK_DIR", GIT_UPDATE(d), ONE_FILE_UPDATE(d)],
     ],
   ];
   for (const [shape, make, says] of shapes) {
@@ -388,11 +462,15 @@ test.describe("existing installs are refused, with their own update command", ()
     }
   }
 
-  test("Kinboard containers already on this machine (either shape) are refused", () => {
+  for (const [names, found] of [
+    ["other,kinboard-db,kinboard-webapp", "kinboard-db kinboard-webapp"],
+    ["tiedenwerk-webapp,other", "tiedenwerk-webapp"],
+    ["kinboard-updater,tiedenwerk-db", "tiedenwerk-db kinboard-updater"],
+  ]) test(`containers of an install already on this machine (${found}) are refused`, () => {
     withSandbox((sb) => {
-      const r = run(sb, ["--one-file"], { STUB_CONTAINERS: "other,kinboard-db,kinboard-webapp" });
+      const r = run(sb, ["--one-file"], { STUB_CONTAINERS: names });
       expect(r.code).toBe(1);
-      expect(r.out).toContain("Kinboard already runs on this machine (found: kinboard-db kinboard-webapp)");
+      expect(r.out).toContain(`Tiedenwerk (or Kinboard, its name before) already runs on this machine (found: ${found})`);
       expect(r.out).toContain("./start.sh up");
       expect(r.out).toContain("docker compose pull && docker compose up -d");
       expectNothingDone(sb, r);
@@ -400,14 +478,16 @@ test.describe("existing installs are refused, with their own update command", ()
     });
   });
 
-  test("an earlier install's volumes are refused, not adopted", () => {
-    withSandbox((sb) => {
-      const r = run(sb, ["--one-file"], { STUB_VOLUMES: "kinboard-config,unrelated" });
-      expect(r.code).toBe(1);
-      expect(r.out).toContain("the Docker volume(s) kinboard-config already exist");
-      expectNothingDone(sb, r);
+  for (const [vols, found] of [["kinboard-config,unrelated", "kinboard-config"], ["tiedenwerk-db,kinboard-storage", "tiedenwerk-db kinboard-storage"]]) {
+    test(`an earlier install's volumes (${found}) are refused, not adopted`, () => {
+      withSandbox((sb) => {
+        const r = run(sb, ["--one-file"], { STUB_VOLUMES: vols });
+        expect(r.code).toBe(1);
+        expect(r.out).toContain(`the Docker volume(s) ${found} already exist`);
+        expectNothingDone(sb, r);
+      });
     });
-  });
+  }
 
   test("a data folder that already holds a database is refused", () => {
     withSandbox((sb) => {
@@ -427,7 +507,7 @@ test.describe("arguments", () => {
     [["--port", "3002"], {}, "--port belongs to the one-file install. Add --one-file"],
     [["--data-dir=/srv/kb"], {}, "--data-dir belongs to the one-file install"],
     [["--version", "1.18.0"], {}, "--version belongs to the one-file install"],
-    [[], { KINBOARD_INSTALL_MODE: "docker" }, "KINBOARD_INSTALL_MODE must be 'git' or 'one-file', not 'docker'"],
+    [[], { TIEDENWERK_INSTALL_MODE: "docker" }, "TIEDENWERK_INSTALL_MODE must be 'git' or 'one-file', not 'docker'"],
     [["--one-file", "--port"], {}, "--port needs a value"],
     [["--one-file", "--port", "abc"], {}, "the port must be a number from 1 to 65535, not 'abc'"],
     [["--one-file", "--port", "70000"], {}, "not '70000'"],
@@ -449,7 +529,7 @@ test.describe("arguments", () => {
     withSandbox((sb) => {
       const r = run(sb, ["--help"]);
       expect(r.code).toBe(0);
-      expect(r.out).toContain("--one-file             KINBOARD_INSTALL_MODE=one-file");
+      expect(r.out).toContain("--one-file             TIEDENWERK_INSTALL_MODE=one-file");
       expect(r.calls).toEqual([]);
     });
   });
@@ -461,17 +541,17 @@ test.describe("after the start", () => {
       const r = run(sb, ["--one-file"], { STUB_UP_FAIL: "1" });
       expect(r.code).toBe(1);
       expect(r.out).toContain(`the stack did not start; the lines above say why. The install is in ${sb.target}`);
-      expect(r.calls).toContain("docker compose logs --no-color --tail 20 init db-init [in kinboard]");
+      expect(r.calls).toContain("docker compose logs --no-color --tail 20 init db-init [in tiedenwerk]");
       expect(readdirSync(sb.target).sort()).toEqual([".env", "compose.yml"]);
     });
   });
 
   test("health that never comes gives up after the timeout", () => {
     withSandbox((sb) => {
-      const r = run(sb, ["--one-file"], { STUB_UNHEALTHY: "1", KINBOARD_HEALTH_TIMEOUT: "0" });
+      const r = run(sb, ["--one-file"], { STUB_UNHEALTHY: "1", TIEDENWERK_HEALTH_TIMEOUT: "0" });
       expect(r.code).toBe(1);
-      expect(r.out).toContain("Kinboard did not answer on port 3001 within 0s");
-      expect(r.calls).toContain("docker compose ps -a [in kinboard]");
+      expect(r.out).toContain("Tiedenwerk did not answer on port 3001 within 0s");
+      expect(r.calls).toContain("docker compose ps -a [in tiedenwerk]");
     });
   });
 });
@@ -480,7 +560,8 @@ test("RELEASE.md's 1.18 checklist flips the default to the one-file install", ()
   const release = readFileSync(join(REPO, "RELEASE.md"), "utf8");
   const item = release.split("\n").find((l) => l.includes("1.18.0 only") && l.includes("install.sh"));
   expect(item, "a 1.18.0-only checklist item for install.sh").toBeTruthy();
-  expect(item).toContain("KINBOARD_INSTALL_MODE");
+  expect(item).toContain("TIEDENWERK_INSTALL_MODE");
   // The default it names is the one install.sh has today.
-  expect(readFileSync(INSTALL, "utf8")).toContain('INSTALL_MODE="${KINBOARD_INSTALL_MODE:-git}"');
+  expect(readFileSync(INSTALL, "utf8")).toContain('INSTALL_MODE="${TIEDENWERK_INSTALL_MODE:-${KINBOARD_INSTALL_MODE:-git}}"');
+  expect(item).toContain('INSTALL_MODE="${TIEDENWERK_INSTALL_MODE:-${KINBOARD_INSTALL_MODE:-git}}"');
 });

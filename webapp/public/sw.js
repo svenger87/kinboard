@@ -312,7 +312,7 @@ self.addEventListener('push', (event) => {
   console.log('[SW] Push event received');
 
   let data = {
-    title: 'Kinboard',
+    title: 'Tiedenwerk',
     body: 'Neue Benachrichtigung',
     icon: '/icons/icon-192.png',
     badge: '/icons/badge-72.png',

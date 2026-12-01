@@ -1,10 +1,10 @@
-<img src="images/kinboard-banner.png" alt="Kinboard" width="600"/>
+<img src="images/tiedenwerk-app-banner.png" alt="Tiedenwerk" width="800"/>
 
 > A self-hosted family dashboard for the kitchen wall. Calendar, weather, photos, shopping list, smart-home — one screen, every device, real-time sync.
 
-![Kinboard dashboard — kitchen-kiosk portrait view](images/dashboard-portrait.png)
+![Tiedenwerk dashboard — kitchen-kiosk portrait view](images/dashboard-portrait.png)
 
-Kinboard runs on your hardware, in your house. No cloud account, no telemetry, no subscription. The kitchen-wall display, your phone, the kids' tablets — they all show the same family state, kept in sync live by a backend that runs on your own machine.
+Tiedenwerk runs on your hardware, in your house. No cloud account, no telemetry, no subscription. The kitchen-wall display, your phone, the kids' tablets — they all show the same family state, kept in sync live by a backend that runs on your own machine.
 
 ### It's on your phone too
 
@@ -32,24 +32,25 @@ and [Media players](Media-Players).
 
 ## Pick the integrations you actually use
 
-Kinboard's integrations are all opt-in and configured per-family in the in-app `/settings` UI — see the [README's integrations table](https://github.com/svenger87/kinboard#integrations) for the full list, or jump straight to a page: [Google-Calendar](Google-Calendar), [Home-Assistant](Home-Assistant), [Photos](Photos) (Immich, a DLNA server, or an iCloud Shared Album), [Bring](Bring), [OpenWeatherMap](OpenWeatherMap), [Cameras](Cameras).
+Tiedenwerk's integrations are all opt-in and configured per-family in the in-app `/settings` UI — see the [README's integrations table](https://github.com/svenger87/kinboard#integrations) for the full list, or jump straight to a page: [Google-Calendar](Google-Calendar), [Home-Assistant](Home-Assistant), [Photos](Photos) (Immich, a DLNA server, or an iCloud Shared Album), [Bring](Bring), [OpenWeatherMap](OpenWeatherMap), [Cameras](Cameras).
 
 ## AI assistants
 
-Claude, ChatGPT and other MCP clients can read the family's day, keep its lists and, within limits you set, control the home — anything that opens the house, and every pocket-money booking, waits for someone to allow it on a Kinboard screen with the settings PIN. Start at **[AI-Assistants](AI-Assistants)**; then [Connecting](AI-Assistants-Connecting), [What they can do](AI-Assistants-Capabilities), [Permissions and safety](AI-Assistants-Permissions-and-Safety), [Troubleshooting](AI-Assistants-Troubleshooting) and, for operators, [Self-hosting notes](AI-Assistants-Self-Hosting).
+Claude, ChatGPT and other MCP clients can read the family's day, keep its lists and, within limits you set, control the home — anything that opens the house, and every pocket-money booking, waits for someone to allow it on a Tiedenwerk screen with the settings PIN. Start at **[AI-Assistants](AI-Assistants)**; then [Connecting](AI-Assistants-Connecting), [What they can do](AI-Assistants-Capabilities), [Permissions and safety](AI-Assistants-Permissions-and-Safety), [Troubleshooting](AI-Assistants-Troubleshooting) and, for operators, [Self-hosting notes](AI-Assistants-Self-Hosting).
 
-## Kiosk setups
+## Desktop app and wall screens
 
-The reference deployment is a wall-mounted touchscreen running in browser kiosk mode:
+The reference deployment is a wall-mounted touchscreen running the Tiedenwerk desktop app:
 
+- **[Desktop-App](Desktop-App)** — the app for Windows, Linux and Mac: install, connect, updates, troubleshooting
+- **[Wall-Screen](Wall-Screen)** — turning a PC into a wall screen: kiosk mode, the display at night and by day, the radar
 - **[Reference-Build](Reference-Build)** — full hardware BOM (touchscreen, mini PC, oak frame), vendor links, photos, assembly notes
-- **[Kiosk-Windows-11-Mele-4C](Kiosk-Windows-11-Mele-4C)** — software setup on top of the reference hardware, captured down to the registry keys and scheduled-task definitions
-- **[Kiosk-Linux-Guidance](Kiosk-Linux-Guidance)** — guidance for self-hosters who want to run on Linux
 - **[Presence-Sensor](Presence-Sensor)** — optional LD2410 radar presence sensor for screen-on/off automation
+- Hand-built kiosks without the app, in a browser: **[Windows 11](Kiosk-Windows-11-Mele-4C)**, **[Linux](Kiosk-Linux-Guidance)**
 
 ## Ops
 
-- **[Security-and-Threat-Model](Security-and-Threat-Model)** — what Kinboard expects of your network and what it doesn't
+- **[Security-and-Threat-Model](Security-and-Threat-Model)** — what Tiedenwerk expects of your network and what it doesn't
 - **[Architecture](Architecture#database-schema)** — tables, row-level security, migration story
 - **[Notifications](Notifications)** — web push setup, server-side cron, quiet hours
 - **[Themes](Themes)** — monthly themes, EN/DE/FR
@@ -57,6 +58,6 @@ The reference deployment is a wall-mounted touchscreen running in browser kiosk 
 
 ## Status
 
-Kinboard is single-maintainer, free for noncommercial use ([PolyForm Noncommercial 1.0.0](https://github.com/svenger87/kinboard/blob/main/LICENSE)), and supported on best-effort. Bug reports and PRs welcome — see [`CONTRIBUTING.md`](https://github.com/svenger87/kinboard/blob/main/CONTRIBUTING.md). Security issues to **security@kinboard.app** (see [Security-and-Threat-Model](Security-and-Threat-Model)).
+Tiedenwerk is single-maintainer, free to self-host, and supported on best-effort. It is licensed under the [GNU AGPL 3.0](https://github.com/svenger87/kinboard/blob/main/LICENSE): run it and change it as you like; if you offer a modified version to others, including as a hosted service, you publish your changes under the AGPL too. Earlier releases keep their original licences (MIT up to v1.12.1-rc.3, PolyForm Noncommercial after that), and a commercial license is available on request. Bug reports and PRs welcome — see [`CONTRIBUTING.md`](https://github.com/svenger87/kinboard/blob/main/CONTRIBUTING.md). Security issues to **security@kinboard.app** (see [Security-and-Threat-Model](Security-and-Threat-Model)).
 
-If Kinboard is useful to your family and you'd like to help keep it healthy: [GitHub Sponsors](https://github.com/sponsors/svenger87) (recurring) or [Buy Me a Coffee](https://buymeacoffee.com/sven.7687) (one-time tip).
+If Tiedenwerk is useful to your family and you'd like to help keep it healthy: [GitHub Sponsors](https://github.com/sponsors/svenger87) (recurring) or [Buy Me a Coffee](https://buymeacoffee.com/sven.7687) (one-time tip).

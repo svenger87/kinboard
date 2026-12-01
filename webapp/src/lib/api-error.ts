@@ -121,7 +121,7 @@ export async function apiError(
  * Prefixed so the ID can be grepped straight out of `docker logs`, which is
  * how a self-hoster will actually use this:
  *
- *   docker logs kinboard-webapp 2>&1 | grep k7f3c1a8b2e4
+ *   docker logs tiedenwerk-webapp 2>&1 | grep k7f3c1a8b2e4
  *
  * The message is logged, never the payload — request bodies here contain
  * family data.

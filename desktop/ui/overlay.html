@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiedenwerk</title>
+  <link rel="stylesheet" href="overlay.css">
+  <script src="i18n.js"></script>
+  <script src="overlay.js" defer></script>
+</head>
+<body>
+  <section id="reconnect" class="card reconnect" hidden>
+    <div class="mark" aria-hidden="true">T</div>
+    <div class="grow">
+      <p id="reconnect-title" class="title"></p>
+      <p class="body" data-i18n="reconnectBody"></p>
+    </div>
+    <button type="button" class="secondary" data-action="change-server" data-confirm="1" data-i18n="changeServer"></button>
+  </section>
+
+  <section id="menu" class="card menu" hidden>
+    <header>
+      <div class="mark" aria-hidden="true">T</div>
+      <p class="title">Tiedenwerk</p>
+      <button type="button" class="icon" data-action="close" data-i18n-aria="close">✕</button>
+    </header>
+    <dl>
+      <dt data-i18n="server"></dt><dd id="menu-server"></dd>
+      <dt data-i18n="version"></dt><dd id="menu-version"></dd>
+      <dt data-i18n="screen" class="screen-row"></dt><dd class="screen-row"><span id="menu-screen"></span> <button type="button" class="secondary small" data-action="monitor-next" data-i18n="nextScreen"></button></dd>
+    </dl>
+    <label class="toggle"><span data-i18n="autostart"></span><input type="checkbox" id="autostart" data-action="autostart"></label>
+    <label class="toggle" id="match-row"><span><span data-i18n="matchLayout"></span><small data-i18n="matchLayoutHint"></small></span><input type="checkbox" id="match-layout" data-action="match-layout"></label>
+    <label class="toggle" id="strict-row"><span><span data-i18n="strictLinks"></span><small data-i18n="strictLinksHint"></small></span><input type="checkbox" id="strict" data-action="strict-links"></label>
+    <div class="buttons">
+      <button type="button" data-action="reload" data-i18n="reload"></button>
+      <button type="button" id="mode-button"></button>
+      <button type="button" id="updates-button" data-action="check-updates" data-i18n="checkUpdates"></button>
+      <button type="button" class="secondary" id="copy-log" data-i18n="copyLog"></button>
+    </div>
+    <div class="buttons split">
+      <button type="button" class="secondary" data-action="change-server" data-confirm="1" data-i18n="changeServer"></button>
+      <button type="button" class="danger" data-action="quit" data-i18n="quit"></button>
+    </div>
+  </section>
+
+  <section id="notice" class="card notice" hidden>
+    <p id="notice-text" class="body"></p>
+    <div class="buttons end">
+      <button type="button" class="secondary" id="notice-no" data-action="notice-no"></button>
+      <button type="button" id="notice-yes" data-action="notice-yes"></button>
+    </div>
+  </section>
+
+  <section id="sheet" class="sheet-bar" hidden>
+    <button type="button" class="close-sheet" data-action="close-sheet" data-i18n-aria="close">✕</button>
+    <p id="sheet-host" class="host"></p>
+    <button type="button" class="secondary" id="sheet-browser" data-action="sheet-in-browser" data-i18n="openInBrowser"></button>
+  </section>
+
+  <section id="lock" class="card lock" hidden>
+    <p class="title" data-i18n="lockTitle"></p>
+    <p id="lock-text" class="body"></p>
+    <div id="lock-pin">
+      <div class="dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <input id="lock-input" type="password" inputmode="numeric" autocomplete="off" maxlength="4" aria-labelledby="lock-text">
+      <p id="lock-error" class="error" role="alert"></p>
+      <div class="pad">
+        <button type="button" data-digit="1">1</button><button type="button" data-digit="2">2</button><button type="button" data-digit="3">3</button>
+        <button type="button" data-digit="4">4</button><button type="button" data-digit="5">5</button><button type="button" data-digit="6">6</button>
+        <button type="button" data-digit="7">7</button><button type="button" data-digit="8">8</button><button type="button" data-digit="9">9</button>
+        <button type="button" class="secondary" id="lock-cancel" data-action="pin-cancel" data-i18n="cancel"></button>
+        <button type="button" data-digit="0">0</button>
+        <button type="button" class="secondary" id="lock-back" data-i18n-aria="backspace">⌫</button>
+      </div>
+    </div>
+    <div id="lock-confirm" class="buttons end">
+      <button type="button" class="secondary" data-action="pin-cancel" data-i18n="cancel"></button>
+      <button type="button" id="lock-continue" data-action="pin-confirm" data-i18n="continue"></button>
+    </div>
+  </section>
+
+  <section id="confirm" class="card notice" hidden>
+    <p class="body" data-i18n="changeServerConfirm"></p>
+    <div class="buttons end">
+      <button type="button" class="secondary" id="confirm-no" data-i18n="cancel"></button>
+      <button type="button" class="danger" id="confirm-yes" data-i18n="yesChange"></button>
+    </div>
+  </section>
+</body>
+</html>

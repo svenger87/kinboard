@@ -20,7 +20,10 @@
 #             volumes, the same checks, nothing in any Docker volume.
 #   upgrade   install with the previous published image, then Up with this
 #             build on the same volumes: the database container stays, the
-#             webapp is replaced, data, device and secrets kept.
+#             webapp is replaced, data, device and secrets kept. From an image
+#             before the rename (no tiedenwerk-volume-move), on that release's
+#             own file (RIG_FROM_COMPOSE), replaced by this one: the data
+#             moves to the tiedenwerk-* volumes.
 #   guards    A3: the database folder on a FAT image and the config folder on
 #             tmpfs are refused before a database container exists; a deleted
 #             postgres_password on an existing cluster is refused and the
@@ -32,13 +35,15 @@
 #   FROM_TAG=<tag>          the published image to upgrade from (default: the
 #                           newest release with a one-file install, else `main`)
 #   RIG_COMPOSE=<file>      the compose file under test (default: compose.yml)
+#   RIG_FROM_COMPOSE=<file> the compose.yml of FROM_TAG's release, for an
+#                           upgrade from before the rename
 #   RIG_PHASES="fresh paste folders upgrade guards"   a subset, while iterating
 #   RIG_STRICT=1            a guard that can't be rehearsed here fails the run
 #                           instead of being skipped (default on CI)
 #   KEEP_FAILED=1           leave a failed stack up to inspect
 #
-# Isolation. compose.yml fixes its container names (kinboard-db, …) and its
-# volume names (kinboard-db, kinboard-storage, kinboard-config), on purpose
+# Isolation. compose.yml fixes its container names (tiedenwerk-db, …) and its
+# volume names (tiedenwerk-db, tiedenwerk-storage, tiedenwerk-config; and the kinboard-* ones it moves from), on purpose
 # (§4.6, §7): a second stack fails on the name before it can open the same
 # data. A rig that renamed them would not be testing the file. So this rig
 # refuses to start on a host where any of those names exists — a real
@@ -70,8 +75,12 @@ RIG_STRICT="${RIG_STRICT:-$([ -n "${CI:-}" ] && echo 1 || echo 0)}"
 KEEP_FAILED="${KEEP_FAILED:-0}"
 PUBLISHED="ghcr.io/svenger87/kinboard"
 
-CONTAINERS=(kinboard-init kinboard-db kinboard-db-init kinboard-rest kinboard-webapp kinboard-go2rtc)
-VOLUMES=(kinboard-db kinboard-storage kinboard-config)
+CONTAINERS=(tiedenwerk-init tiedenwerk-db tiedenwerk-db-init tiedenwerk-rest tiedenwerk-webapp tiedenwerk-go2rtc)
+# The file's volumes, and the old ones it declares for the one-time move from
+# a file before the rename (created empty on a new install).
+VOLUMES=(tiedenwerk-db tiedenwerk-storage tiedenwerk-config kinboard-db kinboard-storage kinboard-config)
+# An install on a file from before the rename, for the upgrade phase.
+OLD_CONTAINERS=(kinboard-init kinboard-db kinboard-db-init kinboard-rest kinboard-webapp kinboard-go2rtc)
 SECRET_FILES=(cron_secret db_uri jwt_secret postgres_password presence_sensor_token vapid_private_key vapid_public_key)
 
 red()  { printf '\033[31m%s\033[0m\n' "$*"; }
@@ -126,10 +135,10 @@ dc_test_with() { local v=(); while [ "$1" != "--" ]; do v+=("$1"); shift; done; 
 
 # What the stack left in Docker, whichever project made it.
 remove_stack() {
-  docker rm -f "${CONTAINERS[@]}" >/dev/null 2>&1 || true
+  docker rm -f "${CONTAINERS[@]}" "${OLD_CONTAINERS[@]}" >/dev/null 2>&1 || true
   local p
   for p in "$RIG_PROJECT" "$PASTE_PROJECT"; do
-    docker network rm "${p}_kinboard" >/dev/null 2>&1 || true
+    docker network rm "${p}_kinboard" "${p}_tiedenwerk" >/dev/null 2>&1 || true
   done
 }
 remove_volumes() {
@@ -145,7 +154,7 @@ on_exit() {
   if [ "$ARMED" = "1" ]; then
     if [ "$KEEP_FAILED" = "1" ] && [ ${#FAILURES[@]} -gt 0 ]; then
       red "KEEP_FAILED=1: the stack is left up at $BASE_URL"
-      step "remove it with: docker rm -f ${CONTAINERS[*]}; docker volume rm ${VOLUMES[*]}; docker network rm ${RIG_PROJECT}_kinboard ${PASTE_PROJECT}_kinboard"
+      step "remove it with: docker rm -f ${CONTAINERS[*]}; docker volume rm ${VOLUMES[*]}; docker network rm ${RIG_PROJECT}_tiedenwerk ${PASTE_PROJECT}_tiedenwerk"
     else
       remove_stack
       remove_volumes
@@ -184,7 +193,7 @@ for tool in docker curl jq sha256sum; do
 done
 
 taken=()
-for c in "${CONTAINERS[@]}"; do docker container inspect "$c" >/dev/null 2>&1 && taken+=("container $c"); done
+for c in "${CONTAINERS[@]}" "${OLD_CONTAINERS[@]}"; do docker container inspect "$c" >/dev/null 2>&1 && taken+=("container $c"); done
 for v in "${VOLUMES[@]}"; do docker volume inspect "$v" >/dev/null 2>&1 && taken+=("volume $v"); done
 if [ ${#taken[@]} -gt 0 ]; then
   red "REFUSING: this host already has ${taken[*]}."
@@ -240,7 +249,8 @@ ARMED=1
 wait_healthy() {
   local label="$1" budget="${2:-300}" i state
   for ((i = 0; i < budget; i += 5)); do
-    state="$(docker inspect -f '{{.State.Health.Status}}' kinboard-webapp 2>/dev/null || true)"
+    # tiedenwerk-webapp, or kinboard-webapp on a release's file from before the rename (upgrade).
+    state="$(docker inspect -f '{{.State.Health.Status}}' "${WEBC:-tiedenwerk-webapp}" 2>/dev/null || true)"
     if [ "$state" = "healthy" ] && curl -sf -o /dev/null --max-time 3 "$BASE_URL/api/health"; then
       step "$label: webapp healthy after ${i}s"
       return 0
@@ -248,7 +258,7 @@ wait_healthy() {
     sleep 5
   done
   fail "$label: the webapp was not healthy within ${budget}s (health: ${state:-none})"
-  docker logs --tail 40 kinboard-webapp 2>&1 | sed 's/^/     /'
+  docker logs --tail 40 "${WEBC:-tiedenwerk-webapp}" 2>&1 | sed 's/^/     /'
   return 1
 }
 
@@ -256,10 +266,10 @@ exit_code() { docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$1" 2>/
 
 check_services() {
   local label="$1" s
-  for s in kinboard-init kinboard-db-init; do
+  for s in tiedenwerk-init tiedenwerk-db-init; do
     [ "$(exit_code "$s")" = "exited 0" ] && pass "$label: $s exited 0" || fail "$label: $s is '$(exit_code "$s")', want 'exited 0'"
   done
-  for s in kinboard-db kinboard-rest kinboard-webapp kinboard-go2rtc; do
+  for s in tiedenwerk-db tiedenwerk-rest tiedenwerk-webapp tiedenwerk-go2rtc; do
     [ "$(docker inspect -f '{{.State.Status}}' "$s" 2>/dev/null)" = "running" ] \
       && pass "$label: $s running" || fail "$label: $s is not running"
   done
@@ -267,11 +277,11 @@ check_services() {
 
 # One line per file in the config volume's secrets/: "name mode uid:gid sha256".
 secrets_listing() {
-  docker run --rm -v kinboard-config:/c:ro alpine:3 sh -c \
+  docker run --rm -v "${1:-tiedenwerk-config}":/c:ro alpine:3 sh -c \
     'cd /c/secrets && for f in *; do printf "%s %s %s " "$f" "$(stat -c %a "$f")" "$(stat -c %u:%g "$f")"; sha256sum "$f" | cut -d" " -f1; done'
 }
-secrets_dir_mode() { docker run --rm -v kinboard-config:/c:ro alpine:3 stat -c '%a %u:%g' /c/secrets; }
-secret_value() { docker run --rm -v kinboard-config:/c:ro alpine:3 cat "/c/secrets/$1"; }
+secrets_dir_mode() { docker run --rm -v tiedenwerk-config:/c:ro alpine:3 stat -c '%a %u:%g' /c/secrets; }
+secret_value() { docker run --rm -v tiedenwerk-config:/c:ro alpine:3 cat "/c/secrets/$1"; }
 
 check_secrets_store() {
   local label="$1" listing names modes
@@ -335,7 +345,7 @@ device_still_in() {
   else
     fail "$label: the joined device lost its session: $(head -c 200 <<<"$body")"
   fi
-  rows="$(docker exec kinboard-db psql -U postgres -d postgres -tAc "SELECT count(*) FROM families WHERE id = '$fam'" 2>/dev/null)"
+  rows="$(docker exec tiedenwerk-db psql -U postgres -d postgres -tAc "SELECT count(*) FROM families WHERE id = '$fam'" 2>/dev/null)"
   [ "$rows" = "1" ] && pass "$label: the family is in the database" || fail "$label: family $fam: '$rows' rows"
 }
 
@@ -350,14 +360,14 @@ check_vapid() {
 wait_job() {
   local label="$1" job="$2" budget="$3" i
   for ((i = 0; i <= budget; i += 10)); do
-    if docker logs kinboard-webapp 2>&1 | grep -q "internal-scheduler ▶ NOTICE \[Job \"$job\" .*Finished in .*failed: false"; then
+    if docker logs tiedenwerk-webapp 2>&1 | grep -q "internal-scheduler ▶ NOTICE \[Job \"$job\" .*Finished in .*failed: false"; then
       pass "$label: the internal scheduler ran $job (within ${i}s)"
       return 0
     fi
     sleep 10
   done
   fail "$label: no successful run of $job in the webapp log within ${budget}s"
-  docker logs kinboard-webapp 2>&1 | grep 'internal-scheduler' | tail -5 | sed 's/^/     /'
+  docker logs tiedenwerk-webapp 2>&1 | grep 'internal-scheduler' | tail -5 | sed 's/^/     /'
   return 1
 }
 
@@ -391,7 +401,7 @@ if want fresh; then
     wait_job fresh process-notifications 120
     wait_job fresh evaluate-attention 420
     secrets_listing >"$SCRATCH/secrets.fresh"
-    pg_ver="$(docker exec kinboard-db psql -U postgres -d postgres -tAc 'SELECT count(*) FROM kinboard.schema_migrations')"
+    pg_ver="$(docker exec tiedenwerk-db psql -U postgres -d postgres -tAc 'SELECT count(*) FROM kinboard.schema_migrations')"
     files="$(docker run --rm --entrypoint sh "$RIG_IMAGE" -c 'ls /app/migrations/[0-9]*.sql | wc -l')"
     [ "$pg_ver" = "$files" ] && pass "fresh: all $files migrations recorded" || fail "fresh: $pg_ver migrations recorded, the image has $files"
 
@@ -412,7 +422,7 @@ if want fresh; then
       secrets_listing >"$SCRATCH/secrets.downup"
       cmp -s "$SCRATCH/secrets.fresh" "$SCRATCH/secrets.downup" && pass "down/up: every secret file unchanged" || fail "down/up: the secrets changed"
       device_still_in "down/up" one
-      grep -q 'secret postgres_password: kept' <<<"$(docker logs kinboard-init 2>&1)" \
+      grep -q 'secret postgres_password: kept' <<<"$(docker logs tiedenwerk-init 2>&1)" \
         && pass "down/up: init kept the database password" || fail "down/up: init did not log 'postgres_password: kept'"
     fi
     install_folder_untouched fresh
@@ -439,7 +449,7 @@ if want paste; then
   fi
   if wait_healthy paste; then
     check_services paste
-    proj="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' kinboard-webapp)"
+    proj="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' tiedenwerk-webapp)"
     [ "$proj" = "$PASTE_PROJECT" ] && pass "paste: the stack runs as project $PASTE_PROJECT" || fail "paste: project is '$proj'"
     [ -z "$(ls -A "$WORK/paste")" ] && pass "paste: nothing written into the folder it ran from" || fail "paste: files appeared: $(ls -A "$WORK/paste")"
     if [ "$PASTE_REUSES" = "1" ]; then
@@ -472,8 +482,8 @@ if want folders; then
       && pass "folders: seven secret files 0640 root:0 in a 0750 folder on the host" \
       || { fail "folders: secrets on the host are not as §6.2 says"; sed 's/^/     /' <<<"$flist"; }
     docker run --rm -v "$DIRS/db":/d:ro alpine:3 test -f /d/PG_VERSION && pass "folders: the database is in the host folder" || fail "folders: no PG_VERSION in $DIRS/db"
-    used="$(docker volume ls -q | grep -cxE 'kinboard-(db|storage|config)' || true)"
-    [ "$used" = "0" ] && pass "folders: no Docker volume was created" || fail "folders: $used kinboard-* volume(s) created anyway"
+    used="$(docker volume ls -q | grep -cxE '(kinboard|tiedenwerk)-(db|storage|config)' || true)"
+    [ "$used" = "0" ] && pass "folders: no Docker volume was created (not even the old ones)" || fail "folders: $used volume(s) created anyway"
     health_db folders
     family_and_device folders fld
     check_vapid folders fld
@@ -511,24 +521,49 @@ if want upgrade; then
     if [ -n "$from_rev" ] && [ "$from_rev" = "$(git -C "$REPO_ROOT" rev-parse --short=7 HEAD)" ]; then
       step "note: $FROM_IMAGE was built from this checkout's HEAD; the upgrade covers only uncommitted changes"
     fi
+    # An image from before the rename can't run this file (its init refuses:
+    # no tiedenwerk-volume-move). Then the household's file is that
+    # release's compose.yml (RIG_FROM_COMPOSE), and the upgrade replaces it,
+    # the way a one-file install updates, so the data moves to tiedenwerk-*.
+    renamed_from=1
+    docker run --rm --entrypoint /bin/sh "$FROM_IMAGE" -c 'test -x /usr/local/bin/tiedenwerk-volume-move' >/dev/null 2>&1 || renamed_from=0
+    if [ "$renamed_from" = 0 ]; then
+      if [ -n "${RIG_FROM_COMPOSE:-}" ] && [ -f "$RIG_FROM_COMPOSE" ]; then
+        cp "$RIG_FROM_COMPOSE" "$INSTALL/compose.yml"
+        step "from: $FROM_IMAGE predates the rename; its file: $RIG_FROM_COMPOSE"
+      else
+        unrehearsed "upgrade: $FROM_IMAGE predates the rename and can't run this file; set RIG_FROM_COMPOSE to its release's compose.yml"
+      fi
+    fi
+    DBC=tiedenwerk-db; WEBC=tiedenwerk-webapp
+    [ "$renamed_from" = 1 ] || { DBC=kinboard-db; WEBC=kinboard-webapp; }
+    if [ "$renamed_from" = 1 ] || [ -n "${RIG_FROM_COMPOSE:-}" ]; then
     dc "$INSTALL" "$RIG_PROJECT" KINBOARD_TAG="$from" WEBAPP_PORT="$RIG_WEBAPP_PORT" -- up -d >"$SCRATCH/upg1.log" 2>&1 \
       || { fail "upgrade: up on $from failed"; tail -20 "$SCRATCH/upg1.log" | sed 's/^/     /'; }
-    if wait_healthy "upgrade (before)"; then
+    fi
+    if { [ "$renamed_from" = 1 ] || [ -n "${RIG_FROM_COMPOSE:-}" ]; } && wait_healthy "upgrade (before)"; then
       family_and_device "upgrade (before)" upg
-      secrets_listing >"$SCRATCH/secrets.before"
-      db_id="$(docker inspect -f '{{.Id}}' kinboard-db)"
-      web_id="$(docker inspect -f '{{.Id}}' kinboard-webapp)"
+      secrets_listing "$([ "$renamed_from" = 1 ] && echo tiedenwerk-config || echo kinboard-config)" >"$SCRATCH/secrets.before"
+      db_id="$(docker inspect -f '{{.Id}}' "$DBC")"
+      web_id="$(docker inspect -f '{{.Id}}' "$WEBC")"
+      [ "$renamed_from" = 1 ] || cp "$RIG_COMPOSE" "$INSTALL/compose.yml"
+      WEBC=tiedenwerk-webapp
       up_test >"$SCRATCH/upg2.log" 2>&1 || { fail "upgrade: up on this build failed"; tail -20 "$SCRATCH/upg2.log" | sed 's/^/     /'; }
       if wait_healthy "upgrade (after)"; then
         check_services "upgrade (after)"
-        [ "$(docker inspect -f '{{.Config.Image}}' kinboard-webapp)" = "$RIG_IMAGE" ] && pass "upgrade: the webapp runs $RIG_IMAGE" || fail "upgrade: the webapp runs $(docker inspect -f '{{.Config.Image}}' kinboard-webapp)"
-        [ "$(docker inspect -f '{{.Id}}' kinboard-db)" = "$db_id" ] && pass "upgrade: the database container was not recreated" || fail "upgrade: the database container was recreated"
-        [ "$(docker inspect -f '{{.Id}}' kinboard-webapp)" != "$web_id" ] && pass "upgrade: the webapp container was replaced" || fail "upgrade: the webapp container is the old one"
+        [ "$(docker inspect -f '{{.Config.Image}}' tiedenwerk-webapp)" = "$RIG_IMAGE" ] && pass "upgrade: the webapp runs $RIG_IMAGE" || fail "upgrade: the webapp runs $(docker inspect -f '{{.Config.Image}}' tiedenwerk-webapp)"
+        if [ "$renamed_from" = 1 ]; then
+          [ "$(docker inspect -f '{{.Id}}' tiedenwerk-db)" = "$db_id" ] && pass "upgrade: the database container was not recreated" || fail "upgrade: the database container was recreated"
+        else
+          docker logs tiedenwerk-db 2>&1 | grep -q "tiedenwerk-volume-move db\] done" && pass "upgrade: the database moved from kinboard-db" || fail "upgrade: no database move in tiedenwerk-db's log"
+          [ -z "$(docker ps -aq --filter name='^kinboard-')" ] && pass "upgrade: no kinboard-* container left" || fail "upgrade: kinboard-* containers left"
+        fi
+        [ "$(docker inspect -f '{{.Id}}' tiedenwerk-webapp)" != "$web_id" ] && pass "upgrade: the webapp container was replaced" || fail "upgrade: the webapp container is the old one"
         secrets_listing >"$SCRATCH/secrets.after"
         cmp -s "$SCRATCH/secrets.before" "$SCRATCH/secrets.after" && pass "upgrade: every secret file unchanged" || fail "upgrade: the secrets changed"
         device_still_in upgrade upg
         check_inspect_clean upgrade
-        recorded="$(docker exec kinboard-db psql -U postgres -d postgres -tAc 'SELECT count(*) FROM kinboard.schema_migrations')"
+        recorded="$(docker exec tiedenwerk-db psql -U postgres -d postgres -tAc 'SELECT count(*) FROM kinboard.schema_migrations')"
         files="$(docker run --rm --entrypoint sh "$RIG_IMAGE" -c 'ls /app/migrations/[0-9]*.sql | wc -l')"
         [ "$recorded" = "$files" ] && pass "upgrade: all $files migrations recorded" || fail "upgrade: $recorded recorded, the image has $files"
         wait_job upgrade process-notifications 120
@@ -536,6 +571,8 @@ if want upgrade; then
     fi
   fi
   dc_test down >/dev/null 2>&1 || true
+  remove_stack
+  WEBC=tiedenwerk-webapp
 fi
 
 # ------------------------------------------------------------------ guards
@@ -549,17 +586,17 @@ expect_refused() {
   else
     pass "$label: up failed"
   fi
-  [ "$(exit_code kinboard-init)" = "exited 1" ] && pass "$label: init exited 1" || fail "$label: init is '$(exit_code kinboard-init)'"
-  docker logs kinboard-init 2>&1 | grep -q -- "$pattern" && pass "$label: init says why ($pattern)" \
-    || { fail "$label: init's log lacks '$pattern'"; docker logs kinboard-init 2>&1 | tail -5 | sed 's/^/     /'; }
+  [ "$(exit_code tiedenwerk-init)" = "exited 1" ] && pass "$label: init exited 1" || fail "$label: init is '$(exit_code tiedenwerk-init)'"
+  docker logs tiedenwerk-init 2>&1 | grep -q -- "$pattern" && pass "$label: init says why ($pattern)" \
+    || { fail "$label: init's log lacks '$pattern'"; docker logs tiedenwerk-init 2>&1 | tail -5 | sed 's/^/     /'; }
   db_never_started "$label"
 }
 
 # Compose creates every container before it starts any, so a refused init
-# leaves kinboard-db created; what matters is that it never ran.
+# leaves tiedenwerk-db created; what matters is that it never ran.
 db_never_started() {
   local started
-  started="$(docker inspect -f '{{.State.StartedAt}}' kinboard-db 2>/dev/null || echo absent)"
+  started="$(docker inspect -f '{{.State.StartedAt}}' tiedenwerk-db 2>/dev/null || echo absent)"
   case "$started" in
     absent | 0001-01-01T00:00:00Z) pass "$1: the database never started ($([ "$started" = absent ] && echo 'no container' || echo 'created, never run'))" ;;
     *) fail "$1: the database container started at $started" ;;
@@ -599,15 +636,15 @@ if want guards; then
   up_test >"$SCRATCH/g3.log" 2>&1 || fail "guard: the first start failed"
   if wait_healthy "guard (first start)"; then
     dc_test down >/dev/null 2>&1
-    docker run --rm -v kinboard-config:/c alpine:3 rm /c/secrets/postgres_password
-    before="$(docker run --rm -v kinboard-db:/d:ro alpine:3 sha256sum /d/global/pg_control | cut -d' ' -f1)"
+    docker run --rm -v tiedenwerk-config:/c alpine:3 rm /c/secrets/postgres_password
+    before="$(docker run --rm -v tiedenwerk-db:/d:ro alpine:3 sha256sum /d/global/pg_control | cut -d' ' -f1)"
     if up_test >"$SCRATCH/g3b.log" 2>&1; then fail "deleted password: up succeeded"; else pass "deleted password: up failed"; fi
-    [ "$(exit_code kinboard-init)" = "exited 1" ] && pass "deleted password: init exited 1" || fail "deleted password: init is '$(exit_code kinboard-init)'"
-    docker logs kinboard-init 2>&1 | grep -q 'postgres_password' && pass "deleted password: init names postgres_password" \
+    [ "$(exit_code tiedenwerk-init)" = "exited 1" ] && pass "deleted password: init exited 1" || fail "deleted password: init is '$(exit_code tiedenwerk-init)'"
+    docker logs tiedenwerk-init 2>&1 | grep -q 'postgres_password' && pass "deleted password: init names postgres_password" \
       || fail "deleted password: init's log doesn't name the file"
-    [ "$(docker inspect -f '{{.State.Status}}' kinboard-db 2>/dev/null)" != "running" ] && pass "deleted password: the database is not running" \
+    [ "$(docker inspect -f '{{.State.Status}}' tiedenwerk-db 2>/dev/null)" != "running" ] && pass "deleted password: the database is not running" \
       || fail "deleted password: the database is running"
-    after="$(docker run --rm -v kinboard-db:/d:ro alpine:3 sha256sum /d/global/pg_control | cut -d' ' -f1)"
+    after="$(docker run --rm -v tiedenwerk-db:/d:ro alpine:3 sha256sum /d/global/pg_control | cut -d' ' -f1)"
     [ -n "$before" ] && [ "$before" = "$after" ] && pass "deleted password: global/pg_control unchanged" \
       || fail "deleted password: pg_control changed ($before -> $after)"
   fi

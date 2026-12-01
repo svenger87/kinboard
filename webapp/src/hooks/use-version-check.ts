@@ -9,6 +9,10 @@ export interface VersionCheck {
   publishedAt: string | null;
   updateAvailable: boolean;
   fetchedAt: string;
+  /** The server runs without TIEDENWERK_IMAGE: show the image-name note. */
+  legacyImageName?: boolean;
+  /** Which words: a compose file's image line, or an all-in-one container's image. */
+  legacyImageKind?: "compose" | "aio" | null;
 }
 
 export function useVersionCheck() {

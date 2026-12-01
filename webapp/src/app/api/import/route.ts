@@ -255,7 +255,7 @@ function validatePayload(body: unknown): { payload: ExportPayload } | { error: s
     !SUPPORTED_VERSIONS.includes(body.version)
   ) {
     return {
-      error: `Not a Kinboard export (expected format="kinboard-export", version ${SUPPORTED_VERSIONS.join(" or ")})`,
+      error: `Not a Tiedenwerk export (expected format="kinboard-export", version ${SUPPORTED_VERSIONS.join(" or ")})`,
       status: 400,
     };
   }

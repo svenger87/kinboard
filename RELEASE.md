@@ -1,12 +1,12 @@
 # Release process
 
-How a new Kinboard version reaches `ghcr.io` and the GitHub Releases page.
+How a new Tiedenwerk version reaches `ghcr.io` and the GitHub Releases page.
 
 This document is the maintainer's checklist. End-users and contributors don't need to read it.
 
 ## Versioning
 
-Kinboard follows [Semantic Versioning 2.0.0](https://semver.org/):
+Tiedenwerk follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 - **Major (`X.0.0`)** — breaking change for self-hosters: schema migration that requires manual action, removed integration, env-var rename, dropped Node/Postgres/Docker version, etc.
 - **Minor (`x.Y.0`)** — new feature, new integration, new locale, new settings page; everything is backwards-compatible.
@@ -74,12 +74,12 @@ nothing.
 `webapp/docker/.env`:
 
 ```bash
-KINBOARD_TAG=next
+TIEDENWERK_TAG=next
 ```
 
 then `cd webapp/docker && ./start.sh up`. If they run the Diun
 auto-update overlay they keep receiving each new RC automatically. To go
-back to stable, remove the line (or set `KINBOARD_TAG=latest`) and bring
+back to stable, remove the line (or set `TIEDENWERK_TAG=latest`; an older `.env` with `KINBOARD_TAG` works too) and bring
 the stack up again.
 
 Point testers at [Self-hosting → Pre-release channel](https://github.com/svenger87/kinboard/wiki/Self-hosting#pre-release-channel)
@@ -111,7 +111,7 @@ Before tagging:
 - [ ] No new env vars without `.env.example` entries
 - [ ] If a breaking change: it's flagged prominently in CHANGELOG and a migration note exists in the wiki
 - [ ] **1.18.0 only:** remove the `# PRE-RELEASE:` line at the top of `compose.yml` and its test in `webapp/e2e/compose-file.spec.ts` ("before 1.18 is released"), and drop this item. It tells people who find the file on main that it needs the release that ships it (RFC-023)
-- [ ] **1.18.0 only:** make the one-file install `install.sh`'s default: change `INSTALL_MODE="${KINBOARD_INSTALL_MODE:-git}"` to `one-file`, `--git` and `KINBOARD_INSTALL_MODE=git` keep the old path, update the default-path tests in `webapp/e2e/install-sh.spec.ts` and its RELEASE.md test, and point README's install line at it. Until then `--one-file` is an opt-in, because the newest release's image has no `kinboard-init` (RFC-023 §4.9, PR 8)
+- [ ] **1.18.0 only:** make the one-file install `install.sh`'s default: change the `git` in `INSTALL_MODE="${TIEDENWERK_INSTALL_MODE:-${KINBOARD_INSTALL_MODE:-git}}"` to `one-file`, `--git` and `TIEDENWERK_INSTALL_MODE=git` (or the old `KINBOARD_INSTALL_MODE=git`) keep the old path, update the default-path tests in `webapp/e2e/install-sh.spec.ts` and its RELEASE.md test, and point README's install line at it. Until then `--one-file` is an opt-in, because the newest release's image has no `kinboard-init` (RFC-023 §4.9, PR 8)
 - [ ] **1.18.0 only:** remove the "from 1.18" notes in the docs, which keep people on 1.17 from following steps that need 1.18: the "From Kinboard 1.18" box at the top of `docs/wiki/Compose-UIs.md`, the "Needs Kinboard 1.18 or newer" box and the "until 1.18" sentences in `docs/wiki/Quick-start.md`, the "From 1.18"/"from 1.18" and "Until 1.18 is released" words in `README.md`'s Install section, and the "(from 1.18)"/"from 1.18" marks in `docs/wiki/Self-hosting.md`; `grep -rn "1\.18" README.md docs/wiki/` finds them. Keep `UPGRADING.md`'s 1.18 section. Drop this item (RFC-023 §4.10)
 
 ## Cutting the release
@@ -183,10 +183,14 @@ git push kinboard vX.Y.Z
 
 The tag push triggers `.github/workflows/docker.yml`, which builds amd64 + arm64 images on the Unraid runner and publishes to:
 
-- `ghcr.io/svenger87/kinboard:X.Y.Z`
-- `ghcr.io/svenger87/kinboard:X.Y`
-- `ghcr.io/svenger87/kinboard:X`
-- `ghcr.io/svenger87/kinboard:latest`
+- `ghcr.io/svenger87/tiedenwerk:X.Y.Z`
+- `ghcr.io/svenger87/tiedenwerk:X.Y`
+- `ghcr.io/svenger87/tiedenwerk:X`
+- `ghcr.io/svenger87/tiedenwerk:latest`
+
+and every one of those tags again under the old name `ghcr.io/svenger87/kinboard`,
+with the same digest. The old name is kept until 2.0: the 2.0 release removes
+its entry from `docker.yml` (`LEGACY_IMAGE_NAME` and the `images:` lines naming it).
 
 ### 7. Clean up local
 
@@ -235,8 +239,11 @@ first stays as it is.
 ### 9. Verify the published image
 
 ```bash
-docker pull ghcr.io/svenger87/kinboard:X.Y.Z
-docker manifest inspect ghcr.io/svenger87/kinboard:X.Y.Z | grep architecture
+docker pull ghcr.io/svenger87/tiedenwerk:X.Y.Z
+docker manifest inspect ghcr.io/svenger87/tiedenwerk:X.Y.Z | grep architecture
+# the old name must carry the same digest until 2.0
+docker buildx imagetools inspect ghcr.io/svenger87/tiedenwerk:X.Y.Z --format '{{json .Manifest}}' | jq -r .digest
+docker buildx imagetools inspect ghcr.io/svenger87/kinboard:X.Y.Z --format '{{json .Manifest}}' | jq -r .digest
 ```
 
 Should show both `amd64` and `arm64`. If only one arch is present, the merge job failed; investigate before announcing.

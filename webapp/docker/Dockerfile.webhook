@@ -56,6 +56,8 @@ RUN curl -fsSL "https://github.com/adnanh/webhook/releases/download/${WEBHOOK_VE
 # --check-now, --help (see the file).
 COPY kinboard-self-update.sh /usr/local/bin/kinboard-self-update.sh
 COPY kinboard-updater.sh /usr/local/bin/kinboard-updater
+# The renamed settings, sourced by the script from its own folder.
+COPY env-names.sh /usr/local/bin/env-names.sh
 RUN chmod 0755 /usr/local/bin/kinboard-self-update.sh /usr/local/bin/kinboard-updater
 
 # Healthy while its loop (the updater) or the webhook (a git install) runs.

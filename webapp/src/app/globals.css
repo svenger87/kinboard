@@ -422,6 +422,67 @@ body[data-font-style-cjk="zcool-kuaile"] {
     --accent:0 0% 14%; --accent-foreground:0 0% 93%;
     --border:0 0% 18%; --input:0 0% 18%; --priority-low:0 0% 63%;
   }
+
+  /* Tiedenwerk: the brand's own palette (brand/tiedenwerk-brand-v1.2.1,
+     tokens/tokens.json), light and dark, converted to the H S% L% triplets
+     every token here uses. Unlike the neutral palettes above it also brings
+     the brand's accent: --primary, --ring and the month variables are set
+     too, and because these rules come after the .theme-* ones (and the dark
+     one carries two classes, like .dark.theme-*), they win over the month.
+     The default palette (lib/palette.ts): a family with no
+     stored palette gets it, and the server renders its class on <html>.
+     --label-foreground and
+     --priority-low reuse the brand's muted-foreground, --popover its card:
+     the brand defines neither, and no colour here is new. */
+  .palette-tiedenwerk {
+    --background:45 33.3% 95.3%; --foreground:165 4.4% 17.6%;
+    --card:0 0% 100%; --card-foreground:165 4.4% 17.6%;
+    --popover:0 0% 100%; --popover-foreground:165 4.4% 17.6%;
+    --primary:171 42.6% 21.2%; --primary-foreground:45 33.3% 95.3%;
+    --secondary:39 27% 87.6%; --secondary-foreground:165 4.4% 17.6%;
+    --muted:39 27% 87.6%; --muted-foreground:152 8.4% 35.1%; --label-foreground:152 8.4% 35.1%;
+    --accent:39 27% 87.6%; --accent-foreground:165 4.4% 17.6%;
+    --border:107 8.7% 79.8%; --input:137 5.7% 48.2%; --ring:171 42.6% 21.2%;
+    --destructive:4 51.2% 42.5%; --destructive-foreground:0 0% 100%;
+    --month-primary:171 42.6% 21.2%; --month-accent:171 42.6% 21.2%;
+    --priority-low:152 8.4% 35.1%;
+    --shadow-rgb:43 47 46;
+  }
+  .dark.palette-tiedenwerk {
+    --background:162 21.3% 12%; --foreground:45 33.3% 95.3%;
+    --card:158 18.6% 16.9%; --card-foreground:45 33.3% 95.3%;
+    --popover:158 18.6% 16.9%; --popover-foreground:45 33.3% 95.3%;
+    --primary:136 18.6% 71.6%; --primary-foreground:162 21.3% 12%;
+    --secondary:153 16.1% 24.3%; --secondary-foreground:45 33.3% 95.3%;
+    --muted:153 16.1% 24.3%; --muted-foreground:143 12.9% 75.7%; --label-foreground:143 12.9% 75.7%;
+    --accent:153 16.1% 24.3%; --accent-foreground:45 33.3% 95.3%;
+    --border:147 11.8% 36.5%; --input:144 9.1% 56.9%; --ring:136 18.6% 71.6%;
+    --destructive:4 70.3% 65.7%; --destructive-foreground:162 21.3% 12%;
+    --month-primary:136 18.6% 71.6%; --month-accent:136 18.6% 71.6%;
+    --priority-low:143 12.9% 75.7%;
+  }
+}
+
+/* Brand surfaces (brand.css constants, not the family's theme): the welcome
+   screen's eyebrow. Moor with linen in light; in dark, Marsch with graphite,
+   the pairing of the brand's own dark logo. */
+.brand-pill {
+  border-color: color-mix(in srgb, var(--tw-brand-moor) 20%, transparent);
+  background-color: color-mix(in srgb, var(--tw-brand-moor) 10%, transparent);
+  color: var(--tw-brand-moor);
+}
+.brand-pill-icon {
+  background-color: var(--tw-brand-moor);
+  color: var(--tw-brand-linen);
+}
+.dark .brand-pill {
+  border-color: color-mix(in srgb, var(--tw-brand-marsch) 35%, transparent);
+  background-color: color-mix(in srgb, var(--tw-brand-marsch) 15%, transparent);
+  color: var(--tw-brand-linen);
+}
+.dark .brand-pill-icon {
+  background-color: var(--tw-brand-marsch);
+  color: var(--tw-brand-graphite);
 }
 
 @layer base {

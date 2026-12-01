@@ -7,6 +7,14 @@
 //   GET /forecast      — 5-day / 3-hour list
 //
 // Coordinates / city are accepted but ignored — we always return Berlin.
+//
+// The weather is a mild, cloudy day unless a capture asks for another:
+// WEATHER_CONDITION=rain|snow at start, or at run time
+//   POST /__condition?set=rain|snow|default
+// which makes the current conditions and every forecast slot that weather
+// (the weather effects on Home read both). The webapp caches a place's
+// weather for ten minutes, so a capture that switches also asks for a place
+// it has not cached yet.
 
 import http from "node:http";
 
@@ -52,6 +60,25 @@ const current = {
   cod: 200,
 };
 
+const FORCED = {
+  rain: { weather: { id: 501, main: "Rain", description: "moderate rain", icon: "10d" }, temp: 11.2, pop: 0.95 },
+  snow: { weather: { id: 601, main: "Snow", description: "snow", icon: "13d" }, temp: 0.6, pop: 0.9 },
+};
+let forced = FORCED[process.env.WEATHER_CONDITION] ? process.env.WEATHER_CONDITION : null;
+const DEFAULT_CURRENT = { weather: current.weather, main: { ...current.main }, clouds: current.clouds };
+
+function applyForced() {
+  const f = forced && FORCED[forced];
+  if (!f) {
+    Object.assign(current, { weather: DEFAULT_CURRENT.weather, main: { ...DEFAULT_CURRENT.main }, clouds: DEFAULT_CURRENT.clouds });
+    return;
+  }
+  current.weather = [f.weather];
+  current.main = { ...current.main, temp: f.temp, feels_like: f.temp - 1.5, temp_min: f.temp - 1, temp_max: f.temp + 1, humidity: 92 };
+  current.clouds = { all: 95 };
+}
+applyForced();
+
 // 40 forecast entries (5 days × 8 per day at 3-hour cadence).
 function buildForecast() {
   const list = [];
@@ -66,8 +93,9 @@ function buildForecast() {
   for (let i = 0; i < 40; i++) {
     const dt = start + i * 10800; // every 3h
     const hour = new Date(dt * 1000).getUTCHours();
-    const dayWaveTemp = 12 + 6 * Math.sin(((hour - 6) / 24) * Math.PI);
-    const cond = conditions[Math.floor(Math.random() * conditions.length)];
+    const f = forced && FORCED[forced];
+    const dayWaveTemp = (f ? f.temp : 12) + (f ? 2 : 6) * Math.sin(((hour - 6) / 24) * Math.PI);
+    const cond = f ? f.weather : conditions[Math.floor(Math.random() * conditions.length)];
     const dayNight = hour >= 6 && hour <= 18 ? "d" : "n";
     list.push({
       dt,
@@ -83,7 +111,7 @@ function buildForecast() {
       clouds: { all: 30 + Math.floor(Math.random() * 50) },
       wind: { speed: 2 + Math.random() * 4, deg: Math.floor(Math.random() * 360) },
       visibility: 10000,
-      pop: Math.random() * 0.6,
+      pop: f ? f.pop : Math.random() * 0.6,
       sys: { pod: dayNight },
       dt_txt: new Date(dt * 1000).toISOString().slice(0, 19).replace("T", " "),
     });
@@ -113,6 +141,13 @@ const server = http.createServer((req, res) => {
   // Refresh dt on every call so timestamps stay current for the demo
   current.dt = NOW();
 
+  if (path === "/__condition" && req.method === "POST") {
+    const want = url.searchParams.get("set");
+    if (want !== "default" && !FORCED[want]) return send(res, 400, { error: "set=rain|snow|default" });
+    forced = want === "default" ? null : want;
+    applyForced();
+    return send(res, 200, { condition: forced ?? "default" });
+  }
   if (path === "/weather") return send(res, 200, current);
   if (path === "/forecast") return send(res, 200, buildForecast());
 

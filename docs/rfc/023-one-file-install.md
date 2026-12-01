@@ -563,6 +563,23 @@ keep the documented commands (`docker exec kinboard-db …`) working. They also
 make a second stack on the same host fail on the name, before it can open the
 same data (§7).
 
+> **Rename note (2026-11-29, owner's decision).** With the product's new name
+> the file's containers, volumes and network are `tiedenwerk-*`. An install
+> on an earlier file keeps updating as it is, or replaces the file: its data
+> then moves from the `kinboard-*` volumes, once, by
+> `image/tiedenwerk-volume-move.sh` (config in `init`, the database in the new
+> `db` container before PostgreSQL starts, the files in the webapp before its
+> server starts; a marker in each new volume, the old content renamed into
+> `moved-to-tiedenwerk/`, never deleted). The old volumes stay declared until
+> 2.0; a new install gets them empty. A stack on the old file and one on the
+> new no longer clash on a name, so the second could reach the first one's
+> database volume or folder: `init` refuses, before even the config moves, a
+> cluster that a running PostgreSQL still reads (its lock file's access
+> time, which a live postmaster updates at least every two minutes; checked
+> once more for a folder shared by both names). After a move the old volume
+> keeps a note file, so an old file's PostgreSQL never starts a new, empty
+> database there. UPGRADING.md has the way back.
+
 **`KINBOARD_COMPOSE_REVISION`** says which version of `compose.yml` an install
 runs. The image knows the lowest revision it needs. When the file is older,
 Settings shows "This version wants a newer compose.yml" with a link to what
@@ -655,7 +672,7 @@ Kinboard. Contributors clone the repo, as they do today.
 | `setup.sh` | git installs on `docker-compose.yml` | Optional: generate VAPID keys with `docker run --rm <image> kinboard-init --vapid` instead of `npx` (`setup.sh:295`). That removes the Node requirement for git installs too |
 | `start.sh` | git installs | Optional: `./start.sh adopt` performs §5.2's steps |
 | `webapp/docker/docker-compose.yml` | git installs | None. A parity test (§4.5) keeps its jobs in line with the image |
-| `docker-compose.traefik.yml` | both | Works as an overlay on `compose.yml` too: it names service `webapp`, network `kinboard` and container `kinboard-webapp`, all of which `compose.yml` keeps. The Compose UIs page shows its five labels pasted into the file instead |
+| `docker-compose.traefik.yml` | both | Works as an overlay on `compose.yml` too: it names service `webapp` and container `${PROJECT_NAME:-kinboard}-webapp` (with `compose.yml`, since the rename, `PROJECT_NAME=tiedenwerk` in its `.env`), and adds only Traefik's network, so Compose merges it with the base file's own (`kinboard` in the git file, `tiedenwerk` in `compose.yml`; the git file's config hash is unchanged). The Compose UIs page shows its five labels pasted into the file instead |
 | `docker-compose.build.yml`, `docker-compose.dev.yml` | contributors | None |
 | `docker-compose.image.yml` | old `COMPOSE_FILES` lines | None |
 | `docker-compose.diun.yml` | git installs with auto-update | None (§4.8) |

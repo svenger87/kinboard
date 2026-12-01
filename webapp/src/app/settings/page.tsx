@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -69,6 +70,7 @@ import { toast } from "sonner";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { WhatsNewDialog } from "@/components/whats-new-dialog";
 import { SettingsSearch } from "@/components/settings/settings-search";
+import { LegacyImageNotice } from "@/components/settings/legacy-image-notice";
 import { SETTINGS_ENTRIES, isEntryVisible, type SettingsCategory } from "@/lib/settings-search/registry";
 import { SettingsCategories, useOpenSettingsCategory, type SettingsCategoryItem } from "@/components/settings/settings-categories";
 import { useInstanceSetup } from "@/hooks/use-instance-setup";
@@ -262,7 +264,7 @@ export default function SettingsPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `kinboard-export-${format(new Date(), "yyyy-MM-dd")}.json`;
+      a.download = `tiedenwerk-export-${format(new Date(), "yyyy-MM-dd")}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1039,6 +1041,11 @@ export default function SettingsPage() {
           )}
         </div>
 
+        {/* Once per device, only on an install whose compose file names the
+            image by its old name. Above the search and the categories, so it
+            is seen before anything is opened. */}
+        <LegacyImageNotice />
+
         {/* The search box. While it holds a query, its results take the place
             of the categories below it. */}
         <SettingsSearch visibility={menuVisibility} descriptionOverrides={descriptionOverrides}>
@@ -1047,6 +1054,9 @@ export default function SettingsPage() {
 
         {/* App info footer */}
         <div className="mt-6 [@media(max-height:960px)]:mt-3 pb-4 [@media(max-height:960px)]:pb-1 text-center text-2xs text-muted-foreground/60 space-y-0.5">
+          {/* The mark beside the name and version; 24px, the brand's
+              smallest size for it. alt is empty: the text names it. */}
+          <BrandLogo variant="mark" alt="" className="mx-auto mb-1.5 size-6" />
           <p>
             <button
               type="button"

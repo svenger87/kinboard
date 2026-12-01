@@ -1,6 +1,11 @@
 # Kiosk on Linux (guidance)
 
-The maintainer's reference deployment runs Windows 11 (see [Kiosk-Windows-11-Mele-4C](Kiosk-Windows-11-Mele-4C)) — primarily for the auto-popping on-screen keyboard. The Linux story is **untested as a shipped product**, but plenty of self-hosters prefer Linux. This page documents the moving pieces so you can roll your own.
+> **The [desktop app](Desktop-App) is the supported Linux wall screen**: the
+> app under Cage, with display power, the radar and updates built in. See
+> [Wall screen → Linux](Wall-Screen#linux). This page is for a browser kiosk
+> without the app.
+
+The maintainer's reference deployment runs Windows 11 (see [Kiosk-Windows-11-Mele-4C](Kiosk-Windows-11-Mele-4C)) — primarily for the auto-popping on-screen keyboard. A browser kiosk on Linux is **untested as a shipped product**, but plenty of self-hosters prefer Linux. This page documents the moving pieces so you can roll your own.
 
 > ⚠ This page is **guidance**, not a step-by-step recipe. Earlier versions of this repo shipped six bash launch variants; they're gone now because nobody dogfoods them. If you build a working Linux kiosk on top of this guidance and want to upstream the docs back, PRs welcome.
 
@@ -44,7 +49,7 @@ exec cage -d -- bash -c '
     --bg 1b1b1f --fg 2d2d33 --fg-sp 1e1e22 \
     --press 3c3c44 --text e8eaed --text-sp a8abb3 &
   firefox-esr --start-maximized --remote-debugging-port 9222 \
-    "${KINBOARD_URL:-http://localhost:3001/}" &
+    "${TIEDENWERK_URL:-${KINBOARD_URL:-http://localhost:3001/}}" &
   sleep 5
   python3 /usr/local/bin/keyboard-bridge.py
 '
@@ -66,7 +71,7 @@ Sample launch shortcut (`~/.config/autostart/kinboard.desktop`):
 ```ini
 [Desktop Entry]
 Type=Application
-Name=Kinboard Kiosk
+Name=Tiedenwerk Kiosk
 Exec=chromium --kiosk --noerrdialogs --disable-infobars --no-first-run \
   --enable-gpu-rasterization --touch-events=enabled --disable-pinch \
   --overscroll-history-navigation=disabled --autoplay-policy=no-user-gesture-required \
@@ -74,6 +79,9 @@ Exec=chromium --kiosk --noerrdialogs --disable-infobars --no-first-run \
   http://localhost:3001/
 X-GNOME-Autostart-enabled=true
 ```
+
+The file name stays `kinboard.desktop`, so a kiosk set up before the rename
+keeps a single autostart entry; only the name it shows changes.
 
 Pros:
 - Working on-screen keyboard out of the box

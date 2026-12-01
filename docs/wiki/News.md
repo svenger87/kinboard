@@ -1,8 +1,8 @@
 # News
 
-The news page (`/news`) and the dashboard news widget pull headlines from RSS and Atom feeds. Kinboard ships with a small catalog of publishers, and from v1.0.x you can add any feed of your own — a local paper, a sports club, a subreddit, a blog, a GitHub project's releases.
+The news page (`/news`) and the dashboard news widget pull headlines from RSS and Atom feeds. Tiedenwerk ships with a small catalog of publishers, and from v1.0.x you can add any feed of your own — a local paper, a sports club, a subreddit, a blog, a GitHub project's releases.
 
-Everything is read-only and anonymous: Kinboard's server fetches the feeds, so the publisher never sees your household's devices, and nothing about what you read leaves the box.
+Everything is read-only and anonymous: Tiedenwerk's server fetches the feeds, so the publisher never sees your household's devices, and nothing about what you read leaves the box.
 
 ---
 
@@ -26,7 +26,7 @@ A feed you just added arrives switched on.
 
 ### You don't need to find the feed URL
 
-Paste the site itself — `example.com` works, so does `https://example.com`. Kinboard looks for the feed the way a browser extension would:
+Paste the site itself — `example.com` works, so does `https://example.com`. Tiedenwerk looks for the feed the way a browser extension would:
 
 1. If the address *is* a feed, it's used directly.
 2. Otherwise the page is checked for a `<link rel="alternate">` feed declaration, which is how most sites advertise theirs.
@@ -44,13 +44,13 @@ Both RSS and Atom are supported. Feeds requiring a login or an API key are not.
 
 ## Reader mode
 
-Clicking a headline opens the article inside Kinboard — extracted with the same library as Firefox's Reader View, stripped of scripts, ads and trackers, and rendered in your theme. This works for your own feeds as well as the built-in ones.
+Clicking a headline opens the article inside Tiedenwerk — extracted with the same library as Firefox's Reader View, stripped of scripts, ads and trackers, and rendered in your theme. This works for your own feeds as well as the built-in ones.
 
-There's a limit worth knowing: reader mode only fetches from hosts Kinboard already has reason to trust — the built-in publishers, plus the hosts of feeds *your family* added. A custom feed also covers the domain the feed sits under, since articles usually live on `example.com` while the feed is served from `feeds.example.com`.
+There's a limit worth knowing: reader mode only fetches from hosts Tiedenwerk already has reason to trust — the built-in publishers, plus the hosts of feeds *your family* added. A custom feed also covers the domain the feed sits under, since articles usually live on `example.com` while the feed is served from `feeds.example.com`.
 
 If a feed links to articles on some third domain entirely, those open in a browser tab instead of the reader. That is a deliberate trade: your server fetches those pages on your behalf, so the set of addresses it will fetch stays something you chose rather than something a feed can extend on its own. See [Security & threat model](Security-and-Threat-Model).
 
-Some publishers defeat extraction regardless — paywalls, consent walls, or articles built entirely in JavaScript. Kinboard says so and offers the original link.
+Some publishers defeat extraction regardless — paywalls, consent walls, or articles built entirely in JavaScript. Tiedenwerk says so and offers the original link.
 
 ---
 
@@ -75,9 +75,9 @@ Duplicate articles are removed by link, so overlapping sources don't show the sa
 
 Feeds must be reachable on the public internet over http or https. Addresses on your own network — `192.168.x.x`, `10.x.x.x`, `localhost`, link-local — are refused, and so are non-web schemes like `file://`.
 
-This is different from [CalDAV](CalDAV) and [Home Assistant](Home-Assistant), where a LAN address is the whole point. Those are configured against a server you run; a news feed is a public resource, so accepting private addresses would only ever make Kinboard useful as a tool for probing your own network from the outside.
+This is different from [CalDAV](CalDAV) and [Home Assistant](Home-Assistant), where a LAN address is the whole point. Those are configured against a server you run; a news feed is a public resource, so accepting private addresses would only ever make Tiedenwerk useful as a tool for probing your own network from the outside.
 
-The check goes past the address you typed. Kinboard resolves the hostname and tests what it actually points at — a name like `feeds.example.com` can perfectly legally carry an A record for `127.0.0.1` — and validates each redirect along the way, since a public host is free to redirect to a private one. Feed URLs are re-checked every time they're fetched, not only when they're added.
+The check goes past the address you typed. Tiedenwerk resolves the hostname and tests what it actually points at — a name like `feeds.example.com` can perfectly legally carry an A record for `127.0.0.1` — and validates each redirect along the way, since a public host is free to redirect to a private one. Feed URLs are re-checked every time they're fetched, not only when they're added.
 
 ---
 
@@ -95,7 +95,7 @@ On the public demo (`demo.kinboard.app`), news is synthetic — real publisher c
 
 **"HTTP 403 — the feed may have moved or require a login"** — some publishers block server-side fetching outright, or the feed is subscriber-only.
 
-**A very large feed** — Kinboard reads the first 8 MB and takes the newest articles from that. Nothing is refused for being big; some publishers ship a hundred full-text articles per feed and you simply get the recent ones.
+**A very large feed** — Tiedenwerk reads the first 8 MB and takes the newest articles from that. Nothing is refused for being big; some publishers ship a hundred full-text articles per feed and you simply get the recent ones.
 
 **The feed works but the news page doesn't show it** — check the switch is on in Settings → News sources. Also give it up to 10 minutes: sources are cached, so a newly-added feed can take one refresh cycle to appear on the dashboard widget.
 

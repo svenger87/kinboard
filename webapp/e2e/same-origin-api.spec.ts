@@ -188,7 +188,7 @@ test.describe("the stack", () => {
       const files = ["docker-compose.yml", ...overlays].flatMap((f) => ["-f", f]);
       // The shell's environment beats --env-file in compose; keep it out.
       const env: NodeJS.ProcessEnv = { ...process.env };
-      for (const k of ["KINBOARD_ENTRY", "WEBAPP_PORT", "KONG_HTTP_PORT", "API_EXTERNAL_URL", "COMPOSE_FILES", "KINBOARD_TAG"]) delete env[k];
+      for (const k of ["KINBOARD_ENTRY", "WEBAPP_PORT", "KONG_HTTP_PORT", "API_EXTERNAL_URL", "COMPOSE_FILES", "KINBOARD_TAG", "TIEDENWERK_TAG"]) delete env[k];
       const out = execFileSync("docker", ["compose", "--env-file", envFile, ...files, "config", "--format", "json"], {
         cwd: "docker",
         encoding: "utf8",
@@ -212,7 +212,7 @@ test.describe("the stack", () => {
     test.skip(!hasCompose, "needs docker compose");
     const web = resolve("").services.webapp;
     expect(pub(web)).toEqual(["3001:3000"]);
-    expect(web.image).toBe("ghcr.io/svenger87/kinboard:latest");
+    expect(web.image).toBe("ghcr.io/svenger87/tiedenwerk:latest");
     expect(web.environment?.POSTGREST_URL).toBe("http://rest:3000");
     expect(web.environment?.FILES_DIR).toBe("/var/lib/storage/files");
     expect(web.volumes?.map((v) => v.target)).toContain("/var/lib/storage");

@@ -33,7 +33,7 @@ import {
 } from "@/hooks";
 import { postLocale } from "@/lib/locale-client";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { KinboardLogo, KinboardMark } from "@/components/kinboard-logo";
+import { BrandLogo } from "@/components/brand-logo";
 
 interface RecognizedDevice {
   device: {
@@ -65,7 +65,7 @@ export default function JoinPage() {
   const restoreInputRef = useRef<HTMLInputElement>(null);
 
   // Surfaces the demo family's join code on public-demo deployments
-  // (KINBOARD_DEMO_FAMILY_CODE set on the server). Self-hosters running
+  // (TIEDENWERK_DEMO_FAMILY_CODE set on the server). Self-hosters running
   // their own household leave the env var unset and the banner never
   // renders.
   const { data: demoCode } = useQuery({
@@ -287,7 +287,12 @@ export default function JoinPage() {
                   main's overflow-hidden cut the end off every line.
                   break-words for 200% text. */}
               <div className="min-w-0">
-                <KinboardLogo className="mb-7" />
+                {/* The brand's own lock-up, light or dark (components/brand-logo.tsx),
+                    in place of main's mark-plus-text logo. One image to
+                    assistive technology, named Tiedenwerk. */}
+                <div role="img" aria-label="Tiedenwerk" data-testid="kinboard-logo" className="mb-7 w-fit">
+                  <BrandLogo variant="horizontal" alt="" className="h-12 sm:h-14" />
+                </div>
                 <h1 className="max-w-2xl break-words text-4xl min-[370px]:text-5xl font-display font-medium leading-[0.98] tracking-tight sm:text-6xl lg:text-7xl [@media(orientation:landscape)_and_(max-height:800px)]:text-6xl">
                   {t("welcomeTitle")}
                 </h1>
@@ -349,9 +354,9 @@ export default function JoinPage() {
             </div>
           ) : (
             <div className="text-center mb-8">
-              {/* The mark only: the h1 below already says "Kinboard". */}
+              {/* The mark only: the h1 below already says "Tiedenwerk". */}
               <span data-testid="kinboard-logo" className="inline-flex mb-4">
-                <KinboardMark className="size-16" />
+                <BrandLogo variant="mark" alt="" className="size-16" />
               </span>
               <h1 className="text-2xl font-display font-medium tracking-tight">{t("title")}</h1>
               <p className="text-muted-foreground mt-2">{t("tagline")}</p>

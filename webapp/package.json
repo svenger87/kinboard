@@ -2,7 +2,7 @@
   "name": "kinboard",
   "version": "1.18.0-rc.3",
   "private": true,
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "AGPL-3.0-only",
   "packageManager": "npm@11.19.0",
   "engines": {
     "node": ">=22.11",

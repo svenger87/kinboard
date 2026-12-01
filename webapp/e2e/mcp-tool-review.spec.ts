@@ -149,7 +149,7 @@ test.describe("tools/list as a directory reviewer sees it", () => {
   test("the pocket-money and reward tools say plainly that no money moves", async () => {
     const tools = Object.fromEntries((await listedTools()).map((t) => [t.name, t]));
     const book = tools.book_pocket_money.description!;
-    expect(book).toContain("pocket-money ledger inside Kinboard");
+    expect(book).toContain("pocket-money ledger inside Tiedenwerk");
     expect(book).toContain("No money moves");
     expect(book).toContain("not connected to any bank, card or payment service");
     expect(tools.book_pocket_money.title).toMatch(/ledger/i);
@@ -271,14 +271,14 @@ test.describe("errors the model can act on", () => {
   test("a server-side failure keeps Kinboard's words and says it was Kinboard's side", async () => {
     const error = await failure(respond(500, { error: "Could not ask for the reward", code: "internal_error" }));
     expect(error.message).toContain("Could not ask for the reward");
-    expect(error.message).toContain("problem on Kinboard's side");
+    expect(error.message).toContain("problem on Tiedenwerk's side");
   });
 
   test("no explanation at all still says what happened, never a bare status", async () => {
     const error = await failure(respond(502, undefined));
-    expect(error.message).not.toMatch(/^(Internal Server Error|Bad Request|Kinboard returned \d+)$/);
+    expect(error.message).not.toMatch(/^(Internal Server Error|Bad Request|Tiedenwerk returned \d+)$/);
     expect(error.message).toContain("502");
-    expect(error.message).toContain("problem on Kinboard's side");
+    expect(error.message).toContain("problem on Tiedenwerk's side");
     const client = await failure(respond(404, undefined));
     expect(client.message).toContain("404");
     expect(client.message).toContain("not found");

@@ -1,16 +1,16 @@
 # AI assistants: troubleshooting
 
-Part of the [AI assistants](AI-Assistants) guide. For problems with Kinboard
+Part of the [AI assistants](AI-Assistants) guide. For problems with Tiedenwerk
 itself, see the main [Troubleshooting](Troubleshooting) page.
 
-When something fails, ask the assistant what Kinboard answered. Kinboard's
+When something fails, ask the assistant what Tiedenwerk answered. Tiedenwerk's
 error messages are written to be passed on ("`vehicles:read` authorization is
 required", "too many edits and deletes — slow down"), and they usually say
 exactly what is wrong.
 
 ## A new permission never gets asked for
 
-**Symptom.** Kinboard gained a permission (`vehicles:read`, say) after you
+**Symptom.** Tiedenwerk gained a permission (`vehicles:read`, say) after you
 connected ChatGPT. You reconnect, but ChatGPT doesn't ask for it, and
 asking about the car still answers that `vehicles:read` authorization is
 required.
@@ -26,9 +26,9 @@ request.
   every permission the assistant didn't ask for under *"Also available —
   ChatGPT didn't ask for these"*, unticked. Tick the ones you want and allow
   as usual. Nothing in that list is granted unless you tick it.
-- **On an older Kinboard, delete the connector in the assistant and add it
+- **On an older Tiedenwerk, delete the connector in the assistant and add it
   again** with the same address. A newly added connector asks for the
-  permissions Kinboard offers today. Then revoke the old connection under
+  permissions Tiedenwerk offers today. Then revoke the old connection under
   **Settings → Integration tokens**, so only the new one is left.
 
 To check what a connection was actually given, look at its row under
@@ -36,9 +36,9 @@ To check what a connection was actually given, look at its row under
 
 ## The assistant gets "not found" (404)
 
-The assistant address and Kinboard's sign-in addresses answer `404` while
+The assistant address and Tiedenwerk's sign-in addresses answer `404` while
 **Allow AI assistants** is off for every family on the server. In a browser,
-the sign-in step shows *"AI assistants are not switched on for this Kinboard.
+the sign-in step shows *"AI assistants are not switched on for this Tiedenwerk.
 Turn them on under Settings → Smart home & connections → Integration tokens, then start the connection
 again."*
 
@@ -52,17 +52,17 @@ again."*
 - If the switch was off at any point, every assistant connection was revoked
   at that moment. Connect them again.
 
-## The consent page never loads, or says "Can't reach the Kinboard server"
+## The consent page never loads, or says "Can't reach the Tiedenwerk server"
 
-The consent page is an ordinary Kinboard page, opened at the address you
-gave the assistant. It needs Kinboard itself to work in that browser at that
+The consent page is an ordinary Tiedenwerk page, opened at the address you
+gave the assistant. It needs Tiedenwerk itself to work in that browser at that
 address: if it sits on a loading spinner and then shows *"Can't reach the
-Kinboard server"*, the browser can open the page but can't reach Kinboard's
+Tiedenwerk server"*, the browser can open the page but can't reach Tiedenwerk's
 database API there.
 
-This usually means Kinboard was set up for a different address, such as the
+This usually means Tiedenwerk was set up for a different address, such as the
 LAN address, and the browser blocks requests from the public one. Open
-`https://kinboard.example.com` in the same browser: if the dashboard doesn't
+`https://tiedenwerk.example.com` in the same browser: if the dashboard doesn't
 load there either, it's a server setup problem, not an assistant one. See
 [Self-hosting: Changing the address later](Self-hosting#changing-the-address-later)
 and [Troubleshooting](Troubleshooting#app-misbehaves-blocked-requests-mismatched-origin-when-opened-via-localhost-or-a-different-hostname-than-expected).
@@ -72,16 +72,16 @@ join screen and returned to the consent page afterwards.
 
 ## The assistant can't connect at all
 
-ChatGPT and Claude reach Kinboard from the internet. If adding the connector
-fails before any Kinboard page opens:
+ChatGPT and Claude reach Tiedenwerk from the internet. If adding the connector
+fails before any Tiedenwerk page opens:
 
 - Check the address ends in `/api/mcp` and starts with `https://`.
 - Check it is reachable from outside your network, not just from home (from
   a phone on mobile data, for example).
 - Ask whoever runs the server to check the [Self-hosting
   notes](AI-Assistants-Self-Hosting#checking-it-from-outside): a login page
-  in front of Kinboard, or a proxy that sends `/.well-known/` somewhere
-  else, stops the assistant before Kinboard ever sees it.
+  in front of Tiedenwerk, or a proxy that sends `/.well-known/` somewhere
+  else, stops the assistant before Tiedenwerk ever sees it.
 
 ## "This request has expired or was already answered"
 
@@ -102,7 +102,7 @@ assistant has to go through the consent page again:
 
 - the connection was revoked under **Settings → Integration tokens**;
 - **Allow AI assistants** was switched off (that revokes every assistant);
-- the assistant presented a renewal it had already used; Kinboard refuses
+- the assistant presented a renewal it had already used; Tiedenwerk refuses
   it, and the connection has to be approved again.
 
 A token created by hand never expires; it only stops working when it is
@@ -127,7 +127,7 @@ and nothing happened. The answer says when to try again.
 | `too_many_timers` | 10 timers running, paused or ringing for the family; stop one first |
 | This assistant already has requests waiting for confirmation, or has asked too often | 2 requests waiting at once, 5 new ones per 10 minutes |
 
-These counters live in the Kinboard server's memory, so restarting the
+These counters live in the Tiedenwerk server's memory, so restarting the
 webapp container resets them.
 
 ## Energy "today" looks wrong or is missing
@@ -140,7 +140,7 @@ told never to report it as today's.
 
 - **The assistant quoted a huge number** (the lifetime total, 1,636 kWh
   instead of a few): it read `total`. Point it at "today's value", or update
-  Kinboard if your version predates this behaviour.
+  Tiedenwerk if your version predates this behaviour.
 - **Today's figure is empty, with the reason `no_statistics`**: Home
   Assistant keeps no long-term statistics for that sensor. Choose a sensor
   that has them under **Settings → Energy**.
@@ -152,7 +152,7 @@ told never to report it as today's.
 
 ## The assistant can't see a device
 
-An assistant sees only the devices in Kinboard's catalogue. Add the device
+An assistant sees only the devices in Tiedenwerk's catalogue. Add the device
 under **Settings → Things in your house** (**Add a device**); that needs Home
 Assistant to be connected under **Settings → Home Assistant**. Anything else
 is "not found" to the assistant, as if it didn't exist, and the assistant
@@ -182,17 +182,17 @@ Also check:
   [Notifications](Notifications).
 - **It expired.** A request lasts 2 minutes. Ask again when someone is near
   a screen.
-- **ChatGPT refused it before asking Kinboard.** OpenAI's rules for apps
+- **ChatGPT refused it before asking Tiedenwerk.** OpenAI's rules for apps
   don't allow money transfers, and ChatGPT sometimes treats a pocket-money
   booking as one, even though no money moves: it is only an entry in
-  Kinboard's own ledger. ChatGPT then says the booking was blocked, and
-  Kinboard never sees the request. Book it in Kinboard on the pocket money
+  Tiedenwerk's own ledger. ChatGPT then says the booking was blocked, and
+  Tiedenwerk never sees the request. Book it in Tiedenwerk on the pocket money
   page, or ask Claude, which passes it on to the screens as usual.
 
-## "Allowed, but Kinboard couldn't tell whether it happened"
+## "Allowed, but Tiedenwerk couldn't tell whether it happened"
 
 Home Assistant didn't confirm the action in time. It may or may not have
-happened, so Kinboard says so rather than guessing. Check the device before
+happened, so Tiedenwerk says so rather than guessing. Check the device before
 asking again, so the action doesn't run twice. For a pocket-money booking
 (*"Check the pocket money before trying again"*), look at the child's
 balance first.

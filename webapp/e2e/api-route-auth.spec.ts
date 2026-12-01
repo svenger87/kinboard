@@ -191,6 +191,10 @@ test("a route that still takes family_id checks it against the session", () => {
   // from the request: they either use the session's own family, or act on
   // nothing family-scoped at all.
   const NO_FAMILY_ID_IN_REQUEST = new Set([
+    // The desktop app's PIN prompt (RFC-025 §5.4): the regex matches the
+    // local `familyId`, which is auth.session.familyId; the request carries
+    // the PIN only.
+    "desktop/pin/route.ts",
     // Keeping a web picture on this server: the regex matches the `family_id`
     // column the row is read under and the local `familyId`, both from
     // auth.session.familyId; the request carries a row id and a kind only.
@@ -322,6 +326,10 @@ test("a route that still takes family_id checks it against the session", () => {
     // the person are looked up in; the body carries only `{ person_id }`
     // (lib/device-owner.ts refuses any other field).
     "devices/[id]/route.ts",
+    // A wall screen's display rules (RFC-025 §7.2): the same shape, the device
+    // is looked up in auth.session.familyId; the body carries only
+    // `{ display_policy }` (lib/desktop-display-policy.ts checks its fields).
+    "devices/[id]/display/route.ts",
     "screen/route.ts",
     // Presence takes a device id, then looks it up with the family id from
     // the session. The request never supplies a family id.

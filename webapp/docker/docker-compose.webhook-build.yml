@@ -19,5 +19,5 @@ services:
     build:
       # Absolute, as docker-compose.diun.yml's paths: a relative path is read
       # from the folder of the first compose file.
-      context: ${KINBOARD_PROJECT_DIR}/webapp/docker
+      context: ${TIEDENWERK_PROJECT_DIR:-${KINBOARD_PROJECT_DIR}}/webapp/docker
       dockerfile: Dockerfile.webhook

@@ -100,6 +100,12 @@ export function metadataProblems(m, file = "metadata") {
   need(Number.isInteger(m.ports?.web?.umbrel) && Number.isInteger(m.ports?.web?.truenas), "ports.web.umbrel and ports.web.truenas are required");
   need(m.volumes && Object.keys(m.volumes).length > 0, "volumes are required");
   for (const s of ["casaos", "umbrel"]) need(str(m.volume_paths?.[s]) && m.volume_paths[s].includes("{volume}"), `volume_paths.${s} must contain {volume}`);
+  const lv = m.legacy_volumes;
+  need(lv === undefined || (SLUG.test(String(lv?.prefix)) && lv.prefix !== m.slug && /^\/[a-z0-9/-]+\/$/.test(String(lv?.mount_root))
+    && Array.isArray(lv?.stores) && lv.stores.every((s) => LISTING_STORES.includes(s))),
+    "legacy_volumes needs a prefix (not the slug), a mount_root ending in / and the stores that keep them");
+  need(m.aio?.marker_env === undefined || Object.entries(m.aio.marker_env).every(([k, v]) => /^[A-Z][A-Z0-9_]*$/.test(k) && str(v)),
+    "aio.marker_env maps variable names to fixed values");
   need(m.env && typeof m.env === "object", "env is required");
   for (const [name, v] of Object.entries(m.env ?? {})) {
     need(/^[A-Z][A-Z0-9_]*$/.test(name), `env ${name} is not a variable name`);
@@ -241,6 +247,37 @@ export function channelsFromWorkflow(text) {
 }
 
 /**
+ * compose.yml as a new install sees it. A setting that was renamed is read
+ * as `${NEW_X:-${OLD_X:-default}}` (the same X under two prefixes), the old
+ * name kept for installs made before the rename. A listing is only ever a
+ * new install, so it gets the new name alone: each such pair becomes
+ * `${NEW_X:-default}`, and the rest of the generator and its checks see the
+ * one-variable shape they were written for. No prefix is named here: the
+ * product's name is written in the metadata only.
+ * @param {string} text
+ */
+export function newNamesOnly(text) {
+  return text.replace(/\$\{([A-Z][A-Z0-9]*)_([A-Z0-9_]+):-\$\{(?!\1_)[A-Z][A-Z0-9]*_\2:-([^}]*)\}\}/g, "${$1_$2:-$3}");
+}
+
+/**
+ * A Dockerfile's last ENTRYPOINT and CMD, both in exec form (JSON arrays):
+ * what the stock database image runs, for a listing that puts a step in
+ * front of it.
+ * @param {string} text
+ */
+export function dockerfileStart(text) {
+  const last = (instr) => {
+    const lines = text.split("\n").filter((l) => l.startsWith(`${instr} `));
+    if (!lines.length) throw new Error(`the database image's Dockerfile has no ${instr}`);
+    const v = JSON.parse(lines[lines.length - 1].slice(instr.length + 1));
+    if (!Array.isArray(v)) throw new Error(`the database image's ${instr} is not in exec form`);
+    return v;
+  };
+  return { entrypoint: last("ENTRYPOINT"), cmd: last("CMD") };
+}
+
+/**
  * Loads and checks every input. Throws with every problem at once.
  * @param {string} [root]
  */
@@ -253,7 +290,12 @@ export function loadSources(root = REPO_ROOT) {
     problems.push(`${metaFile}: license ${meta.license} differs from webapp/package.json's ${pkg.license}`);
   }
   if (problems.length) throw new Error(problems.join("\n"));
-  const composeText = readFileSync(join(root, "compose.yml"), "utf8");
+  const composeRawText = readFileSync(join(root, "compose.yml"), "utf8");
+  const composeText = newNamesOnly(composeRawText);
+  // As written, both names: for the one listing that keeps compose.yml's
+  // old volumes (legacy_volumes), whose households may have set the old
+  // variable for a folder.
+  const composeRaw = yaml.load(composeRawText);
   const compose = yaml.load(composeText);
   const profiles = profileProblems(meta, compose, metaFile);
   if (profiles.length) throw new Error(profiles.join("\n"));
@@ -261,5 +303,6 @@ export function loadSources(root = REPO_ROOT) {
   const workflow = readFileSync(join(root, ".github", "workflows", "docker.yml"), "utf8");
   const images = imageNamesFromWorkflow(workflow, owner);
   const channels = channelsFromWorkflow(workflow);
-  return { root, metaFile, meta, compose, composeText, images, channels };
+  const postgresImage = dockerfileStart(readFileSync(join(root, "webapp", "image", "postgres", "Dockerfile"), "utf8"));
+  return { root, metaFile, meta, compose, composeRaw, composeText, images, channels, postgresImage };
 }

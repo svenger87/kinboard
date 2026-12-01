@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kinboard — local Docker operations.
+# Tiedenwerk — local Docker operations.
 #
 # Usage:
 #   ./start.sh up        # fetch the published webapp image, bring stack up
@@ -9,6 +9,8 @@
 #   ./start.sh status    # show container state
 #   ./start.sh migrate   # apply migrations/NNN_*.sql (migrate.sh)
 #   ./start.sh seed-demo # load optional demo family + subjects
+#   ./start.sh migrate-env # rename the old KINBOARD_* keys in .env to TIEDENWERK_*
+#                          (optional; keeps a backup copy, prints what it changed)
 #   ./start.sh move-to-aio [--dry-run|--status|--rollback|--help]
 #                        # move this install to the all-in-one image (move-to-aio.sh)
 #
@@ -49,8 +51,8 @@ omv_file() {
 
 OMV_TEXT="       OpenMediaVault's Compose plugin manages this folder. It replaces or
        deletes .env here whenever it applies its settings, and its Up and Down
-       act on this Kinboard. Run Kinboard from one of the two: in OMV, delete
-       its file for this folder while Kinboard is stopped (that removes .env,
+       act on this Kinboard. Run Tiedenwerk from one of the two: in OMV, delete
+       its file for this folder while Tiedenwerk is stopped (that removes .env,
        so keep a copy first) and choose a Compose Files folder outside this
        one, or move to the one-file install. Wiki: Compose UIs, \"A git
        install and the Compose plugin\"."
@@ -199,41 +201,86 @@ env_file_load() {
     fi
   done
 }
-env_file_load COMPOSE_FILES PROJECT_NAME KINBOARD_TAG KINBOARD_RIG DATA_DIR BUILD_REVISION
+env_file_load COMPOSE_FILES PROJECT_NAME KINBOARD_TAG TIEDENWERK_TAG KINBOARD_RIG TIEDENWERK_RIG DATA_DIR BUILD_REVISION
+
+# The renamed settings (env-names.sh, shared with the self-update, the images
+# and the app): a TIEDENWERK_<X> that is set wins over KINBOARD_<X>, so the
+# KINBOARD_ variables below hold whichever name .env (or the shell) used.
+# Without the file (a copy of start.sh on its own) the old names still work
+# and the new ones are not read, and it says so.
+if [[ -f ./env-names.sh ]]; then
+  # shellcheck source=env-names.sh
+  . ./env-names.sh
+else
+  echo "warning: env-names.sh is missing next to start.sh, so TIEDENWERK_* settings are not read; the KINBOARD_* ones work as before." >&2
+  TW_ENV_USER_KEYS=""
+  tw_env_pick() { :; }
+  tw_env_note_legacy_file() { :; }
+  tw_env_set() { export "TIEDENWERK_$1=$2" "KINBOARD_$1=$2"; }
+fi
+tw_env_pick TAG RIG
 
 # The base file runs the published image (docker-compose.image.yml used to be
 # needed for that and is now only kept for COMPOSE_FILES lines that name it).
 # Traefik, a source build and demo overlays go in COMPOSE_FILES explicitly.
 COMPOSE_FILES="${COMPOSE_FILES:--f docker-compose.yml}"
-if command -v docker-compose >/dev/null 2>&1; then
-  COMPOSE="docker-compose"
-else
+# The Compose plugin first. A machine can have both, and the standalone
+# `docker-compose` is often the retired 1.x line, which reads the nested
+# defaults in docker-compose.yml (${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}})
+# as garbage.
+if docker compose version >/dev/null 2>&1; then
   COMPOSE="docker compose"
+else
+  COMPOSE="docker-compose"
 fi
 
 cmd="${1:-up}"
 
 PROJECT_NAME="${PROJECT_NAME:-kinboard}"
 
+# ---------------------------------------------------------------------------
+# The renamed settings.
+#
+# Until the rename every setting with the product's name was KINBOARD_<X>; it
+# is TIEDENWERK_<X> now. Both work: the new name wins, the old one is used when
+# the new one is unset or empty, and this script says once which line to
+# rename. Nothing rewrites .env on its own; `./start.sh migrate-env` does, on
+# request. The old names keep working until 2.0.
+# ---------------------------------------------------------------------------
+# The list and the rule are env-names.sh's (sourced above), shared with the
+# self-update, the images and the app: TW_ENV_USER_KEYS are the settings a
+# household sets itself, and the ones migrate-env.sh renames.
+
+# Which settings .env still sets under the old name only. Names, never values.
+note_legacy_env() {
+  local line
+  while IFS= read -r line; do
+    [[ -n "$line" ]] && echo "$line (./start.sh migrate-env renames it)" >&2
+  done < <(tw_env_note_legacy_file ./.env echo)
+}
+
+
 # A developer test rig run in an installed copy rewrites this .env for its own
 # throwaway stack (#539): the rig's project name, data folder, ports and
 # subnet, and no COMPOSE_FILES. Bringing that up would start an empty copy of
-# Kinboard and look as if the family's data were gone. The rigs set
+# Tiedenwerk and look as if the family's data were gone. The rigs set
 # KINBOARD_RIG=1; nobody else has a reason to use these project names.
 # (Same list as RIG_PROJECTS in scripts/rigs/test-rig-common.sh.)
 case "$PROJECT_NAME" in
   kbupg|kbinstall|kbbak)
     if [[ "${KINBOARD_RIG:-0}" != "1" ]]; then
       cat >&2 <<MSG
-error: $SCRIPT_DIR/.env was rewritten by one of Kinboard's developer tests
+error: $SCRIPT_DIR/.env was rewritten by one of Tiedenwerk's developer tests
        (PROJECT_NAME=$PROJECT_NAME), so this would start that test's empty
-       copy of Kinboard, not yours. Your family's data is untouched, in the
+       copy of Tiedenwerk, not yours. Your family's data is untouched, in the
        data folder your own .env named.
 
-       Put your own values back in .env: PROJECT_NAME (normally kinboard),
+       Put your own values back in .env: PROJECT_NAME (normally tiedenwerk, or
+       kinboard on an install from before the rename),
        COMPOSE_PROJECT_NAME (delete the line), DATA_DIR, WEBAPP_PORT,
        POSTGRES_PORT, NETWORK_SUBNET, GO2RTC_HTTP_PORT, GO2RTC_WEBRTC_PORT,
-       KINBOARD_PROJECT_DIR, KINBOARD_DEMO_FAMILY_CODE, and your COMPOSE_FILES
+       TIEDENWERK_PROJECT_DIR, TIEDENWERK_DEMO_FAMILY_CODE (or their old KINBOARD_
+       names), and your COMPOSE_FILES
        line if you had one. .env.example has the defaults. Then run
        ./start.sh up again.
 
@@ -389,14 +436,14 @@ check_data_dir_filesystem() {
       echo "" >&2
       echo "       That looks like a Windows drive mounted into WSL. PostgreSQL" >&2
       echo "       cannot create its data directory there — the permissions it" >&2
-      echo "       needs do not exist on an NTFS mount — so kinboard-db would" >&2
+      echo "       needs do not exist on an NTFS mount — so the database container would" >&2
       echo "       fail to start and every other service would report" >&2
       echo "       'dependency failed to start' without saying why." >&2
       echo "" >&2
       echo "       Move the project into the WSL filesystem, not /mnt/c:" >&2
       echo "" >&2
-      echo "         cd ~ && git clone https://github.com/svenger87/kinboard.git" >&2
-      echo "         cd kinboard && ./setup.sh" >&2
+      echo "         cd ~ && git clone https://github.com/svenger87/kinboard.git tiedenwerk" >&2
+      echo "         cd tiedenwerk && ./setup.sh" >&2
       echo "" >&2
       echo "       Or point DATA_DIR at a path inside WSL in webapp/docker/.env." >&2
       echo "       See the wiki: Windows (WSL) as a host." >&2
@@ -438,8 +485,10 @@ recreate_scheduler_if_webapp_changed() {
 # that it names the published image under a sha- tag. Built from the same
 # Dockerfile.webhook as `latest` will be, and any of them runs the checkout's
 # own update script.
-WEBHOOK_PUBLISHED=ghcr.io/svenger87/kinboard-webhook
-WEBHOOK_PINNED_REF="$WEBHOOK_PUBLISHED:sha-c5e7bbc"
+WEBHOOK_PUBLISHED=ghcr.io/svenger87/tiedenwerk-webhook
+# Under the old name: sha- builds from before the rename were published only
+# as kinboard-webhook, and docker.yml's copy of the old tags leaves sha-* out.
+WEBHOOK_PINNED_REF="ghcr.io/svenger87/kinboard-webhook:sha-c5e7bbc"
 webhook_fallback_refs() {
   local ref
   for ref in "$WEBHOOK_PUBLISHED:latest" kinboard-webhook:local "$WEBHOOK_PINNED_REF"; do
@@ -448,7 +497,7 @@ webhook_fallback_refs() {
 }
 
 # `up` fetches the Diun overlay's webhook like the webapp: it is published
-# (ghcr.io/svenger87/kinboard-webhook) and pulled, never built here
+# (ghcr.io/svenger87/tiedenwerk-webhook, and kinboard-webhook until 2.0) and pulled, never built here
 # (#539). --ignore-buildable leaves a webhook built on purpose
 # (docker-compose.webhook-build.yml) to the up below.
 #
@@ -471,7 +520,7 @@ webhook_fallback_refs() {
 # Only when none of them is there does the rest of the stack start without
 # the webhook and Diun (containers from before keep running as they are).
 # Sets up_services (empty: all of them) for the `up` that follows, and may
-# export KINBOARD_WEBHOOK_IMAGE and KINBOARD_WEBHOOK_TAG for it.
+# export TIEDENWERK_/KINBOARD_WEBHOOK_IMAGE and _WEBHOOK_TAG for it.
 prepare_webhook() {
   up_services=""
   if $COMPOSE $COMPOSE_FILES config --services 2>/dev/null | grep -qx webhook; then
@@ -492,7 +541,10 @@ prepare_webhook() {
           echo "note: $webhook_ref can't be fetched (versions before 1.18 have no" >&2
           echo "      webhook image of their own), so the webhook runs $webhook_use." >&2
           echo "      Nothing to do: it moves to $webhook_ref by itself once that can be fetched." >&2
-          export KINBOARD_WEBHOOK_IMAGE="${webhook_use%:*}" KINBOARD_WEBHOOK_TAG="${webhook_use##*:}"
+          # Both names: the overlay reads TIEDENWERK_WEBHOOK_* first, and .env
+          # may set them (env-names.sh).
+          tw_env_set WEBHOOK_IMAGE "${webhook_use%:*}"
+          tw_env_set WEBHOOK_TAG "${webhook_use##*:}"
         else
           echo "warning: could not fetch $webhook_ref, and it is not on this machine," >&2
           echo "         so the auto-update (webhook and Diun) is left as it is; everything else starts." >&2
@@ -553,6 +605,26 @@ MSG
   return 0
 }
 
+# Compose 2.2 is the first that reads the nested defaults in
+# docker-compose.yml (${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}); older ones
+# turn the image tag into garbage. 2.3 is the first that reads two of them in
+# one string, as the Diun overlay's webhook image line has (since 1.18, and
+# with the old names alone too), so 2.3 it is. Unparseable version output is
+# let through rather than blocking a working setup.
+compose_version="$($COMPOSE version --short 2>/dev/null | sed 's/^v//' || true)"
+if [[ "$compose_version" =~ ^([0-9]+)\.([0-9]+) ]]; then
+  if (( BASH_REMATCH[1] < 2 || (BASH_REMATCH[1] == 2 && BASH_REMATCH[2] < 3) )); then
+    echo "error: Docker Compose $compose_version is too old; Tiedenwerk needs 2.3 or newer." >&2
+    echo "       Install the Compose plugin ('docker compose'), then run this again." >&2
+    [[ "$cmd" == "migrate-env" ]] || exit 1
+  fi
+fi
+
+[[ "$cmd" == "migrate-env" ]] || note_legacy_env
+
+IMAGE_TAG="${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}"
+IMAGE="ghcr.io/svenger87/tiedenwerk:$IMAGE_TAG"
+
 case "$cmd" in
   up)
     refuse_if_moved
@@ -569,9 +641,10 @@ case "$cmd" in
     # purpose is a supported path.
     if $COMPOSE $COMPOSE_FILES config 2>/dev/null | grep -q 'image: kinboard-webapp:local'; then
       building_from_source=1
-      if docker image inspect "ghcr.io/svenger87/kinboard:${KINBOARD_TAG:-latest}" >/dev/null 2>&1; then
+      if docker image inspect "$IMAGE" >/dev/null 2>&1 \
+         || docker image inspect "ghcr.io/svenger87/kinboard:$IMAGE_TAG" >/dev/null 2>&1; then
         echo "warning: the webapp will be BUILT FROM SOURCE, but the published image" >&2
-        echo "         ghcr.io/svenger87/kinboard:${KINBOARD_TAG:-latest} is already on this machine." >&2
+        echo "         $IMAGE (or its old name) is already on this machine." >&2
         echo "         To run the published image instead, drop docker-compose.build.yml" >&2
         echo "         from COMPOSE_FILES." >&2
         echo "         To build on purpose, run 'git pull --ff-only origin main' first, or you" >&2
@@ -586,7 +659,7 @@ case "$cmd" in
     # Settings showed the old version. Offline (no network at boot), the pull
     # fails and the stack starts on the image it has.
     if [[ -z "${building_from_source:-}" ]]; then
-      echo "→ fetching ghcr.io/svenger87/kinboard:${KINBOARD_TAG:-latest}"
+      echo "→ fetching $IMAGE"
       if ! $COMPOSE $COMPOSE_FILES pull webapp; then
         echo "warning: could not fetch the webapp image (offline?);" >&2
         echo "         starting with the version already on this machine." >&2
@@ -639,6 +712,11 @@ case "$cmd" in
   migrate)
     run_migrations
     ;;
+  migrate-env)
+    # A helper of its own: start.sh itself never writes .env (#539); this
+    # renames its keys only when asked, after a backup copy.
+    exec bash ./migrate-env.sh
+    ;;
   move-to-aio)
     # A helper of its own (it is long); it gets what this script read from
     # .env and nothing else, and refuses to run without it.
@@ -658,7 +736,7 @@ case "$cmd" in
     ;;
   *)
     echo "unknown command: $cmd" >&2
-    sed -n '4,21p' "$0"
+    sed -n '4,23p' "$0"
     exit 2
     ;;
 esac

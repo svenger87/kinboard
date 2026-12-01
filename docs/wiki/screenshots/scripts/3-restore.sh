@@ -1,114 +1,68 @@
 #!/usr/bin/env bash
-# 3-restore.sh — restore the prod dump into the demo postgres.
+# 3-restore.sh — build the schema from the migrations, then load the prod dump.
 #
-# Pre-reqs: 1-clone-prod-db.sh (dump exists) and 2-bringup.sh (postgres up).
-# This script is idempotent and destructive: it WIPES the demo public schema
-# before restoring, so re-running gives you a clean copy.
+# Pre-reqs: 1-clone-prod-db.sh (dump exists) and 2-bringup.sh (db up).
+# Destructive on the DEMO database only: it truncates every public table
+# before restoring, so a re-run gives a clean copy.
+#
+# The schema comes from migrate.sh (the one runner since 1.15, recording
+# kinboard.schema_migrations; one pass is enough). The data-only dump is then
+# loaded as supabase_admin with session_replication_role=replica, so triggers
+# (the change feed, soft-delete bookkeeping) and foreign-key checks stay out
+# of the way of the dump's table order.
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+load_demo_env
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCREENSHOT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+DUMP="$DUMP_DIR/prod-dump.sql.gz"
+[[ -f "$DUMP" ]] || { echo "error: $DUMP missing — run scripts/1-clone-prod-db.sh first." >&2; exit 1; }
+docker ps --format '{{.Names}}' | grep -qx "$DB_CONTAINER" || { echo "error: $DB_CONTAINER not running — run scripts/2-bringup.sh first." >&2; exit 1; }
 
-cd "$SCREENSHOT_ROOT"
-
-if [[ ! -f demo.env ]]; then
-  echo "error: demo.env missing — run scripts/2-bringup.sh first." >&2
-  exit 1
-fi
-# shellcheck disable=SC1091
-source ./demo.env
-
-PROJECT_NAME="${PROJECT_NAME:-kinboard-demo}"
-DB_CONTAINER="${PROJECT_NAME}-db"
-DUMP="$SCREENSHOT_ROOT/dump/prod-dump.sql.gz"
-
-if [[ ! -f "$DUMP" ]]; then
-  echo "error: $DUMP missing — run scripts/1-clone-prod-db.sh first." >&2
-  exit 1
-fi
-
-if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-  echo "error: $DB_CONTAINER not running — run scripts/2-bringup.sh first." >&2
-  exit 1
-fi
-
-echo "Applying schema migrations to bring demo up to prod's level…"
-# Prod has these applied by the webapp's entrypoint, which runs
-# webapp/docker/migrate.sh on every start. Without them, columns
-# like events.person_id don't exist in our fresh init.sql schema and the
-# data restore fails with "column does not exist" on every event row.
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
-for migration in "$REPO_ROOT"/webapp/docker/migrations/[0-9]*.sql; do
-  [ -f "$migration" ] || continue
-  name=$(basename "$migration")
-  echo "  → $name"
-  docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=0 < "$migration" >/dev/null 2>&1 || true
-done
-
-# Supabase ships a `schema_migrations` tracking table for its own migrations.
-# pg_dump --schema=public picks it up, but our init.sql doesn't create it
-# (it's normally created in the supabase auth schema, not public). The dump
-# would otherwise fail trying to INSERT INTO it. Create a minimal compatible
-# table here so those INSERTs land harmlessly.
-docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
-CREATE TABLE IF NOT EXISTS public.schema_migrations (
-  version TEXT PRIMARY KEY
-);
-SQL
+echo "Applying migrations (migrate.sh)…"
+PSQL="docker exec -i $DB_CONTAINER psql -U postgres -d postgres" "$DOCKER_DIR/migrate.sh" | tail -3
 
 echo ""
-echo "Wiping demo public schema rows…"
-# Truncate every public table CASCADE so we don't fight foreign keys on restore.
-# Schema itself stays.
-docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+echo "Truncating demo public tables…"
+docker exec -i "$DB_CONTAINER" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q <<'SQL'
+SET client_min_messages = warning;
+-- A pre-1.15 install still carries the old public.schema_migrations, which a
+-- data-only dump includes; give its INSERTs somewhere harmless to land.
+CREATE TABLE IF NOT EXISTS public.schema_migrations (version TEXT PRIMARY KEY);
+-- Real data is coming in: the database is no longer anonymized.
+DROP TABLE IF EXISTS kinboard.screenshot_demo;
 DO $$
-DECLARE
-    r record;
+DECLARE r record;
 BEGIN
-    FOR r IN
-        SELECT tablename FROM pg_tables
-        WHERE schemaname = 'public'
-    LOOP
-        EXECUTE format('TRUNCATE TABLE public.%I CASCADE', r.tablename);
-    END LOOP;
+  FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('TRUNCATE TABLE public.%I CASCADE', r.tablename);
+  END LOOP;
 END $$;
 SQL
 
 echo "Restoring $(du -h "$DUMP" | cut -f1) of compressed dump…"
-# Defer FK constraints during restore so out-of-order INSERTs don't fail.
-# The dump's INSERTs go in arbitrary table order, but child rows (e.g.
-# shopping_items.source_device_id → devices.id) need the parent row first.
 RESTORE_LOG=$(mktemp)
 {
+  echo "SET session_replication_role = replica;"
   echo "BEGIN;"
-  echo "SET CONSTRAINTS ALL DEFERRED;"
   gunzip -c "$DUMP"
   echo "COMMIT;"
-} | docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=0 >"$RESTORE_LOG" 2>&1
-ERR_COUNT=$(grep -c "^ERROR" "$RESTORE_LOG" || true)
-if [ "$ERR_COUNT" -gt 0 ]; then
-  echo "  $ERR_COUNT errors during restore (sample below):"
-  grep "^ERROR" "$RESTORE_LOG" | sort | uniq -c | sort -rn | head -5 | sed 's/^/    /'
-fi
+} | docker exec -i "$DB_CONTAINER" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q >"$RESTORE_LOG" 2>&1 || {
+  echo "error: restore failed (rolled back):" >&2
+  grep -m5 "ERROR" "$RESTORE_LOG" >&2 || tail -5 "$RESTORE_LOG" >&2
+  rm -f "$RESTORE_LOG"
+  exit 2
+}
 rm -f "$RESTORE_LOG"
 
-# Sanity check
-ROWS=$(docker exec "$DB_CONTAINER" psql -U postgres -d postgres -tAc \
-  "SELECT count(*) FROM public.events")
-PEOPLE=$(docker exec "$DB_CONTAINER" psql -U postgres -d postgres -tAc \
-  "SELECT count(*) FROM public.people")
-RECIPES=$(docker exec "$DB_CONTAINER" psql -U postgres -d postgres -tAc \
-  "SELECT count(*) FROM public.recipes")
-
 echo ""
-echo "Restored. Sanity check:"
-echo "  events:  $ROWS"
-echo "  people:  $PEOPLE"
-echo "  recipes: $RECIPES"
+echo "Restored. Row counts (non-empty tables):"
+docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -tA <<'SQL' | awk -F'|' '$2>0 {printf "  %-36s %s\n", $1, $2}'
+SELECT relname, n_live_tup FROM pg_stat_user_tables WHERE schemaname='public' ORDER BY relname;
+SQL
+echo "  (n_live_tup is an estimate; ANALYZE refreshes it)"
 echo ""
-echo "Next: scripts/4-anonymize.mjs   (scrub PII before any screenshots)"
+echo "Next: node scripts/4-anonymize.mjs   (scrub PII before any screenshots)"
 echo ""
 echo "  ⚠ Until anonymized, this DB has REAL PRODUCTION DATA."
-echo "    Do not capture screenshots, share the volume, or commit anything"
-echo "    derived from it before running step 4."
+echo "    Do not start the webapp, capture, or share anything before step 4."

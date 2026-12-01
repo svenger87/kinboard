@@ -133,7 +133,7 @@ If you toggle **Show on screensaver** in the energy settings, the screensaver ov
 
 ## What's not supported
 
-- **Editing automations / scripts** — Kinboard surfaces them as triggers (tap to run) but doesn't edit them. Edit in HA's UI.
+- **Editing automations / scripts** — Tiedenwerk surfaces them as triggers (tap to run) but doesn't edit them. Edit in HA's UI.
 - **History timeline / logbook** — see HA's UI for that
 - **Energy time-of-use tariffs** — single flat rate per direction only.
 - **Multi-instance HA** — one HA per family. Multiple HA instances would need per-room-tab sourcing, not implemented.

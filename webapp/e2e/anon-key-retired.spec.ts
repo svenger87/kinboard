@@ -105,7 +105,7 @@ test.describe("nothing reads the retired names but the legacy Kong shim", () => 
     // without one ("supabaseKey is required."). Removing these lines would
     // break the rollback, not this image.
     expect(readFileSync(join(DOCKER, "docker-compose.yml"), "utf8")).toMatch(/^\s+NEXT_PUBLIC_SUPABASE_ANON_KEY: \$\{ANON_KEY\}$/m);
-    expect(readFileSync(join(ROOT, "compose.yml"), "utf8")).toMatch(/^\s+NEXT_PUBLIC_SUPABASE_ANON_KEY: \$\{KINBOARD_ANON_KEY:-\}$/m);
+    expect(readFileSync(join(ROOT, "compose.yml"), "utf8")).toMatch(/^\s+NEXT_PUBLIC_SUPABASE_ANON_KEY: \$\{TIEDENWERK_ANON_KEY:-\$\{KINBOARD_ANON_KEY:-\}\}$/m);
     // And the entrypoint still mints it when a one-file install sets none.
     expect(readFileSync(join(IMAGE, "secrets-store.mjs"), "utf8")).toContain('{ env: "NEXT_PUBLIC_SUPABASE_ANON_KEY", older: ["ANON_KEY"], role: "anon" }');
   });

@@ -27,7 +27,7 @@ system clock therefore still agrees with the other devices and with the server.
 - A kiosk device rings when a timer ends, on whatever page it shows: two
   beeps every three seconds until somebody dismisses the timer, for at most
   two minutes. The red **Time's up** stays after the sound stops.
-- Devices subscribed to Kinboard notifications receive a push alert.
+- Devices subscribed to Tiedenwerk notifications receive a push alert.
 - Several timers ending together ring as one, not as overlapping sounds.
 
 Browser audio rules block sound until somebody has touched the screen since the
@@ -35,7 +35,7 @@ page loaded; any touch or key press turns it on. While a timer is running or
 ringing on a kiosk that cannot sound yet, the Timers widget shows **Tap for
 sound** in its header. The persistent red **Time's up** state is
 the reliable alarm; sound is a best-effort addition. Phones rely on push
-notifications and do not also beep from an open Kinboard tab.
+notifications and do not also beep from an open Tiedenwerk tab.
 
 Stopping a timer cancels its queued push notification. A device that was asleep
 when the timer ended shows the finished state when it wakes.

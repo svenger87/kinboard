@@ -50,7 +50,7 @@ function install(): { dir: string; env: string; diun: string; kong: string } {
   const dir = mkdtempSync(join(tmpdir(), "setup-writes-"));
   execFileSync("bash", ["-c", `cd "$1" && git ls-files -z | tar --null -T - -c | tar -x -C "$2"`, "_", REPO, dir]);
   const env = join(dir, "webapp/docker/.env");
-  const values: Record<string, string> = { ...SECRETS, KINBOARD_PROJECT_DIR: dir };
+  const values: Record<string, string> = { ...SECRETS, TIEDENWERK_PROJECT_DIR: dir };
   const lines = readFileSync(join(dir, "webapp/docker/.env.example"), "utf8")
     .split("\n")
     .map((l) => {
@@ -188,7 +188,9 @@ for (const asRoot of [false, true]) {
         expect(r.status, r.stdout + r.stderr).toBe(0);
 
         expect(meta(i.diun)).toEqual(before.meta);
-        expect(readFileSync(i.diun, "utf8")).toBe(before.text.replace(/REPLACE_WITH_DIUN_WEBHOOK_SECRET/g, SECRETS.DIUN_WEBHOOK_SECRET));
+        // And the webhook by its service name, which a new install's
+        // tiedenwerk-webhook container answers to as well as an old kinboard-webhook.
+        expect(readFileSync(i.diun, "utf8")).toBe(before.text.replace(/REPLACE_WITH_DIUN_WEBHOOK_SECRET/g, SECRETS.DIUN_WEBHOOK_SECRET).replace("http://kinboard-webhook:9000/", "http://webhook:9000/"));
         expect(leftovers(i.dir)).toEqual([]);
       } finally {
         cleanUp(i.dir);

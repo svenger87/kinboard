@@ -1,6 +1,6 @@
 # Plugin directory
 
-Community-maintained list of third-party Kinboard plugins. Plugins extend Kinboard with new pages, settings flows, and dashboard widgets without modifying the core. The plugin model is build-time — installing a third-party plugin means cloning its files into your fork and rebuilding the Docker image.
+Community-maintained list of third-party Tiedenwerk plugins. Plugins extend Tiedenwerk with new pages, settings flows, and dashboard widgets without modifying the core. The plugin model is build-time — installing a third-party plugin means cloning its files into your fork and rebuilding the Docker image.
 
 For the technical contract and step-by-step "how to build a plugin" guide, see [Plugin Development](Plugin-Development).
 
@@ -10,7 +10,7 @@ For end-users wondering whether a specific feature is available: search this pag
 
 ## Bundled plugins (ship with core)
 
-These plugins are part of the official Kinboard build. No installation needed; toggle on or off per family at `/settings/plugins`.
+These plugins are part of the official Tiedenwerk build. No installation needed; toggle on or off per family at `/settings/plugins`.
 
 | Plugin | What it does | Drivers / vendors | Since |
 |---|---|---|---|
@@ -28,7 +28,7 @@ All bundled plugins ship in core. They can be enabled or disabled per family at 
 
 ## Third-party plugins
 
-Nothing here yet. Kinboard's plugin contract was introduced in v1.0.12 alongside the Vehicles plugin. As community plugins land, they'll be listed here.
+Nothing here yet. Tiedenwerk's plugin contract was introduced in v1.0.12 alongside the Vehicles plugin. As community plugins land, they'll be listed here.
 
 ### Want to ship a plugin?
 
@@ -61,18 +61,18 @@ Nothing here yet. Kinboard's plugin contract was introduced in v1.0.12 alongside
 
 A plugin moves from "third-party" to "bundled" only when it meets all of these:
 
-- The author and the Kinboard maintainer agree the plugin solves a need broad enough to ship in core
-- The plugin has been stable across at least one Kinboard release on the author's deployment
+- The author and the Tiedenwerk maintainer agree the plugin solves a need broad enough to ship in core
+- The plugin has been stable across at least one Tiedenwerk release on the author's deployment
 - The plugin's dependencies (HA integrations, external APIs) are widely available — not single-vendor or paywalled
-- The author commits to maintaining it alongside Kinboard releases (or hands maintenance to a co-maintainer)
+- The author commits to maintaining it alongside Tiedenwerk releases (or hands maintenance to a co-maintainer)
 
-The bar is high on purpose. Core plugins absorb maintenance cost on every Kinboard release; we only take that on for things that pay for themselves in user value.
+The bar is high on purpose. Core plugins absorb maintenance cost on every Tiedenwerk release; we only take that on for things that pay for themselves in user value.
 
 ---
 
 ## Removing or archiving a plugin from this list
 
-If a third-party plugin stops being maintained, open a PR moving it to a new "Archived" section at the bottom with a note about the last-known-working Kinboard version. Don't silently delete entries — self-hosters running older versions may still be using them.
+If a third-party plugin stops being maintained, open a PR moving it to a new "Archived" section at the bottom with a note about the last-known-working Tiedenwerk version. Don't silently delete entries — self-hosters running older versions may still be using them.
 
 ---
 
@@ -84,4 +84,4 @@ Third-party plugins run with full app privileges. They have access to your famil
 - Verify the maintainer's identity (check the GitHub profile, see what else they maintain)
 - Pin to a specific commit/tag rather than `main`
 
-Kinboard's plugin contract has no sandboxing because runtime plugin loading was deliberately out of scope for v1. The expectation is that you treat installing a plugin like applying a fork patch — review it the same way.
+Tiedenwerk's plugin contract has no sandboxing because runtime plugin loading was deliberately out of scope for v1. The expectation is that you treat installing a plugin like applying a fork patch — review it the same way.

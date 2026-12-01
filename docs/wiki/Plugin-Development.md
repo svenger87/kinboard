@@ -1,6 +1,6 @@
 # Plugin development
 
-Kinboard's plugin system is build-time and single-maintainer-friendly, and
+Tiedenwerk's plugin system is build-time and single-maintainer-friendly, and
 ships one plugin type: a **surface plugin**, which adds a page to the app with
 its own nav entry, settings flow, and optional dashboard widget. Provider
 plugins (alternative backends for an existing surface) are deferred until a
@@ -22,7 +22,7 @@ against `webapp/src/plugins/`.
 ## Read this first: the manifest is not the registration
 
 The `SurfacePlugin` manifest describes your plugin. It does **not**, by itself,
-put anything on screen. Kinboard has several hand-kept lists, and a plugin that
+put anything on screen. Tiedenwerk has several hand-kept lists, and a plugin that
 is missing from one of them fails in a way nothing catches at build time:
 
 | To get… | Add to | If you skip it |

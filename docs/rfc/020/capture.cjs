@@ -1,6 +1,7 @@
 // Captures Kinboard's Home and screensaver for the RFC-020 mockups, from a
 // throwaway household on a local stack (dev server on :3000, its database in
-// the container KINBOARD_DB_CONTAINER, default kinboard-db). Run from webapp/:
+// the container TIEDENWERK_DB_CONTAINER or the old KINBOARD_DB_CONTAINER,
+// default kinboard-db). Run from webapp/:
 //
 //   node ../docs/rfc/020/capture.cjs <captures>
 //   python3 ../docs/rfc/020/mockups.py <captures> ../docs/rfc/020
@@ -15,8 +16,8 @@ const out = process.argv[2];
 const W = +(process.env.W || 1920), H = +(process.env.H || 1080);
 const NOW = new Date("2026-12-12T16:42:00+01:00"); // a Saturday in Advent
 
-const DB = process.env.KINBOARD_DB_CONTAINER || "kinboard-db";
-if (!/^[\w.-]+$/.test(DB)) throw new Error("KINBOARD_DB_CONTAINER: a container name");
+const DB = process.env.TIEDENWERK_DB_CONTAINER || process.env.KINBOARD_DB_CONTAINER || "kinboard-db";
+if (!/^[\w.-]+$/.test(DB)) throw new Error("TIEDENWERK_DB_CONTAINER: a container name");
 const sql = (q) => execSync(`docker exec -i ${DB} psql -U supabase_admin -d postgres -tA -v ON_ERROR_STOP=1`, { input: q }).toString().trim();
 
 const FESTIVE = {

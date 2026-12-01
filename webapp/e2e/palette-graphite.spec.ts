@@ -9,7 +9,8 @@ import { join } from "node:path";
  * stays readable.
  */
 const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
-const hook = readFileSync(join(process.cwd(), "src/hooks/use-theme-settings.ts"), "utf8");
+// The palette classes and the list of removable ones live in lib/palette.ts.
+const hook = readFileSync(join(process.cwd(), "src/lib/palette.ts"), "utf8");
 const themePage = readFileSync(join(process.cwd(), "src/app/settings/theme/page.tsx"), "utf8");
 
 /** The custom properties of one rule, by exact selector (".dark.palette-x" is not ".palette-x"). */

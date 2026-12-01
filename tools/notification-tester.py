@@ -1,5 +1,5 @@
 """
-Kinboard — Notification Tester
+Tiedenwerk — Notification Tester
 Compact Windows GUI for testing the server-side notification system.
 """
 
@@ -12,8 +12,22 @@ from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 from typing import Optional
 import os
+import sys
 
-DEFAULT_URL = os.environ.get("KINBOARD_URL", "http://localhost:3001")
+def env_var(name, default=""):
+    """TIEDENWERK_<name>, else the old KINBOARD_<name> (works until 2.0), else default."""
+    value = os.environ.get("TIEDENWERK_" + name)
+    if value:
+        return value
+    value = os.environ.get("KINBOARD_" + name)
+    if value:
+        print(f"note: KINBOARD_{name} is the old name for TIEDENWERK_{name}; "
+              "it keeps working until 2.0.", file=sys.stderr)
+        return value
+    return default
+
+
+DEFAULT_URL = env_var("URL", "http://localhost:3001")
 
 # Colors used throughout
 BG = "#1a1a2e"
@@ -51,7 +65,7 @@ def http_request(base: str, method: str, path: str, body: Optional[dict] = None)
 class NotificationTester(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Kinboard — Notification Tester")
+        self.title("Tiedenwerk — Notification Tester")
         self.geometry("680x780")
         self.minsize(580, 620)
         self.configure(bg=BG)

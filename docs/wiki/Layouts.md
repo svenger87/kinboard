@@ -61,7 +61,7 @@ Unsaved changes survive the settings PIN locking in the middle of an edit. If so
 | Escape | Deselect |
 | Ctrl+Z / Ctrl+Shift+Z | Undo / redo |
 
-After an update to Kinboard, reload screens and editors that were open: an editor still running the old version can't save (it shows an error) and changes not saved before the update are lost. If Kinboard itself detects that the page is out of date, it says so ("Kinboard was updated…") and offers to reload.
+After an update to Tiedenwerk, reload screens and editors that were open: an editor still running the old version can't save (it shows an error) and changes not saved before the update are lost. If Tiedenwerk itself detects that the page is out of date, it says so ("Tiedenwerk was updated…") and offers to reload.
 
 ### How widgets fill their box
 

@@ -1,21 +1,37 @@
-Kinboard
+Tiedenwerk
 Copyright (c) 2026 Sven Rosema
 
-Kinboard is licensed under the PolyForm Noncommercial License 1.0.0 (see
-LICENSE). Personal, household and other noncommercial use is free. Any
-commercial use — selling it, selling devices with it installed, offering it as
-a hosted service, or building it into a paid product — needs a separate
-commercial license from the copyright holder. Ask via GitHub Discussions:
+Tiedenwerk was formerly called Kinboard. It is the same software, under a
+new name.
+
+Tiedenwerk is licensed under the GNU Affero General Public License, version 3
+only (SPDX: AGPL-3.0-only). The full text is in LICENSE.
+
+What that means in plain words (the licence text in LICENSE is what counts):
+running Tiedenwerk for your own family, at home or on a server you rent, is
+free and stays free, and you may change it however you like. If you pass
+copies on, modified or not, for example by handing them out or by selling
+devices with it installed, you pass them on under the same licence and give
+the recipients the complete source code. If you run a modified version as a
+service that other people use over a network, you must offer those users the
+complete source code of your version under the same licence.
+
+A commercial license, for anyone who wants to build Tiedenwerk into a product or
+service without publishing their changes under the AGPL, is available on
+request from the copyright holder. Ask via GitHub Discussions:
 https://github.com/svenger87/kinboard/discussions
 
-The name "Kinboard" and the Kinboard logos are not licensed under either the
-PolyForm Noncommercial License or the MIT License. See TRADEMARK.md.
+The name "Tiedenwerk" and its logos are not licensed under the AGPL or under
+any earlier licence of this project. See TRADEMARK.md.
 
 Earlier releases
 ----------------
-Every release up to and including v1.12.1-rc.3 was published under the MIT
-License, and copies obtained under those releases remain under the MIT License.
-The license change applies to releases after that point.
+Releases published before the change to the AGPL keep the licence they were
+published under, and copies obtained under those releases remain under it:
+
+  - up to and including v1.12.1-rc.3: the MIT License;
+  - after v1.12.1-rc.3 and before the first release under the AGPL: the
+    PolyForm Noncommercial License 1.0.0.
 
 Contributions under the MIT License
 -----------------------------------
@@ -49,26 +65,24 @@ Public holiday rules: date-holidays, © commenthol. Code under the ISC
 License; holiday data under CC BY-SA 3.0
 (https://creativecommons.org/licenses/by-sa/3.0/), derived from Wikipedia;
 see webapp/src/lib/holidays/data/LICENSE (in the Docker image:
-/app/licenses/date-holidays-LICENSE). The PolyForm Noncommercial License
-does not apply to this data.
+/app/licenses/date-holidays-LICENSE). The AGPL does not apply to this
+data.
 
 Emoji names and keywords (the task and reward icon picker): emojibase-data,
 © Miles Johnson, under the MIT License, derived from the Unicode CLDR
 annotations (© Unicode, Inc., Unicode License v3); see
 webapp/src/lib/emoji/data/LICENSE (in the Docker image:
-/app/licenses/emojibase-LICENSE). The PolyForm Noncommercial License does
-not apply to this data.
+/app/licenses/emojibase-LICENSE). The AGPL does not apply to this data.
 
 School holiday data, when a family turns on the optional sync, is fetched
 at runtime from the OpenHolidays API (https://www.openholidaysapi.org) under
 the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/)
-and is not distributed with Kinboard.
+and is not distributed with Tiedenwerk.
 
 Fonts
 -----
-Kinboard ships ten typefaces, each under the SIL Open Font License,
-Version 1.1 (https://openfontlicense.org). The PolyForm Noncommercial License
-does not apply to them. The full license text sits next to each font in
+Tiedenwerk ships ten typefaces, each under the SIL Open Font License,
+Version 1.1 (https://openfontlicense.org). The AGPL does not apply to them. The full license text sits next to each font in
 webapp/src/assets/fonts/<family>/OFL.txt (in the Docker image:
 /app/licenses/fonts/<family>-OFL.txt).
 

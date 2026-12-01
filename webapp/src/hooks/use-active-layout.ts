@@ -22,7 +22,7 @@ const readViewport = (): Viewport | null =>
  * first render of every screensaver activation "not ready", which is what
  * let the built-in screensaver draw before a designed one.
  */
-function useViewport(): Viewport | null {
+export function useViewport(): Viewport | null {
   const [viewport, setViewport] = useState<Viewport | null>(readViewport);
   useEffect(() => {
     const read = () =>

@@ -1,13 +1,13 @@
 # All-in-one image
 
 > **Release candidates only, for now.** The all-in-one image is published as
-> `ghcr.io/svenger87/kinboard-aio:next` (and `:main`, `:sha-…`, and each
+> `ghcr.io/svenger87/tiedenwerk-aio:next` (and `:main`, `:sha-…`, and each
 > version's own tag). It gets `latest` after two release cycles on `next`,
 > measurements on a Raspberry Pi and a rehearsed PostgreSQL upgrade on a copy
 > of real data. Until then, a household's everyday screen is better served by
 > [the compose file](Compose-UIs).
 
-Kinboard in **one container** with **one folder** for its data: the app, its
+Tiedenwerk in **one container** with **one folder** for its data: the app, its
 PostgreSQL 17 database, PostgREST and the scheduled jobs, started in order and
 stopped safely by one supervisor. It is the same build as the compose file's
 image, with the database inside. Nothing must be set to start it: the
@@ -21,12 +21,12 @@ Synology), use [the compose file](Compose-UIs) instead.
 ## Start it
 
 ```bash
-docker run -d --name kinboard \
+docker run -d --name tiedenwerk \
   --restart unless-stopped --stop-timeout 60 \
   -p 3001:3000 \
-  -v /srv/kinboard:/data \
+  -v /srv/tiedenwerk:/data \
   -e TZ=Europe/Berlin \
-  ghcr.io/svenger87/kinboard-aio:next
+  ghcr.io/svenger87/tiedenwerk-aio:next
 ```
 
 Then open `http://<this machine>:3001` and create your family; every other
@@ -45,7 +45,7 @@ device joins with the family's code.
 Optional settings: `TZ`, `SITE_URL` (the address other apps get in links, such
 as the calendar feed), `INSTANCE_ADMIN_FAMILY_ID` (the family that sees update
 notices when there is more than one), `GO2RTC_URL` (below), and the
-automatic backups' `KINBOARD_BACKUP_*` and a `/backups` folder ([Backups](#backups)).
+automatic backups' `TIEDENWERK_BACKUP_*` and a `/backups` folder ([Backups](#backups)).
 
 The container speaks plain HTTP. Push notifications, the barcode scanner's
 live camera and installing the app need an `https://` address in front of it:
@@ -58,17 +58,17 @@ table) takes about half a minute on a PC, longer on a Raspberry Pi.
 ### Unraid
 
 The template is generated with the image and lives in its own repository,
-`svenger87/kinboard-unraid` (copied from this repository's `dist/unraid/`).
+`svenger87/tiedenwerk-unraid` (copied from this repository's `dist/unraid/`).
 Until it is in Community Applications, add it by hand: put
-`templates/kinboard.xml` from that repository into
+`templates/tiedenwerk.xml` from that repository into
 `/boot/config/plugins/dockerMan/templates-user/` on the flash drive, then
-Docker → Add Container → pick *Kinboard*. Its defaults are Unraid's: the data
-folder `/mnt/user/appdata/kinboard-aio`, PUID 99 and PGID 100, and the stop
+Docker → Add Container → pick *Tiedenwerk*. Its defaults are Unraid's: the data
+folder `/mnt/user/appdata/tiedenwerk-aio`, PUID 99 and PGID 100, and the stop
 timeout above. (Installing from the template is still to be rehearsed on a real
 Unraid 7 box.) The data folder is not `/mnt/user/appdata/kinboard`, where
 [Self-hosting](Self-hosting) puts a git install: the image refuses a folder
 holding another install's database, so a household with both keeps them apart.
-For automatic updates, add the second template, `kinboard-updater`
+For automatic updates, add the second template, `tiedenwerk-updater`
 ([below](#automatic-updates)).
 
 **HTTPS**: the template carries Unraid 7's **Use Tailscale** settings, preset
@@ -95,18 +95,18 @@ network they share, as in [the move](#5-cameras-go2rtc-as-its-own-container)).
 
 **Back it up whole.** Stop the container, copy the folder, start it again.
 Whoever can read the folder can read everything, the secrets included: keep
-the backups private. Or let Kinboard do it while it runs: [Backups](#backups).
+the backups private. Or let Tiedenwerk do it while it runs: [Backups](#backups).
 
 ## Backups
 
-Kinboard can back itself up on a schedule. **Off until you switch it on.**
+Tiedenwerk can back itself up on a schedule. **Off until you switch it on.**
 Each backup is one file holding everything a new install needs to carry on
 where this one stopped: every table of every family, the uploaded photos, and
 the keys that must travel (the key that signs logins, so screens stay signed
 in; the push keys, so notifications keep working; the calendar-feed and
 presence tokens other systems hold). It is the same archive
-[`kinboard export`](#moving-between-the-compose-file-and-the-all-in-one-image)
-writes, so a restore is `kinboard import`, which checks every table before it
+[`tiedenwerk export`](#moving-between-the-compose-file-and-the-all-in-one-image)
+writes, so a restore is `tiedenwerk import`, which checks every table before it
 keeps anything. The database password is not in it: a new install keeps its
 own.
 
@@ -117,11 +117,11 @@ own.
   the day for weekly, and how many to keep (7 unless you change it). Saving
   asks for the settings PIN; a family without one sets one first.
 - **Or in the container's settings**, which then win and show in Settings as
-  set by the server: `KINBOARD_BACKUP_SCHEDULE` (`off`, `daily` or
-  `weekly`), `KINBOARD_BACKUP_TIME` (`HH:MM`, default `03:00`),
-  `KINBOARD_BACKUP_DAY` (`mon` … `sun`, default `sun`) and
-  `KINBOARD_BACKUP_KEEP` (default `7`). Empty means not set. A value
-  Kinboard doesn't understand switches the backups off, and Settings says
+  set by the server: `TIEDENWERK_BACKUP_SCHEDULE` (`off`, `daily` or
+  `weekly`), `TIEDENWERK_BACKUP_TIME` (`HH:MM`, default `03:00`),
+  `TIEDENWERK_BACKUP_DAY` (`mon` … `sun`, default `sun`) and
+  `TIEDENWERK_BACKUP_KEEP` (default `7`). Empty means not set. A value
+  Tiedenwerk doesn't understand switches the backups off, and Settings says
   which one.
 
 The time is the clock of `TZ` (Europe/Berlin unless you set it). Pick an hour
@@ -137,12 +137,12 @@ but not against the disk itself: when the disk under `/data` fails, the
 backups go with it. So give them a folder on **another disk**:
 
 - **Unraid**: the template's *Backups (optional)* field, for example
-  `/mnt/user/backups/kinboard` on a share that doesn't live on the same disk
+  `/mnt/user/backups/tiedenwerk` on a share that doesn't live on the same disk
   as `appdata` (or on another machine, mounted with Unassigned Devices). It is
-  mounted at `/backups` in the container, and Kinboard uses it as soon as it
+  mounted at `/backups` in the container, and Tiedenwerk uses it as soon as it
   is there.
-- **`docker run`**: add `-v /mnt/other-disk/kinboard-backups:/backups`.
-- Any other path inside the container: set `KINBOARD_BACKUP_PATH`.
+- **`docker run`**: add `-v /mnt/other-disk/tiedenwerk-backups:/backups`.
+- Any other path inside the container: set `TIEDENWERK_BACKUP_PATH`.
 
 The folder must be writable by `PUID`:`PGID` (on Unraid, 99:100, which a new
 share already is). **Keep it private**: on Unraid 99 is the shared `nobody`
@@ -157,7 +157,7 @@ warns when that is inside `/data` or on the same disk.
 Each backup is written under a temporary dot-name, read back in full (every
 table's rows, every photo's checksum, every key) and only then given its
 name, `kinboard-backup-<date and time>-<version>-sha-<build>.tar.gz`,
-readable by `PUID` only (mode 0600; a folder Kinboard creates is 0700). A
+readable by `PUID` only (mode 0600; a folder Tiedenwerk creates is 0700). A
 backup of an install with no family yet is refused, so a fresh install
 sharing the folder never rotates a household's backups out. Only after that
 are the oldest beyond the number to keep removed. A backup that fails (a full
@@ -167,11 +167,11 @@ leaves only that dot-file, which never counts and the next run removes.
 
 ### When one fails
 
-Kinboard tries again an hour later, up to three times, then at the next
+Tiedenwerk tries again an hour later, up to three times, then at the next
 scheduled time. Settings shows the last good backup (when, how big), the next
 run and the last error, and while the last backup failed, a notice at the top
 of Settings says so to the install's own family. The container log has every
-step: `docker logs kinboard 2>&1 | grep -E '\[(scheduled-)?backup\]'`.
+step: `docker logs tiedenwerk 2>&1 | grep -E '\[(scheduled-)?backup\]'`.
 
 **Back up now** in Settings starts one at once, and **Download** fetches the
 newest through the browser (both ask for the settings PIN; the download link
@@ -179,7 +179,7 @@ works once, for two minutes). The file holds every family's data and keys:
 keep it somewhere only you can read.
 
 Backups and updates don't overlap: an update by
-[kinboard-updater](#automatic-updates) waits for a running backup to finish
+[tiedenwerk-updater](#automatic-updates) waits for a running backup to finish
 before it takes its own dump and replaces the container, and a scheduled
 backup doesn't start while an update's dump runs.
 
@@ -194,8 +194,8 @@ came from still runs, stop it first.
 
 1. Move the old data folder aside (don't delete it until the restore works),
    or pick a new, empty one.
-2. Start Kinboard on the empty folder **with the backup's build as the
-   image tag**: `ghcr.io/svenger87/kinboard-aio:sha-abc1234` for the file
+2. Start Tiedenwerk on the empty folder **with the backup's build as the
+   image tag**: `ghcr.io/svenger87/tiedenwerk-aio:sha-abc1234` for the file
    above, and **on another port than the screens use** (and without its
    reverse-proxy settings). On Unraid, set *Repository* in the template to
    that tag and *Web UI* to another port, and *Apply*. Wait until it is
@@ -206,10 +206,10 @@ came from still runs, stop it first.
 3. Import the backup:
 
    ```bash
-   docker exec -i kinboard kinboard import - < /mnt/other-disk/kinboard-backups/kinboard-backup-20261128T030000Z-1.18.0-sha-abc1234.tar.gz
+   docker exec -i tiedenwerk kinboard import - < /mnt/other-disk/tiedenwerk-backups/kinboard-backup-20261128T030000Z-1.18.0-sha-abc1234.tar.gz
    ```
 
-   (On Unraid the container is called `Kinboard`; run it in Unraid's terminal
+   (On Unraid the container is called `Tiedenwerk`; run it in Unraid's terminal
    with the backup's path on the server.) It checks every table's row count
    and checksum before it keeps anything, restores the photos and the keys,
    and restarts the app inside the container.
@@ -228,14 +228,14 @@ another version, the tag doesn't match the file name.
 stacks) don't have this switch: their app container gets the config folder
 read-only and has no folder of its own off the database's disk, and the
 stores back up their app folders their own way. Back up the three folders, or
-run `kinboard export` from a scheduled task on the host. A git install keeps
+run `tiedenwerk export` from a scheduled task on the host. A git install keeps
 its own scripts ([Self-hosting](Self-hosting)).
 
 ## Updates
 
 An update is a new container from a newer image, pulled by whatever runs it
 (Unraid's *Apply Update*, Portainer's *Recreate*, `docker pull` and
-`docker run` again, or [kinboard-updater](#automatic-updates) beside it). The
+`docker run` again, or [tiedenwerk-updater](#automatic-updates) beside it). The
 image never replaces itself. At every start it:
 
 1. takes a **checked database dump** into `/data/backups/` before any database
@@ -271,7 +271,7 @@ version does not run healthy for a minute and you go back to the previous tag
 within a day, that one puts the old database back by itself (the new one is
 kept aside as `db.failed-pg…`, with anything written to it). Later than a day
 it doesn't, because the new version may have been in use all that time: set
-`KINBOARD_PG_ROLLBACK=1` on the previous tag to put the old database back
+`TIEDENWERK_PG_ROLLBACK=1` on the previous tag to put the old database back
 anyway. After the first healthy minute the upgrade is final: going back is
 refused, because data has been written to the new one since; the checked dump
 from before the upgrade stays in `/data/backups/`.
@@ -294,35 +294,35 @@ Delete refuses while an upgrade is running, and refuses anything at
 `/data/db.old` that isn't the folder the upgrade left there (a link, another
 database), without touching it. Deleting the folder by hand when the
 container is stopped works too. Once it is gone, going back to the previous
-version, even with `KINBOARD_PG_ROLLBACK=1`, is refused with a message saying
+version, even with `TIEDENWERK_PG_ROLLBACK=1`, is refused with a message saying
 the old database was deleted, and nothing is changed; run the newer image
 again.
 
-`KINBOARD_PG_UPGRADE=off` stops the image from upgrading on its own; it then
+`TIEDENWERK_PG_UPGRADE=off` stops the image from upgrading on its own; it then
 refuses to start on the older database instead.
 
 ## Automatic updates
 
-Off unless you turn it on: a second, small container, `kinboard-updater`,
-started next to Kinboard. It is the same updater the compose file uses.
+Off unless you turn it on: a second, small container, `tiedenwerk-updater`,
+started next to Tiedenwerk. It is the same updater the compose file uses.
 
 **What it does.** Two minutes after it starts, and then every 30 minutes, it
-asks the registry whether the tag Kinboard runs (`next`, for now) has a newer
+asks the registry whether the tag Tiedenwerk runs (`next`, for now) has a newer
 image. When it has:
 
 1. it pulls the new image;
-2. it takes Kinboard's own checked database dump, the one the image takes
+2. it takes Tiedenwerk's own checked database dump, the one the image takes
    before any database change, into `/data/backups/` as
    `pre-update-<time>.sql.gz` (the last five are kept). No checked dump, no
    update;
-3. it replaces the Kinboard container with one that has exactly the same
+3. it replaces the Tiedenwerk container with one that has exactly the same
    settings (port, data folder, variables, network, labels, restart and stop
    settings) and only the new image. Nothing else on the machine is touched;
 4. it waits up to 10 minutes for the new one to come up healthy and to pass a
    check of its database tables. If it doesn't, the container that ran before
    is put back, on the same data, and that release is skipped until a newer
    one is published. Settings then says *"The update to … didn't start, so
-   Kinboard went back to …"*;
+   Tiedenwerk went back to …"*;
 5. Settings shows *"Updated automatically to … on …"* under the version.
 
 The uploaded files and the keys are not copied anywhere: an update doesn't
@@ -334,11 +334,11 @@ with `kinboard-aio:1.18.0` the updater never even asks the registry.
 
 **A PostgreSQL major upgrade** (above) happens inside the new container at its
 first start. The updater then waits up to an hour instead of 10 minutes
-(`KINBOARD_PG_UPGRADE_TIMEOUT`, in seconds). If the new version fails before
+(`TIEDENWERK_PG_UPGRADE_TIMEOUT`, in seconds). If the new version fails before
 it has run healthy for a minute, the previous container goes back and puts the
 previous database back itself. If it fails later than that, the upgrade is
 final and the previous version would refuse the database, so the updater keeps
-the new version running instead of stopping Kinboard, and Settings says that
+the new version running instead of stopping Tiedenwerk, and Settings says that
 going back didn't work: the log has every step, and the dump from before the
 upgrade is in `/data/backups/`.
 
@@ -350,66 +350,68 @@ the record it keeps in its own folder.
 
 Whichever way, the updater gets Docker's socket, which it needs to pull and
 replace containers. Whoever holds the socket controls the machine: the
-updater is the only container that gets it, never Kinboard itself. It opens
+updater is the only container that gets it, never Tiedenwerk itself. It opens
 no port and takes no requests. It needs a folder or volume of its own at
 `/kinboard` for its log and its record of an update in progress; without one
 it refuses to update.
 
-**Unraid.** A second template, `kinboard-updater`, next to Kinboard's in the
-same repository (`templates/kinboard-updater.xml`). Install it after Kinboard;
-leave *Kinboard container* at the name you gave Kinboard (`Kinboard`). Its
-folder is `/mnt/user/appdata/kinboard-updater`.
+**Unraid.** A second template, `tiedenwerk-updater`, next to Tiedenwerk's in the
+same repository (`templates/tiedenwerk-updater.xml`). Install it after Tiedenwerk;
+leave *Tiedenwerk container* at the name you gave Tiedenwerk (`Tiedenwerk`). Its
+folder is `/mnt/user/appdata/tiedenwerk-updater`. An updater installed
+from the template before the rename keeps its name (`kinboard-updater`) and
+its settings, `KINBOARD_AIO_CONTAINER` included: both names are read.
 
-**Plain Docker.** With Kinboard started as above (`--name kinboard`):
+**Plain Docker.** With Tiedenwerk started as above (`--name tiedenwerk`):
 
 ```bash
-docker run -d --name kinboard-updater --restart unless-stopped \
+docker run -d --name tiedenwerk-updater --restart unless-stopped \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  -v kinboard-updater:/kinboard \
-  -e KINBOARD_UPDATER=1 -e KINBOARD_AIO_CONTAINER=kinboard \
+  -v tiedenwerk-updater:/kinboard \
+  -e TIEDENWERK_UPDATER=1 -e TIEDENWERK_AIO_CONTAINER=tiedenwerk \
   --entrypoint kinboard-updater \
-  ghcr.io/svenger87/kinboard-updater:next
+  ghcr.io/svenger87/tiedenwerk-updater:next
 ```
 
-**Compose** (Portainer, Dockge, a terminal): next to the Kinboard service in
+**Compose** (Portainer, Dockge, a terminal): next to the Tiedenwerk service in
 the same file.
 
 ```yaml
 services:
-  kinboard:
-    image: ghcr.io/svenger87/kinboard-aio:next
-    container_name: kinboard
+  tiedenwerk:
+    image: ghcr.io/svenger87/tiedenwerk-aio:next
+    container_name: tiedenwerk
     restart: unless-stopped
     stop_grace_period: 60s
     ports: ["3001:3000"]
-    volumes: ["/srv/kinboard:/data"]
-  kinboard-updater:
-    image: ghcr.io/svenger87/kinboard-updater:next
-    container_name: kinboard-updater
+    volumes: ["/srv/tiedenwerk:/data"]
+  tiedenwerk-updater:
+    image: ghcr.io/svenger87/tiedenwerk-updater:next
+    container_name: tiedenwerk-updater
     restart: unless-stopped
     entrypoint: ["kinboard-updater"]
     environment:
-      KINBOARD_UPDATER: "1"
-      KINBOARD_AIO_CONTAINER: kinboard
+      TIEDENWERK_UPDATER: "1"
+      TIEDENWERK_AIO_CONTAINER: tiedenwerk
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - kinboard-updater:/kinboard
+      - tiedenwerk-updater:/kinboard
 volumes:
-  kinboard-updater:
+  tiedenwerk-updater:
 ```
 
-A later Up of that file finds Kinboard already on the image its tag names, and
+A later Up of that file finds Tiedenwerk already on the image its tag names, and
 leaves it alone.
 
-`KINBOARD_AIO_CONTAINER` names the container to update. Without it the updater
+`TIEDENWERK_AIO_CONTAINER` names the container to update. Without it the updater
 looks for the one container on the machine that runs the all-in-one image,
 and refuses when there are two: one updater for each, each with its name.
 
-**Its log:** `docker logs kinboard-updater`, and `updater/update.log` in its
+**Its log:** `docker logs tiedenwerk-updater`, and `updater/update.log` in its
 folder. **To check now** instead of waiting for the next half hour:
 
 ```bash
-docker exec kinboard-updater kinboard-updater --check-now
+docker exec tiedenwerk-updater kinboard-updater --check-now
 ```
 
 That runs one check, the same one the loop runs and behind the same lock (if a
@@ -417,7 +419,7 @@ check is already running it says so and leaves it to finish), prints its log
 and exits. `kinboard-updater --help` lists the options. Only the container's
 own start runs the 30-minute loop: `kinboard-updater` run any other way
 without an option, or with one it doesn't know, prints the usage and changes
-nothing (before 1.18 every call started a second loop). **To pause it**, set `KINBOARD_UPDATE_TICK=off` on the updater and
+nothing (before 1.18 every call started a second loop). **To pause it**, set `TIEDENWERK_UPDATE_TICK=off` on the updater and
 recreate it; **to remove it**, remove its container. **Updating the updater
 itself:** pull its image and recreate it (Unraid: *Apply Update* on it, or the
 Auto Update plugin, which is fine for the updater). It never replaces its own
@@ -431,16 +433,16 @@ and *Apply Update* recreates the container from the template. With the
 updater:
 
 - **After the updater's update**, it records the new image in Unraid's update
-  status, the way *Apply Update* does, so the Docker page shows Kinboard up to
+  status, the way *Apply Update* does, so the Docker page shows Tiedenwerk up to
   date. Pressing *Apply Update* anyway is harmless: Unraid recreates the
   container on the image it already runs.
 - **After a rollback**, the Docker page shows *update ready* for the release
   the updater skipped. Don't apply it by hand: it is the version that didn't
   start. The updater applies the next one by itself.
-- **The Auto Update Applications plugin:** leave Kinboard out of it (set
-  *Update All* to *No* and don't tick Kinboard). It updates on its own
+- **The Auto Update Applications plugin:** leave Tiedenwerk out of it (set
+  *Update All* to *No* and don't tick Tiedenwerk). It updates on its own
   schedule with no backup and no way back, and it would apply a release the
-  updater skipped. Ticking `kinboard-updater` there is fine.
+  updater skipped. Ticking `tiedenwerk-updater` there is fine.
 - **The template's Repository** is what the updater follows: the tag in it
   (`:next`). Change it to a version (`:1.18.0`) and both Unraid and the
   updater stay on that version.
@@ -450,7 +452,7 @@ updater:
 **Optional.** A git install (`webapp/docker/docker-compose.yml`) and a
 one-file install (`compose.yml`) keep working and stay supported; nothing
 moves on its own. Move if you want one container instead of six or seven,
-updates by [kinboard-updater](#automatic-updates) or your NAS, and
+updates by [tiedenwerk-updater](#automatic-updates) or your NAS, and
 [scheduled backups](#backups) switched on in Settings. A git install on a
 plain Docker host can let one command do it all:
 [the guided way](#the-guided-way-startsh-move-to-aio).
@@ -464,9 +466,14 @@ other. Both images have the same two commands:
 # on the compose install: one archive with the database, the files and the keys
 # (umask 077: the archive holds the keys that sign every login; only you may read it)
 (umask 077; docker exec kinboard-webapp kinboard export - > kinboard-export.tar.gz)
-# start the all-in-one image on an empty folder, wait until it is healthy, then
-docker exec -i kinboard kinboard import - < kinboard-export.tar.gz
+# start the all-in-one image on an empty folder (Start it, above: the
+# container tiedenwerk), wait until it is healthy, then
+docker exec -i tiedenwerk kinboard import - < kinboard-export.tar.gz
 ```
+
+The container's name is the one you gave it: `tiedenwerk` as in
+[Start it](#start-it); `./start.sh move-to-aio` names it after your install
+(`kinboard` for most installs from before the rename).
 
 The import goes into a fresh install only, before the first family is
 created. It checks every table's row count and checksum before it keeps
@@ -515,7 +522,7 @@ folder), no other container on the ports it takes over, a Traefik in front
 container with no network, checks it and removes it all, with no downtime.
 The move refuses without a dry run of the same build from the last 24 hours.
 
-**The move** keeps the screens without Kinboard for about a minute: a
+**The move** keeps the screens without Tiedenwerk for about a minute: a
 checked backup; the fence; the export; the old stack stopped, nothing
 removed; go2rtc started on its own; the import into the new container while
 it has no network and no port, checked against the archive and the old
@@ -537,7 +544,7 @@ those, follow the steps below by hand.
 
 ### Before you start
 
-**The same Kinboard version on both sides, 1.18.0-rc.2 or newer.** The
+**The same Tiedenwerk version on both sides, 1.18.0-rc.2 or newer.** The
 import refuses an archive from another version, and before 1.18.0-rc.2 it
 also refused an install that had grown through years of updates (its tables'
 columns in another order than a new install's). `kinboard export` doesn't
@@ -545,7 +552,7 @@ exist before 1.18: on 1.17 `docker exec … kinboard` answers *executable file
 not found*. So first put the old install on the tag the all-in-one image
 runs, `next` for now:
 
-- **git install**: in `webapp/docker/.env`, set `KINBOARD_TAG=next`, then
+- **git install**: in `webapp/docker/.env`, set `TIEDENWERK_TAG=next`, then
 
   ```bash
   git pull
@@ -555,7 +562,7 @@ runs, `next` for now:
   `git pull` and `./start.sh up` alone keep the tag `.env` names (`latest`
   when it names none), so without the line above the webapp stays on the
   version it had.
-- **one-file install** (`compose.yml`): set the variable `KINBOARD_TAG` to
+- **one-file install** (`compose.yml`): set the variable `TIEDENWERK_TAG` to
   `next` in your Compose UI (or `.env` beside the file), then Pull and Up.
 
 Then check the version it runs:
@@ -570,7 +577,7 @@ Expected: `"version":"1.18.0-rc.2"` or later, and `"db":true`.
 only if you have RTSP cameras):
 
 ```bash
-docker pull ghcr.io/svenger87/kinboard-aio:next
+docker pull ghcr.io/svenger87/tiedenwerk-aio:next
 docker pull alexxit/go2rtc:1.9.14
 ```
 
@@ -623,16 +630,16 @@ The old install keeps running and doesn't notice.
 ```bash
 (umask 077; docker exec kinboard-webapp kinboard export - > kinboard-dryrun.tar.gz); echo "exit $?"
 docker run -d --name kinboard-dryrun --network none --stop-timeout 60 \
-  -v kinboard-dryrun:/data ghcr.io/svenger87/kinboard-aio:next
+  -v kinboard-dryrun:/data ghcr.io/svenger87/tiedenwerk-aio:next
 timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" kinboard-dryrun)" = healthy ]; do sleep 2; done'; echo "exit $?"
 docker exec -i kinboard-dryrun kinboard import - < kinboard-dryrun.tar.gz; echo "exit $?"
 timeout 120 sh -c 'until docker exec kinboard-dryrun curl -sf -m 5 http://127.0.0.1:3000/api/health | grep -q "\"db\":true"; do sleep 2; done'; echo "exit $?"
 docker exec kinboard-dryrun curl -s -m 5 http://127.0.0.1:3000/api/setup/status; echo
 ```
 
-Expected: `[kinboard] exported Kinboard 1.18.0-rc.2: N tables (M rows), F
+Expected: `[kinboard] exported Tiedenwerk 1.18.0-rc.2: N tables (M rows), F
 file(s), 5 secret(s).` and `exit 0`; the container healthy within about half
-a minute; `imported Kinboard 1.18.0-rc.2 (compose, PostgreSQL 15.…): N
+a minute; `imported Tiedenwerk 1.18.0-rc.2 (compose, PostgreSQL 15.…): N
 tables, M rows, every table's count and checksum verified; F file(s); 5
 secret(s).` and `exit 0`; the app back within about ten seconds; and
 `{"hasFamilies":true}`. Then remove all of it; the archive holds every login
@@ -702,7 +709,7 @@ A=~/kinboard-move/kinboard-export.tar.gz
 (umask 077; docker exec kinboard-webapp kinboard export - > $A); echo "exit $?"; ls -l $A
 ```
 
-Expected: `[kinboard] exported Kinboard 1.18.0-rc.2: N tables (M rows), F
+Expected: `[kinboard] exported Tiedenwerk 1.18.0-rc.2: N tables (M rows), F
 file(s), 5 secret(s).`, `exit 0`, and `-rw-------`. Under a second for a
 small install; count on seconds per few hundred MB of photos.
 
@@ -726,7 +733,7 @@ Way back: [the way back](#the-way-back), from here on.
 
 Only with RTSP cameras; snapshot and MJPEG cameras work without go2rtc. The
 all-in-one image has no go2rtc inside: run it as its own container on the
-same network as Kinboard, which then reaches it as `http://go2rtc:1984`
+same network as Tiedenwerk, which then reaches it as `http://go2rtc:1984`
 (`GO2RTC_URL`, step 6). A git install takes its `go2rtc.yaml` and the camera
 variables from `.env` along:
 
@@ -749,7 +756,7 @@ machine itself, as before: go2rtc's API has no password, and anything on the
 same Docker network can reach it, so keep that network to what needs it.
 
 A one-file install's go2rtc has no file (its cameras are added in
-Kinboard's settings); it needs only this machine's LAN address for WebRTC.
+Tiedenwerk's settings); it needs only this machine's LAN address for WebRTC.
 Leave out `--env-file` and the volume, and add after the image name
 `go2rtc -config "{webrtc: {candidates: ['192.168.1.10:8555', 'stun:8555']}}"`
 with your address.
@@ -768,7 +775,7 @@ kitchen screen nobody reloads sits there until someone does.
 docker run -d --name kinboard --restart unless-stopped --stop-timeout 60 \
   --network proxy -p 3002:3000 -v /srv/kinboard-aio:/data \
   --env-file ~/kinboard-aio.env -e GO2RTC_URL=http://go2rtc:1984 \
-  ghcr.io/svenger87/kinboard-aio:next
+  ghcr.io/svenger87/tiedenwerk-aio:next
 timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" kinboard)" = healthy ]; do sleep 2; done'; echo "exit $?"
 curl -s -m 5 http://localhost:3002/api/setup/status; echo
 ```
@@ -789,7 +796,7 @@ timeout 120 sh -c 'until curl -sf -m 5 http://localhost:3002/api/health | grep -
 curl -s -m 5 http://localhost:3002/api/setup/status; echo
 ```
 
-Expected: `imported Kinboard … every table's count and checksum verified; F
+Expected: `imported Tiedenwerk … every table's count and checksum verified; F
 file(s); 5 secret(s).`, `exit 0`, the app back within about ten seconds, and
 `{"hasFamilies":true}`.
 
@@ -813,7 +820,7 @@ docker run -d --name kinboard --restart unless-stopped --stop-timeout 60 \
   -l traefik.http.routers.kinboard.entrypoints=websecure \
   -l traefik.http.routers.kinboard.tls.certresolver=letsencrypt \
   -l traefik.http.services.kinboard.loadbalancer.server.port=3000 \
-  ghcr.io/svenger87/kinboard-aio:next
+  ghcr.io/svenger87/tiedenwerk-aio:next
 timeout 180 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" kinboard)" = healthy ]; do sleep 2; done'; echo "exit $?"
 timeout 60 sh -c "until curl -s -m 5 $H/api/setup/status | grep -q hasFamilies; do sleep 1; done"; echo "exit $?"
 curl -s -m 5 $H/api/setup/status; echo
@@ -908,14 +915,14 @@ Other proxies: [HTTPS](HTTPS).
 
 The same steps, with the Docker page instead of `docker run`:
 
-- **Templates.** Kinboard and `kinboard-updater` come from
-  `svenger87/kinboard-unraid` ([Unraid](#unraid) above). go2rtc has none of
+- **Templates.** Tiedenwerk and `tiedenwerk-updater` come from
+  `svenger87/tiedenwerk-unraid` ([Unraid](#unraid) above). go2rtc has none of
   ours: Add Container with Repository `alexxit/go2rtc:1.9.14`, a Path
   `/config` (your go2rtc folder), Ports `1984` (value `127.0.0.1:1984`) and
   `8555` (udp), and a Variable for each camera variable. *Add another Path,
   Port, Variable, Label or Device* offers **Label** (Traefik's labels: name
   and value) and **Device** (`/dev/dri/renderD128` for the GPU).
-- **One network per template.** Put Kinboard, go2rtc and your reverse proxy
+- **One network per template.** Put Tiedenwerk, go2rtc and your reverse proxy
   on the same custom network (Network Type: the proxy's, for example
   `proxy`). **A network that doesn't exist silently becomes `none`** when you
   Apply: the container starts, reachable by nobody. Create it first.
@@ -925,12 +932,12 @@ The same steps, with the Docker page instead of `docker run`:
   `/mnt/user/appdata/kinboard-aio`, `PUID` 99, `PGID` 100.
 - **Apply sets no restart policy.** Only Unraid's **Autostart** starts a
   container after a reboot or an array start: switch it on for go2rtc and
-  Kinboard (and the updater), with go2rtc above Kinboard.
+  Tiedenwerk (and the updater), with go2rtc above Tiedenwerk.
 - **Apply pulls only a tag it doesn't have.** A Repository tag already on the
   server, however old, runs as it is: `docker pull` it first (or *Force
   update*).
 - [The way back](#the-way-back) is the same: the old install is a compose
-  project, not a template; Stop Kinboard and go2rtc on the Docker page.
+  project, not a template; Stop Tiedenwerk and go2rtc on the Docker page.
 
 ### After the move
 
@@ -948,7 +955,7 @@ The same steps, with the Docker page instead of `docker run`:
   yours alone. An old script that checks a dump for the `auth` schema
   refuses every dump of the all-in-one image, which has none: check for the
   `families` table instead.
-- **Automatic updates**: [kinboard-updater](#automatic-updates) beside it.
+- **Automatic updates**: [tiedenwerk-updater](#automatic-updates) beside it.
 - **Delete the export archive** once all is well (`rm -r ~/kinboard-move`),
   and `~/kinboard-aio.env` once the container has its settings: the archive
   holds every login key.
@@ -961,7 +968,7 @@ The same steps, with the Docker page instead of `docker run`:
 
 - **ofelia** (`kinboard-cron`): the all-in-one image runs the same jobs
   inside, on the same schedule.
-- **Diun and the webhook**: [kinboard-updater](#automatic-updates) replaces
+- **Diun and the webhook**: [tiedenwerk-updater](#automatic-updates) replaces
   them.
 - **Your old backup script's checks**: see above.
 - **Settings in `.env`** and the camera variables: by hand, as above.
@@ -974,20 +981,21 @@ one. Stop the old install for good once the new one works.
 ### Back, from the all-in-one image to a fresh compose install
 
 ```bash
-(umask 077; docker exec kinboard kinboard export - > kinboard-export.tar.gz)
+# tiedenwerk: your all-in-one container's name (docker ps)
+(umask 077; docker exec tiedenwerk kinboard export - > kinboard-export.tar.gz)
 # compose.yml's webapp has the config volume read-only, so the import runs in
 # a one-off container with the stack's network and volumes:
-NET=$(docker inspect -f '{{range $net, $_ := .NetworkSettings.Networks}}{{$net}}{{end}}' kinboard-db)
+NET=$(docker inspect -f '{{range $net, $_ := .NetworkSettings.Networks}}{{$net}}{{end}}' tiedenwerk-db)
 docker run --rm -i --network "$NET" \
   -e POSTGRES_HOST=db -e FILES_DIR=/var/lib/storage/files \
-  -v kinboard-config:/kinboard -v kinboard-storage:/var/lib/storage \
-  ghcr.io/svenger87/kinboard:next kinboard import - < kinboard-export.tar.gz
+  -v tiedenwerk-config:/kinboard -v tiedenwerk-storage:/var/lib/storage \
+  ghcr.io/svenger87/tiedenwerk:next kinboard import - < kinboard-export.tar.gz
 docker compose restart rest webapp
 ```
 
-(`NET` is the stack's network, `<the compose project>_kinboard`; the line
+(`NET` is the stack's network, `<the compose project>_tiedenwerk`; the line
 above reads it off the database container. Use the image tag the all-in-one
-image had. With `KINBOARD_CONFIG_DIR` and `KINBOARD_STORAGE_DIR` set to
+image had. With `TIEDENWERK_CONFIG_DIR` and `TIEDENWERK_STORAGE_DIR` set to
 folders, mount those instead of the two volumes. Run the last line in the
 folder with `compose.yml`.)
 
@@ -1022,7 +1030,7 @@ says so in its log. Run the import again. On a compose install, the next
 
 ## Third-party licences
 
-The image's licence label names Kinboard's own licence and those of the
+The image's licence label names Tiedenwerk's own licence and those of the
 software it is built around: PostgreSQL, PostgREST (MIT), pg-safeupdate and
 s6-overlay (ISC).
 
@@ -1036,8 +1044,8 @@ zlib-style licences. Each package's copyright file is in
 the image's SBOM lists them with their versions:
 
 ```bash
-docker run --rm --entrypoint ls ghcr.io/svenger87/kinboard-aio:next /usr/share/licenses/postgrest-runtime
-docker buildx imagetools inspect ghcr.io/svenger87/kinboard-aio:next --format '{{ json (index .SBOM "linux/arm64") }}'
+docker run --rm --entrypoint ls ghcr.io/svenger87/tiedenwerk-aio:next /usr/share/licenses/postgrest-runtime
+docker buildx imagetools inspect ghcr.io/svenger87/tiedenwerk-aio:next --format '{{ json (index .SBOM "linux/arm64") }}'
 ```
 
 The amd64 image needs none of them: PostgREST is a single static binary there.

@@ -34,7 +34,7 @@ Deleting a person doesn't touch any device — devices and people are independen
 
 - **Color = mood**: pick distinctive colors so a glance at the calendar tells you whose events are whose without reading names.
 - **Pets get a row**: emoji avatar, no birthday, used for tracking vet appointments.
-- **One person per device is not a thing.** Kinboard's auth model is family-scoped, not person-scoped — there's no "active person" login, and no per-person permission roles.
+- **One person per device is not a thing.** Tiedenwerk's auth model is family-scoped, not person-scoped — there's no "active person" login, and no per-person permission roles.
 
 ### Persistence
 
@@ -48,11 +48,21 @@ Each row shows an auto-detected icon, an editable name, an online indicator (gre
 
 ### Kiosk mode toggle
 
-Hides the nav drawer, disables admin actions (creating/leaving a family), and renders larger touch targets for wall-display ergonomics. Toggle on for the wall-mounted display, off for personal devices. It's UI-only — it doesn't add real security. To keep kids from disabling it, set a [Settings PIN](Security-and-Threat-Model#the-settings-pin).
+Hides the nav drawer, disables admin actions (creating/leaving a family), and renders larger touch targets for wall-display ergonomics. Toggle on for the wall-mounted display, off for personal devices. To keep kids from disabling it, set a [Settings PIN](Security-and-Threat-Model#the-settings-pin).
+
+In a browser it's UI-only and doesn't add real security. On a PC running the [desktop app](Desktop-App) it also makes that PC a [wall screen](Wall-Screen): after a yes at the PC itself, the app fills the screen, starts with the computer and closes the ways out of it. Switching it off turns the app back into a window.
+
+### At night / During the day (wall screens with the app)
+
+For a device running the desktop app: what its display does at night (night clock, display off, as by day; the family's bedtime or its own times) and by day (always on, or off a while after nobody is there, with a presence sensor). See [Wall screen → The display](Wall-Screen#the-display-night-and-day). Saving asks for the Settings PIN; only the server writes these rules.
+
+### Exit app / Leave fullscreen
+
+Shown only on a device running the desktop app. Both ask for the Settings PIN first.
 
 ### Presence sensor toggle
 
-Toggle on when an [LD2410 presence sensor](Presence-Sensor) is wired into this device. Reveals the device ID (needed by the presence-sensor script), a live presence indicator, and a "Connection lost" badge if the sensor stops reporting for >30 s.
+Toggle on when an [LD2410 presence sensor](Presence-Sensor) is wired into this device. Reveals the device ID (needed only by the presence-sensor script of a hand-built kiosk; the desktop app reads the radar itself), a live presence indicator, and a "Connection lost" badge if the sensor stops reporting for >30 s.
 
 ### Layout
 
@@ -60,11 +70,11 @@ Under each device, **Layout** picks the arrangement of its screensaver and Home:
 
 ### Removing a device (revocation)
 
-Tap delete → confirm. The device's row is removed from the family — it can no longer read/write until it re-joins with the family code. **The device's local cookie isn't invalidated**, so a physically-present device just gets logged out, not bricked. You can't remove "this device" from the list (would lock yourself out); use **Settings → Leave family** on the active device instead. Devices that haven't pinged in 30+ days are good candidates to prune — Kinboard doesn't auto-delete stale devices.
+Tap delete → confirm. The device's row is removed from the family — it can no longer read/write until it re-joins with the family code. **The device's local cookie isn't invalidated**, so a physically-present device just gets logged out, not bricked. You can't remove "this device" from the list (would lock yourself out); use **Settings → Leave family** on the active device instead. Devices that haven't pinged in 30+ days are good candidates to prune — Tiedenwerk doesn't auto-delete stale devices.
 
 ### When site data is cleared
 
-If a browser's cookies/site data are wiped, the device has lost its saved id and joins again with the family code; it gets a new row, and the old row stays behind until you delete it here. Kinboard doesn't guess which old row it was: see [how device recognition works](Security-and-Threat-Model#how-device-recognition-works).
+If a browser's cookies/site data are wiped, the device has lost its saved id and joins again with the family code; it gets a new row, and the old row stays behind until you delete it here. Tiedenwerk doesn't guess which old row it was: see [how device recognition works](Security-and-Threat-Model#how-device-recognition-works).
 
 **Don't manually edit the `devices` table** unless you know what you're doing — the webapp uses the row's UUID as the active device key in cookies. Renaming a row is fine; deleting or replacing its UUID can strand the device (logs it out, or worse, leaves it pointing at nothing).
 

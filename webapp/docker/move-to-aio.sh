@@ -40,6 +40,12 @@ if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4))); 
   exit 2
 fi
 
+# The renamed settings (env-names.sh, next to this file): a TIEDENWERK_<X>
+# that is set wins over KINBOARD_<X>, which everything below reads.
+# shellcheck source=env-names.sh
+. "$(dirname "${BASH_SOURCE[0]}")/env-names.sh"
+tw_env_alias
+
 if [[ "${KINBOARD_MOVE_FROM_START:-}" != 1 ]]; then
   echo "error: run this as ./start.sh move-to-aio (in webapp/docker)." >&2
   exit 2
@@ -51,8 +57,9 @@ DATA_DIR="${DATA_DIR:-./data}"
 SCRIPT_DIR="$(pwd -P)"
 CHECKOUT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
 
-AIO_PUBLISHED=ghcr.io/svenger87/kinboard-aio
-UPDATER_PUBLISHED=ghcr.io/svenger87/kinboard-updater
+# The new names; each image is published under its old one as well until 2.0.
+AIO_PUBLISHED=ghcr.io/svenger87/tiedenwerk-aio
+UPDATER_PUBLISHED=ghcr.io/svenger87/tiedenwerk-updater
 # The first version whose import takes an archive from an install that grew
 # through the migrations (#605), with `kinboard export` in the compose image.
 MIN_VERSION=1.18.0-rc.2
@@ -93,7 +100,7 @@ a dry run has passed, for the move.
 
   --data DIR         the all-in-one data folder (empty or absent)
   --name NAME        the all-in-one container's name (default: PROJECT_NAME)
-  --image REF        the all-in-one image (default: kinboard-aio:<KINBOARD_TAG>)
+  --image REF        the all-in-one image (default: tiedenwerk-aio:<TIEDENWERK_TAG>)
   --archive-dir DIR  where the export goes (default: <data>-move, mode 0700)
   --no-go2rtc        don't carry go2rtc over (no RTSP cameras)
 
@@ -483,7 +490,7 @@ preflight() {
   if [[ -z "$LEGACY_VERSION" || -z "$LEGACY_REVISION" ]]; then
     problem "the webapp runs an image without a version label ($(inspect "$WEBAPP" '{{.Config.Image}}'); a build from source?). The move needs the published image, the same build as the all-in-one image: drop docker-compose.build.yml from COMPOSE_FILES, $fix"
   elif ! version_ge "$LEGACY_VERSION" "$MIN_VERSION"; then
-    problem "the webapp runs Kinboard $LEGACY_VERSION; the move needs $MIN_VERSION or newer on both sides. To get there: $fix"
+    problem "the webapp runs Tiedenwerk $LEGACY_VERSION; the move needs $MIN_VERSION or newer on both sides. To get there: $fix"
   fi
   say "→ fetching $AIO_IMAGE (nothing else is changed)"
   if ! DK_TIMEOUT=900 dk pull -q "$AIO_IMAGE" >/dev/null 2>&1 && ! docker image inspect "$AIO_IMAGE" >/dev/null 2>&1; then
@@ -633,9 +640,9 @@ backup_dir() {
 print_plan() {
   local mode="$1" b l
   say ""
-  say "Kinboard: move to the all-in-one image$([[ "$mode" == dry-run ]] && echo ", DRY RUN")"
+  say "Tiedenwerk: move to the all-in-one image$([[ "$mode" == dry-run ]] && echo ", DRY RUN")"
   say ""
-  say "Now:   $WEBAPP, Kinboard $LEGACY_VERSION (${LEGACY_REVISION:0:7}), from $(abspath "$DATA_DIR")"
+  say "Now:   $WEBAPP, Tiedenwerk $LEGACY_VERSION (${LEGACY_REVISION:0:7}), from $(abspath "$DATA_DIR")"
   for b in "${WEB_BINDS[@]}"; do say "       port $(bind_str "$b")"; done
   say "       database $(mb "$DB_KB"), uploaded files $(mb "$FILES_KB")"
   if [[ -n "$PROXY_NET" ]]; then
@@ -749,7 +756,8 @@ dry_run() {
     printf '%s\n' "$out" | tail -n 20 | sed 's/^/    /' >&2
     dry_cleanup; exit 1
   fi
-  local summary; summary="$(printf '%s\n' "$out" | grep -m1 -oE 'imported Kinboard .*')"
+  # Either name: the image on the other side may be from before the rename.
+  local summary; summary="$(printf '%s\n' "$out" | grep -m1 -oE 'imported (Kinboard|Tiedenwerk) .*')"
 
   step "dry run 4/4: check, then remove everything"
   if ! wait_aio "$c" 300 || ! has_families "$c"; then
@@ -884,7 +892,7 @@ step_backup() {
   rm -f "$tmp.err"
   tables="$(grep -cE '^CREATE TABLE' "$tmp" || true)"
   if ! grep -qm1 '^CREATE TABLE public\.families (' "$tmp" || [[ "${tables:-0}" -lt 50 ]]; then
-    err "the dump is not a backup of Kinboard (families table missing, or only ${tables:-0} tables)."; rm -f "$tmp"; return 1
+    err "the dump is not a backup of Tiedenwerk (families table missing, or only ${tables:-0} tables)."; rm -f "$tmp"; return 1
   fi
   if ! gzip -c "$tmp" | DK_TIMEOUT=1800 dk run --rm -i --user 0:0 --entrypoint sh -v "$dir":/out "$helper" \
       -c "umask 077; mkdir -p /out && cat > /out/pre-move-$stamp.sql.gz && gzip -t /out/pre-move-$stamp.sql.gz"; then
@@ -1361,8 +1369,8 @@ after_move() {
   state_set moved_at "$(date '+%F %T')"
   drop_lock
   say ""
-  say "Moved. Kinboard runs as $AIO_NAME ($AIO_IMAGE) at $(local_url)${PROXY_HOST:+ and https://$PROXY_HOST}."
-  [[ -n "${down:-}" ]] && say "The screens were without Kinboard for about $down s (fence to checks)."
+  say "Moved. Tiedenwerk runs as $AIO_NAME ($AIO_IMAGE) at $(local_url)${PROXY_HOST:+ and https://$PROXY_HOST}."
+  [[ -n "${down:-}" ]] && say "The screens were without Tiedenwerk for about $down s (fence to checks)."
   say ""
   say "What now:"
   say "  - Screens stay signed in (same host name or address). Check one."
@@ -1569,7 +1577,7 @@ if [[ $MODE == dry-run ]]; then
   exit 0
 fi
 
-confirm "Move now? The screens will be without Kinboard for about a minute." || exit 1
+confirm "Move now? The screens will be without Tiedenwerk for about a minute." || exit 1
 take_lock
 rm -f "$STATE"
 record_plan

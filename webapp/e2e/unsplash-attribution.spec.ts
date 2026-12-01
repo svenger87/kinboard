@@ -62,7 +62,7 @@ test("it falls back to the plain credit when there's no profile URL", () => {
 
 test.describe("utm parameters", () => {
   // Mirrors withUtm in the photos route.
-  const UTM = "utm_source=kinboard&utm_medium=referral";
+  const UTM = "utm_source=tiedenwerk&utm_medium=referral";
   const withUtm = (u: string) => (u.includes("?") ? `${u}&${UTM}` : `${u}?${UTM}`);
 
   test("are appended to profile links", () => {
@@ -74,7 +74,7 @@ test.describe("utm parameters", () => {
   });
 
   test("the route applies them", () => {
-    expect(photosRoute).toContain("utm_source=kinboard&utm_medium=referral");
+    expect(photosRoute).toContain("utm_source=tiedenwerk&utm_medium=referral");
     expect(photosRoute).toContain("withUtm(photo.user.links.html)");
   });
 });

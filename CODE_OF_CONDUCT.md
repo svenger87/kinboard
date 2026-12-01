@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Kinboard adopts the [Contributor Covenant](https://www.contributor-covenant.org/) version 2.1 as its code of conduct. The full text is maintained at:
+Tiedenwerk adopts the [Contributor Covenant](https://www.contributor-covenant.org/) version 2.1 as its code of conduct. The full text is maintained at:
 
 > https://www.contributor-covenant.org/version/2/1/code_of_conduct/
 

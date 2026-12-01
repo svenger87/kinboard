@@ -10,6 +10,8 @@ const config: Config = {
     // useThemeSettings puts the palette-* classes on <html>; without this
     // the light-mode palettes are compiled away (css-tokens-compiled.spec).
     "./src/hooks/**/*.{js,ts,jsx,tsx,mdx}",
+    // …and lib/palette.ts is where those class names are spelled out.
+    "./src/lib/palette.ts",
   ],
   theme: {
   	container: {

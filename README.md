@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="assets/logos/kinboard-banner.png" alt="Kinboard" width="600"/>
+<img src="assets/logos/tiedenwerk-app-banner.png" alt="Tiedenwerk" width="800"/>
 
 ### Your family's day, on one screen
 
 Calendar, weather, meals, shopping, tasks, photos, and your smart home in a
 self-hosted dashboard built for the kitchen wall and every phone in the house.
 
-[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue?style=flat-square)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/svenger87/kinboard/ci.yml?branch=main&style=flat-square&label=CI&cacheSeconds=300)](https://github.com/svenger87/kinboard/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/svenger87/kinboard?style=flat-square&include_prereleases&cacheSeconds=300)](https://github.com/svenger87/kinboard/releases)
 
@@ -17,7 +17,7 @@ self-hosted dashboard built for the kitchen wall and every phone in the house.
 
 <br/>
 
-<img src="docs/wiki/images/dashboard-portrait.png" alt="Kinboard dashboard — kitchen kiosk portrait view" width="420"/>
+<img src="docs/wiki/images/dashboard-portrait.png" alt="Tiedenwerk dashboard — kitchen kiosk portrait view" width="420"/>
 
 <sub>Built for an always-on touchscreen. Works on phones, tablets, and desktop browsers too.</sub>
 
@@ -27,7 +27,7 @@ self-hosted dashboard built for the kitchen wall and every phone in the house.
 
 ## Install
 
-There are two ways in. **From 1.18**, Kinboard is also one file,
+There are two ways in. **From 1.18**, Tiedenwerk is also one file,
 `compose.yml`: paste it into your Compose UI (OpenMediaVault, Portainer,
 Unraid's Compose Manager, Dockge) and start it, or run it with Docker alone.
 The secrets create themselves, and updating is Pull, then Up. Until 1.18 is
@@ -35,7 +35,7 @@ released, use the installer below.
 
 ```bash
 # from 1.18
-mkdir kinboard && cd kinboard
+mkdir tiedenwerk && cd tiedenwerk
 curl -fsSLO https://github.com/svenger87/kinboard/releases/latest/download/compose.yml
 docker compose up -d
 ```
@@ -45,7 +45,7 @@ The installer below does the same with `--one-file`, from 1.18:
 The steps for each Compose UI, where the data lives and how to back it up:
 [Compose UIs](https://github.com/svenger87/kinboard/wiki/Compose-UIs).
 
-**Today's installer** sets up a git checkout. Kinboard needs Linux, Git, OpenSSL, and Docker with Compose v2. The installer
+**Today's installer** sets up a git checkout. Tiedenwerk needs Linux, Git, OpenSSL, and Docker with Compose v2. The installer
 downloads the current configuration, generates unique local secrets, walks you
 through optional integrations, and starts the stable multi-architecture image.
 There is no address to configure: every device uses whichever address reaches
@@ -55,22 +55,28 @@ the server.
 curl -fsSL https://raw.githubusercontent.com/svenger87/kinboard/main/install.sh | bash
 ```
 
-The default location is `./kinboard`. Pass `KINBOARD_DIR` to choose another
-path; without a terminal the install runs headless. `KINBOARD_URL` optionally
-names the address you will open, for links Kinboard hands to other apps:
+The default location is `./tiedenwerk`. Pass `TIEDENWERK_DIR` to choose another
+path; without a terminal the install runs headless. `TIEDENWERK_URL` optionally
+names the address you will open, for links Tiedenwerk hands to other apps:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/svenger87/kinboard/main/install.sh | KINBOARD_DIR="$HOME/kinboard" KINBOARD_URL=http://192.168.1.50:3001 bash
+curl -fsSL https://raw.githubusercontent.com/svenger87/kinboard/main/install.sh | TIEDENWERK_DIR="$HOME/tiedenwerk" TIEDENWERK_URL=http://192.168.1.50:3001 bash
 ```
+
+Settings that were called `KINBOARD_*` before the rename are `TIEDENWERK_*`
+now; the old names keep working until 2.0.
 
 Open the URL printed at the end and create your family. The first device receives
 a six-character join code for the other phones, tablets, and wall displays.
 Optional services are configured later in Settings: calendars under
 **Calendars & holidays**, Home Assistant, Bring! and the rest under **Smart home & connections**.
 
-The installer will never modify an existing `kinboard` directory. Existing
+The installer will never modify an existing installation. Existing
 installations keep their `.env`, secrets, data, compose overlays, and current
-upgrade path.
+upgrade path, and an installation from before the rename keeps its `kinboard`
+folder and its `kinboard-*` container names; that's fine, and nothing needs
+renaming. If `./kinboard` exists, the installer stops rather than set up a
+second copy next to it. A new installation's containers are `tiedenwerk-*`.
 
 ### Update an existing installation
 
@@ -94,9 +100,9 @@ imgproxy); the webapp now serves everything itself. The auto-update and
 `./start.sh up` handle it; custom compose overlays and reverse-proxy rules may
 need a look first. See [UPGRADING.md](UPGRADING.md#115--one-container-serves-everything).
 
-**Trying a release candidate** — set `KINBOARD_TAG=next` in `webapp/docker/.env` and bring the stack up again. That follows the pre-release channel; remove the line (or set `latest`) to go back to stable. Release candidates are announced on the [Releases](https://github.com/svenger87/kinboard/releases) page and are where feedback is most useful. See [Self-hosting → Pre-release channel](https://github.com/svenger87/kinboard/wiki/Self-hosting#pre-release-channel).
+**Trying a release candidate** — set `TIEDENWERK_TAG=next` in `webapp/docker/.env` and bring the stack up again. That follows the pre-release channel; remove the line (or set `latest`) to go back to stable. Release candidates are announced on the [Releases](https://github.com/svenger87/kinboard/releases) page and are where feedback is most useful. See [Self-hosting → Pre-release channel](https://github.com/svenger87/kinboard/wiki/Self-hosting#pre-release-channel).
 
-**Hands-off auto-update** — an optional Diun + webhook overlay watches GHCR for new `kinboard-webapp` images and runs the full upgrade path (pull, migrate, restart) automatically when one lands. Replaces the deprecated Watchtower overlay. See [Self-hosting → Auto-updates](https://github.com/svenger87/kinboard/wiki/Self-hosting#auto-updates) for setup.
+**Hands-off auto-update** — an optional Diun + webhook overlay watches GHCR for new webapp images and runs the full upgrade path (pull, migrate, restart) automatically when one lands. Replaces the deprecated Watchtower overlay. See [Self-hosting → Auto-updates](https://github.com/svenger87/kinboard/wiki/Self-hosting#auto-updates) for setup.
 
 For production self-hosting (Traefik + custom domain + backups + updates), see [Self-hosting](https://github.com/svenger87/kinboard/wiki/Self-hosting).
 
@@ -173,13 +179,13 @@ Every screenshot has a light-mode variant with a `-light` suffix, and the phone-
 | DLNA media server (MiniDLNA, Jellyfin, Plex, Synology, QNAP) | The same photos off a NAS you already run — no account, no API key | Optional |
 | iCloud Shared Album | The same, from a public album link on an iPhone — no Apple ID | Optional |
 | Unsplash | Curated stock photos for the screensaver when you have no library of your own | Optional, free tier OK |
-| Home Assistant | Smart-home entities and energy — **and, since 1.9.0, [the other way round](https://github.com/svenger87/kinboard-homeassistant): Kinboard's calendar, lists and family state as Home Assistant entities** | Optional |
+| Home Assistant | Smart-home entities and energy — **and, since 1.9.0, [the other way round](https://github.com/svenger87/kinboard-homeassistant): Tiedenwerk's calendar, lists and family state as Home Assistant entities** | Optional |
 | Bring! | Shopping list sync (built-in list works without it) | Optional |
 | go2rtc | WebRTC camera streams | Optional |
 
-### Kinboard *in* Home Assistant
+### Tiedenwerk *in* Home Assistant
 
-Most dashboards read Home Assistant. Kinboard also **feeds it** — the family's
+Most dashboards read Home Assistant. Tiedenwerk also **feeds it** — the family's
 day becomes entities you can automate on, in an installation that already runs
 your house.
 
@@ -190,7 +196,7 @@ paste a token from **Settings → Smart home & connections → Integration token
 | | |
 |---|---|
 | **20 entities** | next appointment (with the person's name and start time), what's on today, whose birthday is next, which children have school tomorrow, what's for dinner, open and overdue tasks, pocket money per child, saving-goal progress, and **the next bin collection** |
-| **Two real to-do lists** | shopping and tasks as `todo` entities — tick one in Home Assistant and it ticks in Kinboard, add one in Kinboard and it appears there. The To-do card, voice assistants and `todo.*` services all work with no glue |
+| **Two real to-do lists** | shopping and tasks as `todo` entities — tick one in Home Assistant and it ticks in Tiedenwerk, add one in Tiedenwerk and it appears there. The To-do card, voice assistants and `todo.*` services all work with no glue |
 | **A calendar** | `calendar.kinboard_family_calendar`, including events that merely overlap the day you're looking at |
 | **Services** | add a shopping item, create a task, write a note, credit pocket money, dismiss a hint, force a refresh |
 | **Events** | a task ticked, a shopping item added, an appointment created, a device joined, a saving goal reached, the day's context changing |
@@ -232,11 +238,11 @@ and shopping list, add to and edit them, find recipes, set timers, keep
 birthdays, read the timetable and the energy sensors, ask to book pocket
 money, and control devices in a
 Home Assistant catalogue the family sets up — anything beyond the plainly
-harmless waits for a family member to confirm it on a Kinboard screen or
-phone — through Kinboard's built-in MCP endpoint. Add
-`https://<your-kinboard>/api/mcp` as a custom connector — after switching on
+harmless waits for a family member to confirm it on a Tiedenwerk screen or
+phone — through Tiedenwerk's built-in MCP endpoint. Add
+`https://<your-tiedenwerk>/api/mcp` as a custom connector — after switching on
 **Allow AI assistants** under Settings → Smart home & connections → Integration tokens — and approve the
-request Kinboard shows you. See [AI assistants](https://github.com/svenger87/kinboard/wiki/AI-Assistants).
+request Tiedenwerk shows you. See [AI assistants](https://github.com/svenger87/kinboard/wiki/AI-Assistants).
 
 
 Niche integrations (Tesla Fleet, Zendure SolarFlow batteries, etc.) ship as opt-in plugins. See the [Plugin development guide](https://github.com/svenger87/kinboard/wiki/Plugin-Development) to write your own.
@@ -259,7 +265,7 @@ Niche integrations (Tesla Fleet, Zendure SolarFlow batteries, etc.) ship as opt-
 
 ## Reference hardware build
 
-Kinboard is hardware-agnostic — any HDMI display + any small PC works. For people who want a known-good combination, [Reference build](https://github.com/svenger87/kinboard/wiki/Reference-Build) documents one ~€700 setup with a 27" capacitive touchscreen + a Mele Quieter 4C mini-PC + a custom oak frame, with a complete BOM, wiring, and what didn't work.
+Tiedenwerk is hardware-agnostic — any HDMI display + any small PC works. For people who want a known-good combination, [Reference build](https://github.com/svenger87/kinboard/wiki/Reference-Build) documents one ~€700 setup with a 27" capacitive touchscreen + a Mele Quieter 4C mini-PC + a custom oak frame, with a complete BOM, wiring, and what didn't work.
 
 For software side of the kiosk install: [Windows 11 (Mele 4C)](https://github.com/svenger87/kinboard/wiki/Kiosk-Windows-11-Mele-4C) walks through Edge `--kiosk` mode + the on-screen keyboard, and [Linux guidance](https://github.com/svenger87/kinboard/wiki/Kiosk-Linux-Guidance) covers Cage / GNOME / X11 alternatives.
 
@@ -274,28 +280,29 @@ The wiki is the source of truth for everything beyond this README:
 - **Built-in features** — [Dashboard](https://github.com/svenger87/kinboard/wiki/Dashboard) · [Calendar](https://github.com/svenger87/kinboard/wiki/Calendar) · [Shopping](https://github.com/svenger87/kinboard/wiki/Shopping) · [Recipes & meals](https://github.com/svenger87/kinboard/wiki/Recipes) · [Tasks](https://github.com/svenger87/kinboard/wiki/Tasks) · [Notes](https://github.com/svenger87/kinboard/wiki/Notes) · [Messages](https://github.com/svenger87/kinboard/wiki/Messages) · [Timers](https://github.com/svenger87/kinboard/wiki/Timers) · [Media players](https://github.com/svenger87/kinboard/wiki/Media-Players) · [Birthdays](https://github.com/svenger87/kinboard/wiki/Birthdays) · [Schedule](https://github.com/svenger87/kinboard/wiki/Schedule) · [Smart home](https://github.com/svenger87/kinboard/wiki/Smart-Home) · [Screensaver](https://github.com/svenger87/kinboard/wiki/Screensaver) · [People & devices](https://github.com/svenger87/kinboard/wiki/People-and-Devices) · [Notifications](https://github.com/svenger87/kinboard/wiki/Notifications) · [Themes & locales](https://github.com/svenger87/kinboard/wiki/Themes)
 - **Integrations** — [Google Calendar](https://github.com/svenger87/kinboard/wiki/Google-Calendar) · [CalDAV](https://github.com/svenger87/kinboard/wiki/CalDAV) · [Home Assistant](https://github.com/svenger87/kinboard/wiki/Home-Assistant) · [Immich](https://github.com/svenger87/kinboard/wiki/Immich) · [Bring!](https://github.com/svenger87/kinboard/wiki/Bring) · [OpenWeatherMap](https://github.com/svenger87/kinboard/wiki/OpenWeatherMap) · [Cameras](https://github.com/svenger87/kinboard/wiki/Cameras)
 - **Hardware** — [Reference build (BOM + frame)](https://github.com/svenger87/kinboard/wiki/Reference-Build) · [Windows kiosk](https://github.com/svenger87/kinboard/wiki/Kiosk-Windows-11-Mele-4C) · [Linux guidance](https://github.com/svenger87/kinboard/wiki/Kiosk-Linux-Guidance) · [LD2410 presence sensor](https://github.com/svenger87/kinboard/wiki/Presence-Sensor)
-- **Extending Kinboard** — [Vehicles](https://github.com/svenger87/kinboard/wiki/Vehicles) · [Stonks](https://github.com/svenger87/kinboard/wiki/Stonks) · [Pocket Money](https://github.com/svenger87/kinboard/wiki/Pocket-Money) · [Plugin development](https://github.com/svenger87/kinboard/wiki/Plugin-Development) · [Plugin directory](https://github.com/svenger87/kinboard/wiki/Plugin-Directory)
+- **Extending Tiedenwerk** — [Vehicles](https://github.com/svenger87/kinboard/wiki/Vehicles) · [Stonks](https://github.com/svenger87/kinboard/wiki/Stonks) · [Pocket Money](https://github.com/svenger87/kinboard/wiki/Pocket-Money) · [Plugin development](https://github.com/svenger87/kinboard/wiki/Plugin-Development) · [Plugin directory](https://github.com/svenger87/kinboard/wiki/Plugin-Directory)
 - **[Troubleshooting](https://github.com/svenger87/kinboard/wiki/Troubleshooting)** — known issues + fixes
 
 ---
 
 ## Project status
 
-Kinboard is actively developed by one maintainer. See the
+Tiedenwerk is actively developed by one maintainer. See the
 [release history](https://github.com/svenger87/kinboard/releases) for shipped
 versions and [`CHANGELOG.md`](CHANGELOG.md) for the next release. The
 [live demo](https://demo.kinboard.app) follows the release channel and resets
 its sample data hourly.
 
-**Where the real Kinboard lives.** The source is
+**Where the real Tiedenwerk lives.** The source is
 [github.com/svenger87/kinboard](https://github.com/svenger87/kinboard), the
-Docker image is `ghcr.io/svenger87/kinboard`, the website is
+Docker image is `ghcr.io/svenger87/tiedenwerk` (published as
+`ghcr.io/svenger87/tiedenwerk` too, until 2.0), the website is
 [kinboard.app](https://kinboard.app), and the Home Assistant integration is
 [svenger87/kinboard-homeassistant](https://github.com/svenger87/kinboard-homeassistant).
-Other websites, apps and container images called Kinboard, on other domains or
+Other websites, apps and container images called Tiedenwerk, on other domains or
 registries, are unrelated projects.
 
-Kinboard is designed for a trusted home network. Use a reverse proxy with
+Tiedenwerk is designed for a trusted home network. Use a reverse proxy with
 authentication before exposing it to the internet. Read the
 [security model](https://github.com/svenger87/kinboard/wiki/Security-and-Threat-Model)
 and [`SECURITY.md`](SECURITY.md) before a public deployment.
@@ -320,7 +327,7 @@ CI runs ESLint + i18n bundle parity + shellcheck on every PR. The codebase delib
 
 ## Support development
 
-Kinboard is built and maintained on personal time. If it's useful to your family and you'd like to keep it healthy:
+Tiedenwerk is built and maintained on personal time. If it's useful to your family and you'd like to keep it healthy:
 
 - **GitHub Sponsors** (recurring) → [github.com/sponsors/svenger87](https://github.com/sponsors/svenger87)
 - **Buy Me a Coffee** (one-time tip) → [buymeacoffee.com/sven.7687](https://buymeacoffee.com/sven.7687)
@@ -335,16 +342,16 @@ Kinboard is built and maintained on personal time. If it's useful to your family
 
 ## Acknowledgements
 
-Kinboard stands on the shoulders of an incredible amount of open-source work:
+Tiedenwerk stands on the shoulders of an incredible amount of open-source work:
 
-- **[Supabase](https://supabase.com/)** — the Postgres image and the `postgrest-js` query builder Kinboard is built on (and, until 1.15, much more of its self-hosted stack)
+- **[Supabase](https://supabase.com/)** — the Postgres image and the `postgrest-js` query builder Tiedenwerk is built on (and, until 1.15, much more of its self-hosted stack)
 - **[PostgREST](https://postgrest.org/)** — the database API the browser talks to
 - **[Next.js](https://nextjs.org/)** + **[Vercel](https://vercel.com/)** — the application framework
 - **[shadcn/ui](https://ui.shadcn.com/)** — the component primitives. UI quality starts here.
 - **[Lucide](https://lucide.dev/)** — every icon in the app
 - **[Framer Motion](https://www.framer.com/motion/)** — the smooth, deliberate transitions
 - **[next-intl](https://next-intl.dev/)** — i18n done right for App Router
-- **[Home Assistant](https://www.home-assistant.io/)** — the smart-home backbone Kinboard talks to
+- **[Home Assistant](https://www.home-assistant.io/)** — the smart-home backbone Tiedenwerk talks to
 - **[Immich](https://immich.app/)** — the photo backend that powers the screensaver
 - **[Bring!](https://www.getbring.com/)** — the shopping list app some of us still want on a phone
 - **[go2rtc](https://github.com/AlexxIT/go2rtc)** — the camera streaming bridge
@@ -359,18 +366,29 @@ For the specific kiosk hardware combination (display + mini-PC + frame), see [Re
 
 ## License
 
-Kinboard is free for your family and for any other noncommercial use — run it,
-change it, share it. It is licensed under the
-[PolyForm Noncommercial License 1.0.0](LICENSE).
+Tiedenwerk is licensed under the
+[GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only).
 
-**Commercial use needs a separate license.** That covers selling Kinboard,
-selling devices with it installed, offering it as a hosted service, or building
-it into a paid product. Ask in
+**For your family, nothing changes: self-hosting is free.** Run it at home or
+on a server you rent, change it however you like, and share it.
+
+**If you pass it on, or run a changed version for others, share the source.**
+Whoever hands out copies, modified or not, or sells devices with it installed
+passes them on under the AGPL with the complete source code. Whoever runs a
+modified version as a service that other people use over a network must offer
+those users the complete source code of that version, under the AGPL. This is
+a summary; the [licence text](LICENSE) is what counts.
+
+**A commercial license is available on request**, for building Tiedenwerk into a
+product or service without publishing your changes under the AGPL. Ask in
 [GitHub Discussions](https://github.com/svenger87/kinboard/discussions).
 
-Releases up to and including v1.12.1-rc.3 were published under the MIT License
-and stay under it; see [`NOTICE`](NOTICE).
+Tiedenwerk was formerly called Kinboard; it is the same software under a new
+name. Earlier releases keep the licence they were published under: up to and
+including v1.12.1-rc.3 the MIT License, and after that, until the change to
+the AGPL, the PolyForm Noncommercial License 1.0.0. See [`NOTICE`](NOTICE).
 
-The name **Kinboard** and its logos are not covered by either license. If you
-publish a modified version, give it a name of its own. See
+The name **Tiedenwerk** and its logos are not covered by any of these
+licenses. If you publish a modified version, give it
+a name of its own. See
 [`TRADEMARK.md`](TRADEMARK.md) for what is fine and what needs asking.

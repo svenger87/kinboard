@@ -5,6 +5,17 @@
 # shellcheck source=/dev/null
 . "${KINBOARD_AIO_BUILD:-/etc/kinboard-aio/build}"
 
+# The renamed settings (from the webapp image this one is built on): every
+# TIEDENWERK_<X> that is set is copied over KINBOARD_<X>, so each step and
+# service reads the KINBOARD_ names and gets the new name's value; the
+# processes they start inherit it. Idempotent, so every step sourcing this
+# file is fine.
+if [ -f /usr/local/lib/env-names.sh ]; then
+  # shellcheck source=/dev/null
+  . /usr/local/lib/env-names.sh
+  tw_env_alias
+fi
+
 DATA="${KINBOARD_DATA:-/data}"
 DB="$DATA/db"
 DB_NEW="$DATA/db.new"

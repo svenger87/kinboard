@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiedenwerk Tauri window smoke test</title>
+<style>
+  body { margin: 0; font: 20px system-ui; background: #192a32; color: #fff; }
+  main { box-sizing: border-box; min-height: 100vh; padding: 24px; }
+  .box { width: 50vw; height: 120px; padding: 20px; box-sizing: border-box; background: #78b8aa; color: #092b2c; }
+</style>
+<main>
+  <h1>Remote page loaded in Tauri</h1>
+  <p id="viewport">Waiting for viewport…</p>
+  <div class="box" data-layout-id="trial-box" data-layout-item="trial">The layout probe</div>
+</main>
+<script>
+  const report = () => {
+    document.querySelector('#viewport').textContent =
+      `${innerWidth} × ${innerHeight} CSS px · DPR ${devicePixelRatio}`;
+  };
+  addEventListener('resize', report);
+  report();
+</script>
+</html>

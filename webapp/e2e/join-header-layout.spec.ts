@@ -88,7 +88,7 @@ async function openJoin(page: Page, state: "families" | "fresh", locale: string)
     // The welcome replaces the plain header once both checks are back.
     // A cold dev server shows its loading skeleton for a while: be patient.
     await expect(page.locator("main h1").first()).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator("main h1").first()).not.toHaveText("Kinboard", { timeout: 60_000 });
+    await expect(page.locator("main h1").first()).not.toHaveText("Tiedenwerk", { timeout: 60_000 });
   } else {
     await expect(page.locator("main input").first()).toBeVisible({ timeout: 60_000 });
   }
@@ -162,13 +162,13 @@ for (const state of ["families", "fresh"] as const) {
         expect.soft(await sidewaysScroll(page), `${size.width}x${size.height} scrolls sideways`).toBeLessThanOrEqual(0);
         expect.soft(await clippedText(page), `${size.width}x${size.height}: text cut off at the right`).toEqual([]);
       }
-      // The logo is Kinboard's, and says so to a screen reader. On the fresh
+      // The logo is Tiedenwerk's, and says so to a screen reader. On the fresh
       // install's screen the mark sits over an h1 that already says it, so
       // there the mark is decorative and the heading carries the name.
       const logo = page.locator('main [data-testid="kinboard-logo"]');
       await expect(logo).toBeVisible();
-      if (state === "families") await expect(logo).toHaveAccessibleName("Kinboard");
-      else await expect(page.locator("main h1")).toHaveText("Kinboard");
+      if (state === "families") await expect(logo).toHaveAccessibleName("Tiedenwerk");
+      else await expect(page.locator("main h1")).toHaveText("Tiedenwerk");
     });
   }
 

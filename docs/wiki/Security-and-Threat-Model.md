@@ -1,6 +1,6 @@
 # Security and threat model
 
-Kinboard is **designed for a single trusted home network**. Read that sentence once more — the entire authorization model rests on it.
+Tiedenwerk is **designed for a single trusted home network**. Read that sentence once more — the entire authorization model rests on it.
 
 ## What the auth model actually is
 
@@ -32,13 +32,13 @@ Integration credentials get their own locked-down table, with no browser access 
 
 - **Public internet exposure without a wrapping auth layer.** The join code is 6 alphanumeric characters (~30 bits of entropy). Brute force is possible. Don't expose `/join` publicly without something like Authelia, Authentik, Cloudflare Access, or Traefik forward-auth in front.
 - **Untrusted users on the same family.** Anyone with the code can read every event, todo, recipe, photo URL, and device fingerprint of every other device in the family. The model assumes "everyone in the family has the same trust level."
-- **Compliance scenarios.** No audit logs, no role-based access, no per-resource ACL. Don't use Kinboard for anything that needs HIPAA, GDPR-data-controller distinction, or similar.
+- **Compliance scenarios.** No audit logs, no role-based access, no per-resource ACL. Don't use Tiedenwerk for anything that needs HIPAA, GDPR-data-controller distinction, or similar.
 
-## Sensitive data Kinboard handles
+## Sensitive data Tiedenwerk handles
 
 If something goes wrong, these categories are at risk:
 
-- **OAuth refresh tokens** for Google Calendar, and **CalDAV account passwords** (both in `integration_secrets`, encrypted at rest by Postgres only if you enable disk encryption — Kinboard itself does not encrypt the column, but the table is locked down from anon/authenticated reads; see [Integration credentials](#integration-credentials)). Prefer a provider-issued app password over your main account password for CalDAV: it can be revoked on its own if a backup leaks.
+- **OAuth refresh tokens** for Google Calendar, and **CalDAV account passwords** (both in `integration_secrets`, encrypted at rest by Postgres only if you enable disk encryption — Tiedenwerk itself does not encrypt the column, but the table is locked down from anon/authenticated reads; see [Integration credentials](#integration-credentials)). Prefer a provider-issued app password over your main account password for CalDAV: it can be revoked on its own if a backup leaks.
 - **Long-lived access tokens** for Home Assistant
 - **API keys** for Immich, OpenWeatherMap, Bring! account credentials
 - **VAPID push notification keys** at host level (in `webapp/docker/.env`)
@@ -64,7 +64,7 @@ For the typical home deployment:
 
 ### Nice-to-have
 
-- **Disable kiosk auto-login on the wall display** if family members have different trust levels. Kinboard's PIN gate covers `/settings/*` but not the dashboard itself.
+- **Disable kiosk auto-login on the wall display** if family members have different trust levels. Tiedenwerk's PIN gate covers `/settings/*` but not the dashboard itself.
 - **Apply Postgres at-rest encryption** at the filesystem layer (LUKS, ZFS encryption, etc.).
 
 ## The Settings PIN
@@ -75,13 +75,48 @@ As of v1.4.0, the PIN is checked and stored **server-side**: the value lives in 
 
 Once set, the PIN persists for the browser session via `sessionStorage`. Closing the tab requires re-entry; navigating between settings sub-pages does not.
 
+## The desktop app
+
+The [desktop app](Desktop-App) shows the server's own pages and gives them a
+small bridge to the PC (fullscreen, display power, the radar, quitting).
+What keeps that bridge for your server only:
+
+- **One origin.** The bridge exists only in pages from the server the app
+  connected to. Other sites open in a separate sheet without it.
+- **The server's identity key.** Over plain http on a LAN, anything that
+  answers at the server's address would otherwise get the bridge. So the
+  server holds an Ed25519 key pair (in its database, `kinboard.server_identity`,
+  readable only by the owner role) and signs a fresh challenge from the
+  app (`/api/desktop/identity`). The app keeps the public key from its first
+  connection and checks it on every start, page load and reconnect. A
+  different key closes the dashboard; only someone at the PC can accept it.
+  Following a server to a new address (mDNS) needs the same proof.
+- **A wall screen is chosen at the PC.** The kiosk flag on the server can
+  ask, but the first switch to a wall screen waits for a yes in the app's own
+  overlay, which the page can't draw over or press.
+- **The PIN goes to the app, not the page.** On a wall screen the app menu,
+  quitting, leaving fullscreen and changing the server ask for the Settings
+  PIN in the app's overlay; the app checks it itself (`/api/desktop/pin`,
+  same check and rate limit as `/api/pin`). For when the server is away it
+  keeps a salted Argon2id hash of the last PIN that was right on this PC. A
+  correct PIN there opens the app's menu, not the webapp's Settings.
+- **Presence** from the app is reported with the device's own session, for
+  that device only; the token path for scripts is unchanged.
+- **Display rules** (`devices.display_policy`) are written only by the
+  server, behind the Settings PIN; one screen can't switch another's display
+  off.
+- **Updates** are signed with the project's key; the app refuses an
+  update whose signature doesn't match the key built into it.
+- **The log** (Copy log) drops secret fields and cuts every address to its
+  origin, so a pasted log carries no tokens or paths.
+
 ## Integration credentials
 
 OAuth tokens (Google, Home Assistant), CalDAV passwords, and API keys (Immich, Unsplash, Bring!) live in `public.integration_secrets`, a table with `anon`/`authenticated` database privileges revoked and never streamed live — only the server's service-role client can read it. Before v1.4.0 these lived in the same `settings` table as everything else, which every screen of the family can read by design (so the dashboard can live-sync); that meant any device on the network could read another family member's Google refresh token or Home Assistant long-lived token via PostgREST. Settings pages now read a merged, secret-stripped view to show "connected" status without the browser ever receiving the actual token. Existing installs migrate their previously-exposed credentials into the locked-down table automatically on upgrade — no reconnecting required.
 
 ## How device recognition works
 
-Kinboard recognizes a returning device by a **random device id** the device generated when it joined (`hardware_id`). It is kept in a cookie, `localStorage`, IndexedDB and the service worker, in sync across all four, so one of them going missing doesn't lose it. Only that device has it, which is what makes it proof.
+Tiedenwerk recognizes a returning device by a **random device id** the device generated when it joined (`hardware_id`). It is kept in a cookie, `localStorage`, IndexedDB and the service worker, in sync across all four, so one of them going missing doesn't lose it. Only that device has it, which is what makes it proof.
 
 **Where the lookup runs.** Server-side, in `/api/session/recognize`, using the service role. It cannot run in the browser: `devices` joins to `families`, and families hold join codes, so a row-level-security policy permissive enough to let an anonymous caller read devices would let anyone enumerate households. The route answers with the family's **name** and the device's **name** only — never the join code, never the family id, never the other devices — and at most one match.
 
@@ -102,7 +137,7 @@ Source: `webapp/src/lib/device-id.ts` (the device id), `webapp/src/app/api/sessi
 - [ ] `setup.sh` was run with no manual edits to the generated secrets
 - [ ] `webapp/docker/.env` is mode 600 and belongs to your own user, not root. `setup.sh` creates it that way and keeps both on every run; an older install's file may need `chmod 600` once; one an earlier automatic update gave to root, the automatic update gives back to the folder's owner by itself
 - [ ] Backups encrypt the `pg_dump` output
-- [ ] `GO2RTC_HTTP_BIND` left at `127.0.0.1` if you use cameras — go2rtc's `/api/streams` lists the sources it holds, and a camera added through Kinboard's settings appears there as a full `rtsp://user:pass@…` URL (see [Cameras](Cameras))
+- [ ] `GO2RTC_HTTP_BIND` left at `127.0.0.1` if you use cameras — go2rtc's `/api/streams` lists the sources it holds, and a camera added through Tiedenwerk's settings appears there as a full `rtsp://user:pass@…` URL (see [Cameras](Cameras))
 - [ ] No real production data lives in development checkouts (`webapp/.env.local` should be empty or have non-prod values)
 - [ ] If multiple families share a host, each runs in its own Compose project (`PROJECT_NAME` differs)
 

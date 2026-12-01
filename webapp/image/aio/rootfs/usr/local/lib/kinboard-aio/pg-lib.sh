@@ -90,7 +90,7 @@ upgrade_cluster() {
     if [ -n "${tmp_running:-}" ]; then tmp_stop "$tmp_running" "$tmp_data" >/dev/null 2>&1 || true; tmp_running=""; fi
     rm -rf "$DB_NEW"
     kv_write "$UPGRADE_STATE" "phase=failed" "from=$from" "to=$to" "dump=${dump:-}" "at=$(date -u +%FT%TZ)" "reason=$1"
-    warn "$DB was not upgraded and is as PostgreSQL $from left it: the previous Kinboard image (the tag you ran before) starts on it as before.${dump:+ The verified dump from before this try: $dump}"
+    warn "$DB was not upgraded and is as PostgreSQL $from left it: the previous Tiedenwerk image (the tag you ran before) starts on it as before.${dump:+ The verified dump from before this try: $dump}"
     return 1
   }
 
@@ -206,7 +206,7 @@ rollback_unconfirmed() {
   # The folder to go back to was deleted (Settings deletes it only after the
   # window below, or by hand): nothing to put back, and nothing is moved.
   if [ ! -e "$DB_OLD" ] && [ ! -L "$DB_OLD" ]; then
-    ROLLBACK_REFUSAL="$DB is PostgreSQL $found, newer than this image's $CUR_MAJOR, and the database from before that upgrade ($DB_OLD) is no longer there: it was deleted, so there is nothing to go back to. Run the newer Kinboard image again."
+    ROLLBACK_REFUSAL="$DB is PostgreSQL $found, newer than this image's $CUR_MAJOR, and the database from before that upgrade ($DB_OLD) is no longer there: it was deleted, so there is nothing to go back to. Run the newer Tiedenwerk image again."
     return 1
   fi
   [ "$(pg_version_of "$DB_OLD")" = "$CUR_MAJOR" ] || return 1
@@ -223,7 +223,7 @@ rollback_unconfirmed() {
   if [ -n "$switched" ] && [ "$(date +%s)" -lt "$switched" ]; then switched=""; fi
   window="${KINBOARD_PG_ROLLBACK_WINDOW:-86400}"
   if [ "${KINBOARD_PG_ROLLBACK:-}" != 1 ] && { [ -z "$switched" ] || [ $(( $(date +%s) - switched )) -gt "$window" ]; }; then
-    warn "the upgrade to PostgreSQL $found was never confirmed, but it is more than $((window / 3600)) hours old: Kinboard may have written to it since. Not going back on its own; set KINBOARD_PG_ROLLBACK=1 to put $DB_OLD back anyway (the PostgreSQL $found cluster is kept aside, not deleted)."
+    warn "the upgrade to PostgreSQL $found was never confirmed, but it is more than $((window / 3600)) hours old: Tiedenwerk may have written to it since. Not going back on its own; set KINBOARD_PG_ROLLBACK=1 to put $DB_OLD back anyway (the PostgreSQL $found cluster is kept aside, not deleted)."
     return 1
   fi
   aside="$DATA/db.failed-pg$found-$(stamp)"
