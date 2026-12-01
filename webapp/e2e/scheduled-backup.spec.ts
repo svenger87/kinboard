@@ -626,7 +626,8 @@ test.describe("who may change, start or download them", () => {
 test.describe("the image", () => {
   test("ships the engine, sets the lock, and leaves compose installs as they are", () => {
     const df = read(join(IMAGE, "Dockerfile"));
-    expect(df).toContain("image/kinboard-scheduled-backup.mjs ./");
+    // On the one COPY line of the image's own scripts (announce.mjs, the desktop app's, came after it).
+    expect(df).toMatch(/^COPY [^\n]*\bimage\/kinboard-scheduled-backup\.mjs\b[^\n]* \.\/$/m);
     const aio = read(join(IMAGE, "aio", "Dockerfile"));
     expect(aio).toContain("KINBOARD_BACKUP_LOCK=/data/backups/.kinboard-backup.lock");
     for (const f of ["compose.yml", "webapp/docker/docker-compose.yml", "dist/portainer/compose.yml"]) {

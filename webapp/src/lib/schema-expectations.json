@@ -145,6 +145,7 @@
   ],
   "devices": [
     "created_at",
+    "display_policy",
     "family_id",
     "fingerprint",
     "fingerprint_history",

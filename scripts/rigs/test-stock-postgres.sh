@@ -669,9 +669,14 @@ if want legacy || want guard || want move; then
   rm -rf "$WORK/install"; mkdir -p "$WORK/install"
   # The household's way: the old release's own file with its image, then this
   # file with this build (which moves the data to the tiedenwerk-* volumes).
+  # Without FROM_COMPOSE: main's file, from a remote named public (a clone
+  # with the repository as a second remote) or origin, else from GitHub
+  # (a CI checkout of a pull request has neither ref).
   if [ -n "$FROM_COMPOSE" ]; then cp "$FROM_COMPOSE" "$WORK/install/compose.yml"
-  else git -C "$REPO_ROOT" show public/main:compose.yml >"$WORK/install/compose.yml" 2>/dev/null \
-    || { red "legacy: set FROM_COMPOSE to the compose.yml released with $FROM_IMAGE"; exit 1; }; fi
+  elif git -C "$REPO_ROOT" show public/main:compose.yml >"$WORK/install/compose.yml" 2>/dev/null; then :
+  elif git -C "$REPO_ROOT" show origin/main:compose.yml >"$WORK/install/compose.yml" 2>/dev/null; then :
+  elif curl -fsSL -m 30 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY:-svenger87/kinboard}/main/compose.yml" -o "$WORK/install/compose.yml"; then :
+  else red "legacy: set FROM_COMPOSE to the compose.yml released with $FROM_IMAGE"; exit 1; fi
   OLD_PREFIX="$(sed -n 's/^    container_name: \(.*\)-webapp$/\1/p' "$WORK/install/compose.yml" | head -n1)"
   STACK_PREFIX="${OLD_PREFIX:-kinboard}"
   # PostgREST on loopback for the specs' service-role checks; the database

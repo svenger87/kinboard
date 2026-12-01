@@ -745,3 +745,26 @@ test.describe("the Unraid template for the all-in-one image (RFC-024 §5.1, phas
     }
   });
 });
+
+test.describe("TrueNAS: Compose durations become seconds", () => {
+  // compose.yml's db waits up to 20m (the volume move runs first); the old
+  // conversion knew only "Ns", rendered NaN, and TrueNAS refused the
+  // template: time: invalid duration "s".
+  const lib = () => import("../../scripts/stores/lib/truenas.mjs") as unknown as Promise<{ seconds(v: unknown): number }>;
+
+  test("seconds, minutes, hours, combinations, milliseconds and bare numbers", async () => {
+    const { seconds } = await lib();
+    expect(["5s", "20m", "1m30s", "1h", "500ms", "30", 10].map(seconds)).toEqual([5, 1200, 90, 3600, 1, 30, 10]);
+  });
+
+  test("red: anything else throws instead of rendering NaN", async () => {
+    const { seconds } = await lib();
+    for (const bad of ["s", "20x", "abc", "", "5 s"]) expect(() => seconds(bad), JSON.stringify(bad)).toThrow(/not a Compose duration/);
+  });
+
+  test("the committed TrueNAS template has no NaN in it", () => {
+    const tpl = readFileSync(join(__dirname, "..", "..", "dist", "truenas", "ix-dev", "community", "tiedenwerk", "templates", "docker-compose.yaml"), "utf8");
+    expect(tpl).not.toContain("NaN");
+    expect(tpl).toContain("c_db.healthcheck.set_start_period(1200)");
+  });
+});

@@ -15,7 +15,7 @@
 {% do c_db.healthcheck.set_interval(5) %}
 {% do c_db.healthcheck.set_timeout(5) %}
 {% do c_db.healthcheck.set_retries(10) %}
-{% do c_db.healthcheck.set_start_period(NaN) %}
+{% do c_db.healthcheck.set_start_period(1200) %}
 {% do c_db.add_caps(["CHOWN","DAC_OVERRIDE","FOWNER","SETGID","SETUID"]) %}
 {% do c_db.set_grace_period(60) %}
 {% do c_db.depends.add_dependency("init", "service_completed_successfully") %}

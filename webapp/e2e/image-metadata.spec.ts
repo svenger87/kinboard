@@ -24,6 +24,8 @@ const REPO = join(WEBAPP, "..");
 const read = (p: string) => readFileSync(join(REPO, p), "utf8");
 
 type Step = { name?: string; uses?: string; id?: string; if?: string; run?: string; env?: Record<string, string>; with?: Record<string, string> };
+// A job that calls a reusable workflow (desktop: desktop.yml) has no steps;
+// loops over every job read them as `job.steps ?? []`.
 type Job = { steps: Step[]; needs?: string[]; if?: string };
 type Workflow = { env: Record<string, string>; jobs: Record<string, Job> };
 
@@ -274,7 +276,7 @@ test.describe("kinboard-webhook, published for the Diun overlay (#539)", () => {
     if (/\b(always|failure|cancelled)\(\)/.test(wf.jobs.merge.if ?? "")) p.push("merge runs even when a job it needs failed");
     // No step anywhere creates a webhook tag of its own outside metadata-action's list.
     for (const [name, job] of Object.entries(wf.jobs))
-      for (const st of job.steps) if (st.run?.includes("WEBHOOK_IMAGE_NAME") && st.run.includes("imagetools create")) p.push(`${name}: creates a webhook tag by hand`);
+      for (const st of job.steps ?? []) if (st.run?.includes("WEBHOOK_IMAGE_NAME") && st.run.includes("imagetools create")) p.push(`${name}: creates a webhook tag by hand`);
     return p;
   };
 
@@ -898,7 +900,7 @@ function tagProblems(wf: Workflow): string[] {
   const p: string[] = [];
   const seen = new Set<string>();
   for (const [jobName, job] of Object.entries(wf.jobs)) {
-    for (const step of job.steps.filter((s) => s.uses?.startsWith("docker/metadata-action@"))) {
+    for (const step of (job.steps ?? []).filter((s) => s.uses?.startsWith("docker/metadata-action@"))) {
       // The new name first, then its old one: every tag under both (the rename, until 2.0).
       const lines = (step.with?.images ?? "").trim().split("\n").map((l) => l.trim());
       const nameVar = /\$\{\{ env\.([A-Z_]+) \}\}$/.exec(lines[0] ?? "")?.[1] ?? "";
