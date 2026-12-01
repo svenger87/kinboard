@@ -62,7 +62,7 @@ body[data-font-style="serif"] {
    its subset carries no Latin glyphs, so Latin words and numbers still
    fall through to the font-style pairing behind it. */
 body {
-  --font-cjk: "Kinboard CJK System";
+  --font-cjk: "Tiedenwerk CJK System";
 }
 
 body[data-font-style-cjk="noto-sans"] {

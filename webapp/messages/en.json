@@ -2760,7 +2760,7 @@
       "addButton": "Add calendar",
       "emptyTitle": "No local calendars yet",
       "emptyDescription": "A local calendar needs no account and no feed. Its events stay in Tiedenwerk and show on every device in the family.",
-      "onlyInKinboard": "Only in Tiedenwerk, not synced anywhere",
+      "onlyInTiedenwerk": "Only in Tiedenwerk, not synced anywhere",
       "dialogAddTitle": "Add local calendar",
       "dialogEditTitle": "Edit local calendar",
       "nameLabel": "Name",

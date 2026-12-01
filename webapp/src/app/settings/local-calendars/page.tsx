@@ -215,7 +215,7 @@ export default function LocalCalendarsSettingsPage() {
                         </Badge>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">{t("onlyInKinboard")}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t("onlyInTiedenwerk")}</p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <Button

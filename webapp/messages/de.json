@@ -2760,7 +2760,7 @@
       "addButton": "Kalender hinzufügen",
       "emptyTitle": "Noch keine lokalen Kalender",
       "emptyDescription": "Ein lokaler Kalender braucht kein Konto und keinen Feed. Seine Termine bleiben in Tiedenwerk und erscheinen auf jedem Gerät der Familie.",
-      "onlyInKinboard": "Nur in Tiedenwerk, wird nirgends synchronisiert",
+      "onlyInTiedenwerk": "Nur in Tiedenwerk, wird nirgends synchronisiert",
       "dialogAddTitle": "Lokalen Kalender hinzufügen",
       "dialogEditTitle": "Lokalen Kalender bearbeiten",
       "nameLabel": "Name",
