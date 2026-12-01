@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
     // kinboard-updater's hold for a newer compose file, while the install
     // still runs the file revision it was held for (the household replaces
     // the file and starts it, and it is over).
-    const declared = parseComposeRevision(env("KINBOARD_COMPOSE_REVISION"));
+    const declared = parseComposeRevision(env("TIEDENWERK_COMPOSE_REVISION"));
     const parsedHold = rawHold ? parseUpdateStatus(rawHold) : null;
     const hold = showsComposeHold(parsedHold, declared === null ? null : String(declared)) ? withoutDetails(parsedHold!) : null;
     const parsed = raw ? parseUpdateStatus(raw, retry ? "pending" : "") : null;

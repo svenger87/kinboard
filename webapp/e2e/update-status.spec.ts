@@ -336,7 +336,7 @@ test.describe("a release held for a newer compose file (kinboard-updater)", () =
     const drop = get.indexOf("showsComposeHold(parsedHold,");
     expect(drop).toBeGreaterThan(get.indexOf("if (!(await operator("));
     expect(get).toContain("readKey(UPDATE_HOLD_KEY)");
-    expect(get).toContain("parseComposeRevision(env(\"KINBOARD_COMPOSE_REVISION\"))");
+    expect(get).toContain("parseComposeRevision(env(\"TIEDENWERK_COMPOSE_REVISION\"))");
     // the hold never stands in for the rollback record, and goes out without the log path
     expect(get).toContain('parsed.status !== "held_compose"');
     expect(get).toContain("withoutDetails(parsedHold!)");

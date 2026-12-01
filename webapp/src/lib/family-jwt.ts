@@ -77,7 +77,7 @@ export function mintFamilyToken(familyId: string, deviceId?: string | null): Fam
     // migrations/066_todo_turns.sql). Informational only: no policy reads
     // it, and the database checks it names a device of this family.
     ...(deviceId ? { device_id: deviceId } : {}),
-    iss: "kinboard",
+    iss: "tiedenwerk",
     iat: issuedAt,
     exp: expiresAt,
   };

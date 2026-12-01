@@ -330,7 +330,7 @@ test.describe("CalDAV write-through", () => {
     expect(f.caldav.create).toHaveLength(1);
     const [calendarUrl, uid, ical] = f.caldav.create[0] as string[];
     expect(calendarUrl).toBe(CALDAV_CAL.caldav_url);
-    expect(uid).toMatch(/@kinboard$/);
+    expect(uid).toMatch(/@tiedenwerk$/);
     expect(ical).toContain(`UID:${uid}`);
     expect(ical).toContain("SUMMARY:Swimming");
     expect(f.links).toEqual([["ev-1", "cal-1", {

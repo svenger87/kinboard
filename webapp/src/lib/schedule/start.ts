@@ -36,7 +36,7 @@ const GLOBAL_KEY = Symbol.for("kinboard.internal-scheduler");
  */
 export async function readCronSecret(env: NodeJS.ProcessEnv = process.env): Promise<string> {
   if (env.CRON_SECRET) return env.CRON_SECRET;
-  const reader = envOf(env, "KINBOARD_SECRETS_READER") || "/app/secrets-store.mjs";
+  const reader = envOf(env, "TIEDENWERK_SECRETS_READER") || "/app/secrets-store.mjs";
   try {
     const { stdout } = await run(process.execPath, [reader, "--get", "CRON_SECRET"], { env, timeout: 10_000 });
     if (stdout) return stdout;
@@ -56,7 +56,7 @@ async function cronSecret(): Promise<string> {
 }
 
 function baseUrl(): string {
-  return readEnv("KINBOARD_CRON_BASE") || `http://127.0.0.1:${process.env.PORT || 3000}`;
+  return readEnv("TIEDENWERK_CRON_BASE") || `http://127.0.0.1:${process.env.PORT || 3000}`;
 }
 
 async function call(job: ScheduledJob) {
@@ -84,7 +84,7 @@ async function serverUp(ms: number): Promise<boolean> {
 }
 
 export function startInternalScheduler(): Scheduler | null {
-  const mode = readEnv("KINBOARD_SCHEDULER") ?? "";
+  const mode = readEnv("TIEDENWERK_SCHEDULER") ?? "";
   if (mode !== "internal") {
     if (mode !== "") {
       console.log(`internal-scheduler: KINBOARD_SCHEDULER="${mode}" is not "internal"; not starting`);
@@ -113,7 +113,7 @@ export function startInternalScheduler(): Scheduler | null {
   // not a job of the table above, because a git install's ofelia has no such
   // job (its households keep their own scripts) and the table is held equal
   // to ofelia's labels. They look every few minutes; off unless switched on.
-  if (readEnv("KINBOARD_AIO") === "1") {
+  if (readEnv("TIEDENWERK_AIO") === "1") {
     void import("../scheduled-backup/runner")
       .then((m) => m.startBackupScheduler())
       .catch((err) => console.log(`[scheduled-backup] could not start: ${err instanceof Error ? err.message : String(err)}`));
@@ -122,7 +122,7 @@ export function startInternalScheduler(): Scheduler | null {
   // Test hook for the rehearsal: run every job once as soon as the server
   // answers, through the same path as a scheduled run (no-overlap included),
   // so every route is exercised without waiting for 03:20 UTC.
-  if (readEnv("KINBOARD_SCHEDULER_RUN_ON_START") === "1") {
+  if (readEnv("TIEDENWERK_SCHEDULER_RUN_ON_START") === "1") {
     void serverUp(120_000).then(async (up) => {
       if (!up) {
         console.log("internal-scheduler: the server never answered; KINBOARD_SCHEDULER_RUN_ON_START skipped");

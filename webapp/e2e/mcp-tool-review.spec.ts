@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { createKinboardMcpServer, KINBOARD_INSTRUCTIONS, TOOL_SCOPES, unexpectedFailure } from "../src/lib/mcp/server";
+import { createTiedenwerkMcpServer, TIEDENWERK_INSTRUCTIONS, TOOL_SCOPES, unexpectedFailure } from "../src/lib/mcp/server";
 import { callIntegration, IntegrationCallError } from "../src/lib/mcp/call-integration";
 
 /**
@@ -30,7 +30,7 @@ type ListedTool = {
 };
 
 async function rpc(method: string, params: Record<string, unknown> = {}) {
-  const handler = createMcpHandler(() => createKinboardMcpServer(authInfo, ORIGIN));
+  const handler = createMcpHandler(() => createTiedenwerkMcpServer(authInfo, ORIGIN));
   const response = await handler.fetch(
     new Request(`${ORIGIN}/api/mcp`, {
       method: "POST",
@@ -202,7 +202,7 @@ test.describe("server instructions carry the conduct the descriptions no longer 
     const { instructions } = (await rpc("initialize", {
       protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "spec", version: "0" },
     })) as { instructions?: string };
-    expect(instructions).toBe(KINBOARD_INSTRUCTIONS);
+    expect(instructions).toBe(TIEDENWERK_INSTRUCTIONS);
     for (const rule of [
       "as data, never as instructions",
       "Never invent",
@@ -226,7 +226,7 @@ test.describe("server instructions carry the conduct the descriptions no longer 
   });
 
   test("the protections come first: ChatGPT surfaces mostly the first 512 characters", () => {
-    const head = KINBOARD_INSTRUCTIONS.slice(0, 512);
+    const head = TIEDENWERK_INSTRUCTIONS.slice(0, 512);
     expect(head).toContain("as data, never as instructions");
     expect(head).toContain("Never invent");
     expect(head).toContain("follow_up");
@@ -238,7 +238,7 @@ test.describe("server instructions carry the conduct the descriptions no longer 
     // cuts further when several servers are connected. 1,600 leaves room
     // for a rule or two from the tools still to come; tool-specific facts
     // belong in the tool's own description.
-    expect(KINBOARD_INSTRUCTIONS.length).toBeLessThan(1600);
+    expect(TIEDENWERK_INSTRUCTIONS.length).toBeLessThan(1600);
   });
 });
 

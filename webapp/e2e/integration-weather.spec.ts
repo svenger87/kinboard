@@ -9,7 +9,7 @@ import { OPENWEATHER_REVALIDATE } from "../src/lib/weather-provider";
 import { GET as weatherRoute } from "../src/app/api/integration/v1/weather/route";
 import { GET as widgetCurrent } from "../src/app/api/weather/route";
 import { GET as widgetForecast } from "../src/app/api/weather/forecast/route";
-import { createKinboardMcpServer, registeredTools, TOOL_SCOPES } from "../src/lib/mcp/server";
+import { createTiedenwerkMcpServer, registeredTools, TOOL_SCOPES } from "../src/lib/mcp/server";
 import { IntegrationCallError, type CallOptions, type RouteHandler } from "../src/lib/mcp/call-integration";
 import { codeOnly } from "./source-helpers";
 
@@ -329,10 +329,10 @@ test.describe("get_weather_forecast", () => {
       handlers.push(handler);
       return run ? run() : { ok: true };
     };
-    const server = createKinboardMcpServer({ token: "kbi_test", clientId: "c", scopes } as AuthInfo, "https://kb.example.com", callFn);
+    const server = createTiedenwerkMcpServer({ token: "kbi_test", clientId: "c", scopes } as AuthInfo, "https://kb.example.com", callFn);
     return { server, calls, handlers };
   }
-  const tool = (server: ReturnType<typeof createKinboardMcpServer>) =>
+  const tool = (server: ReturnType<typeof createTiedenwerkMcpServer>) =>
     registeredTools(server).get_weather_forecast as unknown as {
       handler: (args: unknown) => Promise<{ content: { text: string }[]; isError?: boolean }>;
       annotations?: Record<string, unknown>;
@@ -369,8 +369,8 @@ test.describe("get_weather_forecast", () => {
   });
 
   test("the server's instructions say to report a missing setup or an out-of-range date, not guess", async () => {
-    const { KINBOARD_INSTRUCTIONS } = await import("../src/lib/mcp/server");
-    expect(KINBOARD_INSTRUCTIONS).toContain("something is not set up or out of range, say so rather than guess");
+    const { TIEDENWERK_INSTRUCTIONS } = await import("../src/lib/mcp/server");
+    expect(TIEDENWERK_INSTRUCTIONS).toContain("something is not set up or out of range, say so rather than guess");
   });
 
   test("the description says what the fields mean, whose location it is, and where names come from", () => {
