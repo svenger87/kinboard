@@ -97,6 +97,15 @@ const nextConfig = {
     serverActions: {
       bodySizeLimit: '2mb',
     },
+    // proxy.ts runs in front of every API route, and Next buffers a request
+    // body for it only up to this size (10 MB by default). Anything longer is
+    // cut off without an error: a 12 MB backup reached /api/import as broken
+    // JSON ("Backup file is not valid JSON") and a 12 MB photo as a broken
+    // form (#636). The largest bodies a route accepts are 25 MB (a backup, a
+    // photo), plus room for the multipart framing around a file. The routes
+    // keep their own limits; this only has to be above all of them.
+    // e2e/proxy-body-limit.spec.ts checks it stays that way.
+    proxyClientMaxBodySize: 26 * 1024 * 1024,
   },
   // Security response headers.
   //
