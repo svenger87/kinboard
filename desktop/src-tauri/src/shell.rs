@@ -848,10 +848,17 @@ pub(crate) fn identity_lost(app: &AppHandle, why: &str) {
 
 /// Checks the server's key against the kept one. `Ok(true)` it matches,
 /// `Ok(false)` the server can't be reached now; `Err` is a lost identity.
+/// The server's own address list (RFC-025 §3.5) is kept from every answer
+/// that proves the pinned key.
 pub(crate) async fn verify_identity(app: &AppHandle, url: &Url) -> Result<bool, String> {
-    match server::identity(url).await {
-        Ok(key) => match server::pin_state(app, url, &key) {
-            server::Pin::Same => Ok(true),
+    match server::identity_proven(url).await {
+        Ok(proven) => match server::pin_state(app, url, &proven.key) {
+            server::Pin::Same => {
+                if let Some(addresses) = &proven.addresses {
+                    server::remember_addresses(app, &proven.key, addresses);
+                }
+                Ok(true)
+            }
             _ => Err("identity-changed".to_owned()),
         },
         Err(e) if e == "unreachable" => Ok(false),

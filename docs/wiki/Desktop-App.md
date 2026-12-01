@@ -106,6 +106,36 @@ image):
 
 The server answers only devices on its own network segment.
 
+### Away from home: Tailscale, a VPN, a second address
+
+Over [Tailscale](HTTPS#unraid-7-use-tailscale) or another VPN the
+announcement doesn't arrive (a VPN carries no multicast), so a PC that
+reaches the server only that way can't find it by itself. Tell the server
+which other addresses it has, and the app remembers them:
+
+- **Settings → This install → Other addresses of this server**, one per line,
+  for example `https://tiedenwerk.your-tailnet.ts.net` or
+  `http://100.101.1.2:3001`. Only the family that runs the install sees this.
+- or the variable `TIEDENWERK_SERVER_ADDRESSES` on the webapp container (or
+  the all-in-one image), comma-separated. When it is set, it wins over
+  Settings.
+
+The server also lists `TIEDENWERK_ANNOUNCE_URL` and its site address
+(`SITE_URL`) when they are set. Each connected app keeps the list (it is
+signed with the server's identity key) and, when the address it uses stops
+answering and nothing on the home network answers for it, tries those
+addresses and continues at the one that proves the same key. An `https://`
+address that proves it wins over `http://` ones; when two addresses of the same
+kind prove it, the app follows neither by itself (one could be another machine
+passing the questions on), and you type the address on Connect. It never
+moves from an `https://` address to an `http://` one. A laptop that is
+usually at home on the LAN address thus carries on over Tailscale when it's
+away, without anyone typing anything.
+
+Anyone who can reach your server can read this list, as they can its
+identity key. If your server is reachable from the internet, that includes
+the names you enter here.
+
 ## Using it in a window
 
 It behaves like a browser window that shows only Tiedenwerk: links to other

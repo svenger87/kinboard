@@ -5,6 +5,8 @@ import {
   INSTANCE_VAPID_SUBJECT_KEY,
   resolveInstanceValue,
 } from "@/lib/first-run";
+import { env } from "@/lib/env";
+import { INSTANCE_SERVER_ADDRESSES_KEY, addressesToPublish } from "@/lib/server-addresses";
 
 /**
  * The two install settings the first-run sequence writes (RFC-024 §8), as
@@ -51,4 +53,15 @@ export async function instanceVapidSubject(): Promise<string> {
   const env = process.env.VAPID_SUBJECT;
   if (env?.trim()) return env.trim();
   return (await stored(INSTANCE_VAPID_SUBJECT_KEY)) || DEFAULT_VAPID_SUBJECT;
+}
+
+/**
+ * The addresses this server is reachable at, for the desktop app (RFC-025
+ * §3.5): TIEDENWERK_SERVER_ADDRESSES (or, while it is unset, the ones saved in
+ * Settings → This install), then TIEDENWERK_ANNOUNCE_URL, then the site address.
+ */
+export async function serverAddresses(): Promise<string[]> {
+  const fromEnv = env("TIEDENWERK_SERVER_ADDRESSES");
+  const listed = fromEnv?.trim() ? fromEnv : await stored(INSTANCE_SERVER_ADDRESSES_KEY);
+  return addressesToPublish([listed, env("TIEDENWERK_ANNOUNCE_URL"), await instanceSiteUrl()]);
 }

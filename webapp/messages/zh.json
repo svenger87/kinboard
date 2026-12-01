@@ -3803,6 +3803,11 @@
     "instance": {
       "title": "这个安装",
       "description": "这些是这台 Tiedenwerk 服务器的设置，而不是某个家庭的。只有运行它的家庭能看到。",
+      "addressesLabel": "这台服务器的其他地址",
+      "addressesBody": "当通常的地址不再响应时，桌面应用可以在这些地址找到这台服务器，例如通过 Tailscale（http://nas.tail1234.ts.net:3001）或另一个网络。每行一个。应用只会跟随能证明这台服务器在那里响应的地址。能访问这台服务器的任何人都可以读取此列表。",
+      "addressesPlaceholder": "http://nas.tail1234.ts.net:3001",
+      "addressesInvalid": "每行必须是一个类似 http://nas.tail1234.ts.net:3001 的地址，最多 8 个。",
+      "addressesFromEnvironment": "已在服务器上设置（TIEDENWERK_SERVER_ADDRESSES）：{value}。以该设置为准；请在那里修改。",
       "save": "保存",
       "saved": "已保存",
       "saveFailed": "无法保存。请重试。"

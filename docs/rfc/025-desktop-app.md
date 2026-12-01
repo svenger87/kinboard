@@ -168,6 +168,86 @@ Multicast doesn't leave Docker's default bridge network: the server is found
 only with host networking or its own LAN address (macvlan); otherwise the
 address is typed as before.
 
+### 3.5 Over a tailnet: the server's own addresses (added 2026-12-01, #627)
+
+A tailnet (Tailscale, any WireGuard-style VPN) carries no multicast, and the
+server answers mDNS only for senders on its own link (a tailnet interface is
+a /32). A PC that reaches the server only that way types the address once;
+until now, if that address stopped answering, nothing found the server again.
+
+Three ways were weighed:
+
+- **(a) The server names its MagicDNS name** in its identity answer. Honest
+  only where the server can know it: in the all-in-one image or a compose
+  stack the container usually doesn't see the host's Tailscale, so it would
+  be a guess, and it's Tailscale-only. (Unraid 7's "Use Tailscale" switch
+  runs Tailscale inside the container; reading its name from there could
+  fill the list by itself later. Not in this change.)
+- **(b) The app asks the local Tailscale client for its peers** (its local
+  API) and probes each for a Tiedenwerk identity. A different interface per
+  OS (a Unix socket on Linux, a named pipe on Windows, a port and token file
+  on macOS), versions that change, a probe of every machine on the tailnet
+  on unknown ports, and still only Tailscale. Not worth it.
+- **(c) The server publishes the addresses it can be reached at, signed.**
+  Server-side, works for any VPN, a reverse proxy or a second LAN, and needs
+  nothing from the PC.
+
+**Chosen: (c), with (a) folded in as one of the addresses an admin enters.**
+The list is what the install says about itself:
+
+1. `TIEDENWERK_SERVER_ADDRESSES` (comma- or space-separated origins), or,
+   when that is unset, Settings → This install → "Other addresses of this
+   server" (the environment wins, as for the site address);
+2. `TIEDENWERK_ANNOUNCE_URL`, the address the mDNS announcement names;
+3. the site address (`SITE_URL` or the one saved in Settings).
+
+Origins only (`http(s)://host[:port]`), at most eight, loopback dropped (it
+names the PC the app runs on, not the server). The identity answer carries
+`addresses` and `addressesSignature`, an Ed25519 signature with the identity
+key over `tiedenwerk-server-addresses-v1:<challenge>\n<addresses, one per
+line>`: bound to the app's fresh challenge, so a relay on a plain-http path
+can neither add its own address to the list nor replay an older one. An app
+too old for the fields ignores them.
+
+The app keeps the list from the last verified answer of the pinned server
+(`server-addresses`: the key, then one address per line) and replaces it on
+every verified answer, so an address an admin removes is forgotten at the next
+connection check. A list stored for another key is never used. When the
+current address stops answering, the app searches the home network first, as
+in §3.4; when that finds nothing to follow, it tries the remembered
+addresses, all at once, each with a fresh challenge, never from https to
+http. The list is a set of candidates, not proof: a listed name that some day
+resolves to another machine is refused like any other address with the wrong
+key.
+
+Which one is followed (security review, 2026-12-01). A machine that has
+taken over a listed address (a stale LAN IP) can relay the challenge to the
+real server and pass it, and over plain http then sits in the middle. So
+the rules of §3.4 apply here too, with https first:
+
+- **https wins.** Exactly one https address proving the key is followed,
+  even when http addresses prove it too: a relay can't present that name's
+  certificate.
+- **Plain http only alone.** An http address is followed only when it is
+  the one address proving the key.
+- **Two or more in the same class: none.** Two https, or (without https)
+  two http addresses proving the key are not followed by themselves;
+  Connect keeps waiting and someone at the PC can type the address. An
+  admin who lists LAN and tailnet addresses over plain http therefore gets
+  a follow only while one of them is unreachable, which is the case the
+  list is for (away from home).
+- **No binding of the signature to the address.** Considered and left out:
+  the server can only sign the Host header it receives, and a relay passes
+  on the one the app sent. The devbox check shows it: through a plain TCP
+  forwarder at 127.0.0.2:3078, the real server saw `Host: 127.0.0.2:3078`
+  and would have signed exactly the address the app asked. A binding would
+  catch only relays that rewrite Host, which an attacker doesn't, and would
+  break reverse proxies that do (§3.4 says the same for announcements).
+
+The list is public to whoever can reach the identity endpoint, like the key
+itself. An install reachable from the internet shows its tailnet name there,
+which Settings says next to the field.
+
 ## 4. The bridge
 
 The webapp runs unchanged in a browser. In the app it finds

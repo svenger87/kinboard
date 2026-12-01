@@ -6,9 +6,15 @@ import { Check, Loader2, Server } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { DataLocationNote, PushContactField, SiteAddressField } from "@/components/setup/instance-fields";
-import { useInstanceSetup, useSaveInstanceSetup } from "@/hooks/use-instance-setup";
+import {
+  DataLocationNote,
+  PushContactField,
+  ServerAddressesField,
+  SiteAddressField,
+} from "@/components/setup/instance-fields";
+import { useInstanceSetup, useSaveInstanceSetup, type InstanceSetupValues } from "@/hooks/use-instance-setup";
 import { normaliseSiteUrl, normaliseVapidSubject } from "@/lib/first-run";
+import { normaliseServerAddresses } from "@/lib/server-addresses";
 
 /**
  * Settings → This install (a category of its own on the index): the first-run sequence's install steps found
@@ -23,6 +29,8 @@ export function InstanceCard() {
   const [contact, setContact] = useState<string | null>(null);
   const [addressInvalid, setAddressInvalid] = useState(false);
   const [contactInvalid, setContactInvalid] = useState(false);
+  const [others, setOthers] = useState<string | null>(null);
+  const [othersInvalid, setOthersInvalid] = useState(false);
 
   if (!instance?.operator) return null;
 
@@ -30,10 +38,15 @@ export function InstanceCard() {
   const storedContact = instance.pushContact?.source === "install" ? (instance.pushContact.value ?? "") : "";
   const addressValue = address ?? storedAddress;
   const contactValue = contact ?? storedContact;
-  const dirty = (address !== null && address !== storedAddress) || (contact !== null && contact !== storedContact);
+  const storedOthers = instance.serverAddresses?.source === "install" ? (instance.serverAddresses.value ?? "") : "";
+  const othersValue = others ?? storedOthers;
+  const dirty =
+    (address !== null && address !== storedAddress) ||
+    (contact !== null && contact !== storedContact) ||
+    (others !== null && others !== storedOthers);
 
   const onSave = () => {
-    const values: { site_url?: string | null; vapid_subject?: string | null } = {};
+    const values: InstanceSetupValues = {};
     if (address !== null && address !== storedAddress) {
       if (address.trim() === "") values.site_url = null;
       else {
@@ -50,10 +63,19 @@ export function InstanceCard() {
         values.vapid_subject = v;
       }
     }
+    if (others !== null && others !== storedOthers) {
+      if (others.trim() === "") values.server_addresses = null;
+      else {
+        const v = normaliseServerAddresses(others);
+        if (!v) return setOthersInvalid(true);
+        values.server_addresses = v;
+      }
+    }
     save.mutate(values, {
       onSuccess: () => {
         setAddress(null);
         setContact(null);
+        setOthers(null);
         toast.success(t("saved"));
       },
       onError: (err) => {
@@ -95,6 +117,17 @@ export function InstanceCard() {
           source={instance.pushContact?.source}
           inForce={instance.pushContact?.value}
           invalid={contactInvalid}
+          disabled={save.isPending}
+        />
+        <ServerAddressesField
+          value={othersValue}
+          onChange={(v) => {
+            setOthers(v);
+            setOthersInvalid(false);
+          }}
+          source={instance.serverAddresses?.source}
+          inForce={instance.serverAddresses?.value}
+          invalid={othersInvalid}
           disabled={save.isPending}
         />
         <DataLocationNote aio={instance.aio} />

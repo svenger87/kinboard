@@ -9,6 +9,9 @@
 //! Windows' firewall lets the answers in (a unicast response to the app's own
 //! multicast) without asking anyone.
 //!
+//! Off the home network (a tailnet carries no multicast), the addresses the
+//! server lists for itself, signed, are tried instead (RFC-025 §3.5).
+//!
 //! An announcement is a claim, not proof: anything on the network can make
 //! one. A found server is a suggestion someone taps (and the first
 //! connection pins its key as before); only a server presenting the pinned
@@ -221,7 +224,9 @@ pub(crate) fn search(wait: Duration) -> Vec<Found> {
 }
 
 /// A dashboard whose server stopped answering: is the same server (the key
-/// pinned here, proven by a signed challenge) announcing another address?
+/// pinned here, proven by a signed challenge) announcing another address, or,
+/// when nothing on the home network is, answering at one of the addresses it
+/// listed for itself (RFC-025 §3.5)?
 ///
 /// A signed challenge proves that the key answers behind an address, not
 /// that nothing sits in between: a machine can pass the challenge on to the
@@ -233,9 +238,27 @@ pub(crate) fn search(wait: Duration) -> Vec<Found> {
 pub(crate) async fn follow(app: &tauri::AppHandle, old: &url::Url) -> Option<url::Url> {
     use crate::server;
     let key = server::pinned_key(app)?;
+    let url = match follow_announced(old, &key).await {
+        Some(url) => url,
+        None => {
+            // Nothing on the home network: the addresses the server listed
+            // for itself (RFC-025 §3.5), e.g. over a tailnet.
+            let known = server::parse_known(server::read(app, server::KNOWN_ADDRESSES_FILE).as_deref(), &key);
+            let url = follow_known(&known, old, &key).await?;
+            crate::shell::trace("follow-known", serde_json::json!({ "url": url.as_str() }));
+            url
+        }
+    };
+    server::moved(app, &url, &key).ok()?;
+    Some(url)
+}
+
+/// The announced address that proves `key`, when exactly one does.
+async fn follow_announced(old: &url::Url, key: &str) -> Option<url::Url> {
+    use crate::server;
     let found = tauri::async_runtime::spawn_blocking(|| search(Duration::from_millis(1500))).await.ok()?;
     let mut proven: Vec<url::Url> = Vec::new();
-    for server in found.into_iter().filter(|f| f.key.as_deref() == Some(key.as_str())) {
+    for server in found.into_iter().filter(|f| f.key.as_deref() == Some(key)) {
         let Ok(url) = server::normalize(&server.url) else { continue };
         if url.origin() == old.origin() || proven.iter().any(|p| p.origin() == url.origin()) {
             continue;
@@ -247,7 +270,7 @@ pub(crate) async fn follow(app: &tauri::AppHandle, old: &url::Url) -> Option<url
         if server::probe(&url).await.is_err() {
             continue;
         }
-        if server::identity(&url).await.ok().as_deref() != Some(key.as_str()) {
+        if server::identity(&url).await.ok().as_deref() != Some(key) {
             // Claims the key, can't sign with it: not this server.
             crate::shell::trace("follow-refused", serde_json::json!({ "url": url.as_str(), "why": "key" }));
             continue;
@@ -255,16 +278,95 @@ pub(crate) async fn follow(app: &tauri::AppHandle, old: &url::Url) -> Option<url
         proven.push(url);
     }
     match proven.as_slice() {
-        [url] => {
-            server::moved(app, url, &key).ok()?;
-            Some(url.clone())
-        }
+        [url] => Some(url.clone()),
         [] => None,
         many => {
             let urls: Vec<&str> = many.iter().map(url::Url::as_str).collect();
             crate::shell::trace("follow-ambiguous", serde_json::json!({ "urls": urls }));
             None
         }
+    }
+}
+
+/// The server's own addresses (signed by it, kept from its last answer):
+/// all asked at once with a fresh challenge each; see `choose` for which one
+/// is taken. A listed name that now leads to another machine is refused like
+/// any other address with the wrong key.
+pub(crate) async fn follow_known(known: &[url::Url], old: &url::Url, key: &str) -> Option<url::Url> {
+    let candidates: Vec<url::Url> = known
+        .iter()
+        .filter(|url| url.origin() != old.origin())
+        .filter(|url| {
+            let allowed = scheme_allowed(old, url);
+            if !allowed {
+                crate::shell::trace("follow-refused", serde_json::json!({ "url": url.as_str(), "why": "scheme" }));
+            }
+            allowed
+        })
+        .cloned()
+        .collect();
+    let asks: Vec<_> = candidates
+        .iter()
+        .cloned()
+        .map(|url| tauri::async_runtime::spawn(async move { answering_key(&url).await }))
+        .collect();
+    let mut keys = Vec::with_capacity(asks.len());
+    for (url, ask) in candidates.iter().zip(asks) {
+        let answered = ask.await.ok().flatten();
+        if answered.as_deref().is_some_and(|k| k != key) {
+            crate::shell::trace("follow-refused", serde_json::json!({ "url": url.as_str(), "why": "key" }));
+        }
+        keys.push(answered);
+    }
+    match choose(&candidates, &keys, key) {
+        Choice::One(url) => Some(url),
+        Choice::None => None,
+        Choice::Ambiguous(many) => {
+            let urls: Vec<&str> = many.iter().map(url::Url::as_str).collect();
+            crate::shell::trace("follow-ambiguous", serde_json::json!({ "urls": urls, "from": "known" }));
+            None
+        }
+    }
+}
+
+/// The key a Tiedenwerk server at `url` proves with a fresh challenge, if any.
+async fn answering_key(url: &url::Url) -> Option<String> {
+    crate::server::probe(url).await.ok()?;
+    crate::server::identity(url).await.ok()
+}
+
+#[derive(Debug, PartialEq)]
+enum Choice {
+    One(url::Url),
+    None,
+    Ambiguous(Vec<url::Url>),
+}
+
+/// Which listed address that proved the pinned key is followed.
+///
+/// A proof over plain http says the key answers behind the address, not that
+/// nothing sits in between: a machine that took over a listed address (a
+/// stale LAN IP) can pass the challenge on to the real server. Binding the
+/// signature to the address asked doesn't close that, the relay forwards
+/// the Host it was sent (RFC-025 §3.4). So, as for announcements:
+/// - https wins: one https address proving the key is followed even when
+///   http ones prove it too (a relay can't present the name's certificate);
+/// - plain http is followed only when it is the one address proving the key;
+/// - two or more proving it in the same class: none is followed by itself
+///   (Connect keeps waiting; someone at the PC can type an address).
+fn choose(candidates: &[url::Url], keys: &[Option<String>], key: &str) -> Choice {
+    let proven: Vec<&url::Url> = candidates
+        .iter()
+        .zip(keys)
+        .filter(|(_, proven)| proven.as_deref() == Some(key))
+        .map(|(url, _)| url)
+        .collect();
+    let https: Vec<&url::Url> = proven.iter().copied().filter(|u| u.scheme() == "https").collect();
+    let class = if https.is_empty() { proven } else { https };
+    match class.as_slice() {
+        [] => Choice::None,
+        [one] => Choice::One((*one).clone()),
+        many => Choice::Ambiguous(many.iter().map(|u| (*u).clone()).collect()),
     }
 }
 
@@ -276,6 +378,133 @@ fn scheme_allowed(old: &url::Url, new: &url::Url) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn u(s: &str) -> url::Url {
+        url::Url::parse(s).unwrap()
+    }
+
+    #[test]
+    fn only_a_candidate_proving_the_pinned_key_is_taken() {
+        let a = u("http://10.0.0.9:3001/");
+        let b = u("http://nas.tail1234.ts.net:3001/");
+        let c = u("https://family.example/");
+        let d = u("https://tiedenwerk.tail1234.ts.net/");
+        let k = || Some("K".to_owned());
+        let candidates = [a.clone(), b.clone(), c.clone(), d.clone()];
+        // A different key, no answer, the pinned one: the pinned one.
+        let keys = [Some("X".to_owned()), None, k(), None];
+        assert_eq!(choose(&candidates, &keys, "K"), Choice::One(c.clone()));
+        // Every one that answers has another key: none.
+        let keys = [Some("X".to_owned()), Some("Y".to_owned()), None, None];
+        assert_eq!(choose(&candidates, &keys, "K"), Choice::None);
+        // One plain http address proving it, alone: followed.
+        let keys = [None, k(), None, None];
+        assert_eq!(choose(&candidates, &keys, "K"), Choice::One(b.clone()));
+    }
+
+    #[test]
+    fn two_http_addresses_proving_the_key_are_followed_by_neither() {
+        // One may be a machine on a stale address relaying the challenge.
+        let a = u("http://10.0.0.9:3001/");
+        let b = u("http://nas.tail1234.ts.net:3001/");
+        let k = || Some("K".to_owned());
+        assert_eq!(choose(&[a.clone(), b.clone()], &[k(), k()], "K"), Choice::Ambiguous(vec![a, b]));
+    }
+
+    #[test]
+    fn https_wins_over_http_and_two_https_are_ambiguous() {
+        let a = u("http://10.0.0.9:3001/");
+        let c = u("https://family.example/");
+        let d = u("https://tiedenwerk.tail1234.ts.net/");
+        let k = || Some("K".to_owned());
+        // http listed first, both prove it: https all the same.
+        assert_eq!(choose(&[a.clone(), c.clone()], &[k(), k()], "K"), Choice::One(c.clone()));
+        assert_eq!(
+            choose(&[a, c.clone(), d.clone()], &[k(), k(), k()], "K"),
+            Choice::Ambiguous(vec![c, d])
+        );
+    }
+
+    /// A Tiedenwerk server on 127.0.0.1 that signs with `signing` and names
+    /// `shown` as its key (an impostor names the pinned key it can't sign for).
+    fn fake_server(signing: ed25519_dalek::SigningKey, shown: [u8; 32]) -> url::Url {
+        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+        use ed25519_dalek::Signer;
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut line = String::new();
+                if reader.read_line(&mut line).is_err() {
+                    continue;
+                }
+                loop {
+                    let mut header = String::new();
+                    if reader.read_line(&mut header).unwrap_or(0) <= 2 {
+                        break;
+                    }
+                }
+                let path = line.split_whitespace().nth(1).unwrap_or("").to_owned();
+                let body = if path == "/api/health" {
+                    r#"{"status":"ok","version":"1.50.0","db":true}"#.to_owned()
+                } else if let Some(challenge) = path.strip_prefix("/api/desktop/identity?challenge=") {
+                    let signature = signing.sign(format!("tiedenwerk-server-identity-v1:{challenge}").as_bytes());
+                    serde_json::json!({
+                        "version": 1,
+                        "key": URL_SAFE_NO_PAD.encode(shown),
+                        "signature": URL_SAFE_NO_PAD.encode(signature.to_bytes()),
+                    })
+                    .to_string()
+                } else {
+                    String::new()
+                };
+                let mut stream = stream;
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        u(&format!("http://127.0.0.1:{port}/"))
+    }
+
+    fn key_of(seed: u8) -> (ed25519_dalek::SigningKey, [u8; 32], String) {
+        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+        let signing = ed25519_dalek::SigningKey::from_bytes(&[seed; 32]);
+        let public = signing.verifying_key().to_bytes();
+        (signing, public, URL_SAFE_NO_PAD.encode(public))
+    }
+
+    /// The guard of RFC-025 §3.5 against real HTTP: a server at a remembered
+    /// address with a different key, or naming the pinned key without being
+    /// able to sign for it, is never followed; the one with the key is.
+    #[test]
+    fn a_remembered_address_with_another_key_is_never_followed() {
+        let (pinned_signing, pinned_public, pinned) = key_of(1);
+        let (other_signing, other_public, _) = key_of(2);
+        let other = fake_server(other_signing.clone(), other_public);
+        let impostor = fake_server(other_signing, pinned_public);
+        let real = fake_server(pinned_signing, pinned_public);
+        let dead = u("http://127.0.0.1:9/");
+        let old = u("http://192.0.2.1:3001/");
+        let run = |known: Vec<url::Url>| tauri::async_runtime::block_on(follow_known(&known, &old, &pinned));
+        assert_eq!(run(vec![other.clone()]), None, "followed a server with another key");
+        assert_eq!(run(vec![impostor.clone()]), None, "followed a server that can't sign for the key");
+        assert_eq!(run(vec![dead.clone(), other.clone(), impostor.clone()]), None);
+        assert_eq!(run(vec![dead, other, impostor, real.clone()]), Some(real.clone()));
+        // The same server at two plain-http addresses (one could be a relay):
+        // neither is followed by itself.
+        let (pinned_signing, _, _) = key_of(1);
+        let relay = fake_server(pinned_signing, pinned_public);
+        assert_eq!(run(vec![real.clone(), relay]), None, "followed one of two http addresses proving the key");
+        // Not back to the address that just failed, and never https → http.
+        assert_eq!(tauri::async_runtime::block_on(follow_known(&[real.clone()], &real, &pinned)), None);
+        let https_old = u("https://family.example/");
+        assert_eq!(tauri::async_runtime::block_on(follow_known(&[real], &https_old, &pinned)), None);
+    }
 
     #[test]
     fn no_follow_from_https_to_http() {

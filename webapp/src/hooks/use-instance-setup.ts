@@ -17,8 +17,16 @@ export interface InstanceSetup {
   siteUrl?: { value: string | null; source: InstanceValueSource };
   pushContact?: { value: string | null; source: InstanceValueSource };
   pushReady?: boolean;
+  /** Where the desktop app may look for this server (RFC-025 §3.5), one origin per line. */
+  serverAddresses?: { value: string | null; source: InstanceValueSource };
   /** The all-in-one image: data in the folder mapped to /data, not DATA_DIR next to a compose file. */
   aio?: boolean;
+}
+
+export interface InstanceSetupValues {
+  site_url?: string | null;
+  vapid_subject?: string | null;
+  server_addresses?: string | null;
 }
 
 const KEY = "instance-setup";
@@ -43,7 +51,7 @@ export function useInstanceSetup() {
 export function useSaveInstanceSetup() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (values: { site_url?: string | null; vapid_subject?: string | null }) => {
+    mutationFn: async (values: InstanceSetupValues) => {
       const r = await fetch("/api/setup/instance", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
