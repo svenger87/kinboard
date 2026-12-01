@@ -214,7 +214,8 @@ test.describe("wiring", () => {
     // The name itself, outside comments and job titles, appears once.
     const code = dockerYml.split("\n").filter((l) => !/^\s*#/.test(l) && !/^\s*name:/.test(l)).join("\n");
     expect(code.match(/kinboard-postgres/g)).toHaveLength(1);
-    expect(code).toContain("images: ${{ env.REGISTRY }}/${{ env.POSTGRES_IMAGE_NAME }}");
+    // Published under its new name too, from the same manifest (the launch of the new name).
+    expect(code).toContain("images: |\n            ${{ env.REGISTRY }}/${{ env.POSTGRES_IMAGE_NAME }}\n            ${{ env.REGISTRY }}/${{ env.RENAMED_POSTGRES_IMAGE_NAME }}\n");
     const jobs = dockerYml.slice(dockerYml.indexOf("\n  postgres-build:"), dockerYml.indexOf("\n  postgres-merge:"));
     expect(jobs).toContain("file: webapp/image/postgres/Dockerfile");
     expect(jobs).toContain("provenance: mode=max");
