@@ -22,8 +22,8 @@ export type MotionPreference = "auto" | "reduced" | "off";
 export type MotionLevel = "full" | "reduced" | "off";
 
 export const MOTION_PREFERENCES: MotionPreference[] = ["auto", "reduced", "off"];
-export const MOTION_STORAGE_KEY = "kinboard_motion";
-export const MOTION_CHANGE_EVENT = "kinboard:motion-change";
+export const MOTION_STORAGE_KEY = "tiedenwerk_motion";
+export const MOTION_CHANGE_EVENT = "tiedenwerk:motion-change";
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 export function parseMotionPreference(raw: unknown): MotionPreference {

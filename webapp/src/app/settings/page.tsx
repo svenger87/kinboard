@@ -416,7 +416,7 @@ export default function SettingsPage() {
           return;
         }
         if (!res.ok) throw new Error(`PIN remove failed: ${res.status}`);
-        try { sessionStorage.removeItem("kinboard_settings_unlock"); } catch { /* noop */ }
+        try { sessionStorage.removeItem("tiedenwerk_settings_unlock"); } catch { /* noop */ }
         toast.success(t("pinRemovedToastTitle"), { description: t("pinRemovedToastDescription") });
         setPinDialogOpen(false);
         queryClient.invalidateQueries({ queryKey: ["pin-status", family.id] });

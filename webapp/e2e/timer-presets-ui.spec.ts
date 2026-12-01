@@ -44,7 +44,7 @@ async function clear(page: Page): Promise<void> {
 
 test.beforeEach(async ({ page }) => {
   await establishSession(page, familyCode!, DEVICE);
-  const store = (await page.context().cookies()).find((c) => c.name === "family-calendar-storage");
+  const store = (await page.context().cookies()).find((c) => c.name === "tiedenwerk-family");
   familyId = JSON.parse(decodeURIComponent(store!.value)).state.family.id;
   saved = await stored(page);
   await clear(page);

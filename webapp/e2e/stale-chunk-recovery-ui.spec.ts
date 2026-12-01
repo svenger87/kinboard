@@ -121,7 +121,7 @@ test.describe("stale bundle after a deploy", () => {
     const { todosLink, counts } = await homeOnTheOldBuild(page);
     // As if this tab had recovered a few seconds ago: the guard refuses a
     // second automatic reload, which is the "new build is broken" case.
-    await page.evaluate(() => sessionStorage.setItem("kinboard-stale-bundle-recovered-at", String(Date.now())));
+    await page.evaluate(() => sessionStorage.setItem("tiedenwerk-stale-bundle-recovered-at", String(Date.now())));
 
     await todosLink.click();
 

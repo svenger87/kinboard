@@ -79,8 +79,8 @@ export function withTone(row: EmojiRow, tone: number): string {
   return tone >= 1 && tone <= 5 && tones ? tones[tone - 1] : row[0];
 }
 
-const RECENT_KEY = "kinboard.emoji-recent";
-const TONE_KEY = "kinboard.emoji-tone";
+const RECENT_KEY = "tiedenwerk.emoji-recent";
+const TONE_KEY = "tiedenwerk.emoji-tone";
 export const RECENT_MAX = 24;
 
 /** This device's recently picked emoji, newest first. Storage may be off: then none. */

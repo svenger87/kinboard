@@ -247,12 +247,14 @@ def handler(page):
                     out.write("GET " + self.path + "\n")
                 # The webapp's session cookie (HttpOnly): the app sends it
                 # with its own PIN check (lock.rs).
-                cookie = ("Set-Cookie", "kinboard_session=mock-session; Path=/; HttpOnly; SameSite=Lax")
+                cookie = ("Set-Cookie", "tiedenwerk_session=mock-session; Path=/; HttpOnly; SameSite=Lax")
                 return self.send(200, SERVER_PAGE.encode(), headers=[cookie])
             self.send(404, b"")
 
         def signed_in(self):
-            return "kinboard_session=mock-session" in (self.headers.get("Cookie") or "")
+            cookie = self.headers.get("Cookie") or ""
+            # The old name too, as the real server accepts it until 2.0.
+            return "tiedenwerk_session=mock-session" in cookie or "kinboard_session=mock-session" in cookie
 
         def do_POST(self):
             url = urlparse(self.path)

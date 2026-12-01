@@ -24,7 +24,7 @@
  * different number here would be a second, quieter policy about the same room.
  */
 
-const SESSION_KEY = "kinboard_settings_unlock";
+const SESSION_KEY = "tiedenwerk_settings_unlock";
 
 /** Long enough to work through a settings page, short enough to lapse before the next person. */
 export const UNLOCK_TTL_MS = 10 * 60 * 1000;
@@ -100,7 +100,7 @@ export function clearUnlock(): void {
  * — a PIN set on another device, or a server unlock that expired while the
  * screen was still open. Either way the answer is the PIN screen again.
  */
-export const RELOCK_EVENT = "kinboard:settings-relock";
+export const RELOCK_EVENT = "tiedenwerk:settings-relock";
 
 export async function isPinRequired(response: Response): Promise<boolean> {
   if (response.status !== 403) return false;

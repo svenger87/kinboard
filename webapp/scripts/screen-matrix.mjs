@@ -413,14 +413,14 @@ const DESIGNED_HOME = "[data-testid=designed-home]";
  * A designed Home renders once every Home widget has a component in a box
  * (missingHomeWidgets() is empty), which is so since RFC-022 step 4 (#524):
  * the gate is open in every build. The dev server's test mode
- * (HOME_LAYOUT_TEST_KEY, "kinboard.test.home-layouts" = "1") is set anyway,
+ * (HOME_LAYOUT_TEST_KEY, "tiedenwerk.test.home-layouts" = "1") is set anyway,
  * so a branch that shuts the gate again can still be measured; a production
  * build ignores it.
  */
 async function allowDesignedHome(ctx) {
   await ctx.addInitScript(() => {
     try {
-      localStorage.setItem("kinboard.test.home-layouts", "1");
+      localStorage.setItem("tiedenwerk.test.home-layouts", "1");
     } catch {}
   });
   return true;
@@ -705,7 +705,7 @@ try {
       // The screen reads its kiosk flag from its stored session, not the
       // database: a narrow screen that is not a kiosk gets no screensaver.
       const session = (kiosk) => ctx.addCookies([
-        { name: "family-calendar-storage", value: encodeURIComponent(JSON.stringify({ state: { family: joined.family, device: { ...joined.device, is_kiosk: kiosk } }, version: 0 })), url: BASE },
+        { name: "tiedenwerk-family", value: encodeURIComponent(JSON.stringify({ state: { family: joined.family, device: { ...joined.device, is_kiosk: kiosk } }, version: 0 })), url: BASE },
         { name: "NEXT_LOCALE", value: locale, url: BASE },
       ]);
 

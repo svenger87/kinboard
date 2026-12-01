@@ -210,8 +210,8 @@ async function walkWizard(page: Page) {
 }
 
 async function familyOf(context: BrowserContext): Promise<{ id: string; code: string; name: string }> {
-  const raw = (await context.cookies()).find((c) => c.name === "family-calendar-storage")?.value;
-  if (!raw) throw new Error("no family-calendar-storage cookie: not signed in");
+  const raw = (await context.cookies()).find((c) => c.name === "tiedenwerk-family")?.value;
+  if (!raw) throw new Error("no tiedenwerk-family cookie: not signed in");
   const fam = JSON.parse(decodeURIComponent(raw)).state.family;
   return { id: fam.id, code: fam.join_code, name: fam.name };
 }

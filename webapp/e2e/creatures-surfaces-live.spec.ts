@@ -201,13 +201,13 @@ test("the Rewards nav item: only once a child has a creature", async ({ browser 
 
     // Hidden on this device under Settings -> Navigation: gone here only.
     await page.evaluate(() => {
-      localStorage.setItem("kinboard.hidden-nav-items", JSON.stringify(["/rewards"]));
-      window.dispatchEvent(new Event("kinboard:nav-visibility-change"));
+      localStorage.setItem("tiedenwerk.hidden-nav-items", JSON.stringify(["/rewards"]));
+      window.dispatchEvent(new Event("tiedenwerk:nav-visibility-change"));
     });
     await expect(rewardsLink(page)).toHaveCount(0, { timeout: 10_000 });
     await page.evaluate(() => {
-      localStorage.removeItem("kinboard.hidden-nav-items");
-      window.dispatchEvent(new Event("kinboard:nav-visibility-change"));
+      localStorage.removeItem("tiedenwerk.hidden-nav-items");
+      window.dispatchEvent(new Event("tiedenwerk:nav-visibility-change"));
     });
     await expect(rewardsLink(page)).toHaveCount(1, { timeout: 10_000 });
   } finally {

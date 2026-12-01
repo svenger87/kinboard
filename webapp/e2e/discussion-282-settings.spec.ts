@@ -13,7 +13,7 @@ test("optional dashboard, navigation and screensaver controls render", async ({ 
   await expect(layoutSwitch).not.toBeChecked();
   await layoutSwitch.click();
   await expect(layoutSwitch).toBeChecked();
-  expect(await page.evaluate(() => localStorage.getItem("kinboard.home-layout"))).toBe("compact");
+  expect(await page.evaluate(() => localStorage.getItem("tiedenwerk.home-layout"))).toBe("compact");
   await expect(page.getByText("Countdown", { exact: true })).toBeVisible();
   await expect(page.getByRole("switch", { name: /Alle Schulstunden gleich groß|Show all classes equally/i })).toBeVisible();
   await expect(page.getByRole("switch", { name: /Nächsten Schultag anzeigen ab|Show next school day from/i })).toBeVisible();

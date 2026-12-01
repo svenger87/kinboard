@@ -91,7 +91,7 @@ export async function saveSettingsPin(familyId: string, pin: string): Promise<"o
   if (!res.ok) throw new Error(`PIN save failed: ${res.status}`);
   // Refresh the unlock session so the new PIN becomes the current session proof
   try {
-    sessionStorage.setItem("kinboard_settings_unlock", "unlocked");
+    sessionStorage.setItem("tiedenwerk_settings_unlock", "unlocked");
   } catch {
     /* noop */
   }

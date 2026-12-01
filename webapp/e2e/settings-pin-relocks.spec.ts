@@ -104,13 +104,13 @@ test.describe("the old marker", () => {
     // An instance upgrading mid-session has the bare string sitting there. An
     // unlock whose age cannot be read is treated as no unlock, so it re-prompts
     // once. That is the safe direction, and the only one available.
-    sessionStorage.setItem("kinboard_settings_unlock", "unlocked");
+    sessionStorage.setItem("tiedenwerk_settings_unlock", "unlocked");
     expect(isUnlocked(FAMILY, 1_000_000)).toBe(false);
   });
 
   test("neither does anything else unreadable", () => {
     for (const junk of ["", "{}", "null", "[]", '{"familyId":"fam-1"}', '{"at":123}', "not json"]) {
-      sessionStorage.setItem("kinboard_settings_unlock", junk);
+      sessionStorage.setItem("tiedenwerk_settings_unlock", junk);
       expect(isUnlocked(FAMILY, 1_000_000), `"${junk}" should not unlock`).toBe(false);
     }
   });

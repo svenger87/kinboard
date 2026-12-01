@@ -76,14 +76,14 @@ async function open(browser: Browser, path: string, viewport = { width: 1440, he
   });
   await ctx.addCookies([
     {
-      name: "family-calendar-storage",
+      name: "tiedenwerk-family",
       value: encodeURIComponent(JSON.stringify({ state: { family: familyJson, device: deviceJson }, version: 0 })),
       url: BASE,
     },
   ]);
   const page = await ctx.newPage();
   await page.addInitScript((familyId) => {
-    sessionStorage.setItem("kinboard_settings_unlock", JSON.stringify({ familyId, at: Date.now() }));
+    sessionStorage.setItem("tiedenwerk_settings_unlock", JSON.stringify({ familyId, at: Date.now() }));
     const hide = () => {
       const el = document.createElement("style");
       el.textContent = "nextjs-portal{display:none!important}";

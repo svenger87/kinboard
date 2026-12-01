@@ -26,6 +26,7 @@ import { MOTION_INIT_SCRIPT } from "@/lib/motion";
 import { FESTIVAL_INIT_SCRIPT } from "@/lib/festival-settings";
 import { FESTIVAL_CSS } from "@/lib/festivals/kits";
 import { DEFAULT_PALETTE_CLASS, PALETTE_INIT_SCRIPT } from "@/lib/palette";
+import { STORAGE_MIGRATION_INIT_SCRIPT } from "@/lib/storage-keys";
 
 export const metadata: Metadata = {
   title: "Tiedenwerk",
@@ -88,6 +89,9 @@ export default async function RootLayout({
       <body
         className={`${display.variable} ${sans.variable} ${mono.variable} ${displayRounded.variable} ${sansRounded.variable} ${displayClean.variable} ${sansClean.variable} ${displaySerif.variable} ${displayClassic.variable} ${sansClassic.variable} ${cjkNotoSans.variable} ${cjkNotoSerif.variable} ${cjkZcoolKuaile.variable} font-sans antialiased min-h-page bg-background`}
       >
+        {/* First of all: storage keys saved under the old name move to the new one,
+            so the scripts below and the app find them (lib/storage-keys.ts; until 2.0). */}
+        <script dangerouslySetInnerHTML={{ __html: STORAGE_MIGRATION_INIT_SCRIPT }} />
         {/* Before anything paints: the palette this device last showed, so a family
             on another one than the default does not see the default flash in (lib/palette.ts). */}
         <script dangerouslySetInnerHTML={{ __html: PALETTE_INIT_SCRIPT }} />

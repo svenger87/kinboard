@@ -108,7 +108,7 @@ test.describe("the entry note", () => {
 
   test("never off-origin, never back to itself", () => {
     for (const bad of ["//evil.example/x", "https://evil.example", "javascript:alert(1)", "/einkaufen"]) {
-      store.set("kinboard-einkaufen-entered-from", bad);
+      store.set("tiedenwerk-einkaufen-entered-from", bad);
       expect(readEinkaufenEntry(), bad).toBeNull();
     }
   });

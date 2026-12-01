@@ -57,7 +57,7 @@ export function isChunkLoadError(err: unknown): boolean {
  */
 export const RECOVERY_WINDOW_MS = 60_000;
 
-const RECOVERED_AT_KEY = "kinboard-stale-bundle-recovered-at";
+const RECOVERED_AT_KEY = "tiedenwerk-stale-bundle-recovered-at";
 
 type StampStore = Pick<Storage, "getItem" | "setItem">;
 
@@ -154,7 +154,7 @@ export function recoverFromStaleBundle(): boolean {
  * that budget across reloads, per tab, so a deploy that stays broken comes to
  * rest on the error page instead of reloading itself forever.
  */
-const RETRY_BUDGET_KEY = "kinboard-stale-bundle-retries";
+const RETRY_BUDGET_KEY = "tiedenwerk-stale-bundle-retries";
 
 export function staleBundleRetryDelayMs(
   delays: readonly number[],

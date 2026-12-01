@@ -33,7 +33,7 @@ async function openSettings(page: Page) {
   // The query survives in sessionStorage; start every test from an empty box.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("settings-search-ui-seeded")) {
-      sessionStorage.removeItem("kinboard_settings_search");
+      sessionStorage.removeItem("tiedenwerk_settings_search");
       sessionStorage.setItem("settings-search-ui-seeded", "1");
     }
   });

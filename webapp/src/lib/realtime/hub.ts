@@ -265,14 +265,14 @@ export class RealtimeHub {
   }
 }
 
-const globalForHub = globalThis as unknown as { __kinboardRealtimeHub?: RealtimeHub };
+const globalForHub = globalThis as unknown as { __tiedenwerkRealtimeHub?: RealtimeHub };
 
 /** The process's hub. */
 export function getRealtimeHub(): RealtimeHub {
-  if (!globalForHub.__kinboardRealtimeHub) {
-    globalForHub.__kinboardRealtimeHub = new RealtimeHub();
+  if (!globalForHub.__tiedenwerkRealtimeHub) {
+    globalForHub.__tiedenwerkRealtimeHub = new RealtimeHub();
   }
-  return globalForHub.__kinboardRealtimeHub;
+  return globalForHub.__tiedenwerkRealtimeHub;
 }
 
 /**
@@ -281,7 +281,7 @@ export function getRealtimeHub(): RealtimeHub {
  * LISTEN connection is up.
  */
 export function realtimeHealth(): boolean | null {
-  const hub = globalForHub.__kinboardRealtimeHub;
+  const hub = globalForHub.__tiedenwerkRealtimeHub;
   if (!hub || hub.getStatus() === "idle") return null;
   return hub.getStatus() === "listening";
 }

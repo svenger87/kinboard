@@ -355,7 +355,7 @@ join_ok() {  # join_ok <base> <code> <name>: the code lets a new device in
   [ -n "$(curl -s -X POST "$1/api/session/join" -H 'content-type: application/json' \
     -d "{\"joinCode\":\"$2\",\"hardwareId\":\"claude-mig-$3\",\"deviceName\":\"claude-mig-$3\"}" | jq -r '.family.id // empty')" ]
 }
-session_cookie() { jq -r '.cookies[] | select(.name == "kinboard_session") | "kinboard_session=\(.value)"' "$1"; }
+session_cookie() { jq -r '.cookies[] | select(.name == "tiedenwerk_session" or .name == "kinboard_session") | "\(.name)=\(.value)"' "$1"; }
 # An image into every upload bucket, through the app's own routes, and files
 # whose names and sizes a copy can get wrong.
 fill_files() {  # fill_files <base> <device state file> <family id> <webapp container> <files dir in it> <owner>

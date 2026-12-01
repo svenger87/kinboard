@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { createSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/session";
+import { createSession } from "@/lib/session";
+import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
 import { hitLimit, sessionAttemptLimit, clientIp } from "@/lib/rate-limit";
 
@@ -22,7 +23,7 @@ export const dynamic = "force-dynamic";
  * Anyone could list every family and its code.
  *
  * The response sets an HttpOnly session cookie. Nothing the client can read or
- * forge — unlike `family-calendar-storage`, which is the Zustand store written
+ * forge — unlike `tiedenwerk-family`, which is the Zustand store written
  * by document.cookie and was never a credential at all.
  */
 export async function POST(request: NextRequest) {
@@ -151,16 +152,7 @@ export async function POST(request: NextRequest) {
     { headers: { "Cache-Control": "no-store, private" } },
   );
 
-  response.cookies.set(
-    SESSION_COOKIE,
-    sessionToken,
-    // Secure whenever the request arrived over TLS. Behind Traefik that is the
-    // forwarded proto, not the connection to the container.
-    sessionCookieOptions(
-      request.headers.get("x-forwarded-proto") === "https" ||
-        request.nextUrl.protocol === "https:",
-    ),
-  );
+  setSessionCookie(request, response.cookies, sessionToken);
 
   return response;
 }

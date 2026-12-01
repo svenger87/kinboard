@@ -10,8 +10,8 @@
  * /settings/navigation.
  */
 
-const KEY = "kinboard.nav-order";
-const CHANGE_EVENT = "kinboard:nav-order-changed";
+const KEY = "tiedenwerk.nav-order";
+const CHANGE_EVENT = "tiedenwerk:nav-order-changed";
 
 function isBrowser(): boolean {
   return typeof window !== "undefined";

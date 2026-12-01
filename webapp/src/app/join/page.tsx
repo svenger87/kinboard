@@ -290,7 +290,7 @@ export default function JoinPage() {
                 {/* The brand's own lock-up, light or dark (components/brand-logo.tsx),
                     in place of main's mark-plus-text logo. One image to
                     assistive technology, named Tiedenwerk. */}
-                <div role="img" aria-label="Tiedenwerk" data-testid="kinboard-logo" className="mb-7 w-fit">
+                <div role="img" aria-label="Tiedenwerk" data-testid="tiedenwerk-logo" className="mb-7 w-fit">
                   <BrandLogo variant="horizontal" alt="" className="h-12 sm:h-14" />
                 </div>
                 <h1 className="max-w-2xl break-words text-4xl min-[370px]:text-5xl font-display font-medium leading-[0.98] tracking-tight sm:text-6xl lg:text-7xl [@media(orientation:landscape)_and_(max-height:800px)]:text-6xl">
@@ -355,7 +355,7 @@ export default function JoinPage() {
           ) : (
             <div className="text-center mb-8">
               {/* The mark only: the h1 below already says "Tiedenwerk". */}
-              <span data-testid="kinboard-logo" className="inline-flex mb-4">
+              <span data-testid="tiedenwerk-logo" className="inline-flex mb-4">
                 <BrandLogo variant="mark" alt="" className="size-16" />
               </span>
               <h1 className="text-2xl font-display font-medium tracking-tight">{t("title")}</h1>

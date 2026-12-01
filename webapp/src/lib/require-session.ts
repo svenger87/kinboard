@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE, verifySession, type SessionContext } from "@/lib/session";
+import { sessionTokenFrom, verifySession, type SessionContext } from "@/lib/session";
 import { apiError } from "@/lib/api-error";
 
 /**
@@ -35,7 +35,7 @@ export type SessionResult =
   | { ok: false; response: NextResponse };
 
 export async function requireSession(request: NextRequest): Promise<SessionResult> {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const token = sessionTokenFrom(request.cookies);
   const session = await verifySession(token);
 
   if (!session) {

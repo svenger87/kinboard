@@ -27,7 +27,7 @@ const PRESETS = [
   { key: "tabletPortrait", width: 800, height: 1280 },
 ] as const;
 
-const CUSTOM_KEY = "kinboard_layout_custom_size";
+const CUSTOM_KEY = "tiedenwerk_layout_custom_size";
 /** The entry that opens the custom size form; never the picker's value. */
 const OPEN_CUSTOM = "custom-open";
 

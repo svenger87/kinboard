@@ -1,8 +1,8 @@
 // Tiedenwerk Service Worker
 //
 // CACHE_NAME changes with every build: scripts/stamp-sw.sh (run by the
-// Dockerfile before `next build`) replaces __KINBOARD_VERSION__ with the
-// package.json version and __KINBOARD_REVISION__ with the build's short git
+// Dockerfile before `next build`) replaces __TIEDENWERK_VERSION__ with the
+// package.json version and __TIEDENWERK_REVISION__ with the build's short git
 // sha. Both are needed. The browser only looks at a new service worker when
 // sw.js changes byte for byte, so with the version alone every rebuild of
 // one version served the same file and an open page (a kiosk, a PWA left
@@ -13,7 +13,7 @@
 //
 // In dev (where the substitution doesn't happen), the literal tokens stay
 // and act as a single dev cache that doesn't auto-evict.
-const CACHE_NAME = 'kinboard-__KINBOARD_VERSION__-__KINBOARD_REVISION__';
+const CACHE_NAME = 'tiedenwerk-__TIEDENWERK_VERSION__-__TIEDENWERK_REVISION__';
 const OFFLINE_URL = '/offline';
 
 // Assets to cache immediately on install

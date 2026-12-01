@@ -215,7 +215,7 @@ pw() {  # pw <phase> <base> <label> [ENV=value...]: e2e/migration-aio.spec.ts, C
   return $rc
 }
 fam_of() { jq -r ".$2" "$STATE/family-$1.json"; }
-session_cookie() { jq -r '.cookies[] | select(.name == "kinboard_session") | "kinboard_session=\(.value)"' "$1"; }
+session_cookie() { jq -r '.cookies[] | select(.name == "tiedenwerk_session" or .name == "kinboard_session") | "\(.name)=\(.value)"' "$1"; }
 wait_http() { local i; for i in $(seq 1 120); do curl -sf -m 3 "$1/api/health" | jq -e '.db == true' >/dev/null 2>&1 && return 0; sleep 2; done; return 1; }
 # A poller: $1 every 0.5 s (curl args after it); up = 200 with hasFamilies true.
 poll_start() {

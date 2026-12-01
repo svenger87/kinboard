@@ -27,7 +27,7 @@ const run = promisify(execFile);
 /** No route takes this long; a call that does is abandoned so its job can run again. */
 const CALL_TIMEOUT_MS = 30 * 60_000;
 
-const GLOBAL_KEY = Symbol.for("kinboard.internal-scheduler");
+const GLOBAL_KEY = Symbol.for("tiedenwerk.internal-scheduler");
 
 /**
  * The cron secret, as /app/cron-call.sh finds it: `env.CRON_SECRET` when it

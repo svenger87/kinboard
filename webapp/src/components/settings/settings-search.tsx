@@ -16,7 +16,7 @@ import {
 import { searchSettings, toSearchable } from "@/lib/settings-search/search";
 
 /** Kept per tab, so Back from a result comes back to the same results. */
-const STORAGE_KEY = "kinboard_settings_search";
+const STORAGE_KEY = "tiedenwerk_settings_search";
 
 function readStored(): string {
   try {

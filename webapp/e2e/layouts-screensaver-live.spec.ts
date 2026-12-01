@@ -63,7 +63,7 @@ async function screenFor(browser: Browser, api: APIRequestContext, device: Recor
   });
   await ctx.addCookies([
     {
-      name: "family-calendar-storage",
+      name: "tiedenwerk-family",
       value: encodeURIComponent(JSON.stringify({ state: { family: familyJson, device: { ...device, is_kiosk: true } }, version: 0 })),
       url: BASE,
     },

@@ -118,7 +118,7 @@ export function withFestivalOutfit<L extends FestiveLookFields>(look: L, festiva
 /* ---------------------------------------------------------------- before first paint */
 
 /** The festival this device last worked out, with its window: `{ id, stage, start, end }`. */
-export const FESTIVAL_STORAGE_KEY = "kinboard_festival";
+export const FESTIVAL_STORAGE_KEY = "tiedenwerk_festival";
 
 /**
  * Inline in <body> ahead of the app, beside MOTION_INIT_SCRIPT: puts the

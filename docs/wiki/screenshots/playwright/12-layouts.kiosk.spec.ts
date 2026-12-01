@@ -163,7 +163,7 @@ async function open(browser: Browser, who: Joined, path: string, viewport: { wid
   });
   await ctx.addCookies([
     {
-      name: "family-calendar-storage",
+      name: "tiedenwerk-family",
       value: encodeURIComponent(JSON.stringify({ state: { family: who.family, device: { ...who.device, is_kiosk: kiosk } }, version: 0 })),
       url: BASE,
     },
@@ -175,7 +175,7 @@ async function open(browser: Browser, who: Joined, path: string, viewport: { wid
   await setTheme(page, kiosk ? "dark" : SCREENSHOT_THEME);
   await killAnimations(page);
   await page.addInitScript(() => {
-    try { sessionStorage.setItem("kinboard_settings_unlock", "unlocked"); } catch { /* ignore */ }
+    try { sessionStorage.setItem("tiedenwerk_settings_unlock", "unlocked"); } catch { /* ignore */ }
     // The dev server's indicator is not part of the app.
     const hide = () => {
       const el = document.createElement("style");
@@ -382,7 +382,7 @@ test("designed screensaver → screensaver-designed.png", async ({ browser }) =>
   // Preview button does (lib/screensaver-gate.ts): same screen, same layout.
   await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
   await page.waitForTimeout(3000);
-  await page.evaluate(() => window.dispatchEvent(new Event("kinboard:preview-screensaver")));
+  await page.evaluate(() => window.dispatchEvent(new Event("tiedenwerk:preview-screensaver")));
   await page.waitForSelector("[data-layout-item=clock]", { timeout: 60_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(3000);

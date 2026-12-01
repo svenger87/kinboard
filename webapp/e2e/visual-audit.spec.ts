@@ -84,7 +84,7 @@ test.describe("Visual Audit", () => {
     await establishSession(page, FAMILY_CODE, DEVICE_NAME);
     const cookieNames = (await context.cookies()).map((cookie) => cookie.name);
     expect(cookieNames, "audit must establish both session cookies before capture").toEqual(
-      expect.arrayContaining(["kinboard_session", "family-calendar-storage"]),
+      expect.arrayContaining(["tiedenwerk_session", "tiedenwerk-family"]),
     );
   });
 

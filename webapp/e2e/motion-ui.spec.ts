@@ -45,7 +45,7 @@ async function openTheme(page: Page) {
 test("Off applies at once, survives a reload from the first paint, and On brings motion back", async ({ page }) => {
   await establishSession(page, familyCode!, DEVICE);
   await openTheme(page);
-  await page.evaluate(() => localStorage.removeItem("kinboard_motion"));
+  await page.evaluate(() => localStorage.removeItem("tiedenwerk_motion"));
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByRole("button", { name: "On", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
   expect(await level(page)).toBe("full");
@@ -54,7 +54,7 @@ test("Off applies at once, survives a reload from the first paint, and On brings
   await page.getByRole("button", { name: "Off", exact: true }).click();
   await expect.poll(() => level(page)).toBe("off");
   expect(await spinDuration(page)).not.toBe("1s");
-  expect(await page.evaluate(() => localStorage.getItem("kinboard_motion"))).toBe("off");
+  expect(await page.evaluate(() => localStorage.getItem("tiedenwerk_motion"))).toBe("off");
 
   // Decided by the inline script while the document is still being parsed,
   // so before React or any stylesheet-driven animation can start.
@@ -93,5 +93,5 @@ test("On still follows the OS asking for reduced motion; Off stays off either wa
   await page.getByRole("button", { name: "Off", exact: true }).click();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(() => level(page)).toBe("off");
-  await page.evaluate(() => localStorage.removeItem("kinboard_motion"));
+  await page.evaluate(() => localStorage.removeItem("tiedenwerk_motion"));
 });

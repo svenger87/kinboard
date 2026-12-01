@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/db/server";
  * Server-issued device sessions.
  *
  * What this replaces: the app kept its family and device in
- * `family-calendar-storage`, a cookie written client-side by
+ * `tiedenwerk-family`, a cookie written client-side by
  * `document.cookie` holding the Zustand store as JSON. Not HttpOnly, not
  * signed, and — more to the point — never read by the server at all. API
  * routes took `family_id` from the query string and trusted it, so the UUID
@@ -22,14 +22,18 @@ import { createAdminClient } from "@/lib/db/server";
  * out. Statelessness would trade that away for a lookup we can afford.
  */
 
-export const SESSION_COOKIE = "kinboard_session";
-
-/**
- * A year. The kitchen kiosk is the constraint — it is a wall display that
- * nobody logs into, so anything shorter turns into a support call. Revocation
- * covers the case a long life is otherwise uncomfortable about.
- */
-export const SESSION_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
+// The cookie's name (and its old name, until 2.0), lifetime and attributes
+// live in lib/session-cookie.ts, which the proxy can import.
+import { SESSION_MAX_AGE_SECONDS } from "@/lib/session-cookie";
+export {
+  SESSION_COOKIE,
+  LEGACY_SESSION_COOKIES,
+  SESSION_MAX_AGE_SECONDS,
+  sessionCookieOptions,
+  sessionTokenFrom,
+  hasSessionCookie,
+  requestIsSecure,
+} from "@/lib/session-cookie";
 
 /** Only refresh last_used_at this often — it's a heartbeat, not an access log. */
 const LAST_USED_REFRESH_MS = 60 * 60 * 1000;
@@ -170,17 +174,4 @@ export async function revokeFamilySessions(
   if (options.exceptSessionId) query = query.neq("id", options.exceptSessionId);
   const { error } = await query;
   if (error) throw new Error(`could not revoke sessions: ${error.message}`);
-}
-
-/** The Set-Cookie attributes. Exported so the proxy and the routes can't drift. */
-export function sessionCookieOptions(secure: boolean) {
-  return {
-    httpOnly: true,
-    // The old cookie had neither of these: JS could read it, and it would go
-    // out over plain http.
-    secure,
-    sameSite: "lax" as const,
-    path: "/",
-    maxAge: SESSION_MAX_AGE_SECONDS,
-  };
 }

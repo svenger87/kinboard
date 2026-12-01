@@ -7,7 +7,7 @@ import { GRID, type Grid } from "@/lib/layouts/grid";
 export type GridDisplay = "dots" | "lines" | "off";
 
 export const GRID_DISPLAYS: readonly GridDisplay[] = ["dots", "lines", "off"];
-const STORAGE_KEY = "kinboard_layout_grid_display";
+const STORAGE_KEY = "tiedenwerk_layout_grid_display";
 /**
  * Below this many screen pixels per step the dots run together, and only the
  * cells' edges are drawn. 5, not more: a portrait layout in a 1440x900 window

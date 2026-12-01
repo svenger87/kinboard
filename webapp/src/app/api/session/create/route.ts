@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { createSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/session";
+import { createSession } from "@/lib/session";
+import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
 import { hitLimit, sessionAttemptLimit, clientIp } from "@/lib/rate-limit";
 import { insertFamilyWithRegion } from "@/lib/family-create";
@@ -97,14 +98,7 @@ export async function POST(request: NextRequest) {
     { headers: { "Cache-Control": "no-store, private" } },
   );
 
-  response.cookies.set(
-    SESSION_COOKIE,
-    sessionToken,
-    sessionCookieOptions(
-      request.headers.get("x-forwarded-proto") === "https" ||
-        request.nextUrl.protocol === "https:",
-    ),
-  );
+  setSessionCookie(request, response.cookies, sessionToken);
 
   return response;
 }

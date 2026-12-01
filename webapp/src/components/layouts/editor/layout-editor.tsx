@@ -72,7 +72,7 @@ const REFUSED_MS = 4000;
  * changes must survive it. Tied to the stamp they were made on, so they are
  * never laid over someone else's newer save. The key names the grid the
  * positions count: a draft from an editor on another grid (the 12-column
- * one kept `kinboard_layout_draft:<id>`, in cells) is never read as steps,
+ * one kept `tiedenwerk_layout_draft:<id>`, in cells) is never read as steps,
  * even though migration 087 kept the stamp it was made on.
  */
 interface Draft {
@@ -82,8 +82,8 @@ interface Draft {
   home?: HomeLayoutItem[];
   stamp: string;
 }
-const draftKey = (id: string) => `kinboard_layout_draft:${LAYOUT_GRID}:${id}`;
-const legacyDraftKey = (id: string) => `kinboard_layout_draft:${id}`;
+const draftKey = (id: string) => `tiedenwerk_layout_draft:${LAYOUT_GRID}:${id}`;
+const legacyDraftKey = (id: string) => `tiedenwerk_layout_draft:${id}`;
 
 function readDraft(id: string): Draft | null {
   if (typeof window === "undefined") return null;

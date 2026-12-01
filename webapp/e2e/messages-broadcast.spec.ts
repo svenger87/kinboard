@@ -51,7 +51,7 @@ async function screenFor(browser: Browser, deviceName: string) {
 function familyIdOn(page: Page): Promise<string> {
   return page.evaluate(() => {
     const raw = decodeURIComponent(
-      document.cookie.split("; ").find((c) => c.startsWith("family-calendar-storage="))!.split("=")[1],
+      document.cookie.split("; ").find((c) => c.startsWith("tiedenwerk-family="))!.split("=")[1],
     );
     return JSON.parse(raw).state.family.id as string;
   });
@@ -114,7 +114,7 @@ test.describe("a message reaches the other screens", () => {
     try {
       await sender.page.evaluate(async (text) => {
         const raw = decodeURIComponent(
-          document.cookie.split("; ").find((c) => c.startsWith("family-calendar-storage="))!.split("=")[1],
+          document.cookie.split("; ").find((c) => c.startsWith("tiedenwerk-family="))!.split("=")[1],
         );
         const familyId = JSON.parse(raw).state.family.id;
         await fetch("/api/messages", {

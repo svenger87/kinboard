@@ -77,7 +77,7 @@ test.describe("against a running instance", () => {
     // Somebody flags this panel as a kiosk from another screen. The DB gets it;
     // this device is told nothing.
     const deviceId = await page.evaluate(() => {
-      const c = document.cookie.split("; ").find((x) => x.startsWith("family-calendar-storage="));
+      const c = document.cookie.split("; ").find((x) => x.startsWith("tiedenwerk-family="));
       return JSON.parse(decodeURIComponent(c!.split("=").slice(1).join("="))).state.device.id;
     });
     psql(`UPDATE devices SET is_kiosk = true WHERE id = '${deviceId}';`);
@@ -87,7 +87,7 @@ test.describe("against a running instance", () => {
     const after = await page.evaluate(() => ({
       dataKiosk: document.documentElement.hasAttribute("data-kiosk"),
       stored: (() => {
-        const c = document.cookie.split("; ").find((x) => x.startsWith("family-calendar-storage="));
+        const c = document.cookie.split("; ").find((x) => x.startsWith("tiedenwerk-family="));
         return JSON.parse(decodeURIComponent(c!.split("=").slice(1).join("="))).state.device?.is_kiosk;
       })(),
     }));

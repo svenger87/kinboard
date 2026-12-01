@@ -484,7 +484,7 @@ test("home: catalogue only, run or confirm, approve with the PIN, deny without i
     expect(joined.ok(), await joined.text()).toBe(true);
     const data = await joined.json();
     await context.addCookies([{
-      name: "family-calendar-storage",
+      name: "tiedenwerk-family",
       value: encodeURIComponent(JSON.stringify({ state: { family: data.family, device: data.device }, version: 0 })),
       url: BASE,
     }]);

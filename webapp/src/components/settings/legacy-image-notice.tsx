@@ -9,7 +9,7 @@ import { useVersionCheck } from "@/hooks/use-version-check";
 import { AIO_MARKER_VARIABLE, IMAGE_MARKER_LINE, NEW_AIO_IMAGE, NEW_IMAGE } from "@/lib/image-name";
 
 /** Per device: once hidden here, it stays hidden on this device. */
-export const LEGACY_IMAGE_NOTICE_KEY = "kinboard:legacy_image_notice_dismissed";
+export const LEGACY_IMAGE_NOTICE_KEY = "tiedenwerk:legacy_image_notice_dismissed";
 
 /**
  * The one-time note for an install whose compose file still names the image

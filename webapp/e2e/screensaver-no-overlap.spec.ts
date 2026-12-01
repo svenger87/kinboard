@@ -184,7 +184,7 @@ async function openSaver(browser: Browser, size: { width: number; height: number
   });
   await ctx.addCookies([
     {
-      name: "family-calendar-storage",
+      name: "tiedenwerk-family",
       value: encodeURIComponent(JSON.stringify({ state: { family: familyJson, device: { ...device, is_kiosk: true } }, version: 0 })),
       url: BASE,
     },
@@ -208,7 +208,7 @@ async function openSaver(browser: Browser, size: { width: number; height: number
   await page.clock.setFixedTime(morning);
   await page.addInitScript((scale) => {
     try {
-      localStorage.setItem("kinboard_text_scale", String(scale));
+      localStorage.setItem("tiedenwerk_text_scale", String(scale));
     } catch {}
     const hide = () => {
       const el = document.createElement("style");
