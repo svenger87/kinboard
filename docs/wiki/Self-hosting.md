@@ -593,7 +593,7 @@ Both run the jobs at the same times: the fixed-time ones (`todo-reminders` at 08
 
 **Never set `TIEDENWERK_SCHEDULER=internal` in a git install while `kinboard-cron` runs**: every job would run twice, and every reminder arrive twice.
 
-Schema changes ship as numbered files in `webapp/docker/migrations/` (`NNN_topic.sql`). **You do not normally need to run them**: the webapp container applies every migration it has not applied before when it starts, records it (with a checksum) in `kinboard.schema_migrations`, and refuses to start rather than serve against a half-applied schema. Pulling a new image and restarting is enough.
+Schema changes ship as numbered files in `webapp/docker/migrations/` (`NNN_topic.sql`). **You do not normally need to run them**: the webapp container applies every migration it has not applied before when it starts, records it (with a checksum) in `tiedenwerk.schema_migrations`, and refuses to start rather than serve against a half-applied schema. Pulling a new image and restarting is enough.
 
 The manual path is still there for when the container could not do it — no `POSTGRES_PASSWORD` in the webapp's environment, say:
 
@@ -1020,7 +1020,7 @@ Live WebRTC camera streams use UDP, which a tunnel doesn't carry, so they only p
 
 - **`docker-compose up -d --no-deps webapp` won't pick up override files**: Compose only auto-loads `docker-compose.override.yml`, not `docker-compose.traefik.yml`. Always pass `-f` flags explicitly when restarting individual services.
 - **Internal subnet `10.200.0.0/24`**: collides with some VPNs. Override via `NETWORK_SUBNET` in `.env`.
-- **`init.sql` runs once on first DB init**, never again. Subsequent schema changes ship as `webapp/docker/migrations/NNN_topic.sql` files; the webapp container applies the ones it hasn't applied yet on every start and records them in `kinboard.schema_migrations`.
+- **`init.sql` runs once on first DB init**, never again. Subsequent schema changes ship as `webapp/docker/migrations/NNN_topic.sql` files; the webapp container applies the ones it hasn't applied yet on every start and records them in `tiedenwerk.schema_migrations`.
 - **`webapp/docker/kong.yml` is unused since 1.15.** It stays in the repo so that `git pull --ff-only` keeps working on installs whose copy holds real keys. Leave it alone; nothing reads it.
 - **Browser shows 400 on `/rest/v1/devices?...&hardware_id=eq...`**: the migration that adds `devices.hardware_id` and `devices.fingerprint` didn't run. Run `cd webapp/docker && ./start.sh migrate` to apply all pending migrations + reload PostgREST's schema cache. (Normally the webapp does this on start; check `docker logs tiedenwerk-webapp` for `[migrate]` lines if it didn't.)
 

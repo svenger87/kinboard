@@ -19,7 +19,7 @@ cd "$SCREENSHOT_ROOT"
 # Refuse to serve real data: 4-anonymize.mjs marks the database only after its
 # check passed, and 3-restore.sh removes the mark with every restore.
 if [[ "$(docker exec "$DB_CONTAINER" psql -U supabase_admin -d postgres -tAc \
-      "SELECT count(*) FROM kinboard.screenshot_demo" 2>/dev/null)" != "1" ]]; then
+      "SELECT count(*) FROM tiedenwerk.screenshot_demo" 2>/dev/null)" != "1" ]]; then
   echo "error: the demo database is not marked anonymized — run scripts/4-anonymize.mjs first." >&2
   exit 1
 fi
