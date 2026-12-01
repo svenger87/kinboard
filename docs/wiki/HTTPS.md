@@ -165,6 +165,11 @@ test showed.
 - **Screens**: each device needs the Tailscale app, signed in to your
   tailnet, before it can open the address. Then join it again as described
   [above](#whichever-way-you-choose).
+- **The desktop app**: enter `https://tiedenwerk.<your-tailnet>.ts.net` under
+  Settings → This install → Other addresses of this server. A PC that knows
+  the server by its LAN address then finds it at the Tailscale address by
+  itself when the LAN address stops answering (away from home, for example).
+  See [Desktop app](Desktop-App#away-from-home-tailscale-a-vpn-a-second-address).
 
 ### Good to know
 

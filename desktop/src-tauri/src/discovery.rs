@@ -9,6 +9,9 @@
 //! Windows' firewall lets the answers in (a unicast response to the app's own
 //! multicast) without asking anyone.
 //!
+//! Off the home network (a tailnet carries no multicast), the addresses the
+//! server lists for itself, signed, are tried instead (RFC-025 §3.5).
+//!
 //! An announcement is a claim, not proof: anything on the network can make
 //! one. A found server is a suggestion someone taps (and the first
 //! connection pins its key as before); only a server presenting the pinned
@@ -221,7 +224,9 @@ pub(crate) fn search(wait: Duration) -> Vec<Found> {
 }
 
 /// A dashboard whose server stopped answering: is the same server (the key
-/// pinned here, proven by a signed challenge) announcing another address?
+/// pinned here, proven by a signed challenge) announcing another address, or,
+/// when nothing on the home network is, answering at one of the addresses it
+/// listed for itself (RFC-025 §3.5)?
 ///
 /// A signed challenge proves that the key answers behind an address, not
 /// that nothing sits in between: a machine can pass the challenge on to the
@@ -233,9 +238,27 @@ pub(crate) fn search(wait: Duration) -> Vec<Found> {
 pub(crate) async fn follow(app: &tauri::AppHandle, old: &url::Url) -> Option<url::Url> {
     use crate::server;
     let key = server::pinned_key(app)?;
+    let url = match follow_announced(old, &key).await {
+        Some(url) => url,
+        None => {
+            // Nothing on the home network: the addresses the server listed
+            // for itself (RFC-025 §3.5), e.g. over a tailnet.
+            let known = server::parse_known(server::read(app, server::KNOWN_ADDRESSES_FILE).as_deref(), &key);
+            let url = follow_known(&known, old, &key).await?;
+            crate::shell::trace("follow-known", serde_json::json!({ "url": url.as_str() }));
+            url
+        }
+    };
+    server::moved(app, &url, &key).ok()?;
+    Some(url)
+}
+
+/// The announced address that proves `key`, when exactly one does.
+async fn follow_announced(old: &url::Url, key: &str) -> Option<url::Url> {
+    use crate::server;
     let found = tauri::async_runtime::spawn_blocking(|| search(Duration::from_millis(1500))).await.ok()?;
     let mut proven: Vec<url::Url> = Vec::new();
-    for server in found.into_iter().filter(|f| f.key.as_deref() == Some(key.as_str())) {
+    for server in found.into_iter().filter(|f| f.key.as_deref() == Some(key)) {
         let Ok(url) = server::normalize(&server.url) else { continue };
         if url.origin() == old.origin() || proven.iter().any(|p| p.origin() == url.origin()) {
             continue;
@@ -247,7 +270,7 @@ pub(crate) async fn follow(app: &tauri::AppHandle, old: &url::Url) -> Option<url
         if server::probe(&url).await.is_err() {
             continue;
         }
-        if server::identity(&url).await.ok().as_deref() != Some(key.as_str()) {
+        if server::identity(&url).await.ok().as_deref() != Some(key) {
             // Claims the key, can't sign with it: not this server.
             crate::shell::trace("follow-refused", serde_json::json!({ "url": url.as_str(), "why": "key" }));
             continue;
@@ -255,10 +278,7 @@ pub(crate) async fn follow(app: &tauri::AppHandle, old: &url::Url) -> Option<url
         proven.push(url);
     }
     match proven.as_slice() {
-        [url] => {
-            server::moved(app, url, &key).ok()?;
-            Some(url.clone())
-        }
+        [url] => Some(url.clone()),
         [] => None,
         many => {
             let urls: Vec<&str> = many.iter().map(url::Url::as_str).collect();
@@ -266,6 +286,55 @@ pub(crate) async fn follow(app: &tauri::AppHandle, old: &url::Url) -> Option<url
             None
         }
     }
+}
+
+/// The server's own addresses (signed by it, kept from its last answer):
+/// all asked at once, and the first in its order that proves the pinned key
+/// with a fresh challenge is taken. Several proving it is expected here (LAN
+/// and tailnet), unlike announcements anyone can make; a listed name that
+/// now leads to another machine is refused like any other address.
+pub(crate) async fn follow_known(known: &[url::Url], old: &url::Url, key: &str) -> Option<url::Url> {
+    let candidates: Vec<url::Url> = known
+        .iter()
+        .filter(|url| url.origin() != old.origin())
+        .filter(|url| {
+            let allowed = scheme_allowed(old, url);
+            if !allowed {
+                crate::shell::trace("follow-refused", serde_json::json!({ "url": url.as_str(), "why": "scheme" }));
+            }
+            allowed
+        })
+        .cloned()
+        .collect();
+    let asks: Vec<_> = candidates
+        .iter()
+        .cloned()
+        .map(|url| tauri::async_runtime::spawn(async move { answering_key(&url).await }))
+        .collect();
+    let mut keys = Vec::with_capacity(asks.len());
+    for (url, ask) in candidates.iter().zip(asks) {
+        let answered = ask.await.ok().flatten();
+        if answered.as_deref().is_some_and(|k| k != key) {
+            crate::shell::trace("follow-refused", serde_json::json!({ "url": url.as_str(), "why": "key" }));
+        }
+        keys.push(answered);
+    }
+    first_proven(&candidates, &keys, key)
+}
+
+/// The key a Tiedenwerk server at `url` proves with a fresh challenge, if any.
+async fn answering_key(url: &url::Url) -> Option<String> {
+    crate::server::probe(url).await.ok()?;
+    crate::server::identity(url).await.ok()
+}
+
+/// The first candidate whose proven key is the pinned one.
+fn first_proven(candidates: &[url::Url], keys: &[Option<String>], key: &str) -> Option<url::Url> {
+    candidates
+        .iter()
+        .zip(keys)
+        .find(|(_, proven)| proven.as_deref() == Some(key))
+        .map(|(url, _)| url.clone())
 }
 
 /// Never from https to plain http.
@@ -276,6 +345,103 @@ fn scheme_allowed(old: &url::Url, new: &url::Url) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn u(s: &str) -> url::Url {
+        url::Url::parse(s).unwrap()
+    }
+
+    #[test]
+    fn only_a_candidate_proving_the_pinned_key_is_taken() {
+        let a = u("http://10.0.0.9:3001/");
+        let b = u("http://nas.tail1234.ts.net:3001/");
+        let c = u("https://family.example/");
+        let candidates = [a, b.clone(), c.clone()];
+        // A different key, no answer, the pinned one: the pinned one.
+        let keys = [Some("X".to_owned()), None, Some("K".to_owned())];
+        assert_eq!(first_proven(&candidates, &keys, "K"), Some(c.clone()));
+        // Every one that answers has another key: none.
+        let keys = [Some("X".to_owned()), Some("Y".to_owned()), None];
+        assert_eq!(first_proven(&candidates, &keys, "K"), None);
+        // Several prove it (LAN and tailnet): the server's order decides.
+        let keys = [None, Some("K".to_owned()), Some("K".to_owned())];
+        assert_eq!(first_proven(&candidates, &keys, "K"), Some(b));
+    }
+
+    /// A Tiedenwerk server on 127.0.0.1 that signs with `signing` and names
+    /// `shown` as its key (an impostor names the pinned key it can't sign for).
+    fn fake_server(signing: ed25519_dalek::SigningKey, shown: [u8; 32]) -> url::Url {
+        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+        use ed25519_dalek::Signer;
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut line = String::new();
+                if reader.read_line(&mut line).is_err() {
+                    continue;
+                }
+                loop {
+                    let mut header = String::new();
+                    if reader.read_line(&mut header).unwrap_or(0) <= 2 {
+                        break;
+                    }
+                }
+                let path = line.split_whitespace().nth(1).unwrap_or("").to_owned();
+                let body = if path == "/api/health" {
+                    r#"{"status":"ok","version":"1.50.0","db":true}"#.to_owned()
+                } else if let Some(challenge) = path.strip_prefix("/api/desktop/identity?challenge=") {
+                    let signature = signing.sign(format!("tiedenwerk-server-identity-v1:{challenge}").as_bytes());
+                    serde_json::json!({
+                        "version": 1,
+                        "key": URL_SAFE_NO_PAD.encode(shown),
+                        "signature": URL_SAFE_NO_PAD.encode(signature.to_bytes()),
+                    })
+                    .to_string()
+                } else {
+                    String::new()
+                };
+                let mut stream = stream;
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        u(&format!("http://127.0.0.1:{port}/"))
+    }
+
+    fn key_of(seed: u8) -> (ed25519_dalek::SigningKey, [u8; 32], String) {
+        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+        let signing = ed25519_dalek::SigningKey::from_bytes(&[seed; 32]);
+        let public = signing.verifying_key().to_bytes();
+        (signing, public, URL_SAFE_NO_PAD.encode(public))
+    }
+
+    /// The guard of RFC-025 §3.5 against real HTTP: a server at a remembered
+    /// address with a different key, or naming the pinned key without being
+    /// able to sign for it, is never followed; the one with the key is.
+    #[test]
+    fn a_remembered_address_with_another_key_is_never_followed() {
+        let (pinned_signing, pinned_public, pinned) = key_of(1);
+        let (other_signing, other_public, _) = key_of(2);
+        let other = fake_server(other_signing.clone(), other_public);
+        let impostor = fake_server(other_signing, pinned_public);
+        let real = fake_server(pinned_signing, pinned_public);
+        let dead = u("http://127.0.0.1:9/");
+        let old = u("http://192.0.2.1:3001/");
+        let run = |known: Vec<url::Url>| tauri::async_runtime::block_on(follow_known(&known, &old, &pinned));
+        assert_eq!(run(vec![other.clone()]), None, "followed a server with another key");
+        assert_eq!(run(vec![impostor.clone()]), None, "followed a server that can't sign for the key");
+        assert_eq!(run(vec![dead.clone(), other.clone(), impostor.clone()]), None);
+        assert_eq!(run(vec![dead, other, impostor, real.clone()]), Some(real.clone()));
+        // Not back to the address that just failed, and never https → http.
+        assert_eq!(tauri::async_runtime::block_on(follow_known(&[real.clone()], &real, &pinned)), None);
+        let https_old = u("https://family.example/");
+        assert_eq!(tauri::async_runtime::block_on(follow_known(&[real], &https_old, &pinned)), None);
+    }
 
     #[test]
     fn no_follow_from_https_to_http() {

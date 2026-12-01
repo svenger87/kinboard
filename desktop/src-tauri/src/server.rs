@@ -105,12 +105,29 @@ pub(crate) async fn probe(url: &Url) -> Result<String, String> {
 
 /// What the server signs before the challenge (webapp/src/lib/server-identity.ts).
 const IDENTITY_CONTEXT: &str = "tiedenwerk-server-identity-v1:";
+/// What it signs before the challenge and its address list (RFC-025 §3.5).
+const ADDRESSES_CONTEXT: &str = "tiedenwerk-server-addresses-v1:";
+/// The server publishes at most this many; a longer list is not taken.
+const MAX_ADDRESSES: usize = 8;
 
 #[derive(Deserialize)]
 struct IdentityAnswer {
     version: u32,
     key: String,
     signature: String,
+    /// The addresses the server is reachable at (§3.5); an older server
+    /// sends none.
+    #[serde(default)]
+    addresses: Option<Vec<String>>,
+    #[serde(default, rename = "addressesSignature")]
+    addresses_signature: Option<String>,
+}
+
+/// A server that proved its key, and the addresses it lists for itself,
+/// when it sent a list signed with that key over this challenge.
+pub(crate) struct Proven {
+    pub key: String,
+    pub addresses: Option<Vec<Url>>,
 }
 
 /// Asks the server to sign a fresh challenge with its identity key
@@ -118,6 +135,11 @@ struct IdentityAnswer {
 /// Errors: `unreachable` (try again later), `no-identity` (the server has no
 /// key: too old, or not Tiedenwerk), `identity-invalid` (a wrong signature).
 pub(crate) async fn identity(url: &Url) -> Result<String, String> {
+    identity_proven(url).await.map(|proven| proven.key)
+}
+
+/// `identity`, with the server's own address list (RFC-025 §3.5).
+pub(crate) async fn identity_proven(url: &Url) -> Result<Proven, String> {
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
     use ed25519_dalek::{Signature, VerifyingKey};
     let mut random = [0u8; 32];
@@ -161,7 +183,63 @@ pub(crate) async fn identity(url: &Url) -> Result<String, String> {
         &Signature::from_bytes(&signature),
     )
     .map_err(|_| "identity-invalid".to_owned())?;
-    Ok(answer.key)
+    let addresses = signed_addresses(&key, &challenge, answer.addresses, answer.addresses_signature);
+    Ok(Proven { key: answer.key, addresses })
+}
+
+/// The server's address list, when it is signed with `key` over this
+/// challenge; otherwise none (an older server, or something on the way
+/// that changed it: the list kept from before stays). Entries that are not
+/// origins are dropped after the check, which covers the list as sent.
+fn signed_addresses(
+    key: &ed25519_dalek::VerifyingKey,
+    challenge: &str,
+    addresses: Option<Vec<String>>,
+    signature: Option<String>,
+) -> Option<Vec<Url>> {
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+    let (addresses, signature) = (addresses?, signature?);
+    if addresses.len() > MAX_ADDRESSES || addresses.iter().any(|a| a.contains('\n')) {
+        return None;
+    }
+    let signature: [u8; 64] = URL_SAFE_NO_PAD.decode(signature).ok()?.try_into().ok()?;
+    let message = format!("{ADDRESSES_CONTEXT}{challenge}\n{}", addresses.join("\n"));
+    key.verify_strict(message.as_bytes(), &ed25519_dalek::Signature::from_bytes(&signature)).ok()?;
+    let mut out: Vec<Url> = Vec::new();
+    for address in &addresses {
+        if let Ok(url) = normalize(address) {
+            if !out.iter().any(|u| u.origin() == url.origin()) {
+                out.push(url);
+            }
+        }
+    }
+    Some(out)
+}
+
+/// The addresses kept for the pinned server: its key on the first line, then
+/// one address per line. A list kept for another key is no list.
+pub(crate) fn parse_known(stored: Option<&str>, key: &str) -> Vec<Url> {
+    let Some(stored) = stored else { return Vec::new() };
+    let mut lines = stored.lines();
+    if lines.next().map(str::trim) != Some(key) {
+        return Vec::new();
+    }
+    lines.filter_map(|line| normalize(line).ok()).take(MAX_ADDRESSES).collect()
+}
+
+fn known_text(key: &str, addresses: &[Url]) -> String {
+    std::iter::once(key).chain(addresses.iter().map(Url::as_str)).collect::<Vec<_>>().join("\n")
+}
+
+/// Keeps the list the pinned server just sent (signed, its key proven),
+/// replacing the one before, so an address the server stopped listing is
+/// forgotten. Written only when it changed: this runs on every check.
+pub(crate) fn remember_addresses(app: &AppHandle, key: &str, addresses: &[Url]) {
+    let text = known_text(key, addresses);
+    if read(app, KNOWN_ADDRESSES_FILE).as_deref() != Some(text.as_str()) {
+        let _ = write(app, KNOWN_ADDRESSES_FILE, &text);
+        crate::shell::trace("addresses-kept", serde_json::json!({ "count": addresses.len() }));
+    }
 }
 
 /// What the app knows about a server's key.
@@ -239,6 +317,8 @@ pub(crate) const AUTOSTART_CHOICE_FILE: &str = "autostart-choice";
 pub(crate) const STRICT_LINKS_FILE: &str = "strict-links";
 /// The server key kept from the first connection (`<origin> <key>`).
 pub(crate) const IDENTITY_FILE: &str = "server-identity";
+/// The pinned server's own addresses (RFC-025 §3.5): its key, then one per line.
+pub(crate) const KNOWN_ADDRESSES_FILE: &str = "server-addresses";
 /// The server this PC was confirmed as a wall screen for, here, on the PC.
 pub(crate) const WALL_SCREEN_CONFIRMED_FILE: &str = "wall-screen-confirmed";
 
@@ -273,6 +353,58 @@ mod tests {
         assert_eq!(compare_pin(Some("http://other.lan:3001 K"), &home, "X"), Pin::New);
         assert_eq!(compare_pin(Some("https://nas.lan:3001 K"), &home, "X"), Pin::New);
         assert_eq!(compare_pin(Some("garbage"), &home, "X"), Pin::New);
+    }
+
+    fn signer(seed: u8) -> (ed25519_dalek::SigningKey, ed25519_dalek::VerifyingKey) {
+        let signing = ed25519_dalek::SigningKey::from_bytes(&[seed; 32]);
+        let verifying = signing.verifying_key();
+        (signing, verifying)
+    }
+
+    fn sign_list(signing: &ed25519_dalek::SigningKey, challenge: &str, list: &[&str]) -> String {
+        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+        use ed25519_dalek::Signer;
+        let message = format!("{ADDRESSES_CONTEXT}{challenge}\n{}", list.join("\n"));
+        URL_SAFE_NO_PAD.encode(signing.sign(message.as_bytes()).to_bytes())
+    }
+
+    #[test]
+    fn an_address_list_counts_only_signed_by_the_key_over_this_challenge() {
+        let (signing, key) = signer(1);
+        let list = ["http://nas.tail1234.ts.net:3001", "https://family.example", "not an address"];
+        let owned = || Some(list.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        let good = sign_list(&signing, "C1", &list);
+        let got = signed_addresses(&key, "C1", owned(), Some(good.clone())).unwrap();
+        assert_eq!(
+            got.iter().map(Url::as_str).collect::<Vec<_>>(),
+            ["http://nas.tail1234.ts.net:3001/", "https://family.example/"]
+        );
+        // Another challenge (a replayed answer), another key, a changed list:
+        // no list, so the kept one stays.
+        assert!(signed_addresses(&key, "C2", owned(), Some(good.clone())).is_none());
+        let (other, _) = signer(2);
+        assert!(signed_addresses(&key, "C1", owned(), Some(sign_list(&other, "C1", &list))).is_none());
+        let mut added = owned().unwrap();
+        added.push("http://relay.lan:3001".into());
+        assert!(signed_addresses(&key, "C1", Some(added), Some(good.clone())).is_none());
+        // A server before §3.5 sends neither.
+        assert!(signed_addresses(&key, "C1", None, None).is_none());
+        assert!(signed_addresses(&key, "C1", owned(), None).is_none());
+        // An empty list is a list (the admin removed every address).
+        let empty = sign_list(&signing, "C1", &[]);
+        assert_eq!(signed_addresses(&key, "C1", Some(vec![]), Some(empty)).unwrap(), vec![]);
+    }
+
+    #[test]
+    fn a_kept_list_belongs_to_its_key() {
+        let a = Url::parse("http://nas.tail1234.ts.net:3001/").unwrap();
+        let b = Url::parse("https://family.example/").unwrap();
+        let text = known_text("K", &[a.clone(), b.clone()]);
+        assert_eq!(parse_known(Some(&text), "K"), vec![a, b]);
+        assert!(parse_known(Some(&text), "X").is_empty());
+        assert!(parse_known(None, "K").is_empty());
+        assert!(parse_known(Some(""), "K").is_empty());
+        assert_eq!(parse_known(Some("K\nfile:///etc/passwd\nnas.lan:3001"), "K").len(), 1);
     }
 
     #[test]

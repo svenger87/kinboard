@@ -6,6 +6,8 @@ import { deleteInstanceKey, readInstanceKey, writeInstanceKey } from "@/lib/inst
 import { forgetInstanceConfig } from "@/lib/instance-config";
 import { isVapidConfigured } from "@/lib/push-sender";
 import { aioDataDir } from "@/lib/aio-old-database";
+import { env } from "@/lib/env";
+import { INSTANCE_SERVER_ADDRESSES_KEY, normaliseServerAddresses } from "@/lib/server-addresses";
 import {
   INSTANCE_FIRST_RUN_KEY,
   INSTANCE_SITE_URL_KEY,
@@ -31,7 +33,8 @@ export const dynamic = "force-dynamic";
  *
  *   GET                                   → where each value comes from, and
  *                                           whether the install's steps are due
- *   PUT  { site_url?, vapid_subject? }    → save; "" or null removes. Behind
+ *   PUT  { site_url?, vapid_subject?,     → save; "" or null removes. Behind
+ *          server_addresses? }
  *                                           the settings PIN, as every setting.
  *   POST { action: "done" }               → the install's steps were seen
  *
@@ -44,10 +47,11 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
   try {
     if (!(await isInstallOperator(auth.session.familyId))) return NextResponse.json({ operator: false });
-    const [site, subject, done] = await Promise.all([
+    const [site, subject, done, addresses] = await Promise.all([
       readInstanceKey(INSTANCE_SITE_URL_KEY),
       readInstanceKey(INSTANCE_VAPID_SUBJECT_KEY),
       readInstanceKey(INSTANCE_FIRST_RUN_KEY),
+      readInstanceKey(INSTANCE_SERVER_ADDRESSES_KEY),
     ]);
     const siteUrl = resolveInstanceValue(process.env.SITE_URL, site);
     const vapid = resolveInstanceValue(process.env.VAPID_SUBJECT, subject);
@@ -58,6 +62,8 @@ export async function GET(request: NextRequest) {
       siteUrl,
       pushContact: { value: vapid.value ? subjectForDisplay(vapid.value) : null, source: vapid.source },
       pushReady: isVapidConfigured(),
+      // Where the desktop app may look for this server (RFC-025 §3.5).
+      serverAddresses: resolveInstanceValue(env("TIEDENWERK_SERVER_ADDRESSES"), addresses),
       // The all-in-one image (TIEDENWERK_AIO=1): its data is the folder mapped
       // to /data, not a compose install's DATA_DIR.
       aio: aioDataDir() !== null,
@@ -99,6 +105,7 @@ export async function PUT(request: NextRequest) {
   for (const [field, key, normalise] of [
     ["site_url", INSTANCE_SITE_URL_KEY, normaliseSiteUrl],
     ["vapid_subject", INSTANCE_VAPID_SUBJECT_KEY, normaliseVapidSubject],
+    ["server_addresses", INSTANCE_SERVER_ADDRESSES_KEY, normaliseServerAddresses],
   ] as const) {
     if (!(field in body)) continue;
     const raw = body[field];

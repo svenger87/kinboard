@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Database, Globe, BellRing } from "lucide-react";
+import { Database, Globe, BellRing, Waypoints } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { InstanceValueSource } from "@/lib/first-run";
 
 /**
@@ -57,6 +58,51 @@ export function SiteAddressField({ value, onChange, source, inForce, invalid, di
           {invalid && (
             <p className="text-xs text-destructive" role="alert">
               {t("addressInvalid")}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Settings only (not a first-run step): where the desktop app may look for
+ * this server when its usual address stops answering (RFC-025 §3.5).
+ */
+export function ServerAddressesField({ value, onChange, source, inForce, invalid, disabled }: FieldProps) {
+  const t = useTranslations("settings.instance");
+  return (
+    <section className="space-y-3" data-testid="instance-server-addresses">
+      <div className="flex items-start gap-3">
+        <Waypoints className="size-5 shrink-0 text-primary mt-0.5" strokeWidth={1.5} />
+        <div className="min-w-0 space-y-1">
+          <Label htmlFor="instance-server-addresses" className="text-sm font-medium">
+            {t("addressesLabel")}
+          </Label>
+          <p className="text-xs text-muted-foreground leading-relaxed">{t("addressesBody")}</p>
+        </div>
+      </div>
+      {source === "environment" ? (
+        <p className="text-xs rounded-md border bg-muted/40 p-3 break-all" data-testid="instance-server-addresses-env">
+          {t("addressesFromEnvironment", { value: (inForce ?? "").split(/[\s,]+/).filter(Boolean).join(", ") })}
+        </p>
+      ) : (
+        <>
+          <Textarea
+            id="instance-server-addresses"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder={t("addressesPlaceholder")}
+            rows={3}
+            autoComplete="off"
+            spellCheck={false}
+            disabled={disabled}
+            aria-invalid={invalid || undefined}
+          />
+          {invalid && (
+            <p className="text-xs text-destructive" role="alert">
+              {t("addressesInvalid")}
             </p>
           )}
         </>

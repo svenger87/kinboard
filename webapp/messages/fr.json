@@ -3803,6 +3803,11 @@
     "instance": {
       "title": "Cette installation",
       "description": "Paramètres de ce serveur Tiedenwerk plutôt que d'une famille. Seule la famille qui le gère les voit.",
+      "addressesLabel": "Autres adresses de ce serveur",
+      "addressesBody": "Où l'application de bureau peut trouver ce serveur quand son adresse habituelle ne répond plus, par exemple via Tailscale (http://nas.tail1234.ts.net:3001) ou un second réseau. Une par ligne. L'application ne suit qu'une adresse qui prouve que c'est bien ce serveur qui y répond. Toute personne pouvant joindre ce serveur peut lire la liste.",
+      "addressesPlaceholder": "http://nas.tail1234.ts.net:3001",
+      "addressesInvalid": "Chaque ligne doit être une adresse comme http://nas.tail1234.ts.net:3001, 8 au maximum.",
+      "addressesFromEnvironment": "Défini sur le serveur (TIEDENWERK_SERVER_ADDRESSES) : {value}. Ce réglage l'emporte ; changez-le là-bas.",
       "save": "Enregistrer",
       "saved": "Enregistré",
       "saveFailed": "Impossible d'enregistrer. Réessayez."

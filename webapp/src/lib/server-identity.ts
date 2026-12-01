@@ -47,6 +47,21 @@ export function signChallenge(identity: Identity, challenge: string): string {
   return sign(null, Buffer.from(IDENTITY_CONTEXT + challenge, "utf8"), identity.privateKey).toString("base64url");
 }
 
+/** What the address signature covers, before the challenge (RFC-025 §3.5). */
+export const ADDRESSES_CONTEXT = "tiedenwerk-server-addresses-v1:";
+
+/** The signed bytes for the address list; the app (desktop/src-tauri/src/server.rs) builds the same. */
+export function addressesMessage(challenge: string, addresses: readonly string[]): string {
+  return `${ADDRESSES_CONTEXT}${challenge}\n${addresses.join("\n")}`;
+}
+
+/** The addresses this server lists, signed over the app's challenge. */
+export function signAddresses(identity: Identity, challenge: string, addresses: readonly string[]): string {
+  return sign(null, Buffer.from(addressesMessage(challenge, addresses), "utf8"), identity.privateKey).toString(
+    "base64url",
+  );
+}
+
 type Row = { public_key: string; private_key: string };
 export type Store = {
   read: () => Promise<Row | undefined>;

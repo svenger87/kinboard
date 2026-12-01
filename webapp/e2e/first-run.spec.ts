@@ -279,7 +279,9 @@ test.describe("every step can be found again in Settings", () => {
     expect(read("src/app/setup/pin/page.tsx")).toContain("saveSettingsPin(family.id, pin)");
     const card = read("src/components/settings/instance-card.tsx");
     expect(card).toContain("if (!instance?.operator) return null;");
-    for (const part of ["<SiteAddressField", "<PushContactField", "<DataLocationNote"]) expect(card).toContain(part);
+    for (const part of ["<SiteAddressField", "<PushContactField", "<ServerAddressesField", "<DataLocationNote"]) {
+      expect(card).toContain(part);
+    }
     expect(read("src/app/setup/weather/page.tsx")).toContain("<WeatherKeyCard />");
     expect(read("src/app/setup/calendar/page.tsx")).toContain('<GoogleClientCard id="setup-google-client" />');
     expect(read("src/app/setup/region/page.tsx")).toContain("<TimeZonePicker");

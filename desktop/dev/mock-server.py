@@ -138,12 +138,25 @@ def b64url(data):
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
 
+# TIEDENWERK_MOCK_ADDRESSES: the addresses this server lists for itself
+# (RFC-025 §3.5, comma-separated), signed as the webapp signs them. Unset: an
+# answer without a list, as from a server before it.
+ADDRESSES_CONTEXT = "tiedenwerk-server-addresses-v1:"
+ADDRESSES = os.environ.get("TIEDENWERK_MOCK_ADDRESSES")
+
+
 def identity_answer(challenge):
     from cryptography.hazmat.primitives import serialization
     key = identity_key()
     public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
     signature = key.sign((IDENTITY_CONTEXT + challenge).encode())
-    return {"version": 1, "key": b64url(public), "signature": b64url(signature)}
+    answer = {"version": 1, "key": b64url(public), "signature": b64url(signature)}
+    if ADDRESSES is not None:
+        listed = [a for a in ADDRESSES.split(",") if a]
+        message = ADDRESSES_CONTEXT + challenge + "\n" + "\n".join(listed)
+        answer["addresses"] = listed
+        answer["addressesSignature"] = b64url(key.sign(message.encode()))
+    return answer
 
 
 def log(line):
