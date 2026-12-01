@@ -1548,11 +1548,13 @@ paths:
         computed from. 29 February falls on 1 March in a year without one,
         as everywhere else in Tiedenwerk.
 
-        Tiedenwerk has no separate "unknown year" field: the birthdays page
-        stores a blank year as the current year, and a stored year that is
-        not before the current one reads as unknown. Such a birthday comes
+        A birthday without a birth year (left blank on the birthdays page,
+        sent as `--MM-DD`, or imported from contacts that have none) comes
         back as `--MM-DD` with `year_known: false` and `age`/`turns` null.
-        A child born this year reads the same way.
+        Birthdays saved with a blank year before 1.51 were stored with the
+        year they were saved in; a stored year that is not before the
+        current one still reads as unknown, so a child born this year reads
+        the same way.
       x-required-scope: family:read
       responses:
         "200":
@@ -1576,12 +1578,10 @@ paths:
       description: |
         Adds a birthday as the birthdays page does. `date` is `YYYY-MM-DD`
         with a birth year from 1900 to last year (in the family's time
-        zone), or `--MM-DD` when the year is unknown — stored with the
-        current year, as the page stores a blank year, so `--02-29` is
-        refused in a year that is not a leap year. A full date with this
-        year's birth year is refused (`400`, pointing at `--MM-DD`): it
-        would be stored exactly like an unknown year and read back without
-        it. A later year is refused as a date in the future. `person_id` must name a person of this
+        zone), or `--MM-DD` when the year is unknown (`--02-29` included).
+        A full date with this year's birth year is refused (`400`, pointing
+        at `--MM-DD`): it would read back like a birthday saved without a
+        year before 1.51. A later year is refused as a date in the future. `person_id` must name a person of this
         family who is not in the recycle bin. `notify_days_before` defaults
         to 7. Nothing is written when any field is refused.
       x-required-scope: birthdays:write
@@ -4168,7 +4168,10 @@ components:
             born_on:
               type: [string, "null"]
               format: date
-              description: The original date, year of birth included.
+              description: The original date, year of birth included. Null when the birth year is unknown.
+            year_known:
+              type: [boolean, "null"]
+              description: False when the birth year is unknown (then `born_on` is null and no age can be worked out). Null when there is no upcoming birthday.
         tasks_overdue:
           type: integer
           description: Its own value, not only an attribute of tasks_due, so "something is overdue" is a trivial automation.

@@ -15,12 +15,18 @@ export interface PersonAvatarProps {
   className?: string;
 }
 
-function isImageAvatar(avatar?: string | null): boolean {
-  return !!avatar && (avatar.startsWith("http") || avatar.startsWith("data:"));
+/**
+ * A picture rather than an emoji: a web address, a data: URI, or a file on
+ * this server (`/storage/v1/object/public/…`, as stored URLs are relative
+ * since migration 071 — imported birthday photos are kept that way). An
+ * emoji never starts with "/".
+ */
+export function isImageAvatar(avatar?: string | null): boolean {
+  return !!avatar && (avatar.startsWith("http") || avatar.startsWith("data:") || avatar.startsWith("/"));
 }
 
 function isEmojiAvatar(avatar?: string | null): boolean {
-  return !!avatar && !avatar.startsWith("http") && !avatar.startsWith("data:");
+  return !!avatar && !isImageAvatar(avatar);
 }
 
 function initial(name: string): string {

@@ -17,6 +17,7 @@ import {
   Trash2,
   Edit,
   Loader2,
+  Upload,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,7 @@ import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import { BirthdayYearRing } from "@/components/birthday-year-ring";
 import { BirthdayPhotoField } from "@/components/birthday-photo-field";
+import { BirthdayImportDialog } from "@/components/birthday-import-dialog";
 import { GiftIdeasList } from "@/components/gift-ideas-list";
 import { PageHeader } from "@/components/page-header";
 import { FAB } from "@/components/fab";
@@ -74,6 +76,8 @@ import {
   getDaysUntilBirthday,
   getAge,
   getUpcomingAge,
+  hasBirthYear,
+  UNKNOWN_BIRTH_YEAR,
 } from "@/lib/birthday";
 import {
   useBirthdays,
@@ -168,6 +172,7 @@ export default function BirthdaysPage() {
   const { family } = useFamilyStore();
 
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingBirthday, setEditingBirthday] = useState<Birthday | null>(null);
 
   // Form state
@@ -213,7 +218,9 @@ export default function BirthdaysPage() {
     setFormName(birthday.name);
     setFormDay(date.getDate().toString());
     setFormMonth((date.getMonth() + 1).toString());
-    setFormYear(date.getFullYear().toString());
+    // A birthday without a year shows an empty year field, not 2400 (or,
+    // stored before migration 102, this year).
+    setFormYear(hasBirthYear(date, new Date(), birthday.year_known) ? date.getFullYear().toString() : "");
     setFormPersonId(birthday.person_id || "none");
     setFormNotifyDays(String(birthday.notify_days_before ?? 7));
     setFormImage(birthday.image_url ?? null);
@@ -226,7 +233,9 @@ export default function BirthdaysPage() {
   const handleSave = async () => {
     if (!formName || !formDay || !formMonth) return;
 
-    const year = formYear ? parseInt(formYear) : new Date().getFullYear();
+    // A blank year is stored as UNKNOWN_BIRTH_YEAR, a leap year, so 29
+    // February without a year is accepted.
+    const year = formYear ? parseInt(formYear) : UNKNOWN_BIRTH_YEAR;
     const month = parseInt(formMonth);
     const day = parseInt(formDay);
     const maxDays = getMaxDaysInMonth(month, year);
@@ -384,12 +393,23 @@ export default function BirthdaysPage() {
                 </>
               }
               actions={
-                <DialogTrigger asChild>
-                  <Button className="hidden sm:inline-flex gap-2">
-                    <Plus className="size-4" />
-                    {t("newButton")}
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => setIsImportOpen(true)}
+                    data-testid="birthday-import-open"
+                  >
+                    <Upload className="size-4" />
+                    {t("import.button")}
                   </Button>
-                </DialogTrigger>
+                  <DialogTrigger asChild>
+                    <Button className="hidden sm:inline-flex gap-2">
+                      <Plus className="size-4" />
+                      {t("newButton")}
+                    </Button>
+                  </DialogTrigger>
+                </div>
               }
             />
               <DialogContent>
@@ -685,7 +705,7 @@ export default function BirthdaysPage() {
                               <Calendar className="size-3.5" strokeWidth={1.75} />
                               {format(nextBirthdayDate, "d. MMMM", { locale: dateLocale })}
                             </span>
-                            {nextBirthdayDate.getFullYear() < new Date().getFullYear() && (
+                            {hasBirthYear(nextBirthdayDate, new Date(), nextBirthday?.year_known) && (
                               <Badge variant="outline" className="text-xs">
                                 {t("ageTurns", { age: nextUpcomingAge })}
                               </Badge>
@@ -772,7 +792,7 @@ export default function BirthdaysPage() {
                             size={420}
                             nextName={nextBirthday?.name}
                             nextAge={
-                              nextBirthdayDate && nextBirthdayDate.getFullYear() < new Date().getFullYear()
+                              nextBirthdayDate && hasBirthYear(nextBirthdayDate, new Date(), nextBirthday?.year_known)
                                 ? nextUpcomingAge
                                 : undefined
                             }
@@ -847,7 +867,7 @@ export default function BirthdaysPage() {
                                   <p className="font-medium truncate">{birthday.name}</p>
                                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                     <span className="tabular-nums">{format(date, "d. MMM", { locale: dateLocale })}</span>
-                                    {date.getFullYear() < new Date().getFullYear() && (
+                                    {hasBirthYear(date, new Date(), birthday.year_known) && (
                                       <span>{t("ageTurns", { age: upcomingAge })}</span>
                                     )}
                                   </div>
@@ -986,13 +1006,13 @@ export default function BirthdaysPage() {
                                           <span className="whitespace-nowrap tabular-nums">
                                             {format(date, "d. MMM", { locale: dateLocale })}
                                           </span>
-                                          {date.getFullYear() < new Date().getFullYear() && (
+                                          {hasBirthYear(date, new Date(), birthday.year_known) && (
                                             <span className="text-xs">
                                               ({date.getFullYear()})
                                             </span>
                                           )}
                                         </span>
-                                        {date.getFullYear() < new Date().getFullYear() && (
+                                        {hasBirthYear(date, new Date(), birthday.year_known) && (
                                           <Tooltip>
                                             <TooltipTrigger asChild>
                                               <span className="text-xs whitespace-nowrap">
@@ -1190,6 +1210,8 @@ export default function BirthdaysPage() {
           )}
 
         </div>
+
+        <BirthdayImportDialog open={isImportOpen} onOpenChange={setIsImportOpen} existing={birthdays ?? []} />
 
         {/* Mobile add FAB — desktop uses the header button */}
         <FAB

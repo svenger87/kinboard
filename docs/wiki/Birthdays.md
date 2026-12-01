@@ -11,10 +11,27 @@ Tap **+ Add birthday** on the page or via Settings → Family members → people
 Birthday entry asks for:
 
 - **Name**
-- **Date** — full date including year (year used for "turning N" math)
+- **Date** — day and month; the **year is optional**. With a year, the page shows the age the person is turning; without one, no age is shown anywhere (the page, the dashboard, the screensaver, the Integration API, AI assistants, Home Assistant), so a missing year never turns into a wrong age.
 - **Person** (optional) — if this birthday is for an existing family member, link to their row to inherit color
 - **Photo** (optional) — shown on the hero card, the year-ring dot, and the list, instead of the linked person's avatar
 - **Notes** (optional) — gift ideas, what they like, allergies for kid party invites
+
+## Importing from your contacts
+
+Got the birthdays in an address book already? Tap **Import** at the top of the page and pick a file:
+
+- **Google Contacts:** open contacts.google.com, select the contacts (or a label such as *Family*), then **Export → Google CSV**.
+- **iPhone / Apple Contacts / Android / Outlook:** export the contacts as a **vCard** file (`.vcf`). On a Mac, Contacts → File → Export → Export vCard.
+
+Before anything is saved you see every contact in the file:
+
+- **new**: has a birthday and will be added (ticked; untick the ones you don't want),
+- **already there**: a birthday with the same name and day is already on the list, so it isn't added twice (a year on one side and none on the other still counts as the same birthday),
+- **no birthday**: skipped (hidden behind *Show … without a birthday*).
+
+Imported birthdays go on the family's list, with the usual one-week reminder, not linked to a family member; edit one afterwards to change that. Contacts whose birthday has no year (Google and Apple allow that) come in without one and show no age.
+
+**Photos.** A vCard from an iPhone, Android or Apple Contacts usually has the photo inside the file, and it comes along. A Google Contacts export only links to its photos: Tiedenwerk downloads each linked photo once and keeps it on your server, so no screen ever loads it from Google. If a link can't be downloaded (whether Google's links work without signing in isn't something we could check), that birthday is simply imported without a photo; the import never fails because of a photo. Google's generated letter pictures (a letter on a coloured square, for contacts without a photo) are recognised and left out. Kept photos are scaled down and stored with the other uploaded pictures (`birthday-images`), so they're part of the uploaded-files backup.
 
 Birthdays without a linked person stay separate from the family-member list. Useful for:
 
@@ -59,7 +76,7 @@ You can also add a Google Calendar entry the day before any birthday and it'll s
 
 ## Persistence
 
-- Stored in `public.birthdays`
+- Stored in `public.birthdays`. A birthday without a year is stored in the year 2400 with `year_known = false` (migration `102_birthday_year_known.sql`), so even code that only compares the year with today's reads it as "no year"
 - One row per birthday (not aggregated by person)
 - Real-time published — adding on a phone updates the ring on the kitchen wall in ~1 s
 - Deleting a birthday shows an "Undo" toast that restores it exactly as it was

@@ -59,7 +59,8 @@
     "image_url",
     "name",
     "notify_days_before",
-    "person_id"
+    "person_id",
+    "year_known"
   ],
   "bring_removals": [
     "bring_item_id",
