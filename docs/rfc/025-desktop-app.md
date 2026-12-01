@@ -644,6 +644,24 @@ notification's page in the dashboard: the app fires an event the page's
 router answers (no reload), else it loads the path. Only a path on the
 server is opened, never another site; both the server and the app check it.
 
+A notification clicked after the app has quit starts it and opens its page
+too. macOS hands the click to the starting app (the page travels in the
+request's identifier). On Windows a toast of the installed app is a
+`tiedenwerk://open/?t=<ticket>` link (protocol activation; the NSIS installer
+registers the scheme under `HKCU\Software\Classes` for the installed
+executable, and the uninstaller removes it): Windows starts the app with the
+link, or a second start hands it to the running one. Any page or document
+can hand Windows such a link, so it carries no page: the app keeps
+`ticket → page` itself (in memory and `notification-links.json`, at most 50,
+for 7 days), opens the page for a ticket (a single-use nonce) it knows once,
+and ignores anything else. The stored page is checked again as above, and `/api`, `/oauth` and
+`/auth` are never opened. Protocol activation is needed: Windows starts an
+unpackaged app without a COM activator with no arguments at all, and a COM
+activator (a CLSID on the shortcut and a class factory in the app) is more
+surface than a scheme whose link opens nothing by itself. A build without
+the installer's link (run from `target/`) keeps the in-process click, which
+works only while the app runs.
+
 ### 14.5 Settings → Notifications in the app
 
 The page finds `notifications` on the bridge and shows the same switch, the

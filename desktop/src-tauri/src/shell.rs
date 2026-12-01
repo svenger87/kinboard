@@ -1056,6 +1056,10 @@ pub(crate) fn open_dashboard(app: &AppHandle, url: Url) -> Result<(), String> {
             // Each load starts the file guard from the mode the dashboard
             // opened in; it gets the live one again (files.rs).
             wall::follow_mode(&load_app, is_kiosk(&load_app));
+            // The page a clicked notification started the app for.
+            if payload.event() == PageLoadEvent::Finished && payload.url().origin() == load_origin {
+                crate::notify::open_pending(&load_app);
+            }
             if payload.event() != PageLoadEvent::Started {
                 return;
             }
