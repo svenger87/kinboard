@@ -23,7 +23,7 @@ docs/release-notes/**	ghcr	.	release notes explain old -> new image name
 README.md	ghcr	too, until 2\.0	says the image is also published under the old name until 2.0
 RELEASE.md	ghcr	under the old name|imagetools inspect ghcr\.io/svenger87/kinboard	release check that the old name gets the same digest
 webapp/docker/docker-compose.yml	ghcr	until 2\.0	comment on the dual-published old name
-webapp/docker/kinboard-self-update.sh	ghcr	.	self-update recognises installs that still run the old image
+webapp/docker/tiedenwerk-self-update.sh	ghcr	.	self-update recognises installs that still run the old image
 webapp/docker/start.sh	ghcr	.	recognises an old-name image already on the machine (issue #106 guard)
 webapp/docker/test-upgrade.sh	ghcr	.	upgrade test boots published releases, which exist only under the old name
 webapp/src/lib/image-name.ts	ghcr	.	LEGACY_IMAGE marker that drives the old-image notice

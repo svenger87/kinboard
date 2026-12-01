@@ -225,11 +225,11 @@ env_set() {
 # the webhook image), released by the kernel when a run dies; otherwise a
 # lock folder, taken over once it is older than the wait. The lock file is
 # opened read-only, so one that root created still works for everyone. This
-# is not the self-update's lock (.git/kinboard-update.lock, which it holds
+# is not the self-update's lock (.git/tiedenwerk-update.lock, which it holds
 # while it runs this): a different file, so neither waits on the other.
 SETUP_LOCK="$DOCKER_DIR/.env.lock"   # .env.* is gitignored
 take_lock() {
-  local wait="${KINBOARD_SETUP_LOCK_WAIT:-600}" end said=0 age
+  local wait="${TIEDENWERK_SETUP_LOCK_WAIT:-${KINBOARD_SETUP_LOCK_WAIT:-600}}" end said=0 age
   end=$(( $(date +%s) + wait ))
   if command -v flock >/dev/null 2>&1; then
     if [[ ! -e "$SETUP_LOCK" ]] && : >> "$SETUP_LOCK" 2>/dev/null; then
@@ -402,6 +402,33 @@ if [[ ! -f "$DOCKER_ENV" ]] || [[ $force -eq 1 ]]; then
     install_from "$DOCKER_ENV_EXAMPLE" "$DOCKER_ENV" replace
   fi
   fresh_env=1
+fi
+
+# An existing .env without a PROJECT_NAME runs under the compose files'
+# fallback, kinboard: its containers are kinboard-db, kinboard-webapp and so
+# on, and proxies, tunnels and the scheduler find them by those names. The
+# fallback stays until 2.0, but this install should not depend on it, so the
+# name it runs under now is written down, once, at the end of the file; no
+# other line changes. A PROJECT_NAME set in the environment is the name that
+# shell ran it under, and is written instead.
+if [[ $fresh_env -eq 0 ]] && ! grep -qE '^[[:space:]]*(export[[:space:]]+)?PROJECT_NAME=[^[:space:]#]' "$DOCKER_ENV"; then
+  pinned_project="${PROJECT_NAME:-kinboard}"
+  if [[ "$pinned_project" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+    # shellcheck disable=SC2016
+    rewrite "$DOCKER_ENV" awk -v v="$pinned_project" '
+      /^[[:space:]]*PROJECT_NAME=[[:space:]]*$/ { print "PROJECT_NAME=" v; found = 1; next }
+      { print }
+      END {
+        if (found) exit
+        print ""
+        print "# The container prefix this install ran under when setup.sh found no"
+        print "# PROJECT_NAME here (the old default). Keep it: changing it renames"
+        print "# every container."
+        print "PROJECT_NAME=" v
+      }
+    '
+    echo "  PROJECT_NAME was not set; wrote down the one this install runs under: PROJECT_NAME=$pinned_project"
+  fi
 fi
 
 # ----------------------------------------------------------------------
@@ -765,11 +792,14 @@ fi
 # diun container needs a restart afterward to pick up the new config
 # (`docker compose $CF restart diun`).
 #
-# The same pass points Diun at the webhook by its compose service name.
-# The shipped file names the container, kinboard-webhook, which is what an
-# install from before the rename has; a new install's is tiedenwerk-webhook.
-# The service name `webhook` reaches either. It is done here rather than in
-# the shipped file because every install's copy is already changed by the
+# The same pass points Diun at the webhook by its compose service name, and
+# at the hook by its new id. The shipped file names the container,
+# kinboard-webhook, which is what an install from before the rename has; a
+# new install's is tiedenwerk-webhook. The service name `webhook` reaches
+# either. The hook was kinboard-update before the rename; the webhook serves
+# both ids until 2.0 (diun/hooks.yaml), so an install whose copy already has
+# its secret keeps the old id and keeps working. It is done here rather than
+# in the shipped file because every install's copy is already changed by the
 # secret above, and a change upstream would stop `git pull --ff-only`.
 # ----------------------------------------------------------------------
 DIUN_YML="$REPO_ROOT/webapp/docker/diun/diun.yml"
@@ -784,6 +814,7 @@ if [[ -f "$DIUN_YML" ]]; then
           # Recover stacks that still have the old broken Go-template syntax.
           gsub(/X-Diun-Token: '\''\{\{ env "DIUN_WEBHOOK_SECRET" \}\}'\''/, "X-Diun-Token: " s);
           gsub(/http:\/\/kinboard-webhook:9000\//, "http://webhook:9000/");
+          gsub(/\/hooks\/kinboard-update/, "/hooks/tiedenwerk-update");
           print
         }
       '

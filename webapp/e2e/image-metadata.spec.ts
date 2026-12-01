@@ -180,9 +180,12 @@ test.describe("kinboard-updater, published beside the webapp (RFC-023 §4.11.3)"
   test("the image has the health check the metadata check asks for, and runs the script it carries", () => {
     const df = read("webapp/docker/Dockerfile.webhook");
     expect(df).toMatch(/^HEALTHCHECK /m);
+    expect(df).toContain("COPY tiedenwerk-self-update.sh /usr/local/bin/tiedenwerk-self-update.sh");
+    expect(df).toContain("COPY tiedenwerk-updater.sh /usr/local/bin/tiedenwerk-updater");
+    // The old names, which every updater container from before the rename runs, until 2.0.
     expect(df).toContain("COPY kinboard-self-update.sh /usr/local/bin/kinboard-self-update.sh");
     expect(df).toContain("COPY kinboard-updater.sh /usr/local/bin/kinboard-updater");
-    expect(read("webapp/docker/kinboard-updater.sh")).toContain("export KINBOARD_UPDATER=1");
+    expect(read("webapp/docker/tiedenwerk-updater.sh")).toContain("export TIEDENWERK_UPDATER=1 KINBOARD_UPDATER=1");
     // Git installs keep the webhook as the entrypoint (kinboard-webhook, the same file).
     expect(df).toMatch(/^ENTRYPOINT \["\/usr\/local\/bin\/webhook"\]$/m);
   });
@@ -310,7 +313,7 @@ test.describe("kinboard-webhook, published for the Diun overlay (#539)", () => {
     expect(String(hook.image)).toContain(`ghcr.io/svenger87/${workflow.env.WEBHOOK_IMAGE_NAME.split("/")[1]}}}:`);
     // Building it here is a separate overlay, on purpose.
     const build = yaml.load(read("webapp/docker/docker-compose.webhook-build.yml")) as { services: Record<string, Record<string, unknown>> };
-    expect(build.services.webhook.image).toBe("kinboard-webhook:local");
+    expect(build.services.webhook.image).toBe("tiedenwerk-webhook:local");
     expect(build.services.webhook.pull_policy).toBe("build");
     expect(build.services.webhook.build).toEqual({ context: "${TIEDENWERK_PROJECT_DIR:-${KINBOARD_PROJECT_DIR}}/webapp/docker", dockerfile: "Dockerfile.webhook" });
   });

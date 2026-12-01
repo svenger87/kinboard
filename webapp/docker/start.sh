@@ -204,17 +204,25 @@ env_file_load() {
 env_file_load COMPOSE_FILES PROJECT_NAME KINBOARD_TAG TIEDENWERK_TAG KINBOARD_RIG TIEDENWERK_RIG DATA_DIR BUILD_REVISION
 
 # The renamed settings (env-names.sh, shared with the self-update, the images
-# and the app): a TIEDENWERK_<X> that is set wins over KINBOARD_<X>, so the
-# KINBOARD_ variables below hold whichever name .env (or the shell) used.
-# Without the file (a copy of start.sh on its own) the old names still work
-# and the new ones are not read, and it says so.
+# and the app): a TIEDENWERK_<X> that is set wins over KINBOARD_<X>, and an
+# old name set alone is copied to the new one, so the TIEDENWERK_ variables
+# below hold whichever name .env (or the shell) used. Without the file (a
+# copy of start.sh on its own) the same rule is applied inline here, and only
+# the note about old names is not given.
 if [[ -f ./env-names.sh ]]; then
   # shellcheck source=env-names.sh
   . ./env-names.sh
 else
-  echo "warning: env-names.sh is missing next to start.sh, so TIEDENWERK_* settings are not read; the KINBOARD_* ones work as before." >&2
+  echo "warning: env-names.sh is missing next to start.sh; settings still work under either name, but the old ones are not pointed out." >&2
   TW_ENV_USER_KEYS=""
-  tw_env_pick() { :; }
+  tw_env_pick() {
+    local k n o
+    for k in "$@"; do
+      n="TIEDENWERK_$k"; o="KINBOARD_$k"
+      if [[ -n "${!n:-}" ]]; then printf -v "$o" '%s' "${!n}"
+      elif [[ -n "${!o:-}" ]]; then printf -v "$n" '%s' "${!o}"; fi
+    done
+  }
   tw_env_note_legacy_file() { :; }
   tw_env_set() { export "TIEDENWERK_$1=$2" "KINBOARD_$1=$2"; }
 fi
@@ -236,6 +244,9 @@ fi
 
 cmd="${1:-up}"
 
+# The container prefix. A new install's .env says tiedenwerk; one from before
+# the rename says kinboard, or has no line at all, and then the compose files
+# fall back to kinboard too (docs/install-names.md), so this does the same.
 PROJECT_NAME="${PROJECT_NAME:-kinboard}"
 
 # ---------------------------------------------------------------------------
@@ -264,11 +275,12 @@ note_legacy_env() {
 # throwaway stack (#539): the rig's project name, data folder, ports and
 # subnet, and no COMPOSE_FILES. Bringing that up would start an empty copy of
 # Tiedenwerk and look as if the family's data were gone. The rigs set
-# KINBOARD_RIG=1; nobody else has a reason to use these project names.
+# TIEDENWERK_RIG=1 (or the old KINBOARD_RIG=1); nobody else has a reason to
+# use these project names.
 # (Same list as RIG_PROJECTS in scripts/rigs/test-rig-common.sh.)
 case "$PROJECT_NAME" in
   kbupg|kbinstall|kbbak)
-    if [[ "${KINBOARD_RIG:-0}" != "1" ]]; then
+    if [[ "${TIEDENWERK_RIG:-0}" != "1" ]]; then
       cat >&2 <<MSG
 error: $SCRIPT_DIR/.env was rewritten by one of Tiedenwerk's developer tests
        (PROJECT_NAME=$PROJECT_NAME), so this would start that test's empty
@@ -491,7 +503,7 @@ WEBHOOK_PUBLISHED=ghcr.io/svenger87/tiedenwerk-webhook
 WEBHOOK_PINNED_REF="ghcr.io/svenger87/kinboard-webhook:sha-c5e7bbc"
 webhook_fallback_refs() {
   local ref
-  for ref in "$WEBHOOK_PUBLISHED:latest" kinboard-webhook:local "$WEBHOOK_PINNED_REF"; do
+  for ref in "$WEBHOOK_PUBLISHED:latest" tiedenwerk-webhook:local kinboard-webhook:local "$WEBHOOK_PINNED_REF"; do
     [[ "$ref" == "$1" ]] || printf '%s\n' "$ref"
   done
 }
@@ -503,14 +515,15 @@ webhook_fallback_refs() {
 #
 # When the image the files name can't be fetched and is not on this
 # machine, the webhook runs another one rather than none: the image barely
-# matters, because the webhook runs the checkout's kinboard-self-update.sh
+# matters, because the webhook runs the checkout's tiedenwerk-self-update.sh
 # through the project mount, never its own copy. That is the normal case
 # until a stable release has published the image: a git install follows
 # main's compose files but runs the stable images, and before the first
 # stable release with kinboard-webhook there is no kinboard-webhook:latest
 # (#539, after #582: "manifest unknown", no webhook, no Diun). A
 # KINBOARD_TAG pinned to a version older than the image is the same case.
-# Tried in order (webhook_fallback_refs): the published `latest`, the
+# Tried in order (webhook_fallback_refs): the published `latest`, a
+# tiedenwerk-webhook:local built here (docker-compose.webhook-build.yml), the
 # kinboard-webhook:local an install before 1.18 built for itself, and
 # WEBHOOK_PINNED_REF, a build of main that is published. The choice is
 # passed to Compose for this run only (the environment beats .env) and
@@ -530,7 +543,7 @@ prepare_webhook() {
       if [[ -n "$webhook_ref" ]] && ! docker image inspect "$webhook_ref" >/dev/null 2>&1; then
         webhook_use=""
         for ref in $(webhook_fallback_refs "$webhook_ref"); do
-          # kinboard-webhook:local was only ever built, never published.
+          # The :local ones were only ever built, never published.
           if docker image inspect "$ref" >/dev/null 2>&1 \
             || { [[ "$ref" == */* ]] && docker pull -q "$ref" >/dev/null 2>&1; }; then
             webhook_use="$ref"
@@ -622,8 +635,15 @@ fi
 
 [[ "$cmd" == "migrate-env" ]] || note_legacy_env
 
-IMAGE_TAG="${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}"
+IMAGE_TAG="${TIEDENWERK_TAG:-latest}"
 IMAGE="ghcr.io/svenger87/tiedenwerk:$IMAGE_TAG"
+
+# Whether the compose files build the webapp here (docker-compose.build.yml):
+# tagged tiedenwerk-webapp:local, kinboard-webapp:local in a copy of that
+# overlay from before the rename.
+built_here() {
+  $COMPOSE $COMPOSE_FILES config 2>/dev/null | grep -E 'image: (tiedenwerk|kinboard)-webapp:local' >/dev/null
+}
 
 case "$cmd" in
   up)
@@ -639,7 +659,7 @@ case "$cmd" in
     # containers come up healthy, and only the version in Settings disagrees
     # (issue #106). A warning, not a refusal — building from source on
     # purpose is a supported path.
-    if $COMPOSE $COMPOSE_FILES config 2>/dev/null | grep -q 'image: kinboard-webapp:local'; then
+    if built_here; then
       building_from_source=1
       if docker image inspect "$IMAGE" >/dev/null 2>&1 \
          || docker image inspect "ghcr.io/svenger87/kinboard:$IMAGE_TAG" >/dev/null 2>&1; then
@@ -671,8 +691,8 @@ case "$cmd" in
     # Containers of services 1.15 retired (kong, auth, realtime, storage,
     # imgproxy) go first: Kong may hold WEBAPP_PORT, which the webapp
     # publishes now. --remove-orphans below would get them too, but only in
-    # the same up that has to bind the port. See kinboard-entry.sh.
-    COMPOSE="$COMPOSE" COMPOSE_FILES="$COMPOSE_FILES" ENV_FILE=./.env sh ./kinboard-entry.sh retire || true
+    # the same up that has to bind the port. See tiedenwerk-entry.sh.
+    COMPOSE="$COMPOSE" COMPOSE_FILES="$COMPOSE_FILES" ENV_FILE=./.env sh ./tiedenwerk-entry.sh retire || true
 
     webapp_before="$(webapp_container)"
     set +e
@@ -694,7 +714,7 @@ case "$cmd" in
   restart)
     refuse_if_moved
     # Rebuilds only when the build overlay is loaded; otherwise pulls.
-    if $COMPOSE $COMPOSE_FILES config 2>/dev/null | grep -q 'image: kinboard-webapp:local'; then
+    if built_here; then
       $COMPOSE $COMPOSE_FILES build --no-cache webapp
     else
       $COMPOSE $COMPOSE_FILES pull webapp
@@ -721,8 +741,8 @@ case "$cmd" in
     # A helper of its own (it is long); it gets what this script read from
     # .env and nothing else, and refuses to run without it.
     shift || true
-    KINBOARD_MOVE_FROM_START=1 COMPOSE="$COMPOSE" COMPOSE_FILES="$COMPOSE_FILES" PROJECT_NAME="$PROJECT_NAME" \
-      KINBOARD_TAG="${KINBOARD_TAG:-}" DATA_DIR="${DATA_DIR:-./data}" exec bash ./move-to-aio.sh "$@"
+    TIEDENWERK_MOVE_FROM_START=1 COMPOSE="$COMPOSE" COMPOSE_FILES="$COMPOSE_FILES" PROJECT_NAME="$PROJECT_NAME" \
+      TIEDENWERK_TAG="${TIEDENWERK_TAG:-}" KINBOARD_TAG="${TIEDENWERK_TAG:-}" DATA_DIR="${DATA_DIR:-./data}" exec bash ./move-to-aio.sh "$@"
     ;;
   seed-demo)
     # Apply the optional demo dataset (gated — explicit opt-in).

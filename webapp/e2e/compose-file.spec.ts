@@ -512,7 +512,7 @@ test.describe("KINBOARD_COMPOSE_REVISION", () => {
     const dockerfile = read("webapp/image/Dockerfile");
     expect(dockerfile.indexOf("app.kinboard.compose-revision")).toBeGreaterThan(dockerfile.lastIndexOf("\nFROM "));
     // The script reads that label, under that name.
-    expect(read("webapp/docker/kinboard-self-update.sh")).toContain('{{index .Config.Labels "app.kinboard.compose-revision"}}');
+    expect(read("webapp/docker/tiedenwerk-self-update.sh")).toContain('{{index .Config.Labels "app.kinboard.compose-revision"}}');
   });
 
   test("the file in the repository is what this image wants", () => {

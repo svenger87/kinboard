@@ -273,10 +273,10 @@ test("the other scripts that run git name the checkout too, and none trusts ever
   const start = runsGit("docker/start.sh");
   expect(start.length, "start.sh reads the revision with git").toBeGreaterThan(0);
   for (const l of start) expect(l, "start.sh").toContain('safe.directory="$CHECKOUT_DIR"');
-  expect(runsGit("docker/kinboard-entry.sh"), "kinboard-entry.sh runs no git").toEqual([]);
+  expect(runsGit("docker/tiedenwerk-entry.sh"), "kinboard-entry.sh runs no git").toEqual([]);
   expect(runsGit("../setup.sh"), "setup.sh runs no git").toEqual([]);
   // The self-update: git only through its git() function, never around it.
-  const su = readFileSync("docker/kinboard-self-update.sh", "utf8")
+  const su = readFileSync("docker/tiedenwerk-self-update.sh", "utf8")
     .split("\n")
     .filter((l) => !/^\s*#/.test(l))
     .join("\n");
@@ -307,7 +307,7 @@ test.describe("as root, on a checkout the household owns", () => {
       expect(res.log).toMatch(/gave \d+ file\(s\) the pull wrote back to/);
 
       // .git: nothing of git's own is root's any more (this script's state files aside).
-      const rootInGit = sudo("find", join(r.proj, ".git"), "-user", "0", "!", "-name", "kinboard-*")
+      const rootInGit = sudo("find", join(r.proj, ".git"), "-user", "0", "!", "-name", "tiedenwerk-*", "!", "-name", "kinboard-*")
         .split("\n")
         .filter(Boolean);
       expect(rootInGit).toEqual([]);

@@ -74,9 +74,9 @@ test("a copy of the old example over the overlay is put back, and the pull goes 
     expect(existsSync(join(r.proj, EXAMPLE))).toBe(false);
     expect(git(r.proj, "status", "--porcelain", "--", "webapp/docker")).toBe("");
     // The copy is kept, in .git where no pull reaches it.
-    const kept = readdirSync(join(r.proj, ".git", "kinboard-local-copies"));
+    const kept = readdirSync(join(r.proj, ".git", "tiedenwerk-local-copies"));
     expect(kept).toHaveLength(1);
-    expect(readFileSync(join(r.proj, ".git", "kinboard-local-copies", kept[0]), "utf8")).toBe(OLD_EXAMPLE);
+    expect(readFileSync(join(r.proj, ".git", "tiedenwerk-local-copies", kept[0]), "utf8")).toBe(OLD_EXAMPLE);
   } finally {
     r.cleanup();
   }
@@ -120,7 +120,7 @@ test("a skip-worktree file holding keys is left as it is", () => {
     expect(git(r.proj, "rev-parse", "HEAD")).toBe(git(r.proj, "rev-parse", "origin/main"));
     expect(readFileSync(join(r.proj, KONG), "utf8")).toBe("REAL-KEY\n");
     expect(git(r.proj, "ls-files", "-v", "--", KONG)).toMatch(/^S /);
-    expect(readdirSync(join(r.proj, ".git", "kinboard-local-copies"))).toHaveLength(1);
+    expect(readdirSync(join(r.proj, ".git", "tiedenwerk-local-copies"))).toHaveLength(1);
   } finally {
     r.cleanup();
   }

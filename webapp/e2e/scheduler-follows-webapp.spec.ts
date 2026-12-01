@@ -19,7 +19,7 @@ import { join } from "node:path";
  */
 
 const SCRIPTS = [
-  { file: "docker/kinboard-self-update.sh", shell: "sh", prelude: 'COMPOSE_FILES="-f docker-compose.yml"; LOG_FILE=/dev/null; log() { :; };' },
+  { file: "docker/tiedenwerk-self-update.sh", shell: "sh", prelude: 'COMPOSE_FILES="-f docker-compose.yml"; LOG_FILE=/dev/null; log() { :; };' },
   { file: "docker/start.sh", shell: "bash", prelude: 'set -euo pipefail; COMPOSE="docker compose"; COMPOSE_FILES="-f docker-compose.yml";' },
 ] as const;
 

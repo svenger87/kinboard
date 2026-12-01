@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
  * promised was not one. Sorted, five calls produce one hash.
  */
 
-const script = readFileSync("docker/kinboard-self-update.sh", "utf8");
+const script = readFileSync("docker/tiedenwerk-self-update.sh", "utf8");
 
 test("the image list is sorted before it is compared", () => {
   // The list comes from stack_image_refs (`config --images`, or the

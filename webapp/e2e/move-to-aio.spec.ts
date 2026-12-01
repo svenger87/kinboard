@@ -60,8 +60,9 @@ const answer = (t, c, isImage) => {
   if (t.includes("{{.Id}}")) return "0123456789ab";
   if (t.includes(".State.Running")) return String(!!c.running);
   if (t.includes(".State.Status")) return c.running ? "running" : "exited";
-  let m = t.match(/index \.Config\.Labels "([^"]+)"/);
-  if (m) return (c.labels || {})[m[1]] || "";
+  const idx = [...t.matchAll(/index \.Config\.Labels "([^"]+)"/g)];
+  if (idx.length) return idx.map((x) => (c.labels || {})[x[1]] || "").join("");
+  let m;
   if (t.includes(".Config.Labels")) return Object.entries(c.labels || {}).map(([k, v]) => k + "\x1f" + v + "\0").join("");
   if (t.includes(".Config.Env")) return (c.env || []).map((e) => e + (t.includes("x00") ? "\0" : "\n")).join("");
   if (t.includes(".NetworkSettings.Networks")) return (c.networks || []).map((n) => n + "\n").join("");
@@ -129,7 +130,7 @@ function run(args: string[], scenario: (dataDir: string) => Scenario, opts: { en
     const checkout = join(dir, "kinboard");
     const docker = join(checkout, "webapp/docker");
     mkdirSync(docker, { recursive: true });
-    for (const f of ["start.sh", "move-to-aio.sh", "kinboard-entry.sh", "env-names.sh"]) copyFileSync(join(DOCKER_DIR, f), join(docker, f));
+    for (const f of ["start.sh", "move-to-aio.sh", "tiedenwerk-entry.sh", "env-names.sh"]) copyFileSync(join(DOCKER_DIR, f), join(docker, f));
     const dataDir = join(dir, "data");
     mkdirSync(join(dataDir, "storage"), { recursive: true });
     writeFileSync(join(docker, ".env"), `PROJECT_NAME=kinboard\nKINBOARD_TAG=next\nDATA_DIR=${dataDir}\n`);
@@ -199,10 +200,25 @@ test.describe("./start.sh move-to-aio: the preflight", () => {
     const r = run(["move-to-aio", "--dry-run", "--yes"], (d) => base(d, {}, "aaaaaaa000000000000000000000000000000000"));
     expect(r.code).toBe(1);
     expect(r.out).toContain("the two sides are different builds");
-    expect(r.out).toContain("KINBOARD_TAG=next");
+    expect(r.out).toContain("TIEDENWERK_TAG=next");
     expect(r.out).toContain("git pull");
     expect(r.out).toContain("./start.sh up");
     expect(changing(r.calls)).toEqual([]);
+  });
+
+  test("a dry run's container left behind is the move's own under its label from before the rename too; a stranger's is refused", () => {
+    for (const [labels, refused] of [
+      [{ "app.tiedenwerk.move": "dry-run" }, false],
+      [{ "app.kinboard.move": "dry-run" }, false],
+      [{}, true],
+    ] as const) {
+      const r = run(["move-to-aio", "--dry-run", "--yes"], (d) => {
+        const sc = base(d, {}, "aaaaaaa000000000000000000000000000000000");
+        sc.containers["kinboard-dryrun"] = { running: false, labels: { ...labels } };
+        return sc;
+      });
+      expect(r.out.includes("a container named kinboard-dryrun exists and isn't this command's"), JSON.stringify(labels)).toBe(refused);
+    }
   });
 
   test("a version before 1.18.0-rc.2: refused", () => {

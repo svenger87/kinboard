@@ -511,11 +511,18 @@ test.describe("kinboard-updater: finding the stack", () => {
       r.setHop({ rc: 3 });
       const res = r.run(["--tick"]);
       expect(res.status, "the sibling's status").toBe(3);
-      const hop = res.runs.split("\n").find((l) => l.includes("app.kinboard.updater-tick=1")) ?? "";
+      const hop = res.runs.split("\n").find((l) => l.includes("app.tiedenwerk.updater-tick=1")) ?? "";
       expect(hop).toContain("--rm --name kbt-updater-tick --network container:cid-updater-g0 --volumes-from cid-updater-g0");
       expect(hop).toContain("--mount type=bind,source=/srv/stacks/kinboard,target=/srv/stacks/kinboard,readonly");
-      expect(hop).toContain("-e KINBOARD_UPDATER=1 -e KINBOARD_UPDATER_SIBLING=1 -e KINBOARD_SELF_CONTAINER=cid-updater-g0");
-      expect(hop).toMatch(/--entrypoint sh sha256:updater-image \/usr\/local\/bin\/kinboard-self-update\.sh --tick$/);
+      // Both names: an image from before the rename reads only the old ones.
+      for (const k of ["UPDATER=1", "UPDATER_SIBLING=1", "SELF_CONTAINER=cid-updater-g0"]) {
+        expect(hop).toContain(`-e TIEDENWERK_${k}`);
+        expect(hop).toContain(`-e KINBOARD_${k}`);
+      }
+      // The script under its new name, or (an image from before the rename) its old one.
+      expect(hop).toContain("--entrypoint sh sha256:updater-image -c ");
+      expect(hop).toContain("/usr/local/bin/tiedenwerk-self-update.sh /usr/local/bin/kinboard-self-update.sh");
+      expect(hop).toMatch(/ sh --tick$/);
       expect(hop, "no read-write mount of the household's folder").not.toMatch(/source=\/srv[^ ]*(?<!readonly)( |$)/);
       expect(existsSync(r.statePath), "the sibling keeps the state, not this one").toBe(false);
       expect(res.pulls).toBe(0);
@@ -533,7 +540,7 @@ test.describe("kinboard-updater: finding the stack", () => {
       r.setHop({ missing: true });
       const res = r.run(["--tick"]);
       expect(res.status, res.out).toBe(0);
-      const hops = res.runs.split("\n").filter((l) => l.includes("app.kinboard.updater-tick=1"));
+      const hops = res.runs.split("\n").filter((l) => l.includes("app.tiedenwerk.updater-tick=1"));
       expect(hops).toHaveLength(2);
       expect(hops[0]).toContain("--mount type=bind,source=/data/compose/3,target=/data/compose/3,readonly");
       expect(hops[1]).not.toContain("--mount");
@@ -551,7 +558,7 @@ test.describe("kinboard-updater: finding the stack", () => {
       r.setLabels(`docker|${d}|${join(d, "docker-compose.yml")}|${join(d, ".env")}`);
       const res = r.run(["--tick"]);
       expect(res.status).toBe(1);
-      expect(res.log).toContain("kinboard-updater updates a stack started from compose.yml");
+      expect(res.log).toContain("tiedenwerk-updater updates a stack started from compose.yml");
       expect(res.pulls).toBe(0);
     } finally {
       r.cleanup();
@@ -612,7 +619,7 @@ test.describe("kinboard-updater: what the independent review found", () => {
       publish(r);
       const res = r.run(["--tick"]);
       expect(res.status).toBe(1);
-      expect(res.log).toContain("declares no KINBOARD_COMPOSE_REVISION");
+      expect(res.log).toContain("declares no TIEDENWERK_COMPOSE_REVISION (or KINBOARD_COMPOSE_REVISION)");
       expect(res.pulls).toBe(0);
     } finally {
       r.cleanup();

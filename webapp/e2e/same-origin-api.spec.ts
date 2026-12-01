@@ -233,7 +233,7 @@ test.describe("the stack", () => {
     test.skip(!hasCompose, "needs docker compose");
     const all = resolve("", ["docker-compose.image.yml", "docker-compose.traefik.yml", "docker-compose.demo.yml.example"]);
     expect(Object.keys(all.services)).not.toContain("kong");
-    expect(resolve("", ["docker-compose.build.yml"]).services.webapp.image).toBe("kinboard-webapp:local");
+    expect(resolve("", ["docker-compose.build.yml"]).services.webapp.image).toBe("tiedenwerk-webapp:local");
   });
 
   test(".env.example carries none of the retired settings", () => {

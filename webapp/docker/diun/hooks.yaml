@@ -1,19 +1,39 @@
-- id: kinboard-update
+- id: tiedenwerk-update
   # Through the project DIRECTORY mount, which sees every `git pull`.
   # It used to be /scripts/kinboard-self-update.sh, a single-file mount that
   # stayed at whatever version was on disk when the container started — so
   # changes to the update script never ran until someone recreated the
   # webhook by hand. PROJECT_DIR is the same path inside and out, and the
   # webhook runs with -template, which is what resolves getenv here and in
-  # the trigger rule below.
-  execute-command: '{{ getenv "PROJECT_DIR" }}/webapp/docker/kinboard-self-update.sh'
+  # the trigger rule below. The webhook runs with -hotreload, so a `git pull`
+  # that changes this file reaches the running webhook too.
+  execute-command: '{{ getenv "PROJECT_DIR" }}/webapp/docker/tiedenwerk-self-update.sh'
   command-working-directory: /tmp
-  response-message: kinboard-self-update fired
+  response-message: tiedenwerk-self-update fired
   include-command-output-in-response: false
   include-command-output-in-response-on-error: true
   # YAML lets us single-quote the whole value so the embedded double
   # quotes around the env-var name don't need escaping (which would
   # break Go-template parsing when the webhook runs with `-template`).
+  trigger-rule:
+    match:
+      type: value
+      value: '{{ getenv "DIUN_WEBHOOK_SECRET" }}'
+      parameter:
+        source: header
+        name: X-Diun-Token
+# The same hook under its name from before the rename, until 2.0. Every
+# install's diun/diun.yml is its own copy (setup.sh writes the secret into
+# it), so the shipped file cannot be changed without stopping `git pull`
+# there: an install from before the rename keeps calling
+# /hooks/kinboard-update, and setup.sh points a new install's copy at
+# /hooks/tiedenwerk-update. Keep the two entries the same but for the id.
+- id: kinboard-update
+  execute-command: '{{ getenv "PROJECT_DIR" }}/webapp/docker/tiedenwerk-self-update.sh'
+  command-working-directory: /tmp
+  response-message: tiedenwerk-self-update fired
+  include-command-output-in-response: false
+  include-command-output-in-response-on-error: true
   trigger-rule:
     match:
       type: value

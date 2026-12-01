@@ -189,8 +189,9 @@ for (const asRoot of [false, true]) {
 
         expect(meta(i.diun)).toEqual(before.meta);
         // And the webhook by its service name, which a new install's
-        // tiedenwerk-webhook container answers to as well as an old kinboard-webhook.
-        expect(readFileSync(i.diun, "utf8")).toBe(before.text.replace(/REPLACE_WITH_DIUN_WEBHOOK_SECRET/g, SECRETS.DIUN_WEBHOOK_SECRET).replace("http://kinboard-webhook:9000/", "http://webhook:9000/"));
+        // tiedenwerk-webhook container answers to as well as an old kinboard-webhook,
+        // at the hook's new id (the webhook serves the old one too).
+        expect(readFileSync(i.diun, "utf8")).toBe(before.text.replace(/REPLACE_WITH_DIUN_WEBHOOK_SECRET/g, SECRETS.DIUN_WEBHOOK_SECRET).replace("http://kinboard-webhook:9000/hooks/kinboard-update", "http://webhook:9000/hooks/tiedenwerk-update"));
         expect(leftovers(i.dir)).toEqual([]);
       } finally {
         cleanUp(i.dir);

@@ -349,7 +349,7 @@ if want plain; then
   check "A: ... and started nothing" test "$(docker inspect -f '{{.State.Status}}' ${PA}-webapp)" = exited
   mv_aio "$A" --status >"$WORK/a-status.log" 2>&1
   check "A: --status says done, with the downtime" grep -q 'state:       done' "$WORK/a-status.log"
-  check "A: the export is mode 0600 in a 0700 folder" bash -c "f=\$(ls '$A'/data-aio-move/kinboard-export-*.tar.gz); [ \"\$(stat -c %a \"\$f\")\" = 600 ] && [ \"\$(stat -c %a '$A/data-aio-move')\" = 700 ]"
+  check "A: the export is mode 0600 in a 0700 folder" bash -c "f=\$(ls '$A'/data-aio-move/tiedenwerk-export-*.tar.gz); [ \"\$(stat -c %a \"\$f\")\" = 600 ] && [ \"\$(stat -c %a '$A/data-aio-move')\" = 700 ]"
   decoy_untouched "the move"
   check "A: a checked backup was taken first" bash -c "ls '$A'/data/backups/pre-move-*.sql.gz '$A'/data/backups/pre-move-*-storage.tar.gz >/dev/null"
 fi

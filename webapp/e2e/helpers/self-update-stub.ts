@@ -28,7 +28,7 @@ import { join, resolve } from "node:path";
  * sibling container the updater runs its tick in.
  */
 
-export const SCRIPT = resolve("docker/kinboard-self-update.sh");
+export const SCRIPT = resolve("docker/tiedenwerk-self-update.sh");
 
 const STUB_DOCKER = String.raw`#!/bin/sh
 echo "docker $*" >> "$STUB/calls"
@@ -205,7 +205,7 @@ case "$1" in
     esac ;;
   run)
     echo "$*" >> "$STUB/runs"
-    case "$*" in *app.kinboard.updater-tick=1*)
+    case "$*" in *app.tiedenwerk.updater-tick=1*)
       # The updater's sibling: Docker refuses a bind mount of a path the host
       # does not have (a Portainer web-editor stack).
       # Without --mount it is container mode's sibling (RFC-023 PR 14), which starts.
@@ -270,10 +270,17 @@ export type Scenario = {
   images: Record<string, string>;
   /** Image reference -> id the registry serves under it. */
   registry?: Record<string, string>;
-  /** Contents of .git/kinboard-update-hashes before the run, if any. */
+  /** Contents of .git/tiedenwerk-update-hashes before the run, if any. */
   hashesFile?: string;
-  /** Contents of .git/kinboard-update-state before the run, if any. */
+  /** Contents of .git/tiedenwerk-update-state before the run, if any. */
   stateFile?: string;
+  /**
+   * hashesFile and stateFile are written under the names a script from before
+   * the rename used (.git/kinboard-update-hashes, -state).
+   */
+  oldStateNames?: boolean;
+  /** The checkout tracks the update script under its old name only (a checkout from before the rename). */
+  oldNamesOnly?: boolean;
   /** Another run holds the lock. */
   locked?: boolean;
   /** A tick holds the lock for about a second when the run starts. */
@@ -381,9 +388,12 @@ export class Rig {
     writeFileSync(join(this.proj, "compose.yml"), "# stub\n");
     writeFileSync(join(this.proj, "webapp", "docker", "docker-compose.yml"), "# stub\n");
     writeFileSync(join(this.proj, "webapp", "docker", "docker-compose.diun.yml"), "# stub\n");
-    // Tracked, as in every Tiedenwerk checkout: the script checks for it.
-    writeFileSync(join(this.proj, "webapp", "docker", "kinboard-self-update.sh"), "# the checkout's copy; the run uses SCRIPT\n");
-    // The real one: the run calls it to remove the services 1.15 retired.
+    // Tracked, as in every Tiedenwerk checkout: the script checks for it (a
+    // checkout from before the rename tracks only the old name: oldNamesOnly).
+    writeFileSync(join(this.proj, "webapp", "docker", sc.oldNamesOnly ? "kinboard-self-update.sh" : "tiedenwerk-self-update.sh"), "# the checkout's copy; the run uses SCRIPT\n");
+    // The real ones: the run calls it to remove the services 1.15 retired,
+    // and an older run calls it by its old name.
+    writeFileSync(join(this.proj, "webapp", "docker", "tiedenwerk-entry.sh"), readFileSync(resolve("docker/tiedenwerk-entry.sh")));
     writeFileSync(join(this.proj, "webapp", "docker", "kinboard-entry.sh"), readFileSync(resolve("docker/kinboard-entry.sh")));
     git(this.proj, "add", "-A");
     git(this.proj, "commit", "-qm", "stack");
@@ -415,8 +425,9 @@ export class Rig {
       this.setLabels(`docker|${d}|${join(d, "docker-compose.yml")},${join(d, "docker-compose.diun.yml")}|${join(d, ".env")}`);
     }
     if (sc.noGit) rmSync(join(this.proj, ".git"), { recursive: true, force: true });
-    if (sc.hashesFile !== undefined) writeFileSync(this.hashesPath, sc.hashesFile);
-    if (sc.stateFile !== undefined) writeFileSync(this.statePath, sc.stateFile);
+    const oldName = (p: string) => p.replace(/tiedenwerk-update-(hashes|state)$/, "kinboard-update-$1");
+    if (sc.hashesFile !== undefined) writeFileSync(sc.oldStateNames ? oldName(this.hashesPath) : this.hashesPath, sc.hashesFile);
+    if (sc.stateFile !== undefined) writeFileSync(sc.oldStateNames ? oldName(this.statePath) : this.statePath, sc.stateFile);
   }
 
   /** Where stack.txt lives: beside the first compose file. */
@@ -454,10 +465,10 @@ export class Rig {
   }
 
   get hashesPath() {
-    return join(this.proj, ".git", "kinboard-update-hashes");
+    return join(this.proj, ".git", "tiedenwerk-update-hashes");
   }
   get statePath() {
-    return this.sc.updater ? join(this.updaterDir, "state") : join(this.proj, ".git", "kinboard-update-state");
+    return this.sc.updater ? join(this.updaterDir, "state") : join(this.proj, ".git", "tiedenwerk-update-state");
   }
   /** The updater's folder in the config volume (state, lock, log). */
   get updaterDir() {

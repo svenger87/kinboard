@@ -44,22 +44,26 @@ const ALLOWED: Record<string, string> = {
   "docker-compose.build.yml": "overlay named in COMPOSE_FILES (build from source; builds ../image/Dockerfile)",
   "docker-compose.diun.yml": "overlay named in COMPOSE_FILES (auto-update); used as it is, there is no example to copy",
   "docker-compose.webhook-build.yml":
-    "overlay named in COMPOSE_FILES after the Diun overlay, to build the webhook here instead of pulling kinboard-webhook",
+    "overlay named in COMPOSE_FILES after the Diun overlay, to build the webhook here instead of pulling tiedenwerk-webhook",
   "docker-compose.override.yml.example": "the copy the wiki tells you to make (docker-compose.override.yml is gitignored)",
   "docker-compose.demo.yml.example":
     "the public demo's overlay; the demo host's copy mounts ./ofelia.demo.ini and ./seed-demo.sql from this folder",
   "ofelia.demo.ini": "mounted by the demo host's overlay (./ofelia.demo.ini): moving it leaves Docker an empty directory to mount",
   "seed-demo.sql": "`./start.sh seed-demo`, and mounted by the demo host's overlay (./seed-demo.sql)",
   "Dockerfile.webhook":
-    "published as kinboard-webhook and kinboard-updater by docker.yml (context webapp/docker); built on the household's " +
+    "published as tiedenwerk-webhook and tiedenwerk-updater (and their old names) by docker.yml (context webapp/docker); built on the household's " +
     "machine only by docker-compose.webhook-build.yml, and by an older install's own copy of the Diun overlay",
-  "kinboard-self-update.sh": "run by the webhook from this checkout",
-  "kinboard-updater.sh": "COPYed by Dockerfile.webhook as the kinboard-updater command (build context webapp/docker)",
+  "tiedenwerk-self-update.sh": "run by the webhook from this checkout",
+  "kinboard-self-update.sh":
+    "the old name until 2.0, handing over: a self-update running when `git pull` brings the rename, and a webhook created before it, call it by name",
+  "tiedenwerk-updater.sh": "COPYed by Dockerfile.webhook as the tiedenwerk-updater command (build context webapp/docker)",
+  "kinboard-updater.sh": "COPYed by Dockerfile.webhook as the kinboard-updater command, the old name every updater container from before the rename runs",
   "migrate-env.sh": "`./start.sh migrate-env`, which renames .env's old KINBOARD_* keys on request (start.sh itself never writes .env)",
   "env-names.sh":
     "the renamed settings (TIEDENWERK_* first, KINBOARD_* until 2.0): sourced by start.sh, the self-update, move-to-aio.sh " +
-    "and kinboard-updater.sh from here, and COPYed into the webapp image and by Dockerfile.webhook for their entrypoints",
-  "kinboard-entry.sh": "called by start.sh and by older self-updates after a git pull",
+    "and tiedenwerk-updater.sh from here, and COPYed into the webapp image and by Dockerfile.webhook for their entrypoints",
+  "tiedenwerk-entry.sh": "called by start.sh and the self-update",
+  "kinboard-entry.sh": "the old name until 2.0: older self-updates call it after a git pull",
   "move-to-aio.sh":
     "`./start.sh move-to-aio`, the guided move of this install to the all-in-one image: start.sh runs it from here, " +
     "and it acts on this folder's stack (its compose files, .env's project, its state in .move-to-aio/)",
@@ -195,7 +199,7 @@ test.describe("nothing an install runs, mounts or builds from has left webapp/do
 
   test("the files the self-update, its hook and start.sh name", () => {
     const missing: string[] = [];
-    for (const f of ["kinboard-self-update.sh", "diun/hooks.yaml"]) {
+    for (const f of ["tiedenwerk-self-update.sh", "kinboard-self-update.sh", "kinboard-entry.sh", "kinboard-updater.sh", "diun/hooks.yaml"]) {
       for (const m of read(f).matchAll(/webapp\/docker\/([A-Za-z0-9_.\/-]+)/g)) {
         const p = m[1].replace(/[.,)]+$/, "");
         if (p === ".env" || p.startsWith("data/")) continue;

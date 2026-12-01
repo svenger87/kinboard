@@ -277,8 +277,8 @@ test.describe("env-names.sh, the shell side", () => {
   test("every shell entry point sources it, and every image carries it", () => {
     const sources: [string, string][] = [
       ["docker/start.sh", ". ./env-names.sh"],
-      ["docker/kinboard-self-update.sh", '/env-names.sh"'],
-      ["docker/kinboard-updater.sh", '/env-names.sh"'],
+      ["docker/tiedenwerk-self-update.sh", '/env-names.sh"'],
+      ["docker/tiedenwerk-updater.sh", '/env-names.sh"'],
       ["docker/move-to-aio.sh", '/env-names.sh"'],
       ["image/webapp-entrypoint.sh", ". /usr/local/lib/env-names.sh"],
       ["image/aio/rootfs/usr/local/lib/kinboard-aio/common.sh", ". /usr/local/lib/env-names.sh"],
