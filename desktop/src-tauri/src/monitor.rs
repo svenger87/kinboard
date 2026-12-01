@@ -168,11 +168,11 @@ fn fills(window: &Window) -> bool {
     )
 }
 
-/// A wall screen that comes up at logon is made fullscreen before Windows
-/// has finished setting up the panel (a portrait screen, a new name, the
-/// final scale), and keeps the old screen's rectangle: the desktop shows
-/// along two edges. The same happens when a screen is switched or replugged
-/// while the app runs. So every few seconds: a wall screen that does not
+/// A wall screen is created at its start position inside the screen and
+/// made fullscreen there; on Windows it can keep that position at the
+/// screen's size, 50 pixels off, with the desktop along two edges. A screen
+/// switched or replugged while the app runs does the same. So every few
+/// seconds: a wall screen that does not
 /// cover its screen is fitted again, at most once in half a minute; after
 /// three fits in a row that did not hold, once in ten minutes, so a window
 /// manager that will not let it fill the screen gets no endless flicker.
