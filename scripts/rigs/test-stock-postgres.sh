@@ -769,7 +769,7 @@ YML
   docker run -d --name kbspg-foreign17 -v kbspg-foreign17:/var/lib/postgresql/data -e POSTGRES_PASSWORD="$PW" "$BASE17" >/dev/null
   for _ in $(seq 1 30); do docker exec kbspg-foreign17 pg_isready -q -h 127.0.0.1 2>/dev/null && break; sleep 1; done
   docker stop kbspg-foreign17 >/dev/null; docker rm kbspg-foreign17 >/dev/null
-  expect_refused "a PostgreSQL 17 folder written by plain postgres:17" kbspg-foreign17 "not created by kinboard-postgres"
+  expect_refused "a PostgreSQL 17 folder written by plain postgres:17" kbspg-foreign17 "not created by tiedenwerk-postgres"
 fi
 # -------------------------------------------------------------------- move
 

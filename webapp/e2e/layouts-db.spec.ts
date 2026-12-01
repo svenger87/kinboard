@@ -85,7 +85,7 @@ test("the table: RLS on with the family read policy, defaults and checks", () =>
   ]) {
     expect(() => psql(`INSERT INTO layouts (family_id, ${bad.replace("VALUES (", `VALUES ('${FAMILY}', `)})`), bad).toThrow();
   }
-  expect(psql(`SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.layouts'::regclass AND tgname = 'kinboard_change_feed' AND NOT tgisinternal`)).toBe("1");
+  expect(psql(`SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.layouts'::regclass AND tgname = 'tiedenwerk_change_feed' AND NOT tgisinternal`)).toBe("1");
 });
 
 test("a family token reads its own family's layouts and nobody else's", () => {

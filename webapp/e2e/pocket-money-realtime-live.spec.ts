@@ -153,7 +153,7 @@ test.afterAll(async () => {
 test("the four pocket-money tables announce their changes, and the browser roles still only read them", () => {
   expect(psql(`SELECT string_agg(c.relname, ' ' ORDER BY c.relname) FROM pg_trigger t
     JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE t.tgname = 'kinboard_change_feed' AND n.nspname = 'public' AND c.relname LIKE 'pocket\\_money\\_%'`))
+    WHERE t.tgname = 'tiedenwerk_change_feed' AND n.nspname = 'public' AND c.relname LIKE 'pocket\\_money\\_%'`))
     .toBe(POCKET_MONEY_TABLES.join(" "));
   // Announcing is not granting: SELECT, as before, and no write.
   // has_table_privilege, not information_schema: it sees grants made by any role.
