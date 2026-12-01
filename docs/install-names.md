@@ -24,14 +24,25 @@ network and its data folders, with nothing to do, at least until 2.0.
   name, so it is not renamed. `.env.example` now says `PROJECT_NAME=tiedenwerk`
   and `COMPOSE_PROJECT_NAME=tiedenwerk`.
 - `setup.sh` copies `.env.example` only when there is no `.env`, and on a
-  re-run adds secrets only, never these two keys. So a new install gets
-  `tiedenwerk`, and an existing `.env` keeps what it says. `setup.sh --force`
+  re-run adds secrets, and never changes these two keys. So a new install gets
+  `tiedenwerk`, and an existing `.env` keeps what it says. One addition: an
+  `.env` with no `PROJECT_NAME` (or an empty one) is given
+  `PROJECT_NAME=kinboard` at its end, the name the fallback below already
+  gives it. The self-update runs `setup.sh` after every pull, so every install
+  on the auto-update, and every one whose owner runs `setup.sh` again, stops
+  depending on the fallback, and 2.0 can drop it. `start.sh` does not do this:
+  it never writes `.env` (#539). `setup.sh --force`
   starts again from `.env.example`, but carries both names over from the
   `.env` it replaces (a key that was absent stays absent), so even that does
   not rename an install.
-- The compose files keep `${PROJECT_NAME:-kinboard}`: an `.env` without the
-  key keeps today's names. `COMPOSE_PROJECT_NAME` absent keeps today's project
-  (`docker`), and with it the network.
+- The compose files keep `${PROJECT_NAME:-kinboard}` until 2.0: an `.env`
+  without the key keeps today's names. This fallback is the one place a
+  household that updates by hand (`git pull && docker compose up -d`, never
+  through `setup.sh` or `start.sh`) depends on; a fallback of `tiedenwerk`
+  would recreate its containers under new names, and every proxy, tunnel and
+  script pointing at `kinboard-webapp:3000` would lose it.
+  `COMPOSE_PROJECT_NAME` absent keeps today's project (`docker`), and with it
+  the network.
 - `install.sh` puts a new install in `./tiedenwerk`. It still refuses a target
   that exists. If no folder was named and `./kinboard` exists, it stops too:
   that is the old default folder, and running the installer again there is far
@@ -43,11 +54,14 @@ broken a new install:
 
 - the self-update restarted `kinboard-diun` by name; it now restarts the
   compose service `diun`;
-- Diun's `diun.yml` sends to `http://kinboard-webhook:9000`. The file is not
-  changed (`setup.sh` writes the webhook secret into it, so every install has
-  a modified copy and a change upstream would stop `git pull --ff-only`);
-  instead `setup.sh`, when it writes the secret, also points the endpoint at
-  the service name `webhook`, which resolves under either name;
+- Diun's `diun.yml` sends to `http://kinboard-webhook:9000/hooks/kinboard-update`.
+  The file is not changed (`setup.sh` writes the webhook secret into it, so
+  every install has a modified copy and a change upstream would stop `git
+  pull --ff-only`); instead `setup.sh`, when it writes the secret, also points
+  the endpoint at the service name `webhook`, which resolves under either
+  name, and at the hook's new id `tiedenwerk-update`. The webhook serves the
+  hook under both ids until 2.0 (`diun/hooks.yaml`), so an install whose copy
+  already has its secret keeps calling `kinboard-update` and keeps working;
 - the demo overlay's scheduler reads `ofelia.demo.ini`, which names
   `kinboard-webapp`/`kinboard-db`; the overlay now rewrites the prefix to
   `PROJECT_NAME` when the scheduler starts.
@@ -81,15 +95,35 @@ leaves the old network (`<project>_kinboard`) behind, unused.
 The listings follow (`dist/kinboard.yaml`): slug `tiedenwerk`; Portainer's
 stack keeps the old volumes with the move, the folder-based ones start new.
 
+## Renamed, with the old name working until 2.0
+
+| Was | Is | What keeps the old one working |
+|---|---|---|
+| `kinboard-self-update.sh`, `kinboard-entry.sh`, `kinboard-updater.sh` (and the image's `/usr/local/bin/kinboard-self-update.sh`, `/usr/local/bin/kinboard-updater`) | `tiedenwerk-self-update.sh`, `tiedenwerk-entry.sh`, `tiedenwerk-updater.sh` (`/usr/local/bin/tiedenwerk-self-update.sh`, `/usr/local/bin/tiedenwerk-updater`) | The old files stay as wrappers that `exec` the new one beside them with every argument. A self-update running when `git pull` brings the rename finishes as the copy it started with and calls the old names; so does a webhook created before it (its tick loop's path is fixed in its entrypoint), every updater container started as `kinboard-updater`, and people's cron lines and notes. |
+| Diun hook `kinboard-update` | `tiedenwerk-update` | `diun/hooks.yaml` serves both ids; `setup.sh` writes the new one only into a `diun.yml` it is filling in for the first time. |
+| `/var/lib/kinboard-update` on the host, `kinboard-update.log` | `/var/lib/tiedenwerk-update`, `tiedenwerk-update.log` | A webhook created before the rename keeps its old mount and `LOG_FILE` until it is recreated; the script writes wherever `LOG_FILE` says and shows the matching host path. Nothing reads the log back (Settings reads the status record in the database), so the old history simply stays in the old folder. |
+| `kinboard-webapp:local`, `kinboard-webhook:local` | `tiedenwerk-webapp:local`, `tiedenwerk-webhook:local` | `start.sh` recognises a source build under either tag, and still runs an existing `kinboard-webhook:local` when the published webhook can't be fetched. Both overlays build at every `up`, so the new tag appears by itself. |
+| `.git/kinboard-update.lock`, `-state`, `-hashes`, `.tick`, `kinboard-local-copies/`; `/tmp/kinboard-update-tick.lock` | the same with `tiedenwerk-` | Every run takes the old lock first and the new one second, so a run of the script from before the rename still keeps a new one out; a tick writes both markers. The state and an unfinished hashes file are taken over once. |
+| labels `app.kinboard.move` (move-to-aio), `app.kinboard.updater-tick`, `-secrets-read`, `-webhook-refresh`, `-unraid-status` | `app.tiedenwerk.*` | move-to-aio recognises what it created under either label. The others are on short-lived containers nothing looks up by label. |
+
 ## Left as `kinboard` on purpose
 
 - the git install's network key `kinboard` (identity, see above; the Traefik
-  overlay no longer names it, so it fits `compose.yml`'s `tiedenwerk` too);
+  overlay no longer names it, so it fits `compose.yml`'s `tiedenwerk` too).
+  A renamed key creates a second network: with `NETWORK_SUBNET` it fails
+  outright ("Pool overlaps with other one on this address space"), without
+  it every container moves to the new network, and every override file that
+  joins `networks: [kinboard]` (cloudflared, extra services) stops parsing. A
+  renamed key pinned with `name: <project>_kinboard` keeps the old token in
+  the file anyway and still recreates every container. A new install's
+  network is `tiedenwerk_kinboard`;
+- the compose files' fallback `${PROJECT_NAME:-kinboard}`, until 2.0 (see
+  above);
+- the demo's `ofelia.demo.ini` container names `kinboard-…`: the demo host's
+  `docker-compose.demo.yml` is its own copy of the example, and both older
+  copies (which mount the file as it is) and current ones (which rewrite the
+  `kinboard-` prefix to `PROJECT_NAME`) need that prefix in it;
+- `diun/diun.yml`, the shipped file (see above);
 - the `kinboard` database schema (`kinboard.schema_migrations`);
-- the script names `kinboard-self-update.sh` and `kinboard-entry.sh`: an
-  install's running self-update calls them by name after `git pull`;
-- the Diun hook id `kinboard-update`, `/var/lib/kinboard-update` (the update
-  log on the host) and the local image tags `kinboard-webapp:local` and
-  `kinboard-webhook:local`;
 - `UPGRADING.md` and the CHANGELOG, which are about installs that keep
   `kinboard-*`.

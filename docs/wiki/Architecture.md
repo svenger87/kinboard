@@ -91,7 +91,7 @@ Since 1.15 the webapp is the only thing a browser talks to. It serves the pages,
 │       ├── migrations/              # NNN_topic.sql, applied in order by migrate.sh
 │       ├── seed-demo.sql            # Optional demo dataset
 │       ├── start.sh                 # up/down/logs/restart/migrate/seed-demo
-│       └── kinboard-self-update.sh  # Live-host upgrade helper (Diun webhook or by hand)
+│       └── tiedenwerk-self-update.sh  # Live-host upgrade helper (Diun webhook or by hand)
 ├── kiosk/                       # Kiosk-side scripts (presence sensor)
 ├── tools/                       # Debugging / development helpers
 ├── docs/wiki/                   # This wiki

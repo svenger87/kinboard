@@ -120,6 +120,23 @@ The names come from `PROJECT_NAME` and `COMPOSE_PROJECT_NAME` in
 `webapp/docker/.env`. Leave both as they are: compose recognises its containers
 and network by them, and changing them makes it start a second stack next to
 yours instead of updating it. No update and no `setup.sh` run changes them.
+An `.env` without a `PROJECT_NAME` line runs under the compose files' fallback,
+`kinboard`; the next update (or `setup.sh` run) writes that down at the end of
+the file, `PROJECT_NAME=kinboard`, so your install no longer depends on the
+fallback. That is the name it already has: nothing is renamed or recreated.
+
+### The git install's own files and the auto-update
+
+**Nothing to do.** The update scripts and what they leave on disk carry the
+new name; the old names keep working until 2.0.
+
+| Before | Now | The old name |
+|---|---|---|
+| `webapp/docker/kinboard-self-update.sh`, `kinboard-entry.sh`, `kinboard-updater.sh` | `tiedenwerk-self-update.sh`, `tiedenwerk-entry.sh`, `tiedenwerk-updater.sh` | Each old file stays and hands over to the new one, so a cron line, a User Script or a note that runs the old name still works. |
+| `kinboard-updater` and `kinboard-self-update.sh` in the updater image | `tiedenwerk-updater`, `tiedenwerk-self-update.sh` | Both kept in the image: an updater container from before the rename starts as `kinboard-updater` and keeps working. |
+| The Diun hook `/hooks/kinboard-update` | `/hooks/tiedenwerk-update` | The webhook answers both. Your `diun/diun.yml` keeps calling the old one; a new install's is written with the new one. |
+| The update log `/var/lib/kinboard-update/kinboard-update.log` | `/var/lib/tiedenwerk-update/tiedenwerk-update.log` | The webhook writes the new one once it is recreated, which the update does when the webhook's image changes (so does `./start.sh up`). The history from before stays in the old file; delete the folder when you no longer need it. |
+| Built here: `kinboard-webapp:local`, `kinboard-webhook:local` | `tiedenwerk-webapp:local`, `tiedenwerk-webhook:local` | Only with `docker-compose.build.yml` or `docker-compose.webhook-build.yml`: the next `up` builds the new tag (from the build cache). `docker rmi kinboard-webapp:local kinboard-webhook:local` frees the old ones afterwards. |
 
 ### The one-file install: new names, and the data moves with them
 
