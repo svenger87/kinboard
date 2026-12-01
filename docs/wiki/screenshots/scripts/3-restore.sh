@@ -45,7 +45,9 @@ RESTORE_LOG=$(mktemp)
 {
   echo "SET session_replication_role = replica;"
   echo "BEGIN;"
-  gunzip -c "$DUMP"
+  # A newer pg_dump (the all-in-one image's) sets transaction_timeout, which
+  # the demo's older Postgres doesn't know; it is a session default, not data.
+  gunzip -c "$DUMP" | sed '/^SET transaction_timeout = /d'
   echo "COMMIT;"
 } | docker exec -i "$DB_CONTAINER" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q >"$RESTORE_LOG" 2>&1 || {
   echo "error: restore failed (rolled back):" >&2

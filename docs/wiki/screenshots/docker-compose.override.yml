@@ -3,7 +3,7 @@
 #
 #   docker compose \
 #     -f ../../../webapp/docker/docker-compose.yml \
-#     -f ../../../webapp/docker/docker-compose.dev.yml \
+#     -f ../../../scripts/dev/docker-compose.dev.yml \
 #     -f docker-compose.override.yml \
 #     --env-file demo.env \
 #     --project-directory ../../../webapp/docker \
