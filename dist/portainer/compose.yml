@@ -1,4 +1,4 @@
-# Generated from dist/kinboard.yaml and compose.yml by scripts/stores/build-store-listings.mjs. Do not edit by hand.
+# Generated from dist/tiedenwerk.yaml and compose.yml by scripts/stores/build-store-listings.mjs. Do not edit by hand.
 # The stack file of the Portainer app templates in templates.json.
 # updater starts only with COMPOSE_PROFILES=autoupdate (the template's "Automatic updates"); only then does any container get the Docker socket.
 services:
@@ -8,7 +8,7 @@ services:
     entrypoint:
       - /bin/sh
       - "-c"
-      - "if [ -x /usr/local/bin/tiedenwerk-volume-move ] && [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi; echo \"This Tiedenwerk image is older than 1.50 and can't run this compose.yml: it would start on empty volumes. Set TIEDENWERK_TAG to 1.50 or newer (or leave it unset), or keep the compose.yml that came with your version.\" >&2; exit 1"
+      - "if [ -x /usr/local/bin/tiedenwerk-volume-move ] && [ -x /usr/local/bin/tiedenwerk-init ]; then exec /app/webapp-entrypoint.sh tiedenwerk-init; fi; echo \"This Tiedenwerk image is older than 1.50 and can't run this compose.yml: it would start on empty volumes. Set TIEDENWERK_TAG to 1.50 or newer (or leave it unset), or keep the compose.yml that came with your version.\" >&2; exit 1"
     restart: "no"
     logging:
       driver: json-file
@@ -25,10 +25,10 @@ services:
       VAPID_PUBLIC_KEY: ${TIEDENWERK_VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${TIEDENWERK_VAPID_PRIVATE_KEY:-}
     volumes:
-      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard
-      - ${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/kinboard-db:ro
-      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/kinboard-legacy/config
-      - ${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-legacy/db
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk
+      - ${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/tiedenwerk-db:ro
+      - ${KINBOARD_CONFIG_DIR:-kinboard-config}:/tiedenwerk-legacy/config
+      - ${KINBOARD_DB_DIR:-kinboard-db}:/tiedenwerk-legacy/db
     networks:
       - tiedenwerk
   db:
@@ -46,12 +46,12 @@ services:
         condition: service_completed_successfully
     entrypoint:
       - sh
-      - /kinboard/bin/tiedenwerk-volume-move
+      - /tiedenwerk/bin/tiedenwerk-volume-move
       - db
       - /var/lib/postgresql/data
-      - /kinboard-legacy/db
+      - /tiedenwerk-legacy/db
       - "--"
-      - kinboard-postgres-guard.sh
+      - tiedenwerk-postgres-guard.sh
     command:
       - postgres
     healthcheck:
@@ -65,7 +65,7 @@ services:
       retries: 10
       start_period: 20m
     environment:
-      POSTGRES_PASSWORD_FILE: /kinboard/secrets/postgres_password
+      POSTGRES_PASSWORD_FILE: /tiedenwerk/secrets/postgres_password
       POSTGRES_HOST: /var/run/postgresql
       PGPORT: 5432
       POSTGRES_PORT: 5432
@@ -73,15 +73,15 @@ services:
       POSTGRES_DB: postgres
     volumes:
       - ${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/var/lib/postgresql/data
-      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
-      - ${KINBOARD_DB_DIR:-kinboard-db}:/kinboard-legacy/db
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro
+      - ${KINBOARD_DB_DIR:-kinboard-db}:/tiedenwerk-legacy/db
     networks:
       - tiedenwerk
   db-init:
     image: ${TIEDENWERK_IMAGE:-${KINBOARD_IMAGE:-ghcr.io/svenger87/tiedenwerk}}:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}
     container_name: tiedenwerk-db-init
     command:
-      - kinboard-db-init
+      - tiedenwerk-db-init
     restart: "no"
     logging:
       driver: json-file
@@ -94,7 +94,7 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro
     networks:
       - tiedenwerk
   rest:
@@ -112,13 +112,13 @@ services:
       db-init:
         condition: service_completed_successfully
     environment:
-      PGRST_DB_URI: "@/kinboard/secrets/db_uri"
-      PGRST_JWT_SECRET: "@/kinboard/secrets/jwt_secret"
+      PGRST_DB_URI: "@/tiedenwerk/secrets/db_uri"
+      PGRST_JWT_SECRET: "@/tiedenwerk/secrets/jwt_secret"
       PGRST_DB_SCHEMAS: public,graphql_public
       PGRST_DB_ANON_ROLE: anon
     command: postgrest
     volumes:
-      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro
     networks:
       - tiedenwerk
   webapp:
@@ -152,7 +152,8 @@ services:
     environment:
       TZ: ${TZ:-Europe/Berlin}
       SITE_URL: ${SITE_URL:-}
-      KINBOARD_SCHEDULER: internal
+      TIEDENWERK_SCHEDULER: internal
+      TIEDENWERK_COMPOSE_REVISION: "1"
       KINBOARD_COMPOSE_REVISION: "1"
       TIEDENWERK_IMAGE: tiedenwerk
       POSTGREST_URL: http://rest:3000
@@ -169,8 +170,9 @@ services:
       INSTANCE_ADMIN_FAMILY_ID: ${INSTANCE_ADMIN_FAMILY_ID:-}
     volumes:
       - ${TIEDENWERK_STORAGE_DIR:-${KINBOARD_STORAGE_DIR:-tiedenwerk-storage}}:/var/lib/storage
+      - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro
       - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
-      - ${KINBOARD_STORAGE_DIR:-kinboard-storage}:/kinboard-legacy/storage
+      - ${KINBOARD_STORAGE_DIR:-kinboard-storage}:/tiedenwerk-legacy/storage
     networks:
       - tiedenwerk
   go2rtc:

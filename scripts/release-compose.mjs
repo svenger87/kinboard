@@ -6,7 +6,7 @@
  *     tag    the release's tag, vX.Y.Z or vX.Y.Z-rc.N
  *     image  the Tiedenwerk image without its tag, from docker.yml's REGISTRY
  *            and IMAGE_NAME (the one place image names come from)
- *   UPDATER_IMAGE names kinboard-updater's image the same way (docker.yml's
+ *   UPDATER_IMAGE names the updater's image the same way (docker.yml's
  *   REGISTRY and UPDATER_IMAGE_NAME); without it, the image's name with
  *   "-updater" appended, as docker.yml names it.
  *     in     the repository's compose.yml (default: ./compose.yml)
@@ -23,7 +23,7 @@
  *     `releases/latest/download/compose.yml` is the link households paste
  *     and install.sh downloads, and a file pinned to 1.18.0 would never
  *     update with Pull and Up, which is the whole update path (§4.7). A
- *     household that wants to stay on a version sets KINBOARD_TAG.
+ *     household that wants to stay on a version sets TIEDENWERK_TAG.
  *   - A first line saying which release and revision it is, so a file found
  *     on a disk a year later says where it came from.
  *
@@ -38,7 +38,11 @@ import { fileURLToPath } from "node:url";
 // The new name first, the old one as its fallback (until 2.0): ${TIEDENWERK_X:-${KINBOARD_X:-default}}.
 const IMAGE_LINE = /^x-tiedenwerk-image: &tiedenwerk-image \$\{TIEDENWERK_IMAGE:-\$\{KINBOARD_IMAGE:-([^}]+)\}\}:\$\{TIEDENWERK_TAG:-\$\{KINBOARD_TAG:-([^}]+)\}\}$/m;
 const UPDATER_LINE = /^x-tiedenwerk-updater-image: &tiedenwerk-updater-image \$\{TIEDENWERK_UPDATER_IMAGE:-\$\{KINBOARD_UPDATER_IMAGE:-([^}]+)\}\}:\$\{TIEDENWERK_TAG:-\$\{KINBOARD_TAG:-([^}]+)\}\}$/m;
-const REVISION = /^\s+KINBOARD_COMPOSE_REVISION: "([1-9][0-9]*)"$/m;
+// The file's revision, under its new name; the same value under the name from
+// before the rename (until 2.0, for an updater that reads that one) when the
+// file carries it, and then never a different one.
+const REVISION = /^\s+TIEDENWERK_COMPOSE_REVISION: "([1-9][0-9]*)"$/m;
+const LEGACY_REVISION = /^\s+KINBOARD_COMPOSE_REVISION: "([^"]*)"$/m;
 const TAG = /^v(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$/;
 const IMAGE = /^[a-z0-9]+(?:[._-][a-z0-9]+)*(?::[0-9]+)?(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)+$/;
 
@@ -84,9 +88,14 @@ export function releaseCompose(text, { tag, image, updaterImage, repo = "svenger
   }
   const revisions = text.match(new RegExp(REVISION.source, "gm")) ?? [];
   if (revisions.length !== 1) {
-    throw new Error(`compose.yml must declare KINBOARD_COMPOSE_REVISION exactly once; found ${revisions.length}`);
+    throw new Error(`compose.yml must declare TIEDENWERK_COMPOSE_REVISION exactly once; found ${revisions.length}`);
   }
   const revision = Number(REVISION.exec(text)[1]);
+  for (const m of text.matchAll(new RegExp(LEGACY_REVISION.source, "gm"))) {
+    if (m[1] !== String(revision)) {
+      throw new Error(`compose.yml's KINBOARD_COMPOSE_REVISION (${m[1]}) differs from its TIEDENWERK_COMPOSE_REVISION (${revision})`);
+    }
+  }
   if (!text.startsWith("# ")) throw new Error("compose.yml must start with its comment header");
 
   const body = text

@@ -1,4 +1,4 @@
-# Generated from dist/kinboard.yaml and compose.yml by scripts/stores/build-store-listings.mjs. Do not edit by hand.
+# Generated from dist/tiedenwerk.yaml and compose.yml by scripts/stores/build-store-listings.mjs. Do not edit by hand.
 name: tiedenwerk
 services:
   init:
@@ -7,7 +7,7 @@ services:
     entrypoint:
       - /bin/sh
       - "-c"
-      - "if [ -x /usr/local/bin/tiedenwerk-volume-move ] && [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi; echo \"This Tiedenwerk image is older than 1.50 and can't run this compose.yml: it would start on empty volumes. Set TIEDENWERK_TAG to 1.50 or newer (or leave it unset), or keep the compose.yml that came with your version.\" >&2; exit 1"
+      - "if [ -x /usr/local/bin/tiedenwerk-volume-move ] && [ -x /usr/local/bin/tiedenwerk-init ]; then exec /app/webapp-entrypoint.sh tiedenwerk-init; fi; echo \"This Tiedenwerk image is older than 1.50 and can't run this compose.yml: it would start on empty volumes. Set TIEDENWERK_TAG to 1.50 or newer (or leave it unset), or keep the compose.yml that came with your version.\" >&2; exit 1"
     restart: "no"
     logging:
       driver: json-file
@@ -19,10 +19,10 @@ services:
     volumes:
       - type: bind
         source: /DATA/AppData/tiedenwerk/config
-        target: /kinboard
+        target: /tiedenwerk
       - type: bind
         source: /DATA/AppData/tiedenwerk/db
-        target: /kinboard-db
+        target: /tiedenwerk-db
         read_only: true
     networks:
       - tiedenwerk
@@ -49,7 +49,7 @@ services:
       init:
         condition: service_completed_successfully
     environment:
-      POSTGRES_PASSWORD_FILE: /kinboard/secrets/postgres_password
+      POSTGRES_PASSWORD_FILE: /tiedenwerk/secrets/postgres_password
       POSTGRES_HOST: /var/run/postgresql
       PGPORT: "5432"
       POSTGRES_PORT: "5432"
@@ -61,7 +61,7 @@ services:
         target: /var/lib/postgresql/data
       - type: bind
         source: /DATA/AppData/tiedenwerk/config
-        target: /kinboard
+        target: /tiedenwerk
         read_only: true
     networks:
       - tiedenwerk
@@ -69,7 +69,7 @@ services:
     image: ghcr.io/svenger87/tiedenwerk:sha-a41fb29@sha256:103f1c8acc7fa1f13ed7be9899a0fcbbc0a8d2baa596cc8b0ecd93923aa1c21c
     container_name: tiedenwerk-db-init
     command:
-      - kinboard-db-init
+      - tiedenwerk-db-init
     restart: "no"
     logging:
       driver: json-file
@@ -84,7 +84,7 @@ services:
     volumes:
       - type: bind
         source: /DATA/AppData/tiedenwerk/config
-        target: /kinboard
+        target: /tiedenwerk
         read_only: true
     networks:
       - tiedenwerk
@@ -104,14 +104,14 @@ services:
       db-init:
         condition: service_completed_successfully
     environment:
-      PGRST_DB_URI: "@/kinboard/secrets/db_uri"
-      PGRST_JWT_SECRET: "@/kinboard/secrets/jwt_secret"
+      PGRST_DB_URI: "@/tiedenwerk/secrets/db_uri"
+      PGRST_JWT_SECRET: "@/tiedenwerk/secrets/jwt_secret"
       PGRST_DB_SCHEMAS: public,graphql_public
       PGRST_DB_ANON_ROLE: anon
     volumes:
       - type: bind
         source: /DATA/AppData/tiedenwerk/config
-        target: /kinboard
+        target: /tiedenwerk
         read_only: true
     networks:
       - tiedenwerk
@@ -148,8 +148,8 @@ services:
     environment:
       TZ: Europe/Berlin
       SITE_URL: ""
-      KINBOARD_SCHEDULER: internal
-      KINBOARD_COMPOSE_REVISION: "1"
+      TIEDENWERK_SCHEDULER: internal
+      TIEDENWERK_COMPOSE_REVISION: "1"
       TIEDENWERK_IMAGE: tiedenwerk
       POSTGREST_URL: http://rest:3000
       FILES_DIR: /var/lib/storage/files
@@ -167,7 +167,7 @@ services:
         target: /var/lib/storage
       - type: bind
         source: /DATA/AppData/tiedenwerk/config
-        target: /kinboard
+        target: /tiedenwerk
         read_only: true
     networks:
       - tiedenwerk

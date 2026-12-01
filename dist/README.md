@@ -33,14 +33,14 @@ works without it.
 
 Three inputs, each the only place its facts live:
 
-- **`dist/kinboard.yaml`**, the metadata: the name, taglines and descriptions
+- **`dist/tiedenwerk.yaml`**, the metadata: the name, taglines and descriptions
   (English and German), the first-run hint, categories per store, icon,
   screenshots (from the wiki for now, §11.8), links, licence, maintainer,
   ports, where each store keeps the data, the variables a household may set,
   and the release the pinned listings point at.
 - **`compose.yml`**: the services, their commands, health checks, variables
   and mounts. A listing is compose.yml's services with the database on
-  `kinboard-postgres` (stock PostgreSQL 17 with safeupdate, never a store's own
+  `tiedenwerk-postgres` (stock PostgreSQL 17 with safeupdate, never a store's own
   postgres image, which can't load it, §4.2.1, §4.5), the Docker-socket
   updater left out where the store updates its own way and kept, switched
   off, on Portainer (§4.7, below), and the variables resolved for a new
@@ -71,7 +71,7 @@ node scripts/stores/build-store-listings.mjs
 
 It resolves every image's multi-arch digest from the registry and refuses one
 without `linux/amd64` and `linux/arm64`. Until 1.18 (the first release with
-`kinboard-postgres` and the role bootstrap) the listings are pinned to a build
+`tiedenwerk-postgres` and the role bootstrap) the listings are pinned to a build
 of main, so they can be validated and started against images that exist. Pin
 the release before any submission. Portainer's templates follow the channel
 tags instead (`latest`/`17`, `next`/`17-next`) and are not pinned.
@@ -179,7 +179,7 @@ explanation: that goes into the metadata's texts or the wiki.
   starts on folders owned by another user.
 - The app's capabilities and "runs as root" notes, as the install screen
   shows them, match `app.yaml`.
-- TrueNAS's `postgres-upgrade` image against `kinboard-postgres` before
+- TrueNAS's `postgres-upgrade` image against `tiedenwerk-postgres` before
   any PostgreSQL major change (RFC-024 §5.2).
 - Open an issue on truenas/apps before the pull request (their process).
 

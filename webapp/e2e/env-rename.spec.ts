@@ -280,8 +280,10 @@ test.describe("env-names.sh, the shell side", () => {
       ["docker/tiedenwerk-self-update.sh", '/env-names.sh"'],
       ["docker/tiedenwerk-updater.sh", '/env-names.sh"'],
       ["docker/move-to-aio.sh", '/env-names.sh"'],
-      ["image/webapp-entrypoint.sh", ". /usr/local/lib/env-names.sh"],
-      ["image/aio/rootfs/usr/local/lib/kinboard-aio/common.sh", ". /usr/local/lib/env-names.sh"],
+      ["image/webapp-entrypoint.sh", '. "${TW_ENV_NAMES:-/usr/local/lib/env-names.sh}"'],
+      ["image/aio/rootfs/usr/local/lib/tiedenwerk-aio/common.sh", '. "${TW_ENV_NAMES:-/usr/local/lib/env-names.sh}"'],
+      ["image/tiedenwerk-backup.sh", '. "${TW_ENV_NAMES:-/usr/local/lib/env-names.sh}"'],
+      ["image/tiedenwerk-db-init.sh", '. "${TW_ENV_NAMES:-/usr/local/lib/env-names.sh}"'],
     ];
     for (const [file, line] of sources) expect(read(file), file).toContain(line);
     expect(read("image/Dockerfile")).toContain("COPY docker/env-names.sh /usr/local/lib/env-names.sh");
@@ -297,7 +299,7 @@ test.describe("env-names.sh, the shell side", () => {
         for (const m of line.matchAll(/\$\{KINBOARD_([A-Z0-9_]+)/g)) {
           // compose.yml's old volumes (the one-time move, until 2.0) read
           // the old folder variable alone: they are the old install's.
-          if (/_DIR$/.test(m[1]) && line.includes(`\${KINBOARD_${m[1]}:-kinboard-`) && line.includes(":/kinboard-legacy/")) continue;
+          if (/_DIR$/.test(m[1]) && line.includes(`\${KINBOARD_${m[1]}:-kinboard-`) && line.includes(":/tiedenwerk-legacy/")) continue;
           if (!line.includes(`\${TIEDENWERK_${m[1]}:-\${KINBOARD_${m[1]}`)) bare.push(`${file}:${i + 1}: ${line.trim()}`);
         }
       });

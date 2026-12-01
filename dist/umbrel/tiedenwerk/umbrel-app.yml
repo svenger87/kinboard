@@ -1,4 +1,4 @@
-# Generated from dist/kinboard.yaml and compose.yml by scripts/stores/build-store-listings.mjs. Do not edit by hand.
+# Generated from dist/tiedenwerk.yaml and compose.yml by scripts/stores/build-store-listings.mjs. Do not edit by hand.
 manifestVersion: 1
 id: tiedenwerk
 category: automation

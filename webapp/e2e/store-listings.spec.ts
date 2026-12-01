@@ -153,8 +153,16 @@ test.describe("red: each check fails on the mistake it is for", () => {
     expect(listingProblems({ ...files, [tpl]: tnDropped }, src)).toContain("truenas: rest lacks PGRST_DB_SCHEMAS, which compose.yml sets");
 
     const pt = "portainer/compose.yml";
-    const ptDropped = files[pt].replace(/^\s+KINBOARD_SCHEDULER: .*\n/m, "");
-    expect(listingProblems({ ...files, [pt]: ptDropped }, src).join("\n")).toContain("portainer: webapp lacks KINBOARD_SCHEDULER");
+    const ptDropped = files[pt].replace(/^\s+TIEDENWERK_SCHEDULER: .*\n/m, "");
+    expect(listingProblems({ ...files, [pt]: ptDropped }, src).join("\n")).toContain("portainer: webapp lacks TIEDENWERK_SCHEDULER");
+    // The old name's copy compose.yml keeps for the updater: in the stack a
+    // household may have deployed before the rename, and in no other listing.
+    const ptOld = files[pt].replace(/^\s+KINBOARD_COMPOSE_REVISION: .*\n/m, "");
+    expect(ptOld).not.toBe(files[pt]);
+    expect(listingProblems({ ...files, [pt]: ptOld }, src).join("\n")).toContain("portainer: webapp lacks KINBOARD_COMPOSE_REVISION");
+    for (const f of Object.keys(files).filter((f) => f !== pt && /compose\.ya?ml$/.test(f))) {
+      expect(files[f], f).not.toMatch(/KINBOARD_COMPOSE_REVISION|:\/kinboard(?::ro)?\n/);
+    }
   });
 
   test("the wrong database image: supabase/postgres, a plain postgres, TrueNAS's helper", async () => {
@@ -243,7 +251,7 @@ test.describe("red: each check fails on the mistake it is for", () => {
     expect(listingProblems({ ...files, [um]: bare }, src).join("\n")).toContain(
       `umbrel: webapp.POSTGREST_URL is "http://rest:3000", compose.yml resolves it to "http://${src.meta.slug}_rest_1:3000"`,
     );
-    const noHost = files[um].replace(/^(\s+)POSTGRES_HOST: \S+_db_1\n(?=\s+volumes:\n\s+- \$\{APP_DATA_DIR\}\/data\/config:\/kinboard\n\s+- )/m, "");
+    const noHost = files[um].replace(/^(\s+)POSTGRES_HOST: \S+_db_1\n(?=\s+volumes:\n\s+- \$\{APP_DATA_DIR\}\/data\/config:\/tiedenwerk\n\s+- )/m, "");
     expect(noHost).not.toBe(files[um]);
     expect(listingProblems({ ...files, [um]: noHost }, src).join("\n")).toMatch(/umbrel: init must reach the database as \S+_db_1/);
   });

@@ -2,12 +2,12 @@
 
 {# init #}
 {% set c_init = tpl.add_container("init", "image") %}
-{% do c_init.set_entrypoint(["/bin/sh","-c","if [ -x /usr/local/bin/tiedenwerk-volume-move ] && [ -x /usr/local/bin/kinboard-init ]; then exec /app/webapp-entrypoint.sh kinboard-init; fi; echo \"This Tiedenwerk image is older than 1.50 and can't run this compose.yml: it would start on empty volumes. Set TIEDENWERK_TAG to 1.50 or newer (or leave it unset), or keep the compose.yml that came with your version.\" >&2; exit 1"]) %}
+{% do c_init.set_entrypoint(["/bin/sh","-c","if [ -x /usr/local/bin/tiedenwerk-volume-move ] && [ -x /usr/local/bin/tiedenwerk-init ]; then exec /app/webapp-entrypoint.sh tiedenwerk-init; fi; echo \"This Tiedenwerk image is older than 1.50 and can't run this compose.yml: it would start on empty volumes. Set TIEDENWERK_TAG to 1.50 or newer (or leave it unset), or keep the compose.yml that came with your version.\" >&2; exit 1"]) %}
 {% do c_init.restart.set_policy("on-failure", 1) %}
 {% do c_init.healthcheck.disable() %}
 {% do c_init.add_caps(["CHOWN","DAC_OVERRIDE","FOWNER","SETGID","SETUID"]) %}
-{% do c_init.add_storage("/kinboard", values.storage.config) %}
-{% do c_init.add_storage("/kinboard-db", dict(values.storage.db, **{"read_only": true})) %}
+{% do c_init.add_storage("/tiedenwerk", values.storage.config) %}
+{% do c_init.add_storage("/tiedenwerk-db", dict(values.storage.db, **{"read_only": true})) %}
 
 {# db #}
 {% set c_db = tpl.add_container("db", "postgres_image") %}
@@ -19,23 +19,23 @@
 {% do c_db.add_caps(["CHOWN","DAC_OVERRIDE","FOWNER","SETGID","SETUID"]) %}
 {% do c_db.set_grace_period(60) %}
 {% do c_db.depends.add_dependency("init", "service_completed_successfully") %}
-{% do c_db.environment.add_env("POSTGRES_PASSWORD_FILE", "/kinboard/secrets/postgres_password") %}
+{% do c_db.environment.add_env("POSTGRES_PASSWORD_FILE", "/tiedenwerk/secrets/postgres_password") %}
 {% do c_db.environment.add_env("POSTGRES_HOST", "/var/run/postgresql") %}
 {% do c_db.environment.add_env("PGPORT", "5432") %}
 {% do c_db.environment.add_env("POSTGRES_PORT", "5432") %}
 {% do c_db.environment.add_env("PGDATABASE", "postgres") %}
 {% do c_db.environment.add_env("POSTGRES_DB", "postgres") %}
 {% do c_db.add_storage("/var/lib/postgresql/data", values.storage.db) %}
-{% do c_db.add_storage("/kinboard", dict(values.storage.config, **{"read_only": true})) %}
+{% do c_db.add_storage("/tiedenwerk", dict(values.storage.config, **{"read_only": true})) %}
 
 {# db-init #}
 {% set c_db_init = tpl.add_container("db-init", "image") %}
-{% do c_db_init.set_command(["kinboard-db-init"]) %}
+{% do c_db_init.set_command(["tiedenwerk-db-init"]) %}
 {% do c_db_init.restart.set_policy("on-failure", 1) %}
 {% do c_db_init.healthcheck.disable() %}
 {% do c_db_init.add_caps(["CHOWN","DAC_OVERRIDE","FOWNER","SETGID","SETUID"]) %}
 {% do c_db_init.depends.add_dependency("db", "service_healthy") %}
-{% do c_db_init.add_storage("/kinboard", dict(values.storage.config, **{"read_only": true})) %}
+{% do c_db_init.add_storage("/tiedenwerk", dict(values.storage.config, **{"read_only": true})) %}
 
 {# rest #}
 {% set c_rest = tpl.add_container("rest", "postgrest_image") %}
@@ -43,11 +43,11 @@
 {% do c_rest.healthcheck.disable() %}
 {% do c_rest.depends.add_dependency("db", "service_healthy") %}
 {% do c_rest.depends.add_dependency("db-init", "service_completed_successfully") %}
-{% do c_rest.environment.add_env("PGRST_DB_URI", "@/kinboard/secrets/db_uri") %}
-{% do c_rest.environment.add_env("PGRST_JWT_SECRET", "@/kinboard/secrets/jwt_secret") %}
+{% do c_rest.environment.add_env("PGRST_DB_URI", "@/tiedenwerk/secrets/db_uri") %}
+{% do c_rest.environment.add_env("PGRST_JWT_SECRET", "@/tiedenwerk/secrets/jwt_secret") %}
 {% do c_rest.environment.add_env("PGRST_DB_SCHEMAS", "public,graphql_public") %}
 {% do c_rest.environment.add_env("PGRST_DB_ANON_ROLE", "anon") %}
-{% do c_rest.add_storage("/kinboard", dict(values.storage.config, **{"read_only": true})) %}
+{% do c_rest.add_storage("/tiedenwerk", dict(values.storage.config, **{"read_only": true})) %}
 
 {# webapp #}
 {% set c_webapp = tpl.add_container("webapp", "image") %}
@@ -61,8 +61,8 @@
 {% do c_webapp.depends.add_dependency("db-init", "service_completed_successfully") %}
 {% do c_webapp.depends.add_dependency("rest", "service_started") %}
 {% do c_webapp.environment.add_env("SITE_URL", values.tiedenwerk.site_url) %}
-{% do c_webapp.environment.add_env("KINBOARD_SCHEDULER", "internal") %}
-{% do c_webapp.environment.add_env("KINBOARD_COMPOSE_REVISION", "1") %}
+{% do c_webapp.environment.add_env("TIEDENWERK_SCHEDULER", "internal") %}
+{% do c_webapp.environment.add_env("TIEDENWERK_COMPOSE_REVISION", "1") %}
 {% do c_webapp.environment.add_env("TIEDENWERK_IMAGE", "tiedenwerk") %}
 {% do c_webapp.environment.add_env("POSTGREST_URL", "http://rest:3000") %}
 {% do c_webapp.environment.add_env("FILES_DIR", "/var/lib/storage/files") %}
@@ -74,7 +74,7 @@
 {% do c_webapp.environment.add_env("INSTANCE_ADMIN_FAMILY_ID", values.tiedenwerk.instance_admin_family_id) %}
 {% do c_webapp.add_port(values.network.web_port, {"container_port": 3000}) %}
 {% do c_webapp.add_storage("/var/lib/storage", values.storage.storage) %}
-{% do c_webapp.add_storage("/kinboard", dict(values.storage.config, **{"read_only": true})) %}
+{% do c_webapp.add_storage("/tiedenwerk", dict(values.storage.config, **{"read_only": true})) %}
 
 {# go2rtc #}
 {% set c_go2rtc = tpl.add_container("go2rtc", "go2rtc_image") %}
