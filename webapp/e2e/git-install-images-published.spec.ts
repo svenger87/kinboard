@@ -163,9 +163,13 @@ test.describe("main's git-install compose files run on the stable release's imag
   const fallback = startShFallback(startSh);
 
   test("red: without the workflow's copy of the old names, the renamed images are not there", () => {
-    // Launch day's first step (copy_existing_tags) is what makes them so.
+    // Launch day's first step (copy_existing_tags) is what made them so, while
+    // the newest stable release (v1.17.0) published only the old names. Since
+    // v1.50.0 publishes the new names itself, the newest tag can't show this
+    // any more, so the red case keeps that last release from before the rename.
+    const preRename = publishedBy(git("show", "v1.17.0:.github/workflows/docker.yml"));
     const resolved = resolve(["docker-compose.yml"]);
-    expect(problems(resolved, stablePublishes, fallback, mainPublishes, () => false, new Map())).toEqual([
+    expect(problems(resolved, preRename, fallback, mainPublishes, () => false, new Map())).toEqual([
       expect.stringMatching(/^webapp: ghcr\.io\/svenger87\/tiedenwerk:latest is neither published/),
     ]);
   });

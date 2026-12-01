@@ -64,16 +64,16 @@ metadata's.
 `tag@sha256:<index digest>`. The metadata's `release:` block says which:
 
 ```bash
-node scripts/stores/pin-release.mjs v1.18.0     # a release: 1.18.0, 17-1.18.0
-node scripts/stores/pin-release.mjs --sha 2e83c9f --version 1.18.0-main.2e83c9f   # a build of main
+node scripts/stores/pin-release.mjs v1.50.0     # a release: 1.50.0, 17-1.50.0
+node scripts/stores/pin-release.mjs --sha 2e83c9f --version 1.50.0-main.2e83c9f   # a build of main
 node scripts/stores/build-store-listings.mjs
 ```
 
 It resolves every image's multi-arch digest from the registry and refuses one
-without `linux/amd64` and `linux/arm64`. Until 1.18 (the first release with
-`tiedenwerk-postgres` and the role bootstrap) the listings are pinned to a build
-of main, so they can be validated and started against images that exist. Pin
-the release before any submission. Portainer's templates follow the channel
+without `linux/amd64` and `linux/arm64`. The listings pin a release (1.50.0,
+the first with `tiedenwerk-postgres` and the role bootstrap, is the first they
+can); pin each new release before submitting it, and a build of main only to
+rehearse a listing change. Portainer's templates follow the channel
 tags instead (`latest`/`17`, `next`/`17-next`) and are not pinned.
 
 ## How each listing updates

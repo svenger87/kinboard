@@ -1,6 +1,6 @@
 annotations:
   min_scale_version: 24.10.2.2
-app_version: sha-a41fb29
+app_version: 1.50.0
 capabilities:
   - description: Db, Webapp are able to change file ownership arbitrarily
     name: CHOWN
