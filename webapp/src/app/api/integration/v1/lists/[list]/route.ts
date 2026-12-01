@@ -22,6 +22,7 @@ import {
 import { addShoppingItemFromText } from "@/lib/shopping-enrich";
 import { parseQuantityText, type Quantity } from "@/lib/shopping-merge";
 import { createListTask } from "@/lib/integration-tasks";
+import { liveShoppingSyncDeps, reconcileShoppingList } from "@/lib/integration-shopping-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -197,6 +198,53 @@ export async function POST(
     } catch (err) {
       await logApiError(`integration/lists/${list}/create`, err);
       return NextResponse.json({ error: "Could not add the item", code: "internal_error" }, { status: 500 });
+    }
+  });
+}
+
+/**
+ * PUT /api/integration/v1/lists/shopping
+ * `{ items: [{ name, checked }] }` — the caller's FULL shopping list, in
+ * its order, reconciled onto the family's list (lib/integration-shopping-
+ * sync.ts): the Lists app is the source of truth and the board mirrors it,
+ * the shape the pocket-money ledger sync uses for the same reason.
+ *
+ * Shopping only — the task list has no outside source of truth to mirror —
+ * and no Idempotency-Key: the push asserts a state, so a repeat is a no-op
+ * by construction and answers with zero counts.
+ *
+ * Answers 200 `{ adopted, inserted, updated, deleted, total }`.
+ */
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ list: string }> },
+) {
+  const { list } = await params;
+  const scope = isListId(list) ? LISTS[list].writeScope : "family:read";
+
+  return withIntegrationAuth(request, scope, async (context) => {
+    if (!isListId(list) || list !== "shopping") {
+      return NextResponse.json(
+        { error: "only the shopping list can be replaced wholesale", code: "not_found" },
+        { status: 404 },
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      body = null;
+    }
+    try {
+      const result = await reconcileShoppingList(
+        { familyId: context.familyId, body },
+        liveShoppingSyncDeps,
+      );
+      return NextResponse.json(result.body, { status: result.status });
+    } catch (err) {
+      await logApiError("integration/lists/shopping/sync", err);
+      return NextResponse.json({ error: "Could not reconcile the shopping list", code: "internal_error" }, { status: 500 });
     }
   });
 }
