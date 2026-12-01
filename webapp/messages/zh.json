@@ -1680,7 +1680,18 @@
       "info1": "推送通知省电",
       "info2": "多个条目会合并为一条消息",
       "info3": "你不会收到自己操作的通知",
-      "info4": "iOS：PWA 必须安装在主屏幕上"
+      "info4": "iOS：PWA 必须安装在主屏幕上",
+      "desktopLabel": "此电脑上的通知",
+      "desktopReceiving": "Tiedenwerk 在这里以系统通知显示",
+      "desktopEnable": "开启后在这里以系统通知接收",
+      "desktopFailed": "无法切换通知。服务器可以访问吗？",
+      "desktopWallScreen": "这台电脑是墙面屏幕，会实时显示所有内容，因此除非你开启，这里不显示通知。",
+      "desktopBackgroundTray": "关闭窗口后 Tiedenwerk 会在通知区域继续运行，通知仍会送达。可通过那里的图标退出。",
+      "desktopBackgroundDock": "关闭窗口后 Tiedenwerk 会在程序坞中继续运行，通知仍会送达。用 Cmd+Q 退出。",
+      "desktopBackgroundNone": "Tiedenwerk 打开时（包括最小化）会收到通知。关闭窗口即退出。",
+      "desktopTrayOpen": "打开 Tiedenwerk",
+      "desktopTrayQuit": "退出",
+      "desktopBackgroundToast": "Tiedenwerk 会在这里继续运行，以便通知送达。"
     },
     "bring": {
       "title": "Bring!",

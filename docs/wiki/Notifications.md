@@ -75,13 +75,50 @@ The **PWA install** is what makes Tiedenwerk feel like a native app on phones �
 3. The app gets its own desktop icon + opens in a chromeless window
 4. Push works either way on desktop
 
-The kiosk install on the [Mele 4C](Kiosk-Windows-11-Mele-4C) is also a Chrome PWA install — but the kiosk doesn't typically use push (it shows everything live anyway).
+The kiosk install on the [Mele 4C](Kiosk-Windows-11-Mele-4C) is also a Chrome PWA install — but the kiosk doesn't typically use push (it shows everything live anyway). On a PC, the [desktop app](#desktop-app) shows notifications without a browser.
 
 ### Shopping-only PWA (separate install)
 
 Tiedenwerk also ships a **dedicated shopping-only PWA**, installed separately from the main app and scoped to just the shopping list — the two coexist on the same device. For what it gives you, the install steps (iOS/Android), and the full comparison table, see [Shopping → Standalone shopping-list PWA](Shopping#standalone-shopping-list-pwa).
 
 **Notifications inside the shopping PWA:** because both PWAs share the same origin, push permission is per-origin — toggle Settings → Notifications inside *either* PWA and the subscription works for both. If you have only the shopping PWA installed and the main PWA isn't installed at all, push still works fine via the shopping PWA's service worker.
+
+## Desktop app
+
+In the [desktop app](Desktop-App) on Windows, Linux or a Mac, notifications
+appear as the computer's own notifications, and none of the requirements
+above apply: no https, no install, no browser permission. Only push must be
+configured on the server (the VAPID keys every install generates).
+
+1. In the app, open **Settings → Notifications**.
+2. Switch on **Notifications on this computer**. On a Mac, allow
+   notifications when macOS asks.
+3. Pick the events and quiet hours as on a phone, and try **Send test**.
+
+The same rules apply as for a phone: the same event switches, quiet hours,
+birthday lead times, and pushes meant for one person (a reward request goes
+to the parents' devices, the answer to the child's own). Each computer
+switches on for itself, and gets each notification once. A click brings the
+window to the front and opens the page the notification is about.
+
+**With the window closed.** On Windows, closing the window keeps Tiedenwerk
+running in the notification area (the icon by the clock), so notifications
+still arrive; quit from that icon's menu. On a Mac it stays in the Dock;
+quit with Cmd+Q. On Linux, notifications arrive while the window is open or
+minimised, and closing it quits. With notifications off, closing quits
+everywhere.
+
+**Wall screens** show everything live, so they get no notifications unless
+you switch them on for that screen. Windows may hold toasts back over a
+fullscreen app (Focus Assist).
+
+**Not arriving?** On Windows, check *Settings → System → Notifications* for
+Tiedenwerk (the installer's Start menu entry is what Windows knows it by; a
+copied `.exe` without the installer shows nothing). On Linux, a desktop
+needs a notification service (GNOME, KDE and most others have one; a bare
+Cage kiosk has none). On a Mac, *System Settings → Notifications →
+Tiedenwerk*. The app's log (**Ctrl+,** → **Copy log**) has a `notification`
+line for each one it was given.
 
 ## How push works (the boring bits)
 

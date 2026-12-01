@@ -195,6 +195,11 @@ test("a route that still takes family_id checks it against the session", () => {
     // local `familyId`, which is auth.session.familyId; the request carries
     // the PIN only.
     "desktop/pin/route.ts",
+    // Notifications in the desktop app (RFC-025 §14): the regex matches the
+    // local `familyId`, which is auth.session.familyId; the requests carry
+    // nothing but `wait` (desktop-notifications.spec.ts holds them to it).
+    "desktop/notifications/route.ts",
+    "desktop/notifications/inbox/route.ts",
     // Keeping a web picture on this server: the regex matches the `family_id`
     // column the row is read under and the local `familyId`, both from
     // auth.session.familyId; the request carries a row id and a kind only.

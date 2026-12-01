@@ -1680,7 +1680,18 @@
       "info1": "Push-Benachrichtigungen sind batterieschonend",
       "info2": "Mehrere Artikel werden zu einer Nachricht zusammengefasst",
       "info3": "Du erhältst keine Benachrichtigung für eigene Aktionen",
-      "info4": "iOS: PWA muss auf dem Home-Screen installiert sein"
+      "info4": "iOS: PWA muss auf dem Home-Screen installiert sein",
+      "desktopLabel": "Benachrichtigungen auf diesem Computer",
+      "desktopReceiving": "Tiedenwerk zeigt sie hier als Systembenachrichtigungen",
+      "desktopEnable": "Einschalten, um sie hier als Systembenachrichtigungen zu bekommen",
+      "desktopFailed": "Benachrichtigungen konnten nicht umgeschaltet werden. Ist der Server erreichbar?",
+      "desktopWallScreen": "Dieser Computer ist ein Wandbildschirm und zeigt alles live, deshalb sind Benachrichtigungen hier aus, solange du sie nicht einschaltest.",
+      "desktopBackgroundTray": "Wenn du das Fenster schließt, läuft Tiedenwerk im Infobereich weiter, damit Benachrichtigungen ankommen. Beenden kannst du es über sein Symbol dort.",
+      "desktopBackgroundDock": "Wenn du das Fenster schließt, läuft Tiedenwerk im Dock weiter, damit Benachrichtigungen ankommen. Beenden mit Cmd+Q.",
+      "desktopBackgroundNone": "Benachrichtigungen kommen, solange Tiedenwerk offen ist, auch minimiert. Schließen des Fensters beendet es.",
+      "desktopTrayOpen": "Tiedenwerk öffnen",
+      "desktopTrayQuit": "Beenden",
+      "desktopBackgroundToast": "Tiedenwerk läuft hier weiter, damit deine Benachrichtigungen ankommen."
     },
     "bring": {
       "title": "Bring!",

@@ -13,6 +13,7 @@ mod links;
 mod keyhook;
 mod lock;
 mod monitor;
+mod notify;
 mod radar;
 mod server;
 mod shell;
@@ -173,9 +174,9 @@ fn main() {
         // the wall screen's keyboard hook (keyhook.rs).
         .device_event_filter(tauri::DeviceEventFilter::Always)
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(window) = app.get_window(shell::MAIN) {
-                let _ = window.show();
-                let _ = window.set_focus();
+            if app.get_window(shell::MAIN).is_some() {
+                // Also out of the notification area or a minimised window.
+                notify::bring_back(app);
             } else if let Some(window) = app.get_webview_window(shell::SETUP) {
                 let _ = window.show();
                 let _ = window.set_focus();
@@ -185,6 +186,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .manage(shell::Shell::default())
         .manage(bridge::BridgeState::default())
+        .manage(notify::NotifyState::default())
         .setup(|app| {
             let _ = APP_VERSION.set(app.package_info().version.to_string());
             applog::init(app.handle());
@@ -202,6 +204,7 @@ fn main() {
             display::start(app.handle());
             radar::start(app.handle());
             watchdog::start(app.handle());
+            notify::start(app.handle());
             shell::setup_window(app.handle())?;
             Ok(())
         })
@@ -226,16 +229,22 @@ fn main() {
             bridge::desktop_exit_app,
             bridge::desktop_leave_fullscreen,
             bridge::desktop_activity,
+            bridge::desktop_notifications,
         ])
         .build(tauri::generate_context!())
         .expect("Tiedenwerk desktop failed")
         .run(|app, event| {
             // The last window closing quits, except while the dashboard is
             // being reopened at its server's new address (shell::reopen).
-            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &event {
                 if shell::state(app).reopening.load(std::sync::atomic::Ordering::SeqCst) {
                     api.prevent_exit();
                 }
+            }
+            // The Dock icon brings back a window closed for notifications.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                notify::bring_back(app);
             }
         });
 }

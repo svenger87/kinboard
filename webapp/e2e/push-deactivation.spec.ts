@@ -79,8 +79,11 @@ test("the shipped sender classifies these the same way", () => {
   // The generic 4xx must be suspect, not an outright deactivation.
   const genericBlock = source.slice(source.indexOf("statusCode >= 400"));
   expect(genericBlock.slice(0, 400)).toContain('shouldDeactivate: "suspect"');
-  // And the batch must gate suspects on at least one success.
-  expect(source).toContain("if (sent > 0)");
+  // And the batch must gate suspects on at least one success at a push
+  // service: a desktop app's row (the outbox) proves nothing about our web
+  // push request.
+  expect(source).toContain("if (sentByPushService > 0)");
+  expect(source).toMatch(/if \(!isDesktopTarget\(sub\)\) sentByPushService\+\+/);
 });
 
 test("the test-send button only deactivates on a definitive code", () => {

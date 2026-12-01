@@ -116,6 +116,11 @@ open at all), **Match my layout**, **Next screen**, **Reload**,
 **Fullscreen**, **Check for updates**, **Copy log** and **Quit**. F11
 switches fullscreen too.
 
+**Notifications** appear as the computer's own: switch them on in
+**Settings → Notifications** inside the app. With them on, closing the window
+keeps the app running in the notification area (Windows) or the Dock (Mac);
+see [Notifications → Desktop app](Notifications#desktop-app).
+
 To turn this PC into a wall screen, switch on **kiosk mode** for it under
 **Settings → Devices**; see [Wall screen](Wall-Screen).
 

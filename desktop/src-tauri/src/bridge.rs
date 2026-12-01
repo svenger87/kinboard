@@ -36,7 +36,8 @@ pub(crate) fn prepare(app: &AppHandle, url: &Url, generation: u64) -> Result<Str
         .permission("allow-desktop-exit-app")
         .permission("allow-desktop-leave-fullscreen")
         .permission("allow-desktop-activity")
-        .permission("allow-desktop-heartbeat");
+        .permission("allow-desktop-heartbeat")
+        .permission("allow-desktop-notifications");
     app.add_capability(capability)
         .map_err(|_| "internal".to_owned())?;
     *app.state::<BridgeState>().0.lock().unwrap() = Some(Session {
@@ -125,7 +126,7 @@ async fn authenticate(webview: &Webview, token: &str) -> Result<(), String> {
 #[derive(Serialize)]
 pub(crate) struct DesktopHello {
     version: &'static str,
-    capabilities: [&'static str; 7],
+    capabilities: [&'static str; 8],
     kiosk_supported: bool,
 }
 
@@ -137,7 +138,7 @@ pub(crate) async fn desktop_hello(
     authenticate(&webview, &token).await?;
     Ok(DesktopHello {
         version: crate::version(),
-        capabilities: ["mode", "zoom", "reload", "display", "layout", "exit", "presence"],
+        capabilities: ["mode", "zoom", "reload", "display", "layout", "exit", "presence", "notify"],
         kiosk_supported: crate::shell::kiosk_supported(),
     })
 }
@@ -263,4 +264,20 @@ pub(crate) async fn desktop_activity(webview: Webview, token: String) -> Result<
     authenticate(&webview, &token).await?;
     crate::display::activity(webview.app_handle());
     Ok(())
+}
+
+/// System notifications (RFC-025 §14): Settings says whether this device has
+/// them on, and every page load gives the words for the tray in the family's
+/// language. The app fetches the notifications itself (notify.rs). Answers
+/// `{ enabled, background }`, where `background` is where the app keeps
+/// running with its window closed: `tray`, `dock` or `none`.
+#[tauri::command]
+pub(crate) async fn desktop_notifications(
+    webview: Webview,
+    token: String,
+    enabled: Option<bool>,
+    texts: Option<crate::notify::Texts>,
+) -> Result<serde_json::Value, String> {
+    authenticate(&webview, &token).await?;
+    Ok(crate::notify::from_page(webview.app_handle(), enabled, texts))
 }

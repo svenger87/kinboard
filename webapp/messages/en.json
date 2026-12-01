@@ -1680,7 +1680,18 @@
       "info1": "Push notifications are battery-friendly",
       "info2": "Multiple items get bundled into one message",
       "info3": "You don't get notifications for your own actions",
-      "info4": "iOS: PWA must be installed on the home screen"
+      "info4": "iOS: PWA must be installed on the home screen",
+      "desktopLabel": "Notifications on this computer",
+      "desktopReceiving": "Tiedenwerk shows them as system notifications here",
+      "desktopEnable": "Turn on to get them as system notifications here",
+      "desktopFailed": "Notifications could not be switched. Is the server reachable?",
+      "desktopWallScreen": "This computer is a wall screen and shows everything live, so notifications are off here unless you turn them on.",
+      "desktopBackgroundTray": "Closing the window keeps Tiedenwerk running in the notification area, so notifications still arrive. Quit from its icon there.",
+      "desktopBackgroundDock": "Closing the window keeps Tiedenwerk running in the Dock, so notifications still arrive. Quit with Cmd+Q.",
+      "desktopBackgroundNone": "Notifications arrive while Tiedenwerk is open, also minimised. Closing the window quits it.",
+      "desktopTrayOpen": "Open Tiedenwerk",
+      "desktopTrayQuit": "Quit",
+      "desktopBackgroundToast": "Tiedenwerk keeps running here so your notifications still arrive."
     },
     "bring": {
       "title": "Bring!",

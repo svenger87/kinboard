@@ -21,6 +21,7 @@ fn main() {
             "desktop_exit_app",
             "desktop_leave_fullscreen",
             "desktop_activity",
+            "desktop_notifications",
         ]),
     ))
     .expect("Tauri build failed");

@@ -1,5 +1,7 @@
 import webpush from "web-push";
 import { instanceVapidSubject } from "@/lib/instance-config";
+import { desktopRow, isDesktopTarget, oneTargetPerDevice } from "@/lib/notifications/desktop";
+import { desktopOutbox, type DesktopOutbox } from "@/lib/notifications/desktop-outbox";
 
 // Push subscription type (matches what the browser returns)
 export interface PushSubscriptionJSON {
@@ -107,13 +109,37 @@ function toWebPushSubscription(sub: DatabaseSubscription): PushSubscriptionJSON 
 }
 
 /**
+ * A desktop app's row (lib/notifications/desktop.ts): the notification goes to
+ * the outbox the app empties, not to a push service. A failure here is ours
+ * (the database), never the device's, so it deactivates nothing.
+ */
+export async function deliverToDesktop(
+  subscription: Pick<DatabaseSubscription, "family_id" | "device_id">,
+  payload: NotificationPayload,
+  outbox: DesktopOutbox = desktopOutbox(),
+): Promise<{ success: boolean; shouldDeactivate: DeactivateVerdict; error?: string }> {
+  try {
+    await outbox.enqueue([desktopRow(subscription, payload)]);
+    return { success: true, shouldDeactivate: false };
+  } catch (error) {
+    console.error(`[Push] Could not queue for the desktop app of device ${subscription.device_id}:`, error);
+    return { success: false, shouldDeactivate: false, error: "Desktop outbox unavailable" };
+  }
+}
+
+/**
  * Send a push notification to a single subscription
  * @returns true if successful, false if subscription should be marked inactive
  */
 export async function sendPushNotification(
   subscription: DatabaseSubscription,
-  payload: NotificationPayload
+  payload: NotificationPayload,
+  outbox?: DesktopOutbox,
 ): Promise<{ success: boolean; shouldDeactivate: DeactivateVerdict; error?: string }> {
+  if (isDesktopTarget(subscription)) {
+    return deliverToDesktop(subscription, payload, outbox);
+  }
+
   if (!ensureVapidConfigured()) {
     console.error("[Push] VAPID keys not configured");
     return { success: false, shouldDeactivate: false, error: "VAPID keys not configured" };
@@ -187,24 +213,31 @@ export async function sendPushNotification(
  */
 export async function sendPushToMultiple(
   subscriptions: DatabaseSubscription[],
-  payload: NotificationPayload
+  payload: NotificationPayload,
+  outbox?: DesktopOutbox,
 ): Promise<{
   sent: number;
   failed: number;
   deactivated: string[];
 }> {
+  // One delivery per device: a desktop app's row wins over a browser row of
+  // the same device (lib/notifications/desktop.ts).
   const results = await Promise.all(
-    subscriptions.map((sub) => sendPushNotification(sub, payload).then((result) => ({ sub, result })))
+    oneTargetPerDevice(subscriptions).map((sub) => sendPushNotification(sub, payload, outbox).then((result) => ({ sub, result })))
   );
 
   const deactivated: string[] = [];
   const suspect: string[] = [];
   let sent = 0;
   let failed = 0;
+  // Only a browser row that went through says our web push request was fine;
+  // a desktop row never reaches a push service.
+  let sentByPushService = 0;
 
   for (const { sub, result } of results) {
     if (result.success) {
       sent++;
+      if (!isDesktopTarget(sub)) sentByPushService++;
     } else {
       failed++;
       if (result.shouldDeactivate === "gone") deactivated.push(sub.id);
@@ -217,7 +250,7 @@ export async function sendPushToMultiple(
   // single bad deploy. Only trust an ambiguous 4xx when other devices in the
   // same batch were fine.
   if (suspect.length > 0) {
-    if (sent > 0) {
+    if (sentByPushService > 0) {
       deactivated.push(...suspect);
     } else {
       console.error(

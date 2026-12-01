@@ -38,6 +38,9 @@ const HANG: Duration = Duration::from_secs(30);
 
 static BEAT: AtomicU64 = AtomicU64::new(0);
 static PONG: AtomicU64 = AtomicU64::new(0);
+/// The dashboard's window is on screen: not hidden (closed to the
+/// background for notifications) and not minimised. Read on the event loop.
+static SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 static CRASHED_START: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn now() -> u64 {
@@ -170,14 +173,30 @@ pub(crate) fn start(app: &AppHandle) {
     let _ = std::thread::Builder::new().name("watchdog".into()).spawn(move || loop {
         std::thread::sleep(Duration::from_secs(5));
         let t = now();
-        let _ = app.run_on_main_thread(move || PONG.store(t, Ordering::SeqCst));
+        let looking = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            PONG.store(t, Ordering::SeqCst);
+            let shown = looking.get_window(shell::MAIN).is_none_or(|w| {
+                w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false)
+            });
+            SHOWN.store(shown, Ordering::SeqCst);
+        });
         let dashboard = app.get_webview(shell::PAGE);
         let last = BEAT.load(Ordering::SeqCst);
         if reloaded_at.is_some_and(|r| last >= r) {
             reloaded_at = None;
         }
-        let quiet = t.saturating_sub(last);
         let offline = shell::state(&app).offline.load(Ordering::SeqCst);
+        // A window in the background is not watched: the engine slows a
+        // hidden page's timers down to a beat a minute or less, which would
+        // read as a hang and reload it (or restart the app) behind the
+        // user's back. It counts as alive until it is shown again.
+        if dashboard.is_some() && !SHOWN.load(Ordering::SeqCst) {
+            beat();
+            reloaded_at = None;
+        }
+        let last = BEAT.load(Ordering::SeqCst);
+        let quiet = t.saturating_sub(last);
         match dashboard {
             Some(page) if !offline && quiet > HANG.as_secs() => match reloaded_at {
                 None => {

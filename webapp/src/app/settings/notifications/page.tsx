@@ -31,10 +31,15 @@ import {
 } from "@/hooks/use-notification-preferences";
 import { useFamilyStore } from "@/stores/family-store";
 import { HTTPS_GUIDE_URL } from "@/lib/https-guide";
+import { useDesktopNotifications } from "@/hooks/use-desktop-notifications";
 
 export default function NotificationSettingsPage() {
   const t = useTranslations("settings.notifications");
   const { family, device } = useFamilyStore();
+  const webPush = usePushNotifications();
+  // Inside the desktop app (RFC-025 §14) the app shows the notifications
+  // itself: the same switch and event choices, none of web push's needs.
+  const desktop = useDesktopNotifications(t("desktopFailed"));
   const {
     isSupported,
     unsupportedReason,
@@ -44,7 +49,18 @@ export default function NotificationSettingsPage() {
     error: pushError,
     subscribe,
     unsubscribe,
-  } = usePushNotifications();
+  } = desktop.available
+    ? {
+        isSupported: true,
+        unsupportedReason: null,
+        permission: "granted" as const,
+        isSubscribed: desktop.isSubscribed,
+        isLoading: desktop.isLoading,
+        error: desktop.error,
+        subscribe: desktop.subscribe,
+        unsubscribe: desktop.unsubscribe,
+      }
+    : webPush;
 
   const serverConfigured = usePushServerConfigured();
 
@@ -181,16 +197,21 @@ export default function NotificationSettingsPage() {
                       isSubscribed ? "bg-success animate-pulse" : "bg-muted-foreground"
                     }`} />
                     <div>
-                      <Label className="font-medium">{t("pushLabel")}</Label>
+                      <Label className="font-medium">{desktop.available ? t("desktopLabel") : t("pushLabel")}</Label>
                       <p className="text-xs text-muted-foreground">
-                        {isSubscribed
+                        {desktop.available
+                          ? isSubscribed
+                            ? t("desktopReceiving")
+                            : t("desktopEnable")
+                          : isSubscribed
                           ? t("pushReceiving")
                           : t("pushEnable")}
                       </p>
                     </div>
                   </div>
                   <Switch
-                    aria-label={t("pushLabel")}
+                    data-testid="notifications-switch"
+                    aria-label={desktop.available ? t("desktopLabel") : t("pushLabel")}
                     checked={isSubscribed}
                     onCheckedChange={handleToggleSubscription}
                     disabled={pushLoading}
@@ -199,6 +220,21 @@ export default function NotificationSettingsPage() {
 
                 {pushError && (
                   <p className="text-sm text-destructive">{pushError}</p>
+                )}
+
+                {desktop.available && (
+                  <div className="flex flex-col gap-1 text-xs text-muted-foreground" data-testid="desktop-notifications-note">
+                    {device?.is_kiosk && <p>{t("desktopWallScreen")}</p>}
+                    {isSubscribed && (
+                      <p>
+                        {desktop.background === "tray"
+                          ? t("desktopBackgroundTray")
+                          : desktop.background === "dock"
+                          ? t("desktopBackgroundDock")
+                          : t("desktopBackgroundNone")}
+                      </p>
+                    )}
+                  </div>
                 )}
 
                 {isSubscribed && (

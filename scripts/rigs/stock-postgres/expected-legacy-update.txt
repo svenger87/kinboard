@@ -5,14 +5,9 @@
 # expected-supabase15-vs-stock15.txt. Each line must still match something:
 # once FROM_IMAGE carries the migration, the rig says so and the line goes.
 
-# 100_tiedenwerk_schema.sql (with migrate.sh's bootstrap): the server-only
-# schema is tiedenwerk, owned by postgres like kinboard; its two tables move
-# there (kinboard keeps views of them, which carry no RLS line and no grant).
-# The renamed notify function carries the default function privileges the
-# Supabase image gives everything in public, exactly as
-# public.kinboard_notify_change() does; it returns trigger, so no role can
-# call it, and PostgREST does not offer it.
-> ^nspowner\|tiedenwerk\|postgres$
-> ^procacl\|public\.tiedenwerk_notify_change\(\)\|(anon|authenticated|service_role)\|EXECUTE\|f\|t$
-< ^rls\|kinboard\.(schema_migrations|server_identity)\|f\|f$
-> ^rls\|tiedenwerk\.(schema_migrations|server_identity)\|f\|f$
+# 101_desktop_notifications.sql: the desktop app's outbox, a table in the
+# server-only tiedenwerk schema without RLS, like server_identity there:
+# PostgREST does not serve the schema, and no role but its owner has a grant
+# on the table or on the claim function (desktop-notifications-db.spec.ts).
+# (100_tiedenwerk_schema.sql's lines went: ghcr.io/…/tiedenwerk:main carries it.)
+> ^rls\|tiedenwerk\.desktop_notifications\|f\|f$

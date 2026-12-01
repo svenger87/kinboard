@@ -1100,9 +1100,14 @@ pub(crate) fn open_dashboard(app: &AppHandle, url: Url) -> Result<(), String> {
             layout(&events_app);
             crate::zoom::apply(&events_app);
         }
-        WindowEvent::CloseRequested { .. } => {
+        WindowEvent::CloseRequested { api, .. } => {
             if let Some(window) = events_app.get_window(MAIN) {
                 save_geometry(&window);
+            }
+            // With notifications on, a window keeps running in the
+            // background instead of quitting (notify.rs).
+            if crate::notify::close_to_background(&events_app) {
+                api.prevent_close();
             }
         }
         WindowEvent::Destroyed => {
