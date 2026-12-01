@@ -683,7 +683,8 @@
         "empty": "No contacts found in this file.",
         "unreadable": "The file couldn't be read."
       }
-    }
+    },
+    "yearUnknown": "Year unknown"
   },
   "todos": {
     "fieldIcon": "Task icon",

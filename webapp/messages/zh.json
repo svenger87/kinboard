@@ -683,7 +683,8 @@
         "empty": "此文件中未找到联系人。",
         "unreadable": "无法读取该文件。"
       }
-    }
+    },
+    "yearUnknown": "年份未知"
   },
   "todos": {
     "fieldIcon": "任务图标",

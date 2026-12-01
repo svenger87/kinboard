@@ -11,7 +11,7 @@ Tap **+ Add birthday** on the page or via Settings → Family members → people
 Birthday entry asks for:
 
 - **Name**
-- **Date** — day and month; the **year is optional**. With a year, the page shows the age the person is turning; without one, no age is shown anywhere (the page, the dashboard, the screensaver, the Integration API, AI assistants, Home Assistant), so a missing year never turns into a wrong age.
+- **Date** — day and month; the **year is optional**. With a year, the page shows the age the person is turning; without one, no age is shown anywhere (the page, the dashboard, the screensaver, the Integration API, AI assistants, Home Assistant), so a missing year never turns into a wrong age. The form has a **Year unknown** choice for that. A birthday added without a year in an earlier version still carries the year it was entered and, from the next New Year on, would show an age: open it and pick *Year unknown* to fix it.
 - **Person** (optional) — if this birthday is for an existing family member, link to their row to inherit color
 - **Photo** (optional) — shown on the hero card, the year-ring dot, and the list, instead of the linked person's avatar
 - **Notes** (optional) — gift ideas, what they like, allergies for kid party invites
