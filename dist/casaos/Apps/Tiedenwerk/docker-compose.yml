@@ -2,7 +2,7 @@
 name: tiedenwerk
 services:
   init:
-    image: ghcr.io/svenger87/tiedenwerk:sha-a41fb29@sha256:103f1c8acc7fa1f13ed7be9899a0fcbbc0a8d2baa596cc8b0ecd93923aa1c21c
+    image: ghcr.io/svenger87/tiedenwerk:1.50.0@sha256:c7b96b17c4d778448e78ea69538eca86e2da0d4d1ad978f65fa38f76e38aa40f
     container_name: tiedenwerk-init
     entrypoint:
       - /bin/sh
@@ -27,7 +27,7 @@ services:
     networks:
       - tiedenwerk
   db:
-    image: ghcr.io/svenger87/tiedenwerk-postgres:17-sha-a41fb29@sha256:0c829eb28f6d663a8a0529cf9f0dacbd19fa515daf3a5f27bbde1be2afb31b85
+    image: ghcr.io/svenger87/tiedenwerk-postgres:17-1.50.0@sha256:79de3941ed508e5bd236f6de568a008705c892cd350101aa2028889fd434e67b
     container_name: tiedenwerk-db
     restart: unless-stopped
     logging:
@@ -66,7 +66,7 @@ services:
     networks:
       - tiedenwerk
   db-init:
-    image: ghcr.io/svenger87/tiedenwerk:sha-a41fb29@sha256:103f1c8acc7fa1f13ed7be9899a0fcbbc0a8d2baa596cc8b0ecd93923aa1c21c
+    image: ghcr.io/svenger87/tiedenwerk:1.50.0@sha256:c7b96b17c4d778448e78ea69538eca86e2da0d4d1ad978f65fa38f76e38aa40f
     container_name: tiedenwerk-db-init
     command:
       - tiedenwerk-db-init
@@ -116,7 +116,7 @@ services:
     networks:
       - tiedenwerk
   webapp:
-    image: ghcr.io/svenger87/tiedenwerk:sha-a41fb29@sha256:103f1c8acc7fa1f13ed7be9899a0fcbbc0a8d2baa596cc8b0ecd93923aa1c21c
+    image: ghcr.io/svenger87/tiedenwerk:1.50.0@sha256:c7b96b17c4d778448e78ea69538eca86e2da0d4d1ad978f65fa38f76e38aa40f
     container_name: tiedenwerk-webapp
     restart: unless-stopped
     logging:
@@ -234,7 +234,7 @@ x-casaos:
   architectures:
     - amd64
     - arm64
-  version: 1.18.0-main.a41fb29
+  version: 1.50.0
   website: https://tiedenwerk.com
   repo: https://github.com/svenger87/tiedenwerk
   support: https://github.com/svenger87/tiedenwerk/discussions

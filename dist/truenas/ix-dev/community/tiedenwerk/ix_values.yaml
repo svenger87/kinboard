@@ -1,10 +1,10 @@
 images:
   image:
     repository: ghcr.io/svenger87/tiedenwerk
-    tag: sha-a41fb29@sha256:103f1c8acc7fa1f13ed7be9899a0fcbbc0a8d2baa596cc8b0ecd93923aa1c21c
+    tag: 1.50.0@sha256:c7b96b17c4d778448e78ea69538eca86e2da0d4d1ad978f65fa38f76e38aa40f
   postgres_image:
     repository: ghcr.io/svenger87/tiedenwerk-postgres
-    tag: 17-sha-a41fb29@sha256:0c829eb28f6d663a8a0529cf9f0dacbd19fa515daf3a5f27bbde1be2afb31b85
+    tag: 17-1.50.0@sha256:79de3941ed508e5bd236f6de568a008705c892cd350101aa2028889fd434e67b
   postgrest_image:
     repository: postgrest/postgrest
     tag: v14.16@sha256:bea1c76a856fa39d1e542d25911cf95d02fe2bf971992d033044ff209f1504b8

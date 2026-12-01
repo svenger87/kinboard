@@ -347,20 +347,15 @@ aio:
 # The release the pinned listings (TrueNAS, CasaOS, Umbrel) point at. Written by
 #   node scripts/stores/pin-release.mjs <tag>
 # never by hand: it resolves every image's multi-arch index digest from the
-# registry. Until the first release that carries kinboard-postgres and the role
-# bootstrap (1.18), this is a build of main, so the listings can be validated
-# and rehearsed against images that exist; it is replaced before any
-# submission (RFC-024 §9, phase 6).
-#
-# Builds of main from before the rename (sha-*) exist under the old names
-# only: docker.yml's copy of the old tags leaves sha-* out. So the listings
-# pin a build published under both names.
+# registry. Since 1.50.0, the first release with tiedenwerk-postgres and the
+# role bootstrap, it pins a release; a build of main (--sha) is only for
+# rehearsing a listing change before the next one (RFC-024 §9, phase 6).
 release:
-  version: 1.18.0-main.a41fb29
-  app_tag: sha-a41fb29
-  postgres_tag: 17-sha-a41fb29
+  version: 1.50.0
+  app_tag: 1.50.0
+  postgres_tag: 17-1.50.0
   digests:
-    ghcr.io/svenger87/tiedenwerk:sha-a41fb29: sha256:103f1c8acc7fa1f13ed7be9899a0fcbbc0a8d2baa596cc8b0ecd93923aa1c21c
-    ghcr.io/svenger87/tiedenwerk-postgres:17-sha-a41fb29: sha256:0c829eb28f6d663a8a0529cf9f0dacbd19fa515daf3a5f27bbde1be2afb31b85
+    ghcr.io/svenger87/tiedenwerk:1.50.0: sha256:c7b96b17c4d778448e78ea69538eca86e2da0d4d1ad978f65fa38f76e38aa40f
+    ghcr.io/svenger87/tiedenwerk-postgres:17-1.50.0: sha256:79de3941ed508e5bd236f6de568a008705c892cd350101aa2028889fd434e67b
     postgrest/postgrest:v14.16: sha256:bea1c76a856fa39d1e542d25911cf95d02fe2bf971992d033044ff209f1504b8
     alexxit/go2rtc:1.9.14: sha256:675c318b23c06fd862a61d262240c9a63436b4050d177ffc68a32710d9e05bae

@@ -4,8 +4,8 @@
  * release, by writing the metadata's `release:` block (RFC-024 §5.2, §5.4,
  * §7).
  *
- *   node scripts/stores/pin-release.mjs v1.18.0
- *   node scripts/stores/pin-release.mjs --sha 2e83c9f --version 1.18.0-main.2e83c9f
+ *   node scripts/stores/pin-release.mjs v1.50.0
+ *   node scripts/stores/pin-release.mjs --sha 2e83c9f --version 1.50.0-main.2e83c9f
  *
  * A release tag pins the app image's version tag and the database image's
  * `<major>-<version>` tag (docker.yml's tag scheme); --sha pins a build of
@@ -40,7 +40,7 @@ export function releaseTags({ tag, sha, version, major }) {
     return { version: version ?? m[1], app_tag: m[1], postgres_tag: `${major}-${m[1]}` };
   }
   if (!sha || !/^[0-9a-f]{7}$/.test(sha)) throw new Error("--sha takes a 7-character commit hash");
-  if (!version) throw new Error("--sha needs --version (what the stores show, e.g. 1.18.0-main.<sha>)");
+  if (!version) throw new Error("--sha needs --version (what the stores show, e.g. 1.50.0-main.<sha>)");
   return { version, app_tag: `sha-${sha}`, postgres_tag: `${major}-sha-${sha}` };
 }
 
