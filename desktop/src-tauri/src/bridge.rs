@@ -269,8 +269,10 @@ pub(crate) async fn desktop_activity(webview: Webview, token: String) -> Result<
 /// System notifications (RFC-025 §14): Settings says whether this device has
 /// them on, and every page load gives the words for the tray in the family's
 /// language. The app fetches the notifications itself (notify.rs). Answers
-/// `{ enabled, background }`, where `background` is where the app keeps
-/// running with its window closed: `tray`, `dock` or `none`.
+/// `{ enabled, background, permission }`, where `background` is where the app
+/// keeps running with its window closed (`tray`, `dock` or `none`) and
+/// `permission`, on switching on, what the system said (macOS: `granted`,
+/// `denied`, `unsupported`, `pending`, `error`; `null` elsewhere).
 #[tauri::command]
 pub(crate) async fn desktop_notifications(
     webview: Webview,
@@ -279,5 +281,6 @@ pub(crate) async fn desktop_notifications(
     texts: Option<crate::notify::Texts>,
 ) -> Result<serde_json::Value, String> {
     authenticate(&webview, &token).await?;
-    Ok(crate::notify::from_page(webview.app_handle(), enabled, texts))
+    let app = webview.app_handle().clone();
+    Ok(crate::notify::from_page(&app, enabled, texts).await)
 }

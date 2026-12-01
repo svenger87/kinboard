@@ -652,6 +652,17 @@ requirements (https, an installed PWA, the browser's permission). The switch
 is `PUT`/`DELETE /api/desktop/notifications` plus a word to the app, which
 also answers where it keeps running when closed, for the page to say.
 
+Switched on, the app also answers what the system said about showing them
+(`permission`; only macOS asks, §14.6): `granted`, `denied`, `unsupported`
+(macOS refuses this build outright), `pending` (the question is still on
+screen) or `error`. On `denied` or `unsupported` the page switches the
+device back off on the server and in the app rather than keep a switch on
+that delivers nothing, and says why: for `denied`, *System Settings →
+Notifications → Tiedenwerk*, then switch on again; for `unsupported`, that
+this build can't show notifications on a Mac yet, with web push in Safari or
+Chrome as the way to get them meanwhile. App builds before this answer
+nothing, which the page reads as no question asked.
+
 ### 14.6 Per platform
 
 - **Windows** (`tauri-winrt-notification`, what `tauri-plugin-notification`
@@ -664,7 +675,28 @@ also answers where it keeps running when closed, for the page to say.
 - **Linux** (`notify-rust` over D-Bus, the desktop's notification daemon; a
   Cage kiosk has none, and gets none): the click is the notification's
   default action.
-- **macOS** (`mac-notification-sys`, Notification Center): ad-hoc signed as
-  every release is; macOS asks once whether Tiedenwerk may send
-  notifications. Not verified on a Mac: the release build compiles and the CI
-  smoke test starts it, nothing more.
+- **macOS** (`objc2-user-notifications`, `UNUserNotificationCenter`):
+  macOS shows nothing until the user allowed it, so the app asks
+  (`requestAuthorization`, alert and sound) when someone switches
+  notifications on in Settings, and at start for a device that already had
+  them on; macOS shows its question only the first time and answers from the
+  user's choice after that. A delegate shows notifications also while the
+  window is in front (banner, list, sound) and handles the click; the page a
+  click opens travels in the request's identifier, so a click still finds it
+  after the app restarted, and is checked again (§14.4). Every answer, and
+  every request macOS refuses, is a line in the app's log.
+  1.50.0 used `mac-notification-sys`, which wraps the deprecated
+  `NSUserNotificationCenter`: it never asks, current macOS drops what it posts
+  for an app that isn't notarised, and the app never appeared under *System
+  Settings → Notifications* (#634).
+  **Ad-hoc signing.** Every release is ad-hoc signed (`codesign -s -`, no
+  Apple certificate) with the fixed bundle identifier `de.tiedenwerk.desktop`
+  (the release only sets the version). The framework needs nothing in
+  `Info.plist` for banners (`NSUserNotificationAlertStyle` belonged to the old
+  API) and no entitlement for local notifications. Whether macOS accepts an
+  ad-hoc signed app here is not known until it runs on a Mac; if it doesn't,
+  `requestAuthorization` fails with `UNErrorDomain` 1 ("Notifications are not
+  allowed for this application"), the app reports `unsupported`, and
+  Settings says so (§14.5) instead of pretending. Signing with a Developer ID
+  would be the fix then. A binary run outside an app bundle (from `target/`)
+  shows none: the framework throws there, so the app doesn't call it.

@@ -179,6 +179,24 @@ export default function NotificationSettingsPage() {
                   )}
                 </div>
               </div>
+            ) : desktop.available && desktop.systemPermission === "unsupported" ? (
+              // macOS refuses notifications for this build of the app
+              // outright (RFC-025 §14.6): no switch that silently does nothing.
+              <div className="flex items-start gap-3 text-muted-foreground" data-testid="desktop-notifications-unsupported">
+                <AlertCircle className="size-5 text-warning shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-medium">{t("desktopMacUnsupportedTitle")}</p>
+                  <p className="text-sm">{t("desktopMacUnsupportedDescription")}</p>
+                  <a
+                    href="https://github.com/svenger87/tiedenwerk/wiki/Notifications#desktop-app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-primary hover:underline mt-2 inline-block"
+                  >
+                    {t("unsupportedDocsLabel")}
+                  </a>
+                </div>
+              </div>
             ) : permission === "denied" ? (
               <div className="flex items-center gap-3 text-muted-foreground">
                 <AlertCircle className="size-5 text-destructive" />
@@ -225,6 +243,13 @@ export default function NotificationSettingsPage() {
                 {desktop.available && (
                   <div className="flex flex-col gap-1 text-xs text-muted-foreground" data-testid="desktop-notifications-note">
                     {device?.is_kiosk && <p>{t("desktopWallScreen")}</p>}
+                    {desktop.systemPermission === "denied" && (
+                      <p className="text-destructive">{t("desktopMacDenied")}</p>
+                    )}
+                    {desktop.systemPermission === "pending" && <p>{t("desktopMacPending")}</p>}
+                    {desktop.systemPermission === "error" && (
+                      <p className="text-destructive">{t("desktopMacError")}</p>
+                    )}
                     {isSubscribed && (
                       <p>
                         {desktop.background === "tray"

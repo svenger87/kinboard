@@ -1691,7 +1691,12 @@
       "desktopBackgroundNone": "Notifications arrive while Tiedenwerk is open, also minimised. Closing the window quits it.",
       "desktopTrayOpen": "Open Tiedenwerk",
       "desktopTrayQuit": "Quit",
-      "desktopBackgroundToast": "Tiedenwerk keeps running here so your notifications still arrive."
+      "desktopBackgroundToast": "Tiedenwerk keeps running here so your notifications still arrive.",
+      "desktopMacUnsupportedTitle": "This build of the app can't show notifications on a Mac yet",
+      "desktopMacUnsupportedDescription": "macOS doesn't allow notifications for this build of Tiedenwerk. Until one that can, open Tiedenwerk in Safari or Chrome on this Mac and switch on notifications there: they arrive as the Mac's own notifications too.",
+      "desktopMacDenied": "macOS didn't allow notifications. Allow them in System Settings → Notifications → Tiedenwerk, then switch them on here again.",
+      "desktopMacPending": "macOS is asking whether Tiedenwerk may send notifications: choose Allow in its message.",
+      "desktopMacError": "macOS didn't say whether Tiedenwerk may send notifications. Copy log in the app's menu (Cmd+,) shows why."
     },
     "bring": {
       "title": "Bring!",
