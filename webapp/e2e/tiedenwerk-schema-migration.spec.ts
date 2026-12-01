@@ -109,7 +109,7 @@ function folder(files: string[], extra: Record<string, string> = {}): string {
 function migrate(runner: string, db: string, dir: string): string {
   const r = spawnSync("sh", [runner], {
     encoding: "utf8",
-    env: { PATH: process.env.PATH, MIGRATIONS_DIR: dir, PSQL: `docker exec -i ${NAME} psql -U postgres -d ${db}` } as NodeJS.ProcessEnv,
+    env: { PATH: process.env.PATH, MIGRATIONS_DIR: dir, PSQL: `docker exec -i ${NAME} psql -U postgres -d ${db}` } as unknown as NodeJS.ProcessEnv,
   });
   expect(r.status, `${runner}: ${r.stdout}\n${r.stderr}`).toBe(0);
   return r.stdout.trim().split("\n").pop() ?? "";
@@ -237,7 +237,7 @@ test.describe("the kinboard schema becomes tiedenwerk", () => {
   test("two runners at once both succeed, and the record moves once", () => {
     const db = installBefore();
     const dir = folder(AFTER);
-    const env = { PATH: process.env.PATH, MIGRATIONS_DIR: dir, PSQL: `docker exec -i ${NAME} psql -U postgres -d ${db}` } as NodeJS.ProcessEnv;
+    const env = { PATH: process.env.PATH, MIGRATIONS_DIR: dir, PSQL: `docker exec -i ${NAME} psql -U postgres -d ${db}` } as unknown as NodeJS.ProcessEnv;
     // Both bootstraps race; the lock lets one move the table and the other find it moved.
     const out = execFileSync("sh", ["-c", `sh "${NEW_RUNNER}" --pending >/dev/null & a=$!; sh "${NEW_RUNNER}" --pending >/dev/null & b=$!; wait $a && wait $b`], { env, encoding: "utf8" });
     expect(out).toBe("");

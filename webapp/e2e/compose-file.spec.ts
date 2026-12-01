@@ -361,7 +361,7 @@ test.describe("compose.yml is wired as the RFC says", () => {
       "${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro",
       "${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro",
     ]);
-    expect(read("webapp/docker/kinboard-self-update.sh"), "the updater still looks for it there").toContain("mount_source webapp /kinboard");
+    expect(read("webapp/docker/tiedenwerk-self-update.sh"), "the updater still looks for it there").toContain("mount_source webapp /kinboard");
     expect(s.go2rtc.volumes).toBeUndefined();
     expect(s.init.volumes).toContain("${TIEDENWERK_DB_DIR:-${KINBOARD_DB_DIR:-tiedenwerk-db}}:/tiedenwerk-db:ro");
   });
@@ -372,7 +372,7 @@ test.describe("compose.yml is wired as the RFC says", () => {
     // And under the old name, the same value: the updater reads that one off
     // the running container (until 2.0).
     expect(s.webapp.environment.KINBOARD_COMPOSE_REVISION).toBe(String(LATEST_COMPOSE_REVISION));
-    expect(read("webapp/docker/kinboard-self-update.sh")).toContain("KINBOARD_COMPOSE_REVISION");
+    expect(read("webapp/docker/tiedenwerk-self-update.sh")).toContain("KINBOARD_COMPOSE_REVISION");
   });
 
   test("go2rtc runs on its inline config (§4.3)", () => {

@@ -46,7 +46,9 @@ function subscribedTables(): string[] {
 const OWN_TRIGGER = /CREATE\s+TRIGGER\s+(?:kinboard|tiedenwerk)_change_feed\b[^;']*?\bON\s+public\.([a-z_]+)/gi;
 
 function changeFeed(): { file: string; tables: Set<string>; sql: string; later: Map<string, string> } {
-  const files = migrationFiles().filter((f) => new RegExp(OWN_TRIGGER.source, "i").test(sqlOf(f)));
+  // 100's rebuild loop names both triggers in strings; it puts none on a table of its own.
+  const files = migrationFiles().filter((f) => f !== "100_tiedenwerk_schema.sql"
+    && /CREATE\s+TRIGGER\s+(?:kinboard|tiedenwerk)_change_feed\b/i.test(sqlOf(f)));
   const loops = files.filter((f) => /FOREACH\s+t\s+IN\s+ARRAY[\s\S]*?kinboard_change_feed/i.test(sqlOf(f)));
   expect(loops, "exactly one migration loops the kinboard_change_feed trigger over a table list").toHaveLength(1);
   const file = loops[0];
