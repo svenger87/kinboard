@@ -217,7 +217,7 @@ function wikiLinks(markdown: string, inWiki: boolean): { name: string; anchor: s
     const [name, anchor] = target.split("#");
     links.push({ name, anchor: anchor ?? null });
   };
-  for (const m of markdown.matchAll(/https:\/\/github\.com\/svenger87\/kinboard\/wiki\/([A-Za-z0-9_.-]+(?:#[^\s)"'`]+)?)/g)) add(m[1]);
+  for (const m of markdown.matchAll(/https:\/\/github\.com\/svenger87\/tiedenwerk\/wiki\/([A-Za-z0-9_.-]+(?:#[^\s)"'`]+)?)/g)) add(m[1]);
   if (inWiki) {
     // Code is not a link: `[[ … ]]` in a shell snippet, say.
     const prose = markdown.replace(/^\s*(```|~~~)[\s\S]*?^\s*\1/gm, "").replace(/`[^`\n]*`/g, "");
@@ -278,7 +278,7 @@ test.describe("wiki links", () => {
     expect(linkProblems("x.md", "see [it](Compose-UI)", true)).toEqual(['x.md: no wiki page "Compose-UI"']);
     expect(linkProblems("x.md", "see [it](Compose-UIs#updating)", true)).toEqual(['x.md: no heading "#updating" on Compose-UIs']);
     expect(linkProblems("x.md", "[[Compose UI|Compose-UI]]", true)).toEqual(['x.md: no wiki page "Compose-UI"']);
-    expect(linkProblems("x.md", "https://github.com/svenger87/kinboard/wiki/Self-hosting#still-the-old-version", false))
+    expect(linkProblems("x.md", "https://github.com/svenger87/tiedenwerk/wiki/Self-hosting#still-the-old-version", false))
       .toEqual(['x.md: no heading "#still-the-old-version" on Self-hosting']);
     // A heading inside a code fence is not a heading.
     expect(anchors("```\n# expect: 301\n```\n## Real").has("expect-301")).toBe(false);

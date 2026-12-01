@@ -75,7 +75,7 @@ async function fetchProvider(provider: NewsProvider): Promise<NewsItem[]> {
     // same call means a custom feed can never be the one that skips the
     // address check by accident.
     const response = await safeFetch(provider.url, {
-      headers: { "User-Agent": "Kinboard/1.0 (+https://kinboard.app)" },
+      headers: { "User-Agent": "Kinboard/1.0 (+https://tiedenwerk.com)" },
       // 10s connection budget — slow feeds shouldn't block the others
       signal: AbortSignal.timeout(10_000),
     });

@@ -31,7 +31,7 @@ const HOURS_AGO = [2, 6, 11, 18, 26, 38, 50, 62, 78, 96];
 const ARTICLES: Omit<DemoNewsItem, "pubDate">[] = [
   {
     title: "Why batch-cooking on Sunday saves more than just time",
-    link: "https://demo.kinboard.app/demo-news/batch-cooking",
+    link: "https://demo.tiedenwerk.com/demo-news/batch-cooking",
     description:
       "A quiet two hours on Sunday afternoon turns into five calmer weeknight dinners. We tested the math on time, money, and stress — the savings compound.",
     image: "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=800",
@@ -47,7 +47,7 @@ const ARTICLES: Omit<DemoNewsItem, "pubDate">[] = [
   },
   {
     title: "The quiet rise of family hobby nights",
-    link: "https://demo.kinboard.app/demo-news/hobby-nights",
+    link: "https://demo.tiedenwerk.com/demo-news/hobby-nights",
     description:
       "One evening a week, no screens, everyone picks something to do at the same table. Turns out the kids remember the activity less than the proximity.",
     image: "https://images.unsplash.com/photo-1529390079861-591de354faf5?w=800",
@@ -63,7 +63,7 @@ const ARTICLES: Omit<DemoNewsItem, "pubDate">[] = [
   },
   {
     title: "Heat pumps: what the latest cold-climate field data actually shows",
-    link: "https://demo.kinboard.app/demo-news/heat-pumps",
+    link: "https://demo.tiedenwerk.com/demo-news/heat-pumps",
     description:
       "Two heating seasons of monitored installs in temperate Europe. The headline: modern units kept up far below the temperatures earlier generations stalled at.",
     image: "https://images.unsplash.com/photo-1565793298595-6a879b1d9492?w=800",
@@ -79,7 +79,7 @@ const ARTICLES: Omit<DemoNewsItem, "pubDate">[] = [
   },
   {
     title: "Why your sourdough crust isn't crackling (and the 30-second fix)",
-    link: "https://demo.kinboard.app/demo-news/sourdough-crust",
+    link: "https://demo.tiedenwerk.com/demo-news/sourdough-crust",
     description:
       "It is almost never the recipe. It is almost always the steam — and the home-oven steam most people add doesn't do what they think it does.",
     image: "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800",
@@ -95,7 +95,7 @@ const ARTICLES: Omit<DemoNewsItem, "pubDate">[] = [
   },
   {
     title: "School chaperone tips from people who have actually done it",
-    link: "https://demo.kinboard.app/demo-news/chaperone-tips",
+    link: "https://demo.tiedenwerk.com/demo-news/chaperone-tips",
     description:
       "Volunteered for a class trip? Here is what the parents who keep getting asked back actually do — short version: less hovering, more counting.",
     image: "https://images.unsplash.com/photo-1509062522246-3755977927d7?w=800",
@@ -111,7 +111,7 @@ const ARTICLES: Omit<DemoNewsItem, "pubDate">[] = [
   },
   {
     title: "The one chore your dishwasher does badly (and how to know)",
-    link: "https://demo.kinboard.app/demo-news/dishwasher-chore",
+    link: "https://demo.tiedenwerk.com/demo-news/dishwasher-chore",
     description:
       "Modern dishwashers are remarkable, but one specific category of dish comes out worse than hand-washing — every time. Hint: it's not the wine glasses.",
     image: "https://images.unsplash.com/photo-1556909226-c01a8b3c2ec5?w=800",
@@ -127,7 +127,7 @@ const ARTICLES: Omit<DemoNewsItem, "pubDate">[] = [
   },
   {
     title: "Indoor plants that will not punish you for forgetting once",
-    link: "https://demo.kinboard.app/demo-news/forgiving-plants",
+    link: "https://demo.tiedenwerk.com/demo-news/forgiving-plants",
     description:
       "Five varieties that survive a missed watering, low light, and the occasional toddler attack. None of them are succulents.",
     image: "https://images.unsplash.com/photo-1463936575829-25148e1db1b8?w=800",
@@ -143,7 +143,7 @@ const ARTICLES: Omit<DemoNewsItem, "pubDate">[] = [
   },
   {
     title: "Cold-water swimming, four months in: what changed",
-    link: "https://demo.kinboard.app/demo-news/cold-water-swimming",
+    link: "https://demo.tiedenwerk.com/demo-news/cold-water-swimming",
     description:
       "The hype said euphoria, immune boost, transformation. The reality is more modest — but the sleep difference is real.",
     image: "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?w=800",
@@ -159,7 +159,7 @@ const ARTICLES: Omit<DemoNewsItem, "pubDate">[] = [
   },
   {
     title: "The case for monthly photo albums (and against the cloud-only approach)",
-    link: "https://demo.kinboard.app/demo-news/photo-albums",
+    link: "https://demo.tiedenwerk.com/demo-news/photo-albums",
     description:
       "Twenty thousand phone photos in the cloud is not an archive. It's a pile. Here's the simplest curation routine that survives years of busy life.",
     image: "https://images.unsplash.com/photo-1452830978618-d6feae7d0ffa?w=800",
@@ -175,7 +175,7 @@ const ARTICLES: Omit<DemoNewsItem, "pubDate">[] = [
   },
   {
     title: "Why your weeknight dinners take longer than they used to",
-    link: "https://demo.kinboard.app/demo-news/weeknight-dinners",
+    link: "https://demo.tiedenwerk.com/demo-news/weeknight-dinners",
     description:
       "It's almost never the cooking. It's the standing-in-front-of-the-fridge phase before cooking starts. Here's how the pros invisibilize it.",
     image: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800",

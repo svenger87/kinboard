@@ -103,7 +103,7 @@ process.exit(0);
 function base(dataDir: string, over: Partial<Container> = {}, revAio = REV): Scenario {
   const webapp: Container = {
     running: true,
-    image: "ghcr.io/svenger87/kinboard:next",
+    image: "ghcr.io/svenger87/tiedenwerk:next",
     labels: {
       "com.docker.compose.project": "kinboard",
       "org.opencontainers.image.version": "1.18.0-rc.2",

@@ -76,7 +76,7 @@ function deps(store: FakeStore, answer: () => Response | Promise<Response>, inst
   const logs: string[] = [];
   const fetch: SyncFetch = async (url) => { calls.push(url); return answer(); };
   const d: SchoolSyncDeps = {
-    fetch, store, now: () => now, installEnabled: installOn, userAgent: "Kinboard/test (+https://github.com/svenger87/kinboard)",
+    fetch, store, now: () => now, installEnabled: installOn, userAgent: "Kinboard/test (+https://github.com/svenger87/tiedenwerk)",
     log: (m) => { logs.push(m); },
   };
   return { d, calls, logs };
@@ -179,7 +179,7 @@ test("the live sync goes through safeFetch, identifies itself, and writes throug
   expect(live).toContain("safeFetch(url, init)");
   // On the raw source: codeOnly is not string-aware, and the "//" in the
   // URL would blank the rest of the line.
-  expect(liveSource).toMatch(/^[^/\n]*Kinboard\/\$\{[^}]+\} \(\+https:\/\/github\.com\/svenger87\/kinboard\)/m);
+  expect(liveSource).toMatch(/^[^/\n]*Kinboard\/\$\{[^}]+\} \(\+https:\/\/github\.com\/svenger87\/tiedenwerk\)/m);
   const store = codeOnly(readFileSync(join(process.cwd(), "src/lib/school-sync/store.ts"), "utf8"));
   expect(store).toContain('rpc("apply_school_holiday_sync"');
   expect(store).not.toMatch(/from\("school_holidays"\)\s*\.(insert|update|upsert|delete)/);
@@ -348,7 +348,7 @@ test("the live fetch is safeFetch with the running version in the User-Agent and
   expect(seen[0].init.signal).toBeDefined();
   expect(seen[0].init.headers).toEqual({
     Accept: "application/json",
-    "User-Agent": `Kinboard/${version} (+https://github.com/svenger87/kinboard)`,
+    "User-Agent": `Kinboard/${version} (+https://github.com/svenger87/tiedenwerk)`,
   });
 });
 

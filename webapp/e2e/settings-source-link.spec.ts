@@ -9,7 +9,7 @@ import { establishSession } from "./session";
  */
 const familyCode = process.env.FAMILY_CODE;
 const DEVICE = "settings-source-link";
-const REPO = "https://github.com/svenger87/kinboard";
+const REPO = "https://github.com/svenger87/tiedenwerk";
 
 test("the link has a name in every language, in the same words as the rest of the page", () => {
   const expected = { en: "Source code", de: "Quellcode", fr: "Code source", zh: "源代码" };

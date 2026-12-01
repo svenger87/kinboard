@@ -28,7 +28,7 @@ If you have the full Docker stack up (`./docker/start.sh up`) the webapp contain
 ### Against a remote stack (demo, smoke-test box)
 
 ```bash
-PLAYWRIGHT_BASE_URL=https://demo.kinboard.app \
+PLAYWRIGHT_BASE_URL=https://demo.tiedenwerk.com \
   FAMILY_CODE=ABC123 \
   npx playwright test e2e/smoke.spec.ts
 ```

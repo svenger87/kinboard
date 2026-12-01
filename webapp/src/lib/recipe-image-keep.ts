@@ -53,7 +53,7 @@ export interface KeepImageDeps {
  * "429 Too many requests"; it asks for a name with a way to reach whoever
  * runs it (https://meta.wikimedia.org/wiki/User-Agent_policy).
  */
-export const KEEP_IMAGE_USER_AGENT = "Kinboard/1.0 (+https://kinboard.app)";
+export const KEEP_IMAGE_USER_AGENT = "Kinboard/1.0 (+https://tiedenwerk.com)";
 
 /** The widths Wikimedia serves thumbnails in (https://w.wiki/GHai). */
 const WIKIMEDIA_WIDTHS = [330, 500, 960, 1280, 1920, 3840];

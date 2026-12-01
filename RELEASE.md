@@ -82,7 +82,7 @@ auto-update overlay they keep receiving each new RC automatically. To go
 back to stable, remove the line (or set `TIEDENWERK_TAG=latest`; an older `.env` with `KINBOARD_TAG` works too) and bring
 the stack up again.
 
-Point testers at [Self-hosting → Pre-release channel](https://github.com/svenger87/kinboard/wiki/Self-hosting#pre-release-channel)
+Point testers at [Self-hosting → Pre-release channel](https://github.com/svenger87/tiedenwerk/wiki/Self-hosting#pre-release-channel)
 rather than repeating the instructions in the issue thread.
 
 **Ask testers to report against the exact version**, not "next" — `next`
@@ -133,8 +133,8 @@ Edit `CHANGELOG.md`:
 Leave `[Unreleased]` empty at the top. At the bottom, update the link references:
 
 ```diff
- [Unreleased]: https://github.com/svenger87/kinboard/compare/vX.Y.Z...HEAD
-+[X.Y.Z]: https://github.com/svenger87/kinboard/releases/tag/vX.Y.Z
+ [Unreleased]: https://github.com/svenger87/tiedenwerk/compare/vX.Y.Z...HEAD
++[X.Y.Z]: https://github.com/svenger87/tiedenwerk/releases/tag/vX.Y.Z
 ```
 
 ### 2. Bump `webapp/package.json`

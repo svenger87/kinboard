@@ -282,7 +282,7 @@ function HomeAssistantSettingsContent() {
           <IntegrationConfigHint
             title={t("notConfiguredTitle")}
             description={t("notConfiguredDescription")}
-            docsHref="https://github.com/svenger87/kinboard/wiki/Home-Assistant"
+            docsHref="https://github.com/svenger87/tiedenwerk/wiki/Home-Assistant"
             docsLabel={t("notConfiguredDocsLabel")}
           />
         )}

@@ -45,7 +45,7 @@ If something goes wrong, these categories are at risk:
 - **Family content**: events, todos, shopping lists, recipe library, uploaded avatars, screensaver photo URLs, camera RTSP URLs (and embedded credentials), HA entity history
 - **The Supabase JWT secret** (`JWT_SECRET`) and service role key — host-level, in `webapp/docker/.env`
 
-A vulnerability that lets an unauthenticated client read or write any of the above qualifies as high-severity. See [`SECURITY.md`](https://github.com/svenger87/kinboard/blob/main/SECURITY.md) in the repo for disclosure.
+A vulnerability that lets an unauthenticated client read or write any of the above qualifies as high-severity. See [`SECURITY.md`](https://github.com/svenger87/tiedenwerk/blob/main/SECURITY.md) in the repo for disclosure.
 
 ## Recommended hardening
 
@@ -143,4 +143,4 @@ Source: `webapp/src/lib/device-id.ts` (the device id), `webapp/src/app/api/sessi
 
 ## Reporting a vulnerability
 
-Email **security@kinboard.app**. Don't open public issues. Acknowledgement within 7 days, fix targeted within 30 days for high-severity. Full text in [`SECURITY.md`](https://github.com/svenger87/kinboard/blob/main/SECURITY.md).
+Email **security@tiedenwerk.com**. Don't open public issues. Acknowledgement within 7 days, fix targeted within 30 days for high-severity. Full text in [`SECURITY.md`](https://github.com/svenger87/tiedenwerk/blob/main/SECURITY.md).

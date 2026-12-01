@@ -26,7 +26,7 @@ const script = readFileSync(SCRIPT, "utf8");
  * script, a real git checkout, a stub docker (helpers/self-update-stub.ts).
  */
 
-const WEBAPP = "ghcr.io/svenger87/kinboard";
+const WEBAPP = "ghcr.io/svenger87/tiedenwerk";
 const NEXT = `${WEBAPP}:next`;
 const PINNED = `${WEBAPP}:sha-abc1234`;
 

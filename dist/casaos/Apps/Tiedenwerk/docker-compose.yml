@@ -201,7 +201,7 @@ x-casaos:
   index: /
   port_map: "3001"
   scheme: http
-  icon: https://raw.githubusercontent.com/svenger87/kinboard/main/webapp/public/icons/icon-512.svg
+  icon: https://raw.githubusercontent.com/svenger87/tiedenwerk/main/webapp/public/icons/icon-512.svg
   title:
     en_US: Tiedenwerk
     de_DE: Tiedenwerk
@@ -222,12 +222,12 @@ x-casaos:
       en_US: "Open the app and create your family; every other device joins with the family's code. The passwords and keys create themselves on the first start and are kept in the config folder: back up all three folders together, and keep the backups private."
       de_DE: "Öffne die App und lege deine Familie an; jedes weitere Gerät tritt mit dem Familiencode bei. Passwörter und Schlüssel entstehen beim ersten Start von selbst und liegen im Config-Ordner: Sichere alle drei Ordner zusammen und halte die Sicherungen privat."
   screenshot_link:
-    - https://raw.githubusercontent.com/svenger87/kinboard/main/docs/wiki/images/dashboard-portrait-light.png
-    - https://raw.githubusercontent.com/svenger87/kinboard/main/docs/wiki/images/calendar-month-view-light.png
-    - https://raw.githubusercontent.com/svenger87/kinboard/main/docs/wiki/images/meals-week-board-light.png
-    - https://raw.githubusercontent.com/svenger87/kinboard/main/docs/wiki/images/shopping-list-mixed-light.png
-    - https://raw.githubusercontent.com/svenger87/kinboard/main/docs/wiki/images/todos-overview-light.png
-    - https://raw.githubusercontent.com/svenger87/kinboard/main/docs/wiki/images/screensaver-designed.png
+    - https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/dashboard-portrait-light.png
+    - https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/calendar-month-view-light.png
+    - https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/meals-week-board-light.png
+    - https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/shopping-list-mixed-light.png
+    - https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/todos-overview-light.png
+    - https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/screensaver-designed.png
   author: svenger87
   developer: svenger87
   category: Home
@@ -235,7 +235,7 @@ x-casaos:
     - amd64
     - arm64
   version: 1.18.0-main.a41fb29
-  website: https://kinboard.app
-  repo: https://github.com/svenger87/kinboard
-  support: https://github.com/svenger87/kinboard/discussions
-  docs: https://github.com/svenger87/kinboard/wiki
+  website: https://tiedenwerk.com
+  repo: https://github.com/svenger87/tiedenwerk
+  support: https://github.com/svenger87/tiedenwerk/discussions
+  docs: https://github.com/svenger87/tiedenwerk/wiki

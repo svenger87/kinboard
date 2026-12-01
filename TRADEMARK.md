@@ -58,7 +58,7 @@ fork:
 
 1. Give it a different name and don't use the Tiedenwerk logos.
 2. Say plainly that it is based on Tiedenwerk and is not the official project,
-   and link to https://github.com/svenger87/kinboard.
+   and link to https://github.com/svenger87/tiedenwerk.
 3. Keep the copyright notices, the `LICENSE` file and the `NOTICE` file. The
    licence requires this, and it is also the honest way to say where the work
    comes from.
@@ -71,7 +71,7 @@ doesn't need to change anything because of the rename.
 
 ## Asking
 
-Ask in [GitHub Discussions](https://github.com/svenger87/kinboard/discussions)
+Ask in [GitHub Discussions](https://github.com/svenger87/tiedenwerk/discussions)
 if you want permission for something on the second list, or if you are not
 sure whether your case needs it. Reasonable requests from the community
 usually get a yes.

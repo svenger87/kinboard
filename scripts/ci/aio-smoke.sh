@@ -4,7 +4,7 @@
 #   scripts/ci/aio-smoke.sh linux/arm64
 #
 # Builds webapp/image/aio/Dockerfile for that platform FROM a published
-# webapp image (APP_IMAGE, default ghcr.io/svenger87/kinboard:main, the same
+# webapp image (APP_IMAGE, default ghcr.io/svenger87/tiedenwerk:main, the same
 # platform's variant), so it needs no webapp build: what it checks is the
 # all-in-one layer, the part that differs per architecture (PostgreSQL and s6
 # from Alpine, safeupdate built here, PostgREST from its pinned image). The
@@ -29,7 +29,7 @@ set -uo pipefail
 PLATFORM="${1:?usage: aio-smoke.sh <platform, e.g. linux/arm64>}"
 ARCH="${PLATFORM#*/}"; ARCH="${ARCH//\//-}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-APP_IMAGE="${APP_IMAGE:-ghcr.io/svenger87/kinboard:main}"
+APP_IMAGE="${APP_IMAGE:-ghcr.io/svenger87/tiedenwerk:main}"
 SMOKE_TIMEOUT="${SMOKE_TIMEOUT:-600}"
 SMOKE_PORT="${SMOKE_PORT:-3079}"
 IMAGE="kbaio-smoke:$ARCH" NAME=kbaio-smoke VOL=kbaio-smoke-data

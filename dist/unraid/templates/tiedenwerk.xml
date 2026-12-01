@@ -3,38 +3,38 @@
 <Container version="2">
   <Name>Tiedenwerk</Name>
   <Repository>ghcr.io/svenger87/tiedenwerk-aio:next</Repository>
-  <Registry>https://github.com/svenger87/kinboard/pkgs/container/tiedenwerk-aio</Registry>
+  <Registry>https://github.com/svenger87/tiedenwerk/pkgs/container/tiedenwerk-aio</Registry>
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/svenger87/kinboard/discussions</Support>
-  <Project>https://kinboard.app</Project>
+  <Support>https://github.com/svenger87/tiedenwerk/discussions</Support>
+  <Project>https://tiedenwerk.com</Project>
   <Overview>Tiedenwerk is a self-hosted family dashboard, built for a touchscreen on the kitchen wall and every phone in the house. Calendars (Google, CalDAV and iCal), meals and recipes, shopping lists, tasks, chores and rewards, a photo screensaver, weather, and your smart home through Home Assistant, on one screen everyone in the family can use.
 
 Everything stays on your own hardware. There is no account to create and no cloud service in between: the first device creates the family, and every other device joins it with the family&apos;s code.
 
 Everything runs in this one container: the app, its PostgreSQL database and the scheduled jobs. Give it one folder for its data; back up that folder, and keep the backups private. go2rtc is not included: snapshot and MJPEG cameras work without it, and RTSP cameras need a separate go2rtc container (set GO2RTC_URL).
 
-Push notifications, the barcode scanner&apos;s live camera and installing the app need an https address; everything else works over plain http on your network. Switch on &quot;Use Tailscale&quot; (Serve is preset) for an https address on your tailnet, reachable from your devices that run Tailscale; cloud AI assistants (ChatGPT, Claude.ai) can&apos;t reach it. Other ways, and what each means, on the wiki&apos;s HTTPS page: https://github.com/svenger87/kinboard/wiki/HTTPS
+Push notifications, the barcode scanner&apos;s live camera and installing the app need an https address; everything else works over plain http on your network. Switch on &quot;Use Tailscale&quot; (Serve is preset) for an https address on your tailnet, reachable from your devices that run Tailscale; cloud AI assistants (ChatGPT, Claude.ai) can&apos;t reach it. Other ways, and what each means, on the wiki&apos;s HTTPS page: https://github.com/svenger87/tiedenwerk/wiki/HTTPS
 
 Open the app and create your family; every other device joins with the family&apos;s code. The passwords and keys create themselves on the first start and are kept in the data folder.</Overview>
   <Category>HomeAutomation: Productivity:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/svenger87/tiedenwerk-unraid/main/templates/tiedenwerk.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/svenger87/kinboard/main/assets/logos/kinboard-logo-icon-512.png</Icon>
+  <Icon>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/kinboard-logo-icon-512.png</Icon>
   <ExtraParams>--stop-timeout=60</ExtraParams>
   <Requires>amd64 or arm64. Nothing else: PostgreSQL and PostgREST run inside the container. RTSP cameras need a separate go2rtc container.</Requires>
   <ExtraSearchTerms>family calendar dashboard kiosk shopping list home assistant</ExtraSearchTerms>
-  <Changes>Release notes for every version: https://github.com/svenger87/kinboard/releases</Changes>
+  <Changes>Release notes for every version: https://github.com/svenger87/tiedenwerk/releases</Changes>
   <MinVer>6.12</MinVer>
   <License>AGPL-3.0-only</License>
   <Beta>true</Beta>
-  <Screenshot>https://raw.githubusercontent.com/svenger87/kinboard/main/docs/wiki/images/dashboard-portrait-light.png</Screenshot>
-  <Screenshot>https://raw.githubusercontent.com/svenger87/kinboard/main/docs/wiki/images/calendar-month-view-light.png</Screenshot>
-  <Screenshot>https://raw.githubusercontent.com/svenger87/kinboard/main/docs/wiki/images/meals-week-board-light.png</Screenshot>
-  <Screenshot>https://raw.githubusercontent.com/svenger87/kinboard/main/docs/wiki/images/shopping-list-mixed-light.png</Screenshot>
-  <Screenshot>https://raw.githubusercontent.com/svenger87/kinboard/main/docs/wiki/images/todos-overview-light.png</Screenshot>
-  <Screenshot>https://raw.githubusercontent.com/svenger87/kinboard/main/docs/wiki/images/screensaver-designed.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/dashboard-portrait-light.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/calendar-month-view-light.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/meals-week-board-light.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/shopping-list-mixed-light.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/todos-overview-light.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/screensaver-designed.png</Screenshot>
   <TailscaleEnabled>false</TailscaleEnabled>
   <TailscaleIsExitNode>false</TailscaleIsExitNode>
   <TailscaleHostname>tiedenwerk</TailscaleHostname>

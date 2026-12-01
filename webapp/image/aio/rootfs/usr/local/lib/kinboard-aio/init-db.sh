@@ -24,7 +24,7 @@ set -u
 if [ "$(id -u)" = 0 ]; then exec su-exec "$RUN_UID:$RUN_GID" "$0" "$@"; fi
 umask 077
 
-HOWTO="https://github.com/svenger87/kinboard/wiki/All-in-one"
+HOWTO="https://github.com/svenger87/tiedenwerk/wiki/All-in-one"
 refuse() {
   warn "REFUSED: $1"
   warn "Nothing in $DB was changed. See $HOWTO"

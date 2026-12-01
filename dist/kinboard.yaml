@@ -35,7 +35,7 @@ legacy_volumes:
   mount_root: /kinboard-legacy/
   stores: [portainer]
 # owner/name on GitHub. The images' owner and every GitHub link derive from it.
-repository: svenger87/kinboard
+repository: svenger87/tiedenwerk
 
 tagline:
   en: Your family's day, on one screen
@@ -111,7 +111,7 @@ screenshots:
   - docs/wiki/images/screensaver-designed.png
 
 links:
-  website: https://kinboard.app
+  website: https://tiedenwerk.com
   # Relative to https://github.com/<repository>.
   docs: wiki
   support: discussions

@@ -24,7 +24,7 @@
 # CLAUDE.md):
 #   docker build -f webapp/image/aio/Dockerfile --build-arg APP_IMAGE=<webapp image> webapp/image/aio
 
-ARG APP_IMAGE=ghcr.io/svenger87/kinboard:main
+ARG APP_IMAGE=ghcr.io/svenger87/tiedenwerk:main
 # The same PostgREST compose.yml pins, by its multi-arch index digest (the one
 # dist/kinboard.yaml records for the store listings); e2e/aio-image.spec.ts
 # holds the tag and the digest equal.

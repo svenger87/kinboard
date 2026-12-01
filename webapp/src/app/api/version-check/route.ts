@@ -8,7 +8,7 @@ import { legacyImageKind } from "@/lib/image-name";
 let cache: { data: VersionCheckResult; expiresAt: number } | null = null;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
-const REPO = "svenger87/kinboard";
+const REPO = "svenger87/tiedenwerk";
 
 interface VersionCheckResult {
   current: string;

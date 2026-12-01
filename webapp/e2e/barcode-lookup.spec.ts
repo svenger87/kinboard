@@ -85,7 +85,7 @@ test("the request: the family's language, only the fields used, the barcode esca
   expect(url.searchParams.get("lc")).toBe("fr");
   expect(url.searchParams.get("fields")).toContain("product_name_fr");
   expect(openFactsUrl("https://x", "1/2", "de")).toContain("/product/1%2F2?");
-  expect(OPEN_FACTS_USER_AGENT).toMatch(/^Kinboard \(\+https:\/\/github\.com\/svenger87\/kinboard\)$/);
+  expect(OPEN_FACTS_USER_AGENT).toMatch(/^Kinboard \(\+https:\/\/github\.com\/svenger87\/tiedenwerk\)$/);
   expect(OPEN_FACTS_DATABASES.map((d) => d.id)).toEqual(["food", "beauty", "petfood", "products"]);
 });
 

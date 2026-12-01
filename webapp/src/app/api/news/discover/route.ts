@@ -52,7 +52,7 @@ const TIMEOUT_MS = 12_000;
 const MAX_BYTES = 8 * 1024 * 1024;
 
 const UA =
-  "Mozilla/5.0 (Kinboard feed discovery; +https://kinboard.app) AppleWebKit/537.36";
+  "Mozilla/5.0 (Kinboard feed discovery; +https://tiedenwerk.com) AppleWebKit/537.36";
 
 interface DiscoverResult {
   ok: boolean;

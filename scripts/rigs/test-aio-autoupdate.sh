@@ -40,7 +40,7 @@
 # Usage:
 #   KINBOARD_RIG=1 scripts/rigs/test-aio-autoupdate.sh
 #   APP_IMAGE=<webapp image>    what the newer images are built FROM
-#                               (default ghcr.io/svenger87/kinboard:main)
+#                               (default ghcr.io/svenger87/tiedenwerk:main)
 #   BASE_IMAGE=<aio image>      what the household starts on
 #                               (default ghcr.io/svenger87/kinboard-aio:main)
 #   RIG_PHASES="update migrate broken newer-schema kill pg18 compose"   a subset
@@ -54,7 +54,7 @@ RIG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rig_require_intent "$@"; set -- "${RIG_ARGS[@]}"
 REPO_ROOT="$(cd "$RIG_DIR/../.." && pwd)"
 IMAGE_DIR="$REPO_ROOT/webapp/image"
-APP_IMAGE="${APP_IMAGE:-ghcr.io/svenger87/kinboard:main}"
+APP_IMAGE="${APP_IMAGE:-ghcr.io/svenger87/tiedenwerk:main}"
 BASE_IMAGE="${BASE_IMAGE:-ghcr.io/svenger87/kinboard-aio:main}"
 RIG_PHASES="${RIG_PHASES:-update migrate broken newer-schema kill pg18 compose}"
 KEEP_FAILED="${KEEP_FAILED:-0}"

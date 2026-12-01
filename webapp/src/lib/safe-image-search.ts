@@ -92,7 +92,7 @@ export interface SafeImageSearchOptions {
 const REQUEST_TIMEOUT_MS = 10_000;
 
 const USER_AGENT =
-  "Kinboard/1.x image search (+https://github.com/svenger87/kinboard)";
+  "Kinboard/1.x image search (+https://github.com/svenger87/tiedenwerk)";
 
 /**
  * Hosts that are never appropriate here — a backstop for when an

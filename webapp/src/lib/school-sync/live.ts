@@ -6,7 +6,7 @@ import { installEnabled, type SchoolSyncDeps } from "./sync";
 
 /** How the sync introduces itself to OpenHolidays (RFC-014 §13). */
 export function schoolSyncUserAgent(version: string): string {
-  return `Kinboard/${version} (+https://github.com/svenger87/kinboard)`;
+  return `Kinboard/${version} (+https://github.com/svenger87/tiedenwerk)`;
 }
 
 /**

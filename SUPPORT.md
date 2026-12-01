@@ -4,7 +4,7 @@ Tiedenwerk is maintained on personal time by one person. To make sure your quest
 
 ## I want to ask a question, share an idea, or chat
 
-→ **[GitHub Discussions](https://github.com/svenger87/kinboard/discussions)**
+→ **[GitHub Discussions](https://github.com/svenger87/tiedenwerk/discussions)**
 
 Discussions is the right place for:
 
@@ -16,7 +16,7 @@ Discussions is the right place for:
 
 ## I found a bug
 
-→ **[GitHub Issues — bug report](https://github.com/svenger87/kinboard/issues/new?template=bug_report.yml)**
+→ **[GitHub Issues — bug report](https://github.com/svenger87/tiedenwerk/issues/new?template=bug_report.yml)**
 
 Open an issue if Tiedenwerk does the wrong thing or doesn't do the thing it's supposed to do. The bug report template walks you through:
 
@@ -29,19 +29,19 @@ A good repro on a clean install is the single biggest accelerator for getting it
 
 ## I want a new feature
 
-→ **[GitHub Issues — feature request](https://github.com/svenger87/kinboard/issues/new?template=feature_request.yml)**
+→ **[GitHub Issues — feature request](https://github.com/svenger87/tiedenwerk/issues/new?template=feature_request.yml)**
 
 If you've thought about it and have a concrete proposal, open an issue. If you're still exploring or unsure how it'd fit, open a Discussion first — they're cheaper to start and the maintainer can react quickly.
 
 ## I want a new integration
 
-→ **[GitHub Issues — plugin request](https://github.com/svenger87/kinboard/issues/new?template=plugin_request.yml)**
+→ **[GitHub Issues — plugin request](https://github.com/svenger87/tiedenwerk/issues/new?template=plugin_request.yml)**
 
 Tiedenwerk already integrates with Google Calendar, Home Assistant, Immich, Bring!, OpenWeatherMap, and go2rtc cameras. New integrations belong in the plugin system. Use this template to propose a new one — what service, what user-visible value, what kind of API access is needed.
 
 ## I found a security issue
 
-→ **Email security@kinboard.app** — **do NOT open a public issue.**
+→ **Email security@tiedenwerk.com** — **do NOT open a public issue.**
 
 See [`SECURITY.md`](SECURITY.md) for the threat model and disclosure timeline.
 

@@ -34,7 +34,7 @@ export const TAB_NAME_MAX = 40;
 
 /** The wiki section the hints link to. */
 export const EMBED_HELP_URL =
-  "https://github.com/svenger87/kinboard/wiki/Home-Assistant#home-assistant-dashboards-as-tabs";
+  "https://github.com/svenger87/tiedenwerk/wiki/Home-Assistant#home-assistant-dashboards-as-tabs";
 
 /**
  * A dashboard path as Home Assistant writes it in its address — "lovelace",

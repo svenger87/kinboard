@@ -78,7 +78,7 @@ function cronDeps(store: CronStore, installEnabled = true) {
     return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
   };
   const deps: SchoolSyncDeps = {
-    fetch, store, now: () => NOW, installEnabled, userAgent: "Kinboard/test (+https://github.com/svenger87/kinboard)", log: () => {},
+    fetch, store, now: () => NOW, installEnabled, userAgent: "Kinboard/test (+https://github.com/svenger87/tiedenwerk)", log: () => {},
   };
   return { deps, calls };
 }

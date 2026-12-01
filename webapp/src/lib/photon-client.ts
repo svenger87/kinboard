@@ -19,7 +19,7 @@ import { placeFromPhoton, type LocationResult, type PhotonFeature } from "@/lib/
  */
 
 export const DEFAULT_PHOTON_URL = "https://photon.komoot.io";
-const USER_AGENT = "Kinboard (+https://github.com/svenger87/kinboard)";
+const USER_AGENT = "Kinboard (+https://github.com/svenger87/tiedenwerk)";
 const TIMEOUT_MS = 5_000;
 
 /** Search answers change rarely; a day keeps a household's repeats local. */

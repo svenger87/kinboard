@@ -276,7 +276,7 @@ test.describe("rotation (PRUNE_SH, real files)", () => {
   });
 });
 
-const WEBAPP = "ghcr.io/svenger87/kinboard";
+const WEBAPP = "ghcr.io/svenger87/tiedenwerk";
 const NEXT = `${WEBAPP}:next`;
 const STACK: Record<string, Service> = {
   db: { ref: "supabase/postgres:15.14.1.159" },

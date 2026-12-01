@@ -113,7 +113,7 @@ export default function NotificationSettingsPage() {
           <IntegrationConfigHint
             title={t("vapidMissingTitle")}
             description={t("vapidMissingDescription")}
-            docsHref="https://github.com/svenger87/kinboard/wiki/Notifications"
+            docsHref="https://github.com/svenger87/tiedenwerk/wiki/Notifications"
             docsLabel={t("vapidDocsLabel")}
           />
         )}
@@ -152,7 +152,7 @@ export default function NotificationSettingsPage() {
                       href={
                         unsupportedReason === "no-https"
                           ? HTTPS_GUIDE_URL
-                          : "https://github.com/svenger87/kinboard/wiki/Notifications#ios-safari"
+                          : "https://github.com/svenger87/tiedenwerk/wiki/Notifications#ios-safari"
                       }
                       target="_blank"
                       rel="noopener noreferrer"

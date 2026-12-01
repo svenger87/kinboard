@@ -77,7 +77,7 @@ export async function fetchIcsCalendar(
   }
 
   const headers: Record<string, string> = {
-    "User-Agent": "Kinboard/1.x ICS sync (+https://github.com/svenger87/kinboard)",
+    "User-Agent": "Kinboard/1.x ICS sync (+https://github.com/svenger87/tiedenwerk)",
     Accept: "text/calendar, application/calendar+xml, */*",
   };
   if (previousEtag) headers["If-None-Match"] = previousEtag;

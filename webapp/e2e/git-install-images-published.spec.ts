@@ -185,7 +185,7 @@ test.describe("main's git-install compose files run on the stable release's imag
   test("the pinned fallback is a sha- build of main that published kinboard-webhook", () => {
     expect(fallback.repo).toBe(`${OURS}tiedenwerk-webhook`);
     // Under the old name: sha- tags are not copied to the new one.
-    expect(fallback.pinned).toMatch(/^ghcr\.io\/svenger87\/kinboard-webhook:sha-[0-9a-f]{7}$/);
+    expect(fallback.pinned).toMatch(/^ghcr\.io\/svenger87\/tiedenwerk-webhook:sha-[0-9a-f]{7}$/);
     expect(commitPublishes(`${OURS}kinboard-webhook`)(fallback.pinned!.split(":sha-")[1])).toBe(true);
   });
 

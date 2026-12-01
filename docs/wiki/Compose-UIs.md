@@ -22,7 +22,7 @@ This page has the general part first, then a section for each tool:
 Every release carries the file as a download:
 
 ```
-https://github.com/svenger87/kinboard/releases/latest/download/compose.yml
+https://github.com/svenger87/tiedenwerk/releases/latest/download/compose.yml
 ```
 
 Open that link, copy everything, and paste it into your tool. A particular

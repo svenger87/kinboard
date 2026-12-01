@@ -183,7 +183,7 @@ test.describe("the barcode scanner", () => {
     await expect(line).not.toContainText("No camera found");
     const guide = dialog.getByTestId("barcode-https-guide");
     await expect(guide).toHaveText("How to get HTTPS");
-    await expect(guide).toHaveAttribute("href", "https://github.com/svenger87/kinboard/wiki/HTTPS");
+    await expect(guide).toHaveAttribute("href", "https://github.com/svenger87/tiedenwerk/wiki/HTTPS");
     // No camera view is offered, and the fallbacks are there.
     await expect(dialog.getByTestId("barcode-video")).toHaveCount(0);
     await expect(dialog.getByTestId("barcode-photo")).toBeAttached();

@@ -26,7 +26,7 @@ import { Rig, SCRIPT, type Scenario, type Service } from "./helpers/self-update-
  * checkout, a stub docker (helpers/self-update-stub.ts).
  */
 
-const WEBAPP = "ghcr.io/svenger87/kinboard";
+const WEBAPP = "ghcr.io/svenger87/tiedenwerk";
 const NEXT = `${WEBAPP}:next`;
 const PG = "supabase/postgres:15.14.1.159";
 const REST = "postgrest/postgrest:v14.16";

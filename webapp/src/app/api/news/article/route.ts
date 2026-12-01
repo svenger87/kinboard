@@ -111,7 +111,7 @@ async function fetchArticle(
     const response = await safeFetch(url, {
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (Kinboard reader-mode; +https://kinboard.app) AppleWebKit/537.36",
+          "Mozilla/5.0 (Kinboard reader-mode; +https://tiedenwerk.com) AppleWebKit/537.36",
         Accept: "text/html,application/xhtml+xml",
       },
       // 12-sec budget per article fetch

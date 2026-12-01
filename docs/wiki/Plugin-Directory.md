@@ -4,7 +4,7 @@ Community-maintained list of third-party Tiedenwerk plugins. Plugins extend Tied
 
 For the technical contract and step-by-step "how to build a plugin" guide, see [Plugin Development](Plugin-Development).
 
-For end-users wondering whether a specific feature is available: search this page first, then check [open issues](https://github.com/svenger87/kinboard/issues) and [discussions](https://github.com/svenger87/kinboard/discussions).
+For end-users wondering whether a specific feature is available: search this page first, then check [open issues](https://github.com/svenger87/tiedenwerk/issues) and [discussions](https://github.com/svenger87/tiedenwerk/discussions).
 
 ---
 

@@ -17,7 +17,7 @@ GitHub creates a sibling git repo for the wiki at `https://github.com/<owner>/<r
 
 ```bash
 # One-time clone of the wiki repo
-git clone https://github.com/svenger87/kinboard.wiki.git /tmp/wiki
+git clone https://github.com/svenger87/tiedenwerk.wiki.git /tmp/wiki
 
 # Sync from this directory
 cp docs/wiki/*.md /tmp/wiki/

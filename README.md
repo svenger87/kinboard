@@ -8,12 +8,12 @@ Calendar, weather, meals, shopping, tasks, photos, and your smart home in a
 self-hosted dashboard built for the kitchen wall and every phone in the house.
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/svenger87/kinboard/ci.yml?branch=main&style=flat-square&label=CI&cacheSeconds=300)](https://github.com/svenger87/kinboard/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/svenger87/kinboard?style=flat-square&include_prereleases&cacheSeconds=300)](https://github.com/svenger87/kinboard/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/svenger87/tiedenwerk/ci.yml?branch=main&style=flat-square&label=CI&cacheSeconds=300)](https://github.com/svenger87/tiedenwerk/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/svenger87/tiedenwerk?style=flat-square&include_prereleases&cacheSeconds=300)](https://github.com/svenger87/tiedenwerk/releases)
 
-[Website](https://kinboard.app) · [Live demo](https://demo.kinboard.app) ·
-[Documentation](https://github.com/svenger87/kinboard/wiki) ·
-[Community](https://github.com/svenger87/kinboard/discussions)
+[Website](https://tiedenwerk.com) · [Live demo](https://demo.tiedenwerk.com) ·
+[Documentation](https://github.com/svenger87/tiedenwerk/wiki) ·
+[Community](https://github.com/svenger87/tiedenwerk/discussions)
 
 <br/>
 
@@ -36,14 +36,14 @@ released, use the installer below.
 ```bash
 # from 1.18
 mkdir tiedenwerk && cd tiedenwerk
-curl -fsSLO https://github.com/svenger87/kinboard/releases/latest/download/compose.yml
+curl -fsSLO https://github.com/svenger87/tiedenwerk/releases/latest/download/compose.yml
 docker compose up -d
 ```
 
 The installer below does the same with `--one-file`, from 1.18:
-`curl -fsSL https://raw.githubusercontent.com/svenger87/kinboard/main/install.sh | bash -s -- --one-file`.
+`curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash -s -- --one-file`.
 The steps for each Compose UI, where the data lives and how to back it up:
-[Compose UIs](https://github.com/svenger87/kinboard/wiki/Compose-UIs).
+[Compose UIs](https://github.com/svenger87/tiedenwerk/wiki/Compose-UIs).
 
 **Today's installer** sets up a git checkout. Tiedenwerk needs Linux, Git, OpenSSL, and Docker with Compose v2. The installer
 downloads the current configuration, generates unique local secrets, walks you
@@ -52,7 +52,7 @@ There is no address to configure: every device uses whichever address reaches
 the server.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/svenger87/kinboard/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash
 ```
 
 The default location is `./tiedenwerk`. Pass `TIEDENWERK_DIR` to choose another
@@ -60,7 +60,7 @@ path; without a terminal the install runs headless. `TIEDENWERK_URL` optionally
 names the address you will open, for links Tiedenwerk hands to other apps:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/svenger87/kinboard/main/install.sh | TIEDENWERK_DIR="$HOME/tiedenwerk" TIEDENWERK_URL=http://192.168.1.50:3001 bash
+curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | TIEDENWERK_DIR="$HOME/tiedenwerk" TIEDENWERK_URL=http://192.168.1.50:3001 bash
 ```
 
 Settings that were called `KINBOARD_*` before the rename are `TIEDENWERK_*`
@@ -100,11 +100,11 @@ imgproxy); the webapp now serves everything itself. The auto-update and
 `./start.sh up` handle it; custom compose overlays and reverse-proxy rules may
 need a look first. See [UPGRADING.md](UPGRADING.md#115--one-container-serves-everything).
 
-**Trying a release candidate** — set `TIEDENWERK_TAG=next` in `webapp/docker/.env` and bring the stack up again. That follows the pre-release channel; remove the line (or set `latest`) to go back to stable. Release candidates are announced on the [Releases](https://github.com/svenger87/kinboard/releases) page and are where feedback is most useful. See [Self-hosting → Pre-release channel](https://github.com/svenger87/kinboard/wiki/Self-hosting#pre-release-channel).
+**Trying a release candidate** — set `TIEDENWERK_TAG=next` in `webapp/docker/.env` and bring the stack up again. That follows the pre-release channel; remove the line (or set `latest`) to go back to stable. Release candidates are announced on the [Releases](https://github.com/svenger87/tiedenwerk/releases) page and are where feedback is most useful. See [Self-hosting → Pre-release channel](https://github.com/svenger87/tiedenwerk/wiki/Self-hosting#pre-release-channel).
 
-**Hands-off auto-update** — an optional Diun + webhook overlay watches GHCR for new webapp images and runs the full upgrade path (pull, migrate, restart) automatically when one lands. Replaces the deprecated Watchtower overlay. See [Self-hosting → Auto-updates](https://github.com/svenger87/kinboard/wiki/Self-hosting#auto-updates) for setup.
+**Hands-off auto-update** — an optional Diun + webhook overlay watches GHCR for new webapp images and runs the full upgrade path (pull, migrate, restart) automatically when one lands. Replaces the deprecated Watchtower overlay. See [Self-hosting → Auto-updates](https://github.com/svenger87/tiedenwerk/wiki/Self-hosting#auto-updates) for setup.
 
-For production self-hosting (Traefik + custom domain + backups + updates), see [Self-hosting](https://github.com/svenger87/kinboard/wiki/Self-hosting).
+For production self-hosting (Traefik + custom domain + backups + updates), see [Self-hosting](https://github.com/svenger87/tiedenwerk/wiki/Self-hosting).
 
 ---
 
@@ -120,7 +120,7 @@ For production self-hosting (Traefik + custom domain + backups + updates), see [
   telemetry.
 - Touch-first layouts, installable PWAs, English, German, and French.
 
-[Explore every feature in the wiki](https://github.com/svenger87/kinboard/wiki).
+[Explore every feature in the wiki](https://github.com/svenger87/tiedenwerk/wiki).
 
 ---
 
@@ -128,7 +128,7 @@ For production self-hosting (Traefik + custom domain + backups + updates), see [
 
 A few highlights from the [demo data set](docs/wiki/screenshots/). See the [wiki](docs/wiki/) for the per-feature pages.
 
-> These were captured before the 1.7.0 interface work (larger type and navigation for wall displays, opaque dialogs, themed device colours). They still show the app faithfully, but the current build looks a little different — [the live demo](https://demo.kinboard.app) is always the newest thing.
+> These were captured before the 1.7.0 interface work (larger type and navigation for wall displays, opaque dialogs, themed device colours). They still show the app faithfully, but the current build looks a little different — [the live demo](https://demo.tiedenwerk.com) is always the newest thing.
 
 ### On your phone
 
@@ -179,7 +179,7 @@ Every screenshot has a light-mode variant with a `-light` suffix, and the phone-
 | DLNA media server (MiniDLNA, Jellyfin, Plex, Synology, QNAP) | The same photos off a NAS you already run — no account, no API key | Optional |
 | iCloud Shared Album | The same, from a public album link on an iPhone — no Apple ID | Optional |
 | Unsplash | Curated stock photos for the screensaver when you have no library of your own | Optional, free tier OK |
-| Home Assistant | Smart-home entities and energy — **and, since 1.9.0, [the other way round](https://github.com/svenger87/kinboard-homeassistant): Tiedenwerk's calendar, lists and family state as Home Assistant entities** | Optional |
+| Home Assistant | Smart-home entities and energy — **and, since 1.9.0, [the other way round](https://github.com/svenger87/tiedenwerk-homeassistant): Tiedenwerk's calendar, lists and family state as Home Assistant entities** | Optional |
 | Bring! | Shopping list sync (built-in list works without it) | Optional |
 | go2rtc | WebRTC camera streams | Optional |
 
@@ -190,7 +190,7 @@ day becomes entities you can automate on, in an installation that already runs
 your house.
 
 Install from HACS as a custom repository
-([svenger87/kinboard-homeassistant](https://github.com/svenger87/kinboard-homeassistant)),
+([svenger87/tiedenwerk-homeassistant](https://github.com/svenger87/tiedenwerk-homeassistant)),
 paste a token from **Settings → Smart home & connections → Integration tokens**, and you get:
 
 | | |
@@ -223,7 +223,7 @@ resumable: a restart of either system loses nothing.
 ```
 
 Eleven more, ready to paste, in
-[`examples/`](https://github.com/svenger87/kinboard-homeassistant/tree/main/examples) —
+[`examples/`](https://github.com/svenger87/tiedenwerk-homeassistant/tree/main/examples) —
 each one loaded into a real Home Assistant by CI on every run, with every
 entity, service and event checked against the integration, so an example cannot
 quietly rot.
@@ -242,10 +242,10 @@ harmless waits for a family member to confirm it on a Tiedenwerk screen or
 phone — through Tiedenwerk's built-in MCP endpoint. Add
 `https://<your-tiedenwerk>/api/mcp` as a custom connector — after switching on
 **Allow AI assistants** under Settings → Smart home & connections → Integration tokens — and approve the
-request Tiedenwerk shows you. See [AI assistants](https://github.com/svenger87/kinboard/wiki/AI-Assistants).
+request Tiedenwerk shows you. See [AI assistants](https://github.com/svenger87/tiedenwerk/wiki/AI-Assistants).
 
 
-Niche integrations (Tesla Fleet, Zendure SolarFlow batteries, etc.) ship as opt-in plugins. See the [Plugin development guide](https://github.com/svenger87/kinboard/wiki/Plugin-Development) to write your own.
+Niche integrations (Tesla Fleet, Zendure SolarFlow batteries, etc.) ship as opt-in plugins. See the [Plugin development guide](https://github.com/svenger87/tiedenwerk/wiki/Plugin-Development) to write your own.
 
 ---
 
@@ -265,9 +265,9 @@ Niche integrations (Tesla Fleet, Zendure SolarFlow batteries, etc.) ship as opt-
 
 ## Reference hardware build
 
-Tiedenwerk is hardware-agnostic — any HDMI display + any small PC works. For people who want a known-good combination, [Reference build](https://github.com/svenger87/kinboard/wiki/Reference-Build) documents one ~€700 setup with a 27" capacitive touchscreen + a Mele Quieter 4C mini-PC + a custom oak frame, with a complete BOM, wiring, and what didn't work.
+Tiedenwerk is hardware-agnostic — any HDMI display + any small PC works. For people who want a known-good combination, [Reference build](https://github.com/svenger87/tiedenwerk/wiki/Reference-Build) documents one ~€700 setup with a 27" capacitive touchscreen + a Mele Quieter 4C mini-PC + a custom oak frame, with a complete BOM, wiring, and what didn't work.
 
-For software side of the kiosk install: [Windows 11 (Mele 4C)](https://github.com/svenger87/kinboard/wiki/Kiosk-Windows-11-Mele-4C) walks through Edge `--kiosk` mode + the on-screen keyboard, and [Linux guidance](https://github.com/svenger87/kinboard/wiki/Kiosk-Linux-Guidance) covers Cage / GNOME / X11 alternatives.
+For software side of the kiosk install: [Windows 11 (Mele 4C)](https://github.com/svenger87/tiedenwerk/wiki/Kiosk-Windows-11-Mele-4C) walks through Edge `--kiosk` mode + the on-screen keyboard, and [Linux guidance](https://github.com/svenger87/tiedenwerk/wiki/Kiosk-Linux-Guidance) covers Cage / GNOME / X11 alternatives.
 
 ---
 
@@ -275,36 +275,36 @@ For software side of the kiosk install: [Windows 11 (Mele 4C)](https://github.co
 
 The wiki is the source of truth for everything beyond this README:
 
-- **Getting started** — [Quick-start](https://github.com/svenger87/kinboard/wiki/Quick-start), [Self-hosting](https://github.com/svenger87/kinboard/wiki/Self-hosting)
-- **Architecture** — [Architecture overview](https://github.com/svenger87/kinboard/wiki/Architecture), [Security model](https://github.com/svenger87/kinboard/wiki/Security-and-Threat-Model)
-- **Built-in features** — [Dashboard](https://github.com/svenger87/kinboard/wiki/Dashboard) · [Calendar](https://github.com/svenger87/kinboard/wiki/Calendar) · [Shopping](https://github.com/svenger87/kinboard/wiki/Shopping) · [Recipes & meals](https://github.com/svenger87/kinboard/wiki/Recipes) · [Tasks](https://github.com/svenger87/kinboard/wiki/Tasks) · [Notes](https://github.com/svenger87/kinboard/wiki/Notes) · [Messages](https://github.com/svenger87/kinboard/wiki/Messages) · [Timers](https://github.com/svenger87/kinboard/wiki/Timers) · [Media players](https://github.com/svenger87/kinboard/wiki/Media-Players) · [Birthdays](https://github.com/svenger87/kinboard/wiki/Birthdays) · [Schedule](https://github.com/svenger87/kinboard/wiki/Schedule) · [Smart home](https://github.com/svenger87/kinboard/wiki/Smart-Home) · [Screensaver](https://github.com/svenger87/kinboard/wiki/Screensaver) · [People & devices](https://github.com/svenger87/kinboard/wiki/People-and-Devices) · [Notifications](https://github.com/svenger87/kinboard/wiki/Notifications) · [Themes & locales](https://github.com/svenger87/kinboard/wiki/Themes)
-- **Integrations** — [Google Calendar](https://github.com/svenger87/kinboard/wiki/Google-Calendar) · [CalDAV](https://github.com/svenger87/kinboard/wiki/CalDAV) · [Home Assistant](https://github.com/svenger87/kinboard/wiki/Home-Assistant) · [Immich](https://github.com/svenger87/kinboard/wiki/Immich) · [Bring!](https://github.com/svenger87/kinboard/wiki/Bring) · [OpenWeatherMap](https://github.com/svenger87/kinboard/wiki/OpenWeatherMap) · [Cameras](https://github.com/svenger87/kinboard/wiki/Cameras)
-- **Hardware** — [Reference build (BOM + frame)](https://github.com/svenger87/kinboard/wiki/Reference-Build) · [Windows kiosk](https://github.com/svenger87/kinboard/wiki/Kiosk-Windows-11-Mele-4C) · [Linux guidance](https://github.com/svenger87/kinboard/wiki/Kiosk-Linux-Guidance) · [LD2410 presence sensor](https://github.com/svenger87/kinboard/wiki/Presence-Sensor)
-- **Extending Tiedenwerk** — [Vehicles](https://github.com/svenger87/kinboard/wiki/Vehicles) · [Stonks](https://github.com/svenger87/kinboard/wiki/Stonks) · [Pocket Money](https://github.com/svenger87/kinboard/wiki/Pocket-Money) · [Plugin development](https://github.com/svenger87/kinboard/wiki/Plugin-Development) · [Plugin directory](https://github.com/svenger87/kinboard/wiki/Plugin-Directory)
-- **[Troubleshooting](https://github.com/svenger87/kinboard/wiki/Troubleshooting)** — known issues + fixes
+- **Getting started** — [Quick-start](https://github.com/svenger87/tiedenwerk/wiki/Quick-start), [Self-hosting](https://github.com/svenger87/tiedenwerk/wiki/Self-hosting)
+- **Architecture** — [Architecture overview](https://github.com/svenger87/tiedenwerk/wiki/Architecture), [Security model](https://github.com/svenger87/tiedenwerk/wiki/Security-and-Threat-Model)
+- **Built-in features** — [Dashboard](https://github.com/svenger87/tiedenwerk/wiki/Dashboard) · [Calendar](https://github.com/svenger87/tiedenwerk/wiki/Calendar) · [Shopping](https://github.com/svenger87/tiedenwerk/wiki/Shopping) · [Recipes & meals](https://github.com/svenger87/tiedenwerk/wiki/Recipes) · [Tasks](https://github.com/svenger87/tiedenwerk/wiki/Tasks) · [Notes](https://github.com/svenger87/tiedenwerk/wiki/Notes) · [Messages](https://github.com/svenger87/tiedenwerk/wiki/Messages) · [Timers](https://github.com/svenger87/tiedenwerk/wiki/Timers) · [Media players](https://github.com/svenger87/tiedenwerk/wiki/Media-Players) · [Birthdays](https://github.com/svenger87/tiedenwerk/wiki/Birthdays) · [Schedule](https://github.com/svenger87/tiedenwerk/wiki/Schedule) · [Smart home](https://github.com/svenger87/tiedenwerk/wiki/Smart-Home) · [Screensaver](https://github.com/svenger87/tiedenwerk/wiki/Screensaver) · [People & devices](https://github.com/svenger87/tiedenwerk/wiki/People-and-Devices) · [Notifications](https://github.com/svenger87/tiedenwerk/wiki/Notifications) · [Themes & locales](https://github.com/svenger87/tiedenwerk/wiki/Themes)
+- **Integrations** — [Google Calendar](https://github.com/svenger87/tiedenwerk/wiki/Google-Calendar) · [CalDAV](https://github.com/svenger87/tiedenwerk/wiki/CalDAV) · [Home Assistant](https://github.com/svenger87/tiedenwerk/wiki/Home-Assistant) · [Immich](https://github.com/svenger87/tiedenwerk/wiki/Immich) · [Bring!](https://github.com/svenger87/tiedenwerk/wiki/Bring) · [OpenWeatherMap](https://github.com/svenger87/tiedenwerk/wiki/OpenWeatherMap) · [Cameras](https://github.com/svenger87/tiedenwerk/wiki/Cameras)
+- **Hardware** — [Reference build (BOM + frame)](https://github.com/svenger87/tiedenwerk/wiki/Reference-Build) · [Windows kiosk](https://github.com/svenger87/tiedenwerk/wiki/Kiosk-Windows-11-Mele-4C) · [Linux guidance](https://github.com/svenger87/tiedenwerk/wiki/Kiosk-Linux-Guidance) · [LD2410 presence sensor](https://github.com/svenger87/tiedenwerk/wiki/Presence-Sensor)
+- **Extending Tiedenwerk** — [Vehicles](https://github.com/svenger87/tiedenwerk/wiki/Vehicles) · [Stonks](https://github.com/svenger87/tiedenwerk/wiki/Stonks) · [Pocket Money](https://github.com/svenger87/tiedenwerk/wiki/Pocket-Money) · [Plugin development](https://github.com/svenger87/tiedenwerk/wiki/Plugin-Development) · [Plugin directory](https://github.com/svenger87/tiedenwerk/wiki/Plugin-Directory)
+- **[Troubleshooting](https://github.com/svenger87/tiedenwerk/wiki/Troubleshooting)** — known issues + fixes
 
 ---
 
 ## Project status
 
 Tiedenwerk is actively developed by one maintainer. See the
-[release history](https://github.com/svenger87/kinboard/releases) for shipped
+[release history](https://github.com/svenger87/tiedenwerk/releases) for shipped
 versions and [`CHANGELOG.md`](CHANGELOG.md) for the next release. The
-[live demo](https://demo.kinboard.app) follows the release channel and resets
+[live demo](https://demo.tiedenwerk.com) follows the release channel and resets
 its sample data hourly.
 
 **Where the real Tiedenwerk lives.** The source is
-[github.com/svenger87/kinboard](https://github.com/svenger87/kinboard), the
+[github.com/svenger87/tiedenwerk](https://github.com/svenger87/tiedenwerk), the
 Docker image is `ghcr.io/svenger87/tiedenwerk` (published as
 `ghcr.io/svenger87/tiedenwerk` too, until 2.0), the website is
-[kinboard.app](https://kinboard.app), and the Home Assistant integration is
-[svenger87/kinboard-homeassistant](https://github.com/svenger87/kinboard-homeassistant).
+[tiedenwerk.com](https://tiedenwerk.com), and the Home Assistant integration is
+[svenger87/tiedenwerk-homeassistant](https://github.com/svenger87/tiedenwerk-homeassistant).
 Other websites, apps and container images called Tiedenwerk, on other domains or
 registries, are unrelated projects.
 
 Tiedenwerk is designed for a trusted home network. Use a reverse proxy with
 authentication before exposing it to the internet. Read the
-[security model](https://github.com/svenger87/kinboard/wiki/Security-and-Threat-Model)
+[security model](https://github.com/svenger87/tiedenwerk/wiki/Security-and-Threat-Model)
 and [`SECURITY.md`](SECURITY.md) before a public deployment.
 
 ---
@@ -315,8 +315,8 @@ Bug reports, feature requests, translations, and code PRs all welcome. The full 
 
 Quick orientation:
 
-- **Bugs** — [open an issue](https://github.com/svenger87/kinboard/issues/new?template=bug_report.yml) with logs + the route that broke
-- **Features** — open a [GitHub Discussion](https://github.com/svenger87/kinboard/discussions) before a substantial PR
+- **Bugs** — [open an issue](https://github.com/svenger87/tiedenwerk/issues/new?template=bug_report.yml) with logs + the route that broke
+- **Features** — open a [GitHub Discussion](https://github.com/svenger87/tiedenwerk/discussions) before a substantial PR
 - **Translations** — `webapp/messages/*.json` is the source of truth; PRs adding new locales (FR, ES, IT, NL…) gladly accepted
 - **Plugins** — the plugin system isn't carved in stone yet; open a discussion to help shape it
 - **Security** — see [`SECURITY.md`](SECURITY.md) — please don't file public issues for credential / data-access vulnerabilities
@@ -360,7 +360,7 @@ Tiedenwerk stands on the shoulders of an incredible amount of open-source work:
 - **[Faker](https://fakerjs.dev/)** — anonymized demo data for the screenshot toolchain
 - **[Playwright](https://playwright.dev/)** — automated screenshot capture
 
-For the specific kiosk hardware combination (display + mini-PC + frame), see [Reference build](https://github.com/svenger87/kinboard/wiki/Reference-Build).
+For the specific kiosk hardware combination (display + mini-PC + frame), see [Reference build](https://github.com/svenger87/tiedenwerk/wiki/Reference-Build).
 
 ---
 
@@ -381,7 +381,7 @@ a summary; the [licence text](LICENSE) is what counts.
 
 **A commercial license is available on request**, for building Tiedenwerk into a
 product or service without publishing your changes under the AGPL. Ask in
-[GitHub Discussions](https://github.com/svenger87/kinboard/discussions).
+[GitHub Discussions](https://github.com/svenger87/tiedenwerk/discussions).
 
 Tiedenwerk was formerly called Kinboard; it is the same software under a new
 name. Earlier releases keep the licence they were published under: up to and

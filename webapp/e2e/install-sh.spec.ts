@@ -25,7 +25,7 @@ import { join, resolve } from "path";
 const REPO = resolve(__dirname, "../..");
 const INSTALL = join(REPO, "install.sh");
 const COMPOSE = join(REPO, "compose.yml");
-const LATEST = "https://github.com/svenger87/kinboard/releases/latest/download/compose.yml";
+const LATEST = "https://github.com/svenger87/tiedenwerk/releases/latest/download/compose.yml";
 
 const GIT_UPDATE = (dir: string) => `cd "${dir}" && git pull && cd webapp/docker && ./start.sh up`;
 const ONE_FILE_UPDATE = (dir: string) => `cd "${dir}" && docker compose pull && docker compose up -d`;
@@ -132,7 +132,7 @@ test.describe("without the opt-in: the git install, as before", () => {
       expect(r.code, r.out).toBe(0);
       expect(r.calls).toEqual([
         "docker compose version [in " + sb.dir.split("/").pop() + "]",
-        `git clone --depth 1 https://github.com/svenger87/kinboard.git ${sb.target}`,
+        `git clone --depth 1 https://github.com/svenger87/tiedenwerk.git ${sb.target}`,
         "setup.sh --non-interactive",
         "start.sh up",
       ]);
@@ -266,7 +266,7 @@ test.describe("with the opt-in: compose.yml, no git", () => {
       const r = run(sb, ["--one-file", "--version", "v1.18.2"]);
       expect(r.code, r.out).toBe(0);
       expect(r.calls.find((c) => c.startsWith("curl"))).toContain(
-        "https://github.com/svenger87/kinboard/releases/download/v1.18.2/compose.yml",
+        "https://github.com/svenger87/tiedenwerk/releases/download/v1.18.2/compose.yml",
       );
       expect(readFileSync(join(sb.target, ".env"), "utf8")).toContain("TIEDENWERK_TAG=1.18.2\n");
       expect(r.calls).toContain("docker image inspect --format {{ index .Config.Labels \"org.opencontainers.image.version\" }} ghcr.io/svenger87/tiedenwerk:1.18.2");
@@ -277,7 +277,7 @@ test.describe("with the opt-in: compose.yml, no git", () => {
     withSandbox((sb) => {
       const old = join(sb.dir, "old-compose.yml");
       writeFileSync(old, [
-        "x-kinboard-image: &kinboard-image ${KINBOARD_IMAGE:-ghcr.io/svenger87/kinboard}:${KINBOARD_TAG:-latest}",
+        "x-kinboard-image: &kinboard-image ${KINBOARD_IMAGE:-ghcr.io/svenger87/tiedenwerk}:${KINBOARD_TAG:-latest}",
         "services:",
         "  webapp:",
         "    image: *kinboard-image",
@@ -289,7 +289,7 @@ test.describe("with the opt-in: compose.yml, no git", () => {
       expect(dotenv).toContain("KINBOARD_TAG=1.18.0\n");
       expect(dotenv).toContain(`KINBOARD_DB_DIR=${join(sb.dir, "kb")}/db\n`);
       expect(dotenv).not.toContain("TIEDENWERK_");
-      expect(r.calls).toContain("docker run --rm --entrypoint /bin/sh ghcr.io/svenger87/kinboard:1.18.0 -c test -x /usr/local/bin/kinboard-init");
+      expect(r.calls).toContain("docker run --rm --entrypoint /bin/sh ghcr.io/svenger87/tiedenwerk:1.18.0 -c test -x /usr/local/bin/kinboard-init");
       expect(r.calls.some((c) => c.includes("tiedenwerk-volume-move"))).toBe(false);
     });
   });

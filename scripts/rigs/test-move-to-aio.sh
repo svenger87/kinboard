@@ -158,7 +158,7 @@ HEAD_SHA="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/kbmove.XXXXXX")"; chmod 755 "$WORK"
 STATE="$WORK/browser"; mkdir -p "$STATE"
 for i in kinboard kinboard-aio; do docker pull -q "ghcr.io/svenger87/$i:$MOVE_TAG" >/dev/null || { red "cannot pull $i:$MOVE_TAG"; exit 1; }; done
-REV="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "ghcr.io/svenger87/kinboard:$MOVE_TAG")"
+REV="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "ghcr.io/svenger87/tiedenwerk:$MOVE_TAG")"
 # The decoy: another compose project on this host, in a folder also called
 # webapp/docker, with the stack's own service names (webapp, db). Nothing a
 # move does may reach it.

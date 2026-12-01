@@ -6,4 +6,4 @@ Everything stays on your own hardware. There is no account to create and no clou
 
 <strong>First start.</strong> Open the app and create your family; every other device joins with the family's code. The passwords and keys create themselves on the first start and are kept in the config folder: back up all three folders together, and keep the backups private.
 
-Documentation: <a href="https://github.com/svenger87/kinboard/wiki">https://github.com/svenger87/kinboard/wiki</a>. Support: <a href="https://github.com/svenger87/kinboard/discussions">https://github.com/svenger87/kinboard/discussions</a>. Source and license (AGPL-3.0-only): <a href="https://github.com/svenger87/kinboard">https://github.com/svenger87/kinboard</a>.
+Documentation: <a href="https://github.com/svenger87/tiedenwerk/wiki">https://github.com/svenger87/tiedenwerk/wiki</a>. Support: <a href="https://github.com/svenger87/tiedenwerk/discussions">https://github.com/svenger87/tiedenwerk/discussions</a>. Source and license (AGPL-3.0-only): <a href="https://github.com/svenger87/tiedenwerk">https://github.com/svenger87/tiedenwerk</a>.

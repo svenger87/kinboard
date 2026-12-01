@@ -52,7 +52,7 @@
 #   KINBOARD_POSTGRES_IMAGE=<image:tag> the stock database image (default: built from
 #                                       webapp/image/postgres)
 #   FROM_IMAGE=<image:tag>              the legacy phase's previous image (default:
-#                                       ghcr.io/svenger87/kinboard:main)
+#                                       ghcr.io/svenger87/tiedenwerk:main)
 #   RIG_PHASES="compare filterless stack red specs legacy guard move"   a subset
 #   RIG_DB_SPECS=1                      run the database specs (default 1; 0 skips the specs phase)
 #   KEEP_FAILED=1                       leave the stack up after a failure
@@ -78,7 +78,7 @@ HERE="$RIG_DIR/stock-postgres"
 RIG_PHASES="${RIG_PHASES:-compare filterless stack red specs legacy guard move}"
 RIG_DB_SPECS="${RIG_DB_SPECS:-1}"
 KEEP_FAILED="${KEEP_FAILED:-0}"
-FROM_IMAGE="${FROM_IMAGE:-ghcr.io/svenger87/kinboard:main}"
+FROM_IMAGE="${FROM_IMAGE:-ghcr.io/svenger87/tiedenwerk:main}"
 # The compose.yml that FROM_IMAGE was released with: an image from before the
 # rename has no volume move, and the current file refuses it (init: "older than
 # 1.50"). Default: the public main branch's file, when this checkout has it.
@@ -675,7 +675,7 @@ if want legacy || want guard || want move; then
   if [ -n "$FROM_COMPOSE" ]; then cp "$FROM_COMPOSE" "$WORK/install/compose.yml"
   elif git -C "$REPO_ROOT" show public/main:compose.yml >"$WORK/install/compose.yml" 2>/dev/null; then :
   elif git -C "$REPO_ROOT" show origin/main:compose.yml >"$WORK/install/compose.yml" 2>/dev/null; then :
-  elif curl -fsSL -m 30 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY:-svenger87/kinboard}/main/compose.yml" -o "$WORK/install/compose.yml"; then :
+  elif curl -fsSL -m 30 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY:-svenger87/tiedenwerk}/main/compose.yml" -o "$WORK/install/compose.yml"; then :
   else red "legacy: set FROM_COMPOSE to the compose.yml released with $FROM_IMAGE"; exit 1; fi
   OLD_PREFIX="$(sed -n 's/^    container_name: \(.*\)-webapp$/\1/p' "$WORK/install/compose.yml" | head -n1)"
   STACK_PREFIX="${OLD_PREFIX:-kinboard}"

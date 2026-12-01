@@ -617,7 +617,7 @@ export default function DevicesSettingsPage() {
 
                 <div className="pt-2 border-t">
                   <a
-                    href="https://github.com/svenger87/kinboard/wiki/Presence-Sensor"
+                    href="https://github.com/svenger87/tiedenwerk/wiki/Presence-Sensor"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-primary underline underline-offset-2"

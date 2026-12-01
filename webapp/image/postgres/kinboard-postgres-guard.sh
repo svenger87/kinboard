@@ -21,7 +21,7 @@ set -eu
 
 PGDATA="${PGDATA:-/var/lib/postgresql/data}"
 MARKER="$PGDATA/KINBOARD_POSTGRES"
-HOWTO="https://github.com/svenger87/kinboard/wiki/Self-hosting#moving-an-install-to-postgresql-17"
+HOWTO="https://github.com/svenger87/tiedenwerk/wiki/Self-hosting#moving-an-install-to-postgresql-17"
 
 refuse() {
   {

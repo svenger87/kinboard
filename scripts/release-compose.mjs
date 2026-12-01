@@ -64,7 +64,7 @@ export function productName(root = resolve(fileURLToPath(new URL("..", import.me
  * @param {{ tag: string, image: string, updaterImage?: string, repo?: string, name?: string }} release
  * @returns {{ text: string, channel: "latest" | "next", revision: number }}
  */
-export function releaseCompose(text, { tag, image, updaterImage, repo = "svenger87/kinboard", name = productName() }) {
+export function releaseCompose(text, { tag, image, updaterImage, repo = "svenger87/tiedenwerk", name = productName() }) {
   const t = TAG.exec(tag ?? "");
   if (!t) throw new Error(`"${tag}" is not a release tag (vX.Y.Z or vX.Y.Z-rc.N)`);
   // Docker references are lowercase; GitHub owners need not be (GHCR lowercases them too).

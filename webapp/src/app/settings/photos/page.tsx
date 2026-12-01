@@ -316,7 +316,7 @@ export default function PhotoSettingsPage() {
           <IntegrationConfigHint
             title={t("notConfiguredTitle")}
             description={t("notConfiguredDescription")}
-            docsHref="https://github.com/svenger87/kinboard/wiki/Immich"
+            docsHref="https://github.com/svenger87/tiedenwerk/wiki/Immich"
             docsLabel={t("notConfiguredDocsLabel")}
           />
         )}

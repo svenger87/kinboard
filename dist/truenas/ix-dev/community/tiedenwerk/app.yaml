@@ -14,9 +14,9 @@ capabilities:
     name: SETUID
 categories:
   - productivity
-changelog_url: https://github.com/svenger87/kinboard/releases
+changelog_url: https://github.com/svenger87/tiedenwerk/releases
 description: "Self-hosted family dashboard for kitchen wall displays: calendars, shopping, weather, photos, smart home, energy and daily life in one screen."
-home: https://kinboard.app
+home: https://tiedenwerk.com
 host_mounts: []
 icon: https://media.sys.truenas.net/apps/tiedenwerk/icons/icon.png
 keywords:
@@ -63,7 +63,7 @@ screenshots:
   - https://media.sys.truenas.net/apps/tiedenwerk/screenshots/screenshot6.png
 sources:
   - https://apps.truenas.com/catalog/tiedenwerk_community/
-  - https://github.com/svenger87/kinboard
+  - https://github.com/svenger87/tiedenwerk
 title: Tiedenwerk
 train: community
 version: 1.0.0

@@ -11,8 +11,8 @@ import { ApiKeyCard } from "@/components/settings/api-key-card";
  */
 
 const OPENWEATHERMAP_SIGNUP = "https://home.openweathermap.org/users/sign_up";
-const GOOGLE_GUIDE = "https://github.com/svenger87/kinboard/wiki/Google-Calendar#1-create-a-google-cloud-oauth-client";
-const PRESENCE_GUIDE = "https://github.com/svenger87/kinboard/wiki/Presence-Sensor";
+const GOOGLE_GUIDE = "https://github.com/svenger87/tiedenwerk/wiki/Google-Calendar#1-create-a-google-cloud-oauth-client";
+const PRESENCE_GUIDE = "https://github.com/svenger87/tiedenwerk/wiki/Presence-Sensor";
 
 function external(href: string) {
   function ExternalLink(chunks: ReactNode) {

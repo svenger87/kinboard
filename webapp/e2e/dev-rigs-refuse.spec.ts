@@ -42,7 +42,7 @@ const RIG_SCRIPTS = readdirSync(RIGS)
   .sort();
 
 const UPDATE_CMD = "cd webapp/docker && ./start.sh up";
-const WIKI = "https://github.com/svenger87/kinboard/wiki/Self-hosting#updates";
+const WIKI = "https://github.com/svenger87/tiedenwerk/wiki/Self-hosting#updates";
 
 type Run = { code: number | null; out: string; calls: string[] };
 

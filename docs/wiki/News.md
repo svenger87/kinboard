@@ -83,7 +83,7 @@ The check goes past the address you typed. Tiedenwerk resolves the hostname and 
 
 ## Demo instances
 
-On the public demo (`demo.kinboard.app`), news is synthetic — real publisher content isn't re-served to anonymous visitors, and reader mode declines any URL that isn't part of the demo data. Self-hosted households never hit this.
+On the public demo (`demo.tiedenwerk.com`), news is synthetic — real publisher content isn't re-served to anonymous visitors, and reader mode declines any URL that isn't part of the demo data. Self-hosted households never hit this.
 
 ---
 

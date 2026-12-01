@@ -67,7 +67,7 @@ from Windows Explorer.
 
 ```bash
 cd ~
-git clone https://github.com/svenger87/kinboard.git tiedenwerk
+git clone https://github.com/svenger87/tiedenwerk.git tiedenwerk
 cd tiedenwerk
 ./setup.sh
 cd webapp/docker

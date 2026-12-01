@@ -116,21 +116,21 @@ env:
   # would otherwise turn into NOASSERTION.
   IMAGE_METADATA: |
     org.opencontainers.image.title=Tiedenwerk
-    org.opencontainers.image.url=https://kinboard.app
+    org.opencontainers.image.url=https://tiedenwerk.com
     org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}/wiki
     org.opencontainers.image.vendor=${{ github.repository_owner }}
   # The same for tiedenwerk-updater, with its own title and description.
   UPDATER_METADATA: |
     org.opencontainers.image.title=Tiedenwerk updater
     org.opencontainers.image.description=Automatic updates for a Tiedenwerk install that runs compose.yml (the autoupdate profile)
-    org.opencontainers.image.url=https://kinboard.app
+    org.opencontainers.image.url=https://tiedenwerk.com
     org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}/wiki/Compose-UIs
     org.opencontainers.image.vendor=${{ github.repository_owner }}
   # The same for tiedenwerk-webhook.
   WEBHOOK_METADATA: |
     org.opencontainers.image.title=Tiedenwerk webhook
     org.opencontainers.image.description=Automatic updates for a Tiedenwerk git install: receives Diun's call and runs the checkout's kinboard-self-update.sh (docker-compose.diun.yml)
-    org.opencontainers.image.url=https://kinboard.app
+    org.opencontainers.image.url=https://tiedenwerk.com
     org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}/wiki/Self-hosting
     org.opencontainers.image.vendor=${{ github.repository_owner }}
   # The tags, for every job. `latest` means "newest stable release", not
@@ -158,7 +158,7 @@ env:
   POSTGRES_IMAGE_METADATA: |
     org.opencontainers.image.title=Tiedenwerk PostgreSQL
     org.opencontainers.image.description=PostgreSQL 17 (postgres:17-alpine) with pg-safeupdate, for new Tiedenwerk installs on stock PostgreSQL
-    org.opencontainers.image.url=https://kinboard.app
+    org.opencontainers.image.url=https://tiedenwerk.com
     org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}/wiki
     org.opencontainers.image.vendor=${{ github.repository_owner }}
   # Its tags carry the PostgreSQL major first, so a later major is a new tag
@@ -176,7 +176,7 @@ env:
   AIO_IMAGE_METADATA: |
     org.opencontainers.image.title=Tiedenwerk (all-in-one)
     org.opencontainers.image.description=Tiedenwerk in one container with one /data volume: the webapp, PostgreSQL 17 with pg-safeupdate, PostgREST and the scheduler, supervised by s6-overlay
-    org.opencontainers.image.url=https://kinboard.app
+    org.opencontainers.image.url=https://tiedenwerk.com
     org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}/wiki/All-in-one
     org.opencontainers.image.vendor=${{ github.repository_owner }}
   # The same version and channel tags as the webapp (RFC-024 §4.5), except

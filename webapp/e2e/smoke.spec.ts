@@ -9,7 +9,7 @@
  *
  * Usage:
  *   PLAYWRIGHT_BASE_URL=http://localhost:3000 npx playwright test e2e/smoke.spec.ts
- *   FAMILY_CODE=ABC123 PLAYWRIGHT_BASE_URL=https://demo.kinboard.app \
+ *   FAMILY_CODE=ABC123 PLAYWRIGHT_BASE_URL=https://demo.tiedenwerk.com \
  *     npx playwright test e2e/smoke.spec.ts
  *
  * Catches regressions like:
