@@ -2526,6 +2526,16 @@ paths:
           in: query
           required: false
           schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+        - name: names
+          in: query
+          required: false
+          schema: { type: string, enum: [tiedenwerk, kinboard], default: kinboard }
+          description: |
+            Which names the event types come under. `tiedenwerk` sends them as
+            listed in `EventType` (`tiedenwerk_task_completed`, …). Without it
+            they come as `kinboard_<…>` (`kinboard_task_completed`), the names
+            consumers from before the rename match; that default stays until
+            2.0, when `tiedenwerk` becomes the default and `kinboard` goes.
       responses:
         "200":
           description: A page of events
@@ -4040,13 +4050,13 @@ components:
     EventType:
       type: string
       enum:
-        - kinboard_task_completed
-        - kinboard_shopping_item_added
-        - kinboard_family_event_created
-        - kinboard_announcement_acknowledged
-        - kinboard_saving_goal_reached
-        - kinboard_device_joined
-        - kinboard_context_changed
+        - tiedenwerk_task_completed
+        - tiedenwerk_shopping_item_added
+        - tiedenwerk_family_event_created
+        - tiedenwerk_announcement_acknowledged
+        - tiedenwerk_saving_goal_reached
+        - tiedenwerk_device_joined
+        - tiedenwerk_context_changed
 
     FamilySummary:
       type: object

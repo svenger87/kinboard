@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withIntegrationAuth } from "@/lib/integration-route";
 import { readEventsAfter, currentEventCursor } from "@/lib/integration-store";
+import { eventTypeFor, parseEventNames } from "@/lib/event-names";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,11 @@ export function parseLimit(raw: string | null): number {
 }
 
 /**
- * GET /api/integration/v1/events?after=<id>&limit=<n>
+ * GET /api/integration/v1/events?after=<id>&limit=<n>[&names=tiedenwerk]
+ *
+ * `names=tiedenwerk` sends the event types as `tiedenwerk_*`; without it they
+ * are `kinboard_*`, the names every consumer from before the rename matches,
+ * until 2.0 (lib/event-names.ts).
  *
  * The consumer contract for the outbox. A client stores the last id it
  * processed and asks for everything above it; on reconnect it resumes from
@@ -56,8 +61,16 @@ export async function GET(request: NextRequest) {
       );
     }
     const limit = parseLimit(url.searchParams.get("limit"));
+    const names = parseEventNames(url.searchParams.get("names"));
+    if (!names.ok) {
+      return NextResponse.json(
+        { error: "`names` must be `tiedenwerk` or `kinboard`", code: "invalid_request" },
+        { status: 400 },
+      );
+    }
 
-    const events = await readEventsAfter(context.familyId, after.value, limit);
+    const stored = await readEventsAfter(context.familyId, after.value, limit);
+    const events = stored.map((e) => ({ ...e, event_type: eventTypeFor(e.event_type, names.value) }));
 
     const cursor =
       events.length > 0
