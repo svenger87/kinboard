@@ -566,7 +566,14 @@ if want upgrade; then
       if wait_healthy "upgrade (after)"; then
         check_services "upgrade (after)"
         [ "$(docker inspect -f '{{.Config.Image}}' tiedenwerk-webapp)" = "$RIG_IMAGE" ] && pass "upgrade: the webapp runs $RIG_IMAGE" || fail "upgrade: the webapp runs $(docker inspect -f '{{.Config.Image}}' tiedenwerk-webapp)"
-        if [ "$renamed_from" = 1 ]; then
+        if [ "$renamed_from" = 1 ] && [ "$own_file" = 1 ]; then
+          # The file was replaced and the database service's mounts changed
+          # with it (/kinboard became /tiedenwerk), so compose recreates the
+          # container: on the same volume, and the family below must be there.
+          [ "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' tiedenwerk-db)" = tiedenwerk-db ] \
+            && pass "upgrade: the database container, recreated with the new file, runs on the same tiedenwerk-db volume" \
+            || fail "upgrade: the database runs on another volume"
+        elif [ "$renamed_from" = 1 ]; then
           [ "$(docker inspect -f '{{.Id}}' tiedenwerk-db)" = "$db_id" ] && pass "upgrade: the database container was not recreated" || fail "upgrade: the database container was recreated"
         else
           docker logs tiedenwerk-db 2>&1 | grep -q "tiedenwerk-volume-move db\] done" && pass "upgrade: the database moved from kinboard-db" || fail "upgrade: no database move in tiedenwerk-db's log"
