@@ -522,9 +522,16 @@ VOLATILE='^(public\.system_heartbeats|public\.instance_settings) '
 # Left out by the import on purpose (LEFTOVER_TABLES): taken out of the source
 # side only, so a target that still had it would differ.
 LEFTOVER='^public\.schema_migrations '
+# The server's identity key is made by the webapp the first time it is asked
+# (the announcer asks a few seconds after each start). It travels with an
+# export, so a source that has one must arrive identical; a source that has
+# none yet leaves the target free to make its own, at a moment the rig does
+# not control, and then the table is not compared.
+NO_IDENTITY='^(tiedenwerk|kinboard)\.server_identity 0 '
 same_data() {  # same_data <label> <archive a> <archive b>
-  local a="$WORK/$1.a" b="$WORK/$1.b"
-  tables_of "$2" | grep -vE "$VOLATILE|$LEFTOVER" >"$a"; tables_of "$3" | grep -vE "$VOLATILE" >"$b"
+  local a="$WORK/$1.a" b="$WORK/$1.b" skip="$VOLATILE"
+  tables_of "$2" | grep -qE "$NO_IDENTITY" && skip="$VOLATILE|^(tiedenwerk|kinboard)\.server_identity "
+  tables_of "$2" | grep -vE "$skip|$LEFTOVER" >"$a"; tables_of "$3" | grep -vE "$skip" >"$b"
   if diff "$a" "$b" >"$WORK/$1.diff"; then
     pass "$1: every table identical, rows and checksums ($(wc -l <"$a") tables, $(awk '{n += $2} END {print n}' "$a") rows)"
     step "written by the running app itself after the import, so not compared: $(tables_of "$2" | grep -E "$VOLATILE" | awk '{print $1 " " $2}' | tr '\n' ' ')-> $(tables_of "$3" | grep -E "$VOLATILE" | awk '{print $2}' | tr '\n' ' ')rows"
