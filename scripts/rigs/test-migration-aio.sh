@@ -644,7 +644,7 @@ refused_cleanly() {
   local c="$1" l="$2" before="$3"
   check "$l: still no family" test "$(sql "$c" -c 'SELECT count(*) FROM families')" = 0
   check "$l: no file left in the files folder" test -z "$(docker exec "$c" find /data/storage/files -mindepth 1 -print -quit)"
-  check "$l: the secrets as before, no record left" bash -c "[ \"\$(docker exec $c sh -c 'cd /data/config/secrets && sha256sum \$(ls | grep -v \"^\\.\" | sort)')\" = \"$before\" ] && ! docker exec $c test -e /data/config/secrets/.kinboard-import-pending.json"
+  check "$l: the secrets as before, no record left" bash -c "[ \"\$(docker exec $c sh -c 'cd /data/config/secrets && sha256sum \$(ls | grep -v \"^\\.\" | sort)')\" = \"$before\" ] && ! docker exec $c test -e /data/config/secrets/.tiedenwerk-import-pending.json && ! docker exec $c test -e /data/config/secrets/.kinboard-import-pending.json"
 }
 # expect_refusal <container> <label> <archive> <pattern of the message>
 expect_refusal() {
@@ -750,7 +750,7 @@ for root, _, names in os.walk("files"):
     if docker exec "$K" sh /tmp/stop-import-at.sh "$stage" >"$WORK/$K.stop" 2>&1; then
       docker kill "$K" >/dev/null; wait "$imp" 2>/dev/null
       pass "D/kill $stage: SIGKILLed with the import at '$stage'"
-      leftover="$(docker run --rm -v "$WORK/$K:/d" alpine:3 sh -c 'echo "record=$(test -e /d/config/secrets/.kinboard-import-pending.json && echo yes || echo no) files=$(find /d/storage/files -type f | wc -l)"')"
+      leftover="$(docker run --rm -v "$WORK/$K:/d" alpine:3 sh -c 'echo "record=$(test -e /d/config/secrets/.tiedenwerk-import-pending.json -o -e /d/config/secrets/.kinboard-import-pending.json && echo yes || echo no) files=$(find /d/storage/files -type f | wc -l)"')"
       step "on disk after the kill: $leftover"
       docker start "$K" >/dev/null
       if wait_healthy "$K"; then

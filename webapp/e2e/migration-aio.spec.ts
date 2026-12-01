@@ -210,8 +210,11 @@ async function walkWizard(page: Page) {
 }
 
 async function familyOf(context: BrowserContext): Promise<{ id: string; code: string; name: string }> {
-  const raw = (await context.cookies()).find((c) => c.name === "tiedenwerk-family")?.value;
-  if (!raw) throw new Error("no tiedenwerk-family cookie: not signed in");
+  // A release from before the rename (the legacy install, v1.17.0) writes the
+  // store under its old name; this build moves it to tiedenwerk-family.
+  const jar = await context.cookies();
+  const raw = (jar.find((c) => c.name === "tiedenwerk-family") ?? jar.find((c) => c.name === "family-calendar-storage"))?.value;
+  if (!raw) throw new Error("no tiedenwerk-family (or family-calendar-storage) cookie: not signed in");
   const fam = JSON.parse(decodeURIComponent(raw)).state.family;
   return { id: fam.id, code: fam.join_code, name: fam.name };
 }
