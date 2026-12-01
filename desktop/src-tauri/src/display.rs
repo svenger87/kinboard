@@ -238,7 +238,7 @@ fn switched_off(applied: Option<(bool, bool)>) -> bool {
 pub(crate) fn tick(app: &AppHandle) {
     let kiosk = shell::is_kiosk(app);
     let system_idle = platform::idle();
-    let (wanted, why, applied) = with(|s| {
+    let (wanted, why, applied, idle) = with(|s| {
         let mut idle = s.last_activity.elapsed();
         if let Some(system) = system_idle {
             idle = idle.min(system);
@@ -250,8 +250,14 @@ pub(crate) fn tick(app: &AppHandle) {
         } else {
             (true, "window")
         };
-        (on, why, s.applied)
+        (on, why, s.applied, idle)
     });
+    if !kiosk {
+        // A wall screen left in a window goes back once nobody uses it.
+        if shell::return_when_idle(app, idle) {
+            return;
+        }
+    }
     if applied == Some((kiosk, wanted)) {
         return;
     }

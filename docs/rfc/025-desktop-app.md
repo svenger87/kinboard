@@ -376,7 +376,8 @@ unreachable server
 - **In Settings** (app only): "Exit app" and "Leave fullscreen", behind the
   Settings PIN the family already has. "Leave fullscreen" turns the wall
   screen into a window until the next start, for adjusting things on the
-  wall PC.
+  wall PC. The menu's "Fullscreen" (and F11) brings back the wall screen
+  itself, as at start, and so does 30 minutes without input.
 - **Keyboard:** Ctrl+Shift+Q asks for the PIN, then quits; Ctrl+, opens
   the app menu (PIN first on a wall screen).
 - **Touch only, and the page broken:** five taps in the top-left corner

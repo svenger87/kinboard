@@ -110,6 +110,10 @@ token, no device ID to copy.
   here, it keeps working while the server is away.
 - **Leaving:** **Exit app** or **Leave fullscreen** under Settings →
   Devices (shown only in the app), or **Ctrl+Shift+Q**; all ask for the PIN.
+- **Back to the wall screen** after leaving fullscreen: **Fullscreen** in
+  the app menu, or **F11**. It also goes back on its own once nobody has
+  used the PC for 30 minutes, and at the next start, so it still turns
+  its display off at night.
 - **Links to other sites** open in a sheet over the dashboard with a large
   ✕. **Strict links** in the app menu stops them opening at all.
 - **No way out through the page:** no file chooser, no context menu, no
