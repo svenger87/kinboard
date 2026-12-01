@@ -73,7 +73,7 @@ This is also worth doing if you develop on more than one machine (a Windows lapt
 
 ### `./start.sh up` stops with `.env: line …: docker-compose.yml: command not found`
 
-Before 1.18, `./start.sh` ran `.env` as a shell script, so a value with spaces needed quotes there, though Docker Compose itself reads it fine either way. A line like
+Before 1.50, `./start.sh` ran `.env` as a shell script, so a value with spaces needed quotes there, though Docker Compose itself reads it fine either way. A line like
 
 ```
 COMPOSE_FILES=-f docker-compose.yml -f docker-compose.diun.yml
@@ -85,7 +85,7 @@ made bash try to run `docker-compose.yml` as a command. Put the value in double 
 COMPOSE_FILES="-f docker-compose.yml -f docker-compose.diun.yml"
 ```
 
-From 1.18 `./start.sh` reads `.env` the way Compose does, and both lines work. Nothing in `.env` is run as a command any more.
+From 1.50 `./start.sh` reads `.env` the way Compose does, and both lines work. Nothing in `.env` is run as a command any more.
 
 ### `./start.sh up` says `.env is missing`, or `.env` keeps disappearing
 
@@ -222,9 +222,9 @@ With `docker-compose.build.yml` in `COMPOSE_FILES`, `./start.sh up` builds the i
 
 ### Building `kinboard-webhook` fails, and automatic updates never start
 
-Until 1.18 the auto-update overlay (`docker-compose.diun.yml`) built its webhook on your machine at the first `up`, from `Dockerfile.webhook`. That build needs Alpine's package mirrors and a Docker that can build, and not every one can: on one OpenMediaVault host, dockerd itself crashed during the build's `RUN apk add` (a segfault in its network setup for the build step), so the webhook never existed and nothing ever updated.
+Until 1.50 the auto-update overlay (`docker-compose.diun.yml`) built its webhook on your machine at the first `up`, from `Dockerfile.webhook`. That build needs Alpine's package mirrors and a Docker that can build, and not every one can: on one OpenMediaVault host, dockerd itself crashed during the build's `RUN apk add` (a segfault in its network setup for the build step), so the webhook never existed and nothing ever updated.
 
-From 1.18 nothing is built: the webhook is published as `ghcr.io/svenger87/tiedenwerk-webhook` and pulled under your `TIEDENWERK_TAG`, like the webapp. Update the checkout and start again:
+From 1.50 nothing is built: the webhook is published as `ghcr.io/svenger87/tiedenwerk-webhook` and pulled under your `TIEDENWERK_TAG`, like the webapp. Update the checkout and start again:
 
 ```bash
 cd /path/to/tiedenwerk    # your install folder: tiedenwerk, or kinboard for an install from before the rename

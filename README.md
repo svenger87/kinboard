@@ -29,33 +29,33 @@ self-hosted dashboard built for the kitchen wall and every phone in the house.
 
 ## Install
 
-There are two ways in. **From 1.18**, Tiedenwerk is also one file,
-`compose.yml`: paste it into your Compose UI (OpenMediaVault, Portainer,
-Unraid's Compose Manager, Dockge) and start it, or run it with Docker alone.
-The secrets create themselves, and updating is Pull, then Up. Until 1.18 is
-released, use the installer below.
+There are two ways in. The simplest is one file, `compose.yml`: paste it into
+your Compose UI (OpenMediaVault, Portainer, Unraid's Compose Manager, Dockge)
+and start it, or run it with Docker alone. The secrets create themselves, and
+updating is Pull, then Up.
 
 ```bash
-# from 1.18
 mkdir tiedenwerk && cd tiedenwerk
 curl -fsSLO https://github.com/svenger87/tiedenwerk/releases/latest/download/compose.yml
 docker compose up -d
 ```
 
-The installer below does the same with `--one-file`, from 1.18:
-`curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash -s -- --one-file`.
 The steps for each Compose UI, where the data lives and how to back it up:
 [Compose UIs](https://github.com/svenger87/tiedenwerk/wiki/Compose-UIs).
 
-**Today's installer** sets up a git checkout. Tiedenwerk needs Linux, Git, OpenSSL, and Docker with Compose v2. The installer
-downloads the current configuration, generates unique local secrets, walks you
-through optional integrations, and starts the stable multi-architecture image.
-There is no address to configure: every device uses whichever address reaches
-the server.
+**The installer** does the same in one line. It needs Linux and Docker with
+Compose v2, and there is no address to configure: every device uses whichever
+address reaches the server.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash
 ```
+
+`--git` sets up a git checkout instead, the way every install was made before
+1.50: it needs Git and OpenSSL as well, downloads the current configuration,
+generates unique local secrets, walks you through optional integrations, and
+starts the stable multi-architecture image
+(`curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash -s -- --git`).
 
 The default location is `./tiedenwerk`. Pass `TIEDENWERK_DIR` to choose another
 path; without a terminal the install runs headless. `TIEDENWERK_URL` optionally
@@ -77,12 +77,22 @@ The installer will never modify an existing installation. Existing
 installations keep their `.env`, secrets, data, compose overlays, and current
 upgrade path, and an installation from before the rename keeps its `kinboard`
 folder and its `kinboard-*` container names; that's fine, and nothing needs
-renaming. If `./kinboard` exists, the installer stops rather than set up a
+renaming. If it finds one (`kinboard-*` containers or volumes, or with
+`--git` a `./kinboard` folder), the installer stops rather than set up a
 second copy next to it. A new installation's containers are `tiedenwerk-*`.
 
 ### Update an existing installation
 
-From its checkout:
+**A one-file install**: Pull, then Up in its Compose UI, or in its folder:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+With `COMPOSE_PROFILES=autoupdate` set, the updater in `compose.yml` does this
+on its own (see [Compose UIs](https://github.com/svenger87/tiedenwerk/wiki/Compose-UIs)).
+
+**A git install**, from its checkout:
 
 ```bash
 git pull --ff-only
@@ -91,7 +101,7 @@ cd webapp/docker
 ./start.sh up
 ```
 
-That is the image-based path used by the one-line installer. If your existing
+That is the image-based path the installer sets up with `--git`. If your existing
 installation intentionally builds a modified webapp from source, add the build
 overlay: `COMPOSE_FILES="-f docker-compose.yml -f docker-compose.build.yml" ./start.sh up`
 (since 1.15 `docker-compose.yml` on its own runs the published image); the

@@ -188,9 +188,9 @@ backup doesn't start while an update's dump runs.
 
 A backup goes into a **fresh** install of **the same build**, before its
 first family is created. The end of the file name says which: in
-`tiedenwerk-backup-20261128T030000Z-1.18.0-sha-abc1234.tar.gz` that is version
-1.18.0, image tag `sha-abc1234` (every published all-in-one image has its
-`sha-` tag; a release also has its version tag, `1.18.0`). If the install it
+`tiedenwerk-backup-20261201T030000Z-1.50.0-sha-abc1234.tar.gz` that is version
+1.50.0, image tag `sha-abc1234` (every published all-in-one image has its
+`sha-` tag; a release also has its version tag, `1.50.0`). If the install it
 came from still runs, stop it first.
 
 1. Move the old data folder aside (don't delete it until the restore works),
@@ -207,7 +207,7 @@ came from still runs, stop it first.
 3. Import the backup:
 
    ```bash
-   docker exec -i tiedenwerk tiedenwerk import - < /mnt/other-disk/tiedenwerk-backups/tiedenwerk-backup-20261128T030000Z-1.18.0-sha-abc1234.tar.gz
+   docker exec -i tiedenwerk tiedenwerk import - < /mnt/other-disk/tiedenwerk-backups/tiedenwerk-backup-20261201T030000Z-1.50.0-sha-abc1234.tar.gz
    ```
 
    (On Unraid the container is called `Tiedenwerk`; run it in Unraid's terminal
@@ -331,7 +331,7 @@ change them, and they stay in `/data`. Back up the whole folder as above.
 
 **The first check only looks.** It notes what runs and changes nothing; the
 one after it is the first that can update. **A version tag never moves**:
-with `kinboard-aio:1.18.0` the updater never even asks the registry.
+with `tiedenwerk-aio:1.50.0` the updater never even asks the registry.
 
 **A PostgreSQL major upgrade** (above) happens inside the new container at its
 first start. The updater then waits up to an hour instead of 10 minutes
@@ -420,7 +420,7 @@ check is already running it says so and leaves it to finish), prints its log
 and exits. `kinboard-updater --help` lists the options. Only the container's
 own start runs the 30-minute loop: `kinboard-updater` run any other way
 without an option, or with one it doesn't know, prints the usage and changes
-nothing (before 1.18 every call started a second loop). **To pause it**, set `TIEDENWERK_UPDATE_TICK=off` on the updater and
+nothing (in the earliest release candidates every call started a second loop). **To pause it**, set `TIEDENWERK_UPDATE_TICK=off` on the updater and
 recreate it; **to remove it**, remove its container. **Updating the updater
 itself:** pull its image and recreate it (Unraid: *Apply Update* on it, or the
 Auto Update plugin, which is fine for the updater). It never replaces its own
@@ -445,7 +445,7 @@ updater:
   schedule with no backup and no way back, and it would apply a release the
   updater skipped. Ticking `tiedenwerk-updater` there is fine.
 - **The template's Repository** is what the updater follows: the tag in it
-  (`:next`). Change it to a version (`:1.18.0`) and both Unraid and the
+  (`:next`). Change it to a version (`:1.50.0`) and both Unraid and the
   updater stay on that version.
 
 ## Moving between the compose file and the all-in-one image
@@ -515,7 +515,7 @@ cd webapp/docker
 ```
 
 It checks first and changes nothing: the same build on both sides
-(1.18.0-rc.2 or newer, and it says how to get there), disk space, an empty
+(1.50.0 or newer, and it says how to get there), disk space, an empty
 folder for the new install (`--data`; without it, one next to the old data
 folder), no other container on the ports it takes over, a Traefik in front
 (from the webapp's labels) and go2rtc. Then it prints the plan and asks.
@@ -545,13 +545,13 @@ those, follow the steps below by hand.
 
 ### Before you start
 
-**The same Tiedenwerk version on both sides, 1.18.0-rc.2 or newer.** The
-import refuses an archive from another version, and before 1.18.0-rc.2 it
-also refused an install that had grown through years of updates (its tables'
-columns in another order than a new install's). The command is called
-`kinboard` on a release from before the rename (and still answers to that
-name until 2.0); it doesn't exist before 1.18: on 1.17 `docker exec …
-kinboard` answers *executable file not found*. So first put the old install on the tag the all-in-one image
+**The same Tiedenwerk version on both sides, 1.50.0 or newer.** The
+import refuses an archive from another version (the earliest release
+candidates also refused an install that had grown through years of updates,
+its tables' columns in another order than a new install's). The command is called
+`kinboard` on a release candidate from before the rename (and still answers
+to that name until 2.0); 1.17 doesn't have it, and `docker exec …
+kinboard` answers *executable file not found* there. So first put the old install on the tag the all-in-one image
 runs, `next` for now:
 
 - **git install**: in `webapp/docker/.env`, set `TIEDENWERK_TAG=next`, then
@@ -573,7 +573,7 @@ Then check the version it runs:
 curl -s -m 5 http://localhost:3001/api/health; echo
 ```
 
-Expected: `"version":"1.18.0-rc.2"` or later, and `"db":true`.
+Expected: `"version":"1.50.0"` or later, and `"db":true`.
 
 **Pull the images now**, so the download isn't part of the downtime (go2rtc
 only if you have RTSP cameras):
@@ -639,9 +639,9 @@ timeout 120 sh -c 'until docker exec tiedenwerk-dryrun curl -sf -m 5 http://127.
 docker exec tiedenwerk-dryrun curl -s -m 5 http://127.0.0.1:3000/api/setup/status; echo
 ```
 
-Expected: `[tiedenwerk] exported Tiedenwerk 1.18.0-rc.2: N tables (M rows), F
+Expected: `[tiedenwerk] exported Tiedenwerk 1.50.0: N tables (M rows), F
 file(s), 5 secret(s).` (`[kinboard]` from a release before the rename) and `exit 0`; the container healthy within about half
-a minute; `imported Tiedenwerk 1.18.0-rc.2 (compose, PostgreSQL 15.…): N
+a minute; `imported Tiedenwerk 1.50.0 (compose, PostgreSQL 15.…): N
 tables, M rows, every table's count and checksum verified; F file(s); 5
 secret(s).` and `exit 0`; the app back within about ten seconds; and
 `{"hasFamilies":true}`. Then remove all of it; the archive holds every login
@@ -711,7 +711,7 @@ A=~/tiedenwerk-move/tiedenwerk-export.tar.gz
 (umask 077; docker exec kinboard-webapp tiedenwerk export - > $A); echo "exit $?"; ls -l $A
 ```
 
-Expected: `[tiedenwerk] exported Tiedenwerk 1.18.0-rc.2: N tables (M rows), F
+Expected: `[tiedenwerk] exported Tiedenwerk 1.50.0: N tables (M rows), F
 file(s), 5 secret(s).` (`[kinboard]` from a release before the rename), `exit 0`, and `-rw-------`. Under a second for a
 small install; count on seconds per few hundred MB of photos.
 

@@ -244,7 +244,9 @@ test.describe("install.sh", () => {
     const cwd = mkdtempSync(join(tmpdir(), "install-names-install-"));
     setup(cwd);
     // A repository that cannot be cloned: the installer must stop before it.
-    const env = { ...cleanEnv(), TIEDENWERK_REPOSITORY: join(cwd, "no-such-repo"), ...extraEnv };
+    // The git install: the old-folder check is its own (the one-file install,
+    // the default since 1.50, refuses kinboard-* containers and volumes).
+    const env = { ...cleanEnv(), TIEDENWERK_INSTALL_MODE: "git", TIEDENWERK_REPOSITORY: join(cwd, "no-such-repo"), ...extraEnv };
     const r = spawnSync("bash", [join(REPO_ROOT, "install.sh")], { cwd, env, encoding: "utf8" });
     return { ...r, cwd };
   }

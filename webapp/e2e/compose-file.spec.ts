@@ -268,14 +268,6 @@ test.describe("compose.yml pastes into every Compose UI (RFC-023 §4.6)", () => 
   });
 });
 
-test.describe("before 1.18 is released", () => {
-  // Remove this test with the pre-release line (RELEASE.md, pre-release checklist).
-  test("the file says it needs 1.18, on one line the release can drop", () => {
-    const lines = COMPOSE.split("\n").filter((l) => l.startsWith("# PRE-RELEASE:"));
-    expect(lines).toEqual(["# PRE-RELEASE: needs Tiedenwerk 1.18 or newer, the release that introduces this file. Until 1.18 is out, install with the README's instructions."]);
-  });
-});
-
 test.describe("compose.yml is wired as the RFC says", () => {
   const doc = load(COMPOSE);
   const s = doc.services;

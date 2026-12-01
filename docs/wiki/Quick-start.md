@@ -1,14 +1,9 @@
 # Quick start
 
-There are two ways to install Tiedenwerk. From 1.18 the simplest is one file,
-`compose.yml`. Until 1.18 is out, use the git install below.
+There are two ways to install Tiedenwerk. The simplest is one file,
+`compose.yml`; the git install below is the way it was done before 1.50.
 
-## The one-file install (from 1.18)
-
-> **Needs Tiedenwerk 1.18 or newer.** Until 1.18 is released, the download
-> below answers "Not Found", and an older image stops at its first step with
-> *"This Tiedenwerk image is older than 1.50 and can't run this
-> compose.yml"*. Use [the git install](#the-git-install) until then.
+## The one-file install
 
 You need Docker with Compose v2, nothing else: no git, no Node.js, no
 `setup.sh`. The passwords and keys create themselves on the first start.
@@ -28,15 +23,18 @@ docker compose up -d
 Or let the installer do the same, and wait until Tiedenwerk answers:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash -s -- --one-file
+curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash
 ```
 
 It asks two things, the port (3001) and whether the data goes into Docker
 volumes (the default) or a folder, writes them into a `.env` next to
 `compose.yml` in `./tiedenwerk`, and prints the address. `--port 3001`,
-`--data-dir /srv/tiedenwerk-data` and `--version 1.18.0` answer up front. Until
-1.18 `--one-file` has to be asked for; without it, the installer does the git
-install.
+`--data-dir /srv/tiedenwerk-data` and `--version 1.50.0` answer up front.
+`--git` makes it do the git install instead.
+
+The file needs Tiedenwerk 1.50 or newer: an older image (a `TIEDENWERK_TAG`
+pinned to 1.17, say) stops at its first step with *"This Tiedenwerk image is
+older than 1.50 and can't run this compose.yml"*.
 
 Then open `http://<your server>:3001` and go on with
 [3. Open the app](#3-open-the-app). Updating is
@@ -48,8 +46,9 @@ The data lives in three Docker volumes, `tiedenwerk-db`, `tiedenwerk-storage` an
 
 ## The git install
 
-The way Tiedenwerk has been installed so far, and the default of `install.sh`
-until 1.18. The README's one-line installer does all of this for you.
+The way Tiedenwerk was installed before 1.50, and still fully supported.
+The README's one-line installer does all of this for you with `--git`
+(`curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash -s -- --git`).
 
 You'll need:
 
@@ -186,7 +185,7 @@ One address, one port: the family only ever needs `WEBAPP_PORT` (3001).
 
 In a git install, bind paths default to `./data/` (relative to `webapp/docker/`): `db/` for Postgres, `storage/` for uploaded files. Override with `DATA_DIR=/some/abs/path` in `.env` for NAS or external storage.
 
-A one-file install (from 1.18) runs the same containers with three differences: there is no `kinboard-cron`, because the webapp runs the scheduled jobs itself; a second one-shot, `tiedenwerk-init`, creates the secrets and then exits; and only 3001 and 8555/udp are published, not the database's 5432 or go2rtc's 1984. Its data is in the volumes `tiedenwerk-db`, `tiedenwerk-storage` and `tiedenwerk-config`, or the folders you named. A one-file install from before the rename has `kinboard-*` volumes and containers; the current file moves them to the new names on its first start ([Compose UIs](Compose-UIs#where-is-my-data)).
+A one-file install runs the same containers with three differences: there is no `kinboard-cron`, because the webapp runs the scheduled jobs itself; a second one-shot, `tiedenwerk-init`, creates the secrets and then exits; and only 3001 and 8555/udp are published, not the database's 5432 or go2rtc's 1984. Its data is in the volumes `tiedenwerk-db`, `tiedenwerk-storage` and `tiedenwerk-config`, or the folders you named. A one-file install from before the rename has `kinboard-*` volumes and containers; the current file moves them to the new names on its first start ([Compose UIs](Compose-UIs#where-is-my-data)).
 
 ## Adding more devices
 

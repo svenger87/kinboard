@@ -4,12 +4,12 @@
 # Intended entrypoint:
 #   curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash
 #
-# The one-file install (RFC-023 §4.9), from 1.18 on:
-#   curl -fsSL https://raw.githubusercontent.com/svenger87/tiedenwerk/main/install.sh | bash -s -- --one-file
-# downloads the release's compose.yml into ./tiedenwerk and starts it: no git,
-# no setup.sh, no Node and no secrets on the host (they create themselves on
-# the first start). Options, each also an environment variable:
-#   --one-file             TIEDENWERK_INSTALL_MODE=one-file   (--git: the git install, today's default)
+# By default this is the one-file install (RFC-023 §4.9): it downloads the
+# release's compose.yml into ./tiedenwerk and starts it: no git, no setup.sh,
+# no Node and no secrets on the host (they create themselves on the first
+# start). Options, each also an environment variable:
+#   --one-file             TIEDENWERK_INSTALL_MODE=one-file   (the default)
+#   --git                  TIEDENWERK_INSTALL_MODE=git        the git install (clone, setup.sh, start.sh)
 #   --version X.Y.Z        TIEDENWERK_VERSION    that release's compose.yml, and its image
 #   --port N               WEBAPP_PORT           the port families open (3001)
 #   --data-dir PATH        TIEDENWERK_DATA_DIR   a host folder for the data, instead of
@@ -50,7 +50,7 @@ fail() {
 
 # ---------------------------------------------------------------- options
 
-INSTALL_MODE="${TIEDENWERK_INSTALL_MODE:-${KINBOARD_INSTALL_MODE:-git}}"
+INSTALL_MODE="${TIEDENWERK_INSTALL_MODE:-${KINBOARD_INSTALL_MODE:-one-file}}"
 ONE_FILE_VERSION="${TIEDENWERK_VERSION:-${KINBOARD_VERSION:-}}"
 ONE_FILE_PORT="${WEBAPP_PORT:-}"
 ONE_FILE_DATA_DIR="${TIEDENWERK_DATA_DIR:-${KINBOARD_DATA_DIR:-}}"
@@ -71,7 +71,7 @@ while [[ $# -gt 0 ]]; do
     --data-dir) option_value "$@"; ONE_FILE_DATA_DIR="$2"; one_file_flags+=("$1"); shift 2 ;;
     --data-dir=*) ONE_FILE_DATA_DIR="${1#*=}"; one_file_flags+=("${1%%=*}"); shift ;;
     -h|--help)
-      sed -n '2,20p' "${BASH_SOURCE[0]}" 2>/dev/null | sed 's/^# \{0,1\}//' \
+      sed -n '2,22p' "${BASH_SOURCE[0]}" 2>/dev/null | sed 's/^# \{0,1\}//' \
         || echo "See https://github.com/svenger87/tiedenwerk#install"
       exit 0
       ;;
@@ -84,11 +84,11 @@ case "$INSTALL_MODE" in
   *) fail "TIEDENWERK_INSTALL_MODE must be 'git' or 'one-file', not '$INSTALL_MODE'." ;;
 esac
 
-# The git install asks setup.sh for these, so a flag without --one-file is a
-# mistake worth naming. (Only the flags: the environment variables keep
+# The git install asks setup.sh for these, so one of these flags with --git
+# is a mistake worth naming. (Only the flags: the environment variables keep
 # meaning nothing to the git install, as before.)
 if [[ "$INSTALL_MODE" != one-file && ${#one_file_flags[@]} -gt 0 ]]; then
-  fail "${one_file_flags[0]} belongs to the one-file install. Add --one-file, or leave it out."
+  fail "${one_file_flags[0]} belongs to the one-file install, not the git install. Leave out --git (or TIEDENWERK_INSTALL_MODE=git), or leave out ${one_file_flags[0]}."
 fi
 
 # The refusal for an existing folder names the update command for the shape
@@ -129,7 +129,7 @@ version_older_than_min() {
 }
 
 refuse_old() {
-  fail "Tiedenwerk $1 is older than $ONE_FILE_MIN, the first release with the one-file install (compose.yml). Install it without --one-file, or choose $ONE_FILE_MIN or newer."
+  fail "Tiedenwerk $1 is older than $ONE_FILE_MIN, the first release with the one-file install (compose.yml). Install it with --git, or choose $ONE_FILE_MIN or newer."
 }
 
 ask() {
@@ -257,7 +257,7 @@ install_one_file() {
     if [[ -n "$version" ]]; then
       fail "couldn't download compose.yml for Tiedenwerk $version ($compose_url). Check the version number: the file exists for $ONE_FILE_MIN and newer."
     fi
-    fail "couldn't download compose.yml ($compose_url). The one-file install needs $ONE_FILE_MIN or newer; if the newest release is older, install without --one-file."
+    fail "couldn't download compose.yml ($compose_url). The one-file install needs $ONE_FILE_MIN or newer; if the newest release is older, install with --git."
   fi
 
   # The image the file runs, from its one image line (#555): since the rename

@@ -1,5 +1,4 @@
 # Tiedenwerk. Paste into your Compose UI and start it; update with Pull, then Up.
-# PRE-RELEASE: needs Tiedenwerk 1.18 or newer, the release that introduces this file. Until 1.18 is out, install with the README's instructions.
 #
 # This one file is the whole install: no git checkout, no .env and no other
 # file next to it. Every secret creates itself on the first start and is kept
@@ -258,7 +257,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_DB: postgres
       # Empty: derived from the stored JWT secret. Only an install that moved
-      # here from the git setup sets them, to keep its old keys. 1.18 and
+      # here from the git setup sets them, to keep its old keys. 1.50 and
       # later no longer read the anon key (the browser sends none); it stays
       # for an image rolled back to 1.17, whose pages still need it.
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${TIEDENWERK_ANON_KEY:-${KINBOARD_ANON_KEY:-}}
@@ -305,7 +304,7 @@ services:
   # Tiedenwerk image. If so: a verified backup (database, files, config), then
   # only the Tiedenwerk containers are recreated, and if the new version
   # doesn't come up healthy it goes back to the one before. A pinned version
-  # (TIEDENWERK_TAG=1.18.0) never moves; a release that needs a newer version
+  # (TIEDENWERK_TAG=1.50.0) never moves; a release that needs a newer version
   # of this file is held until you replace the file, and Settings says so.
   # Its log: updater/update.log in the config volume, and the container's.
   updater:
