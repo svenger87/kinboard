@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
+
+type Translate = (key: string, values?: Record<string, string | number>) => string;
 import bankJson from "@/lib/trivia/bank.json";
 
 /**
@@ -12,35 +15,37 @@ import bankJson from "@/lib/trivia/bank.json";
 export function TriviaGame() {
   const rootRef = useRef<HTMLDivElement>(null);
 
+  const t = useTranslations("games.trivia") as unknown as Translate;
+
   useEffect(() => {
     if (!rootRef.current) return;
-    return initTrivia(rootRef.current);
-  }, []);
+    return initTrivia(rootRef.current, t);
+  }, [t]);
 
   return (
     <div ref={rootRef} className="kb-game kb-game-trivia">
       <div className="panel" id="setupPanel">
         <div className="setuprow">
-          <label htmlFor="catSel">Category</label>
+          <label htmlFor="catSel">{t("category")}</label>
           <select id="catSel"></select>
         </div>
         <div className="setuprow">
-          <label htmlFor="diffSel">Difficulty</label>
+          <label htmlFor="diffSel">{t("difficulty")}</label>
           <select id="diffSel" defaultValue="any">
-            <option value="any">Any difficulty</option>
-            <option value="0">Easy</option>
-            <option value="1">Medium</option>
-            <option value="2">Hard</option>
+            <option value="any">{t("anyDifficulty")}</option>
+            <option value="0">{t("easy")}</option>
+            <option value="1">{t("medium")}</option>
+            <option value="2">{t("hard")}</option>
           </select>
         </div>
-        <button id="startBtn">▶ Start — 10 questions</button>
+        <button id="startBtn">▶ {t("start")}</button>
         <div className="banknote" id="bankNote"></div>
       </div>
 
       <div className="panel" id="gamePanel" style={{ display: "none" }}>
         <div className="topbar">
-          <span>Question <b id="qnum">1</b> of 10</span>
-          <span>Score <b id="score">0</b></span>
+          <span>{t("question")} <b id="qnum">1</b> / 10</span>
+          <span>{t("score")} <b id="score">0</b></span>
           <span id="streak"></span>
         </div>
         <div className="progress"><div id="pbar" style={{ width: "0%" }}></div></div>
@@ -48,7 +53,7 @@ export function TriviaGame() {
         <div id="qtext"></div>
         <div className="answers" id="answers"></div>
         <div id="feedback"></div>
-        <button id="nextBtn">Next →</button>
+        <button id="nextBtn">{t("next")}</button>
       </div>
 
       <div className="panel" id="endPanel" style={{ display: "none" }}>
@@ -56,14 +61,13 @@ export function TriviaGame() {
         <div className="score" id="endScore"></div>
         <div className="sub" id="endSub"></div>
         <div className="row">
-          <button id="againBtn">↻ Play again</button>
-          <button id="changeBtn" className="ghost">Change category</button>
+          <button id="againBtn">↻ {t("playAgain")}</button>
+          <button id="changeBtn" className="ghost">{t("changeCategory")}</button>
         </div>
       </div>
 
-      <div className="how"><b>How to play:</b> pick a category and difficulty, then answer 10 questions.
-      Right answers earn 100 points, and streaks earn bonus points — how long a streak can you build?
-      Questions are drawn from the Open Trivia Database (CC BY-SA 4.0) and won&apos;t repeat until you&apos;ve seen them all.</div>
+      <div className="how">{t("how")}</div>
+      <div className="how credit">{t("credit")}</div>
     </div>
   );
 }
@@ -75,10 +79,10 @@ type TriviaBank = {
 };
 const QBANK = bankJson as unknown as TriviaBank;
 
-function initTrivia(root: HTMLElement) {
+function initTrivia(root: HTMLElement, t: Translate) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
 
-  const DIFFNAMES = ["Easy", "Medium", "Hard"];
+  const DIFFNAMES = [t("easy"), t("medium"), t("hard")];
   const LETTERS = ["A", "B", "C", "D"];
   const catSel = el<HTMLSelectElement>("catSel");
   const diffSel = el<HTMLSelectElement>("diffSel");
@@ -92,7 +96,7 @@ function initTrivia(root: HTMLElement) {
     QBANK.qs.forEach(q => counts[q[0]]++);
     const any = document.createElement("option");
     any.value = "any";
-    any.textContent = `Any category (${QBANK.qs.length} questions)`;
+    any.textContent = t("anyCategory", { count: QBANK.qs.length });
     catSel.appendChild(any);
     QBANK.cats.forEach((name, i) => {
       const o = document.createElement("option");
@@ -101,7 +105,7 @@ function initTrivia(root: HTMLElement) {
       catSel.appendChild(o);
     });
     el("bankNote").textContent =
-      `${QBANK.qs.length.toLocaleString()} questions in the bank · ${QBANK.cats.length} categories`;
+      t("bankNote", { questions: QBANK.qs.length, categories: QBANK.cats.length });
   }
 
   function shuffled<T>(a: T[]): T[] {
@@ -157,7 +161,7 @@ function initTrivia(root: HTMLElement) {
     g.locked = false;
     el("qnum").textContent = String(g.at + 1);
     el("score").textContent = String(g.score);
-    el("streak").textContent = g.streak >= 2 ? `🔥 streak ${g.streak}` : "";
+    el("streak").textContent = g.streak >= 2 ? t("streak", { count: g.streak }) : "";
     (el("pbar") as HTMLElement).style.width = (g.at / 10 * 100) + "%";
     el("chipCat").textContent = QBANK.cats[q[0]].replace(/^Entertainment: |^Science: /, "");
     el("chipDiff").textContent = DIFFNAMES[q[1]];
@@ -204,20 +208,20 @@ function initTrivia(root: HTMLElement) {
       const gain = 100 + 10 * (g.streak - 1);
       g.score += gain;
       g.correct++;
-      fb.textContent = g.streak >= 2 ? `✅ Correct! +${gain} (streak ${g.streak} 🔥)` : "✅ Correct! +100";
-      fb.style.color = "#2f5d2a";
+      fb.textContent = g.streak >= 2 ? t("correctStreak", { points: gain, count: g.streak }) : t("correct", { points: 100 });
+      fb.style.color = "var(--g-ok)";
       blip(720);
     } else {
       g.streak = 0;
-      fb.textContent = "❌ Not quite — the green one is right.";
-      fb.style.color = "#8c2b2e";
+      fb.textContent = t("wrong");
+      fb.style.color = "var(--g-no)";
       blip(210);
     }
     el("score").textContent = String(g.score);
-    el("streak").textContent = g.streak >= 2 ? `🔥 streak ${g.streak}` : "";
+    el("streak").textContent = g.streak >= 2 ? t("streak", { count: g.streak }) : "";
     (el("pbar") as HTMLElement).style.width = ((g.at + 1) / 10 * 100) + "%";
     const nextBtn = el<HTMLButtonElement>("nextBtn");
-    nextBtn.textContent = g.at === 9 ? "See your score →" : "Next →";
+    nextBtn.textContent = g.at === 9 ? t("seeScore") : t("next");
     nextBtn.style.display = "block";
   }
 
@@ -235,17 +239,17 @@ function initTrivia(root: HTMLElement) {
     const best = +(localStorage.getItem("triviabest") || 0);
     if (g.score > best) localStorage.setItem("triviabest", String(g.score));
     const titles: [number, string][] = [
-      [10, "🏆 Perfect game!"],
-      [8, "🎉 Brilliant!"],
-      [6, "👏 Great job!"],
-      [4, "🙂 Good effort!"],
-      [0, "🌱 Keep practicing!"],
+      [10, t("end10")],
+      [8, t("end8")],
+      [6, t("end6")],
+      [4, t("end4")],
+      [0, t("end0")],
     ];
-    el("endTitle").textContent = titles.find(t => g.correct >= t[0])![1];
+    el("endTitle").textContent = titles.find(([min]) => g.correct >= min)![1];
     el("endScore").textContent =
-      `${g.correct} of 10 correct · ${g.score} points`;
+      t("endScore", { correct: g.correct, points: g.score });
     el("endSub").textContent =
-      `Best streak: ${g.bestStreak} 🔥 · All-time best score: ${Math.max(best, g.score)} points`;
+      t("endSub", { streak: g.bestStreak, best: Math.max(best, g.score) });
     [523, 659, 784].forEach((f, k) => later(() => blip(f), k * 120));
   }
 

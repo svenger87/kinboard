@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
+
+type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 /**
  * Minesweeper. Element lookups are scoped to this component's
@@ -8,26 +11,27 @@ import { useEffect, useRef } from "react";
  */
 export function MinesweeperGame() {
   const rootRef = useRef<HTMLDivElement>(null);
+  const t = useTranslations("games.minesweeper") as unknown as Translate;
 
   useEffect(() => {
     if (!rootRef.current) return;
-    return initMinesweeper(rootRef.current);
-  }, []);
+    return initMinesweeper(rootRef.current, t);
+  }, [t]);
 
   return (
     <div ref={rootRef} className="kb-game kb-game-minesweeper">
       <div className="bar">
-        <select id="diff" aria-label="Difficulty" defaultValue="beginner">
-          <option value="beginner">Beginner · 9×9</option>
-          <option value="intermediate">Intermediate · 16×16</option>
-          <option value="expert">Expert · 30×16</option>
+        <select id="diff" aria-label={t("difficulty")} defaultValue="beginner">
+          <option value="beginner">{t("beginner")} · 9×9</option>
+          <option value="intermediate">{t("intermediate")} · 16×16</option>
+          <option value="expert">{t("expert")} · 30×16</option>
         </select>
-        <button id="flagMode" className="ghost">🚩 Flag mode: off</button>
+        <button id="flagMode" className="ghost">{t("flagOff")}</button>
       </div>
 
       <div className="panel">
         <span className="lcd" id="mineCount">010</span>
-        <button id="face" title="New game">🙂</button>
+        <button id="face" title={t("newGame")} aria-label={t("newGame")}>🙂</button>
         <span className="lcd" id="timer">000</span>
       </div>
 
@@ -35,10 +39,7 @@ export function MinesweeperGame() {
 
       <div id="banner"></div>
 
-      <div className="how"><b>How to play:</b> tap a square to reveal it. Numbers tell you how many mines touch
-      that square. Mark mines with a flag — right-click on a computer, or turn on 🚩 Flag mode and tap,
-      or press-and-hold a square. Tap a number whose flags are all placed to clear the squares around it.
-      Clear every safe square to win!</div>
+      <div className="how">{t("how")}</div>
     </div>
   );
 }
@@ -50,7 +51,7 @@ type GameState = {
   openCount: number; flagCount: number;
 };
 
-function initMinesweeper(root: HTMLElement) {
+function initMinesweeper(root: HTMLElement, t: Translate) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
 
   const LEVELS: Record<string, { cols: number; rows: number; mines: number }> = {
@@ -194,10 +195,10 @@ function initMinesweeper(root: HTMLElement) {
       const key = "minebest:" + diffEl.value;
       const prev = localStorage.getItem(key);
       if (!prev || seconds < +prev) localStorage.setItem(key, String(seconds));
-      bannerEl.textContent = `🎉 You cleared the field in ${seconds} seconds!` +
-        (prev && seconds >= +prev ? ` (best: ${prev}s)` : " A new best!");
+      bannerEl.textContent = t("won", { seconds }) + " " +
+        (prev && seconds >= +prev ? t("bestSoFar", { seconds: prev }) : t("newBest"));
     } else {
-      bannerEl.textContent = "💥 Boom! Tap the face or pick a difficulty to try again.";
+      bannerEl.textContent = t("lost");
     }
     bannerEl.style.display = "block";
   }
@@ -251,7 +252,7 @@ function initMinesweeper(root: HTMLElement) {
 
   flagBtn.addEventListener("click", () => {
     flagMode = !flagMode;
-    flagBtn.textContent = "🚩 Flag mode: " + (flagMode ? "on" : "off");
+    flagBtn.textContent = flagMode ? t("flagOn") : t("flagOff");
     flagBtn.classList.toggle("on", flagMode);
   });
   faceEl.addEventListener("click", newGame);

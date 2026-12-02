@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { usePhotoSource } from "@/hooks";
 
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
 /**
  * Photo Jigsaw: real tab-and-blank pieces, drag-and-snap, a guide
  * image on the board, hold-to-peek. Element lookups are scoped to
@@ -23,7 +25,7 @@ export function JigsawGame() {
   const rootRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<JigsawHandle | null>(null);
   const { photos, isLoading } = usePhotoSource();
-  const t = useTranslations("games.jigsaw");
+  const t = useTranslations("games.jigsaw") as unknown as Translate;
 
   useEffect(() => () => handleRef.current?.teardown(), []);
 
@@ -33,6 +35,7 @@ export function JigsawGame() {
       samplesLabel: t("samplePhotos"),
       yoursLabel: t("yourPhotos"),
       newPhotosLabel: t("newPhotos"),
+      t,
     });
   }, [t]);
 
@@ -63,21 +66,21 @@ export function JigsawGame() {
       <input type="file" id="fileInput" accept="image/*" style={{ display: "none" }} />
 
       <div className="bar">
-        <select id="diff" aria-label="Difficulty" defaultValue="easy">
-          <option value="easy">Easy · 12 pieces</option>
-          <option value="normal">Normal · 24 pieces</option>
-          <option value="hard">Hard · 48 pieces</option>
+        <select id="diff" aria-label={t("difficulty")} defaultValue="easy">
+          <option value="easy">{t("easy", { pieces: 12 })}</option>
+          <option value="normal">{t("normal", { pieces: 24 })}</option>
+          <option value="hard">{t("hard", { pieces: 48 })}</option>
         </select>
-        <button id="newBtn">🔀 New puzzle</button>
-        <button id="scatterBtn" className="ghost">🌀 Re-toss the pile</button>
-        <button id="peekBtn" className="ghost">👀 Hold to peek</button>
-        <label className="tgl"><input type="checkbox" id="guideTgl" defaultChecked /> Guide</label>
+        <button id="newBtn">🔀 {t("newPuzzle")}</button>
+        <button id="scatterBtn" className="ghost">🌀 {t("scatter")}</button>
+        <button id="peekBtn" className="ghost">👀 {t("peek")}</button>
+        <label className="tgl"><input type="checkbox" id="guideTgl" defaultChecked /> {t("guide")}</label>
       </div>
 
       <div className="stats">
-        <span>Placed <b id="placed">0/12</b></span>
-        <span>Drops <b id="moves">0</b></span>
-        <span>Best <b id="best">—</b></span>
+        <span>{t("placed")} <b id="placed">0/12</b></span>
+        <span>{t("drops")} <b id="moves">0</b></span>
+        <span>{t("best")} <b id="best">—</b></span>
       </div>
 
       <div id="stage">
@@ -85,23 +88,17 @@ export function JigsawGame() {
       </div>
 
       <div id="win">
-        <div className="big">🎉 You did it!</div>
+        <div className="big">🎉 {t("winTitle")}</div>
         <div id="winText"></div>
-        <div style={{ marginTop: 10 }}><button id="againBtn">Play again</button></div>
+        <div style={{ marginTop: 10 }}><button id="againBtn">{t("playAgain")}</button></div>
       </div>
 
       <div className="belowstage">
         <figure className="ref">
-          <img id="refImg" alt="Original photo" />
-          <figcaption>Original · <span id="refLabel"></span></figcaption>
+          <img id="refImg" alt={t("originalAlt")} />
+          <figcaption>{t("original")} · <span id="refLabel"></span></figcaption>
         </figure>
-        <div className="how"><b>How to play:</b> the pieces are floating in a pile under the board. Drag a piece
-        onto the board — when it&apos;s close to its home spot it snaps in with a click. The faint picture on the
-        board is your guide (turn it off for a real challenge), 👀 peek shows the photo clearly while you
-        hold it, and the original is always right here beside the board. The game opens on a few bundled
-        sample photos; if this board has a photo library, the 🎲 New photos button deals in a fresh handful from it — the same
-        photos the screensaver shows. You can also pick any photo from this device (it never leaves
-        the device).</div>
+        <div className="how">{t("how")}</div>
       </div>
     </div>
   );
@@ -144,7 +141,7 @@ type Layout = {
 
 function initJigsaw(
   root: HTMLElement,
-  opts: { samplesLabel: string; yoursLabel: string; newPhotosLabel: string },
+  opts: { samplesLabel: string; yoursLabel: string; newPhotosLabel: string; t: Translate },
 ): JigsawHandle {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
 
@@ -270,7 +267,7 @@ function initJigsaw(
     placedEl.textContent = placedCount() + "/" + pieces.length;
     movesEl.textContent = String(moves);
     const best = localStorage.getItem(bestKey());
-    bestEl.textContent = best ? best + " drops" : "—";
+    bestEl.textContent = best ? opts.t("bestDrops", { count: +best }) : "—";
   }
 
   function scatter() {
@@ -390,7 +387,7 @@ function initJigsaw(
     const prev = localStorage.getItem(key);
     if (!prev || moves < +prev) localStorage.setItem(key, String(moves));
     el("winText").textContent =
-      `You put the photo back together in ${moves} drops!`;
+      opts.t("winText", { count: moves });
     winEl.style.display = "block";
     winEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
     [523, 659, 784, 1047].forEach((f, k) => later(() => blip(f), k * 130));
@@ -521,7 +518,8 @@ function initJigsaw(
   const upBtn = document.createElement("button");
   upBtn.className = "pick up";
   upBtn.textContent = "📷";
-  upBtn.title = "Use your own photo";
+  upBtn.title = opts.t("ownPhoto");
+  upBtn.setAttribute("aria-label", opts.t("ownPhoto"));
   upBtn.addEventListener("click", () => el<HTMLInputElement>("fileInput").click());
   picker.appendChild(upBtn);
 
@@ -532,7 +530,7 @@ function initJigsaw(
     const url = URL.createObjectURL(f);
     const img = new Image();
     img.onload = () => {
-      activate({ id: "upload", src: url, w: img.naturalWidth, h: img.naturalHeight, label: "Your photo" }, upBtn);
+      activate({ id: "upload", src: url, w: img.naturalWidth, h: img.naturalHeight, label: opts.t("yourPhoto") }, upBtn);
     };
     img.src = url;
     input.value = "";

@@ -55,3 +55,7 @@
 .kb-game .ans, .kb-game #startBtn, .kb-game #nextBtn {
   min-height: 48px;
 }
+
+/* Right and wrong, as the trivia feedback line says them. */
+.kb-game { --g-ok: #2f6e3a; --g-no: #a3302f; }
+.dark .kb-game { --g-ok: #7fd18e; --g-no: #ff8b84; }

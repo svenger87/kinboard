@@ -99,3 +99,11 @@
 .kb-game-words .swatch { width: 16px; height: 16px; border-radius: 4px; background: var(--c); display: inline-block; }
 .kb-game-words .credit { font-size: 12px; margin-top: 8px; }
 .kb-game-words .credit a { text-decoration: underline; color: inherit; }
+/* A wall screen has room: bigger tiles and keys, read from across the kitchen. */
+@media (min-width: 900px) and (min-height: 1000px) {
+  .kb-game-words .tile { width: 76px; height: 76px; font-size: 38px; }
+  .kb-game-words.lang-zh .tile { width: 88px; height: 88px; font-size: 44px; }
+  .kb-game-words .key { max-width: 64px; height: 68px; font-size: 20px; }
+  .kb-game-words .key.wide { max-width: 104px; font-size: 15px; }
+  .kb-game-words .keys { max-width: 800px; }
+}

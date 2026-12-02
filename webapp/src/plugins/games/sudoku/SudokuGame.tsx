@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
+
+type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 /**
  * Sudoku: fill a solution, dig mirrored holes, prove uniqueness by
@@ -9,29 +12,30 @@ import { useEffect, useRef } from "react";
  */
 export function SudokuGame() {
   const rootRef = useRef<HTMLDivElement>(null);
+  const t = useTranslations("games.sudoku") as unknown as Translate;
 
   useEffect(() => {
     if (!rootRef.current) return;
-    return initSudoku(rootRef.current);
-  }, []);
+    return initSudoku(rootRef.current, t);
+  }, [t]);
 
   return (
     <div ref={rootRef} className="kb-game kb-game-sudoku">
       <div className="bar">
-        <select id="diff" aria-label="Difficulty" defaultValue="easy">
-          <option value="easy">Easy</option>
-          <option value="medium">Medium</option>
-          <option value="hard">Hard</option>
+        <select id="diff" aria-label={t("difficulty")} defaultValue="easy">
+          <option value="easy">{t("easy")}</option>
+          <option value="medium">{t("medium")}</option>
+          <option value="hard">{t("hard")}</option>
         </select>
-        <button id="newBtn">🔀 New puzzle</button>
-        <button id="notesBtn" className="ghost">✏️ Notes: off</button>
-        <button id="eraseBtn" className="ghost">⌫ Erase</button>
+        <button id="newBtn">🔀 {t("newPuzzle")}</button>
+        <button id="notesBtn" className="ghost">{t("notesOff")}</button>
+        <button id="eraseBtn" className="ghost">⌫ {t("erase")}</button>
       </div>
 
       <div className="stats">
         <span>⏱️ <b id="time">0:00</b></span>
-        <span>Mistakes <b id="mistakes">0</b></span>
-        <span>Best <b id="best">—</b></span>
+        <span>{t("mistakes")} <b id="mistakes">0</b></span>
+        <span>{t("best")} <b id="best">—</b></span>
       </div>
 
       <div id="board"></div>
@@ -39,19 +43,17 @@ export function SudokuGame() {
       <div id="msg"></div>
 
       <div id="win">
-        <div className="big">🎉 Solved!</div>
+        <div className="big">🎉 {t("solved")}</div>
         <div id="winText"></div>
-        <div style={{ marginTop: 10 }}><button id="againBtn">Play again</button></div>
+        <div style={{ marginTop: 10 }}><button id="againBtn">{t("playAgain")}</button></div>
       </div>
 
-      <div className="how"><b>How to play:</b> tap a square, then tap a number. Turn on ✏️ Notes to pencil in
-      possibilities first. Wrong numbers turn red — there&apos;s no limit, just see how few mistakes you can make.
-      You can also type with a keyboard (1–9, arrows to move, N for notes).</div>
+      <div className="how">{t("how")}</div>
     </div>
   );
 }
 
-function initSudoku(root: HTMLElement) {
+function initSudoku(root: HTMLElement, t: Translate) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
 
   /* ---- Sudoku engine: generator, solver, uniqueness check ---- */
@@ -217,7 +219,7 @@ function initSudoku(root: HTMLElement) {
     const prev = localStorage.getItem(key);
     if (!prev || seconds < +prev) localStorage.setItem(key, String(seconds));
     el("winText").textContent =
-      `Finished in ${fmtTime(seconds)} with ${mistakes} mistake${mistakes === 1 ? "" : "s"}.`;
+      t("finished", { time: fmtTime(seconds), count: mistakes });
     winEl.style.display = "block";
     showBest();
   }
@@ -238,7 +240,7 @@ function initSudoku(root: HTMLElement) {
     }
     value[sel] = v;
     notes[sel].clear();
-    if (v !== solution[sel]) { mistakes++; msgEl.textContent = "That one doesn't fit — it turned red."; }
+    if (v !== solution[sel]) { mistakes++; msgEl.textContent = t("wrong"); }
     else msgEl.textContent = "";
     render();
     checkWin();
@@ -254,7 +256,7 @@ function initSudoku(root: HTMLElement) {
 
   function newGame() {
     const diff = diffEl.value;
-    msgEl.textContent = "Making your puzzle…";
+    msgEl.textContent = t("making");
     // Generation can take a moment on Hard; let the message paint first.
     if (genTimeout) clearTimeout(genTimeout);
     genTimeout = setTimeout(() => {
@@ -291,7 +293,7 @@ function initSudoku(root: HTMLElement) {
 
   notesBtn.addEventListener("click", () => {
     notesMode = !notesMode;
-    notesBtn.textContent = "✏️ Notes: " + (notesMode ? "on" : "off");
+    notesBtn.textContent = notesMode ? t("notesOn") : t("notesOff");
     notesBtn.classList.toggle("on", notesMode);
   });
   el("eraseBtn").addEventListener("click", erase);

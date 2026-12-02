@@ -190,3 +190,26 @@ test("no game writes markup from strings", () => {
     expect(source, `${name} uses dangerouslySetInnerHTML`).not.toContain("dangerouslySetInnerHTML");
   }
 });
+
+test("every label a game shows comes from the messages, in every language", () => {
+  // Each game reads its strings through t("key") (opts.t in the imperative
+  // parts); every key it asks for must exist in all four bundles.
+  const missing: string[] = [];
+  for (const id of EXPECTED_GAMES) {
+    const name = `${id[0].toUpperCase()}${id.slice(1)}Game.tsx`;
+    const source = read(join(SRC, "plugins", "games", id, name));
+    expect(source, `${name} uses its own namespace`).toContain(`useTranslations("games.${id}")`);
+    const keys = [...new Set([...source.matchAll(/\bt\("(\w+)"/g)].map((m) => m[1]))];
+    expect(keys.length, `${name} translates its labels`).toBeGreaterThan(3);
+    for (const locale of LOCALES) {
+      const bundle = JSON.parse(read(join(MESSAGES, `${locale}.json`)));
+      for (const key of keys) {
+        const value = lookup(bundle, `games.${id}.${key}`);
+        if (typeof value !== "string" || value.trim() === "") missing.push(`${locale}: games.${id}.${key}`);
+      }
+    }
+    // No "How to play" prose left in the markup.
+    expect(source, `${name} hard-codes its help text`).not.toMatch(/<b>How to play:<\/b>/);
+  }
+  expect(missing, `missing:\n  ${missing.join("\n  ")}`).toEqual([]);
+});
