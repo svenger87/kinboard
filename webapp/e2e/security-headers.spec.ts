@@ -53,3 +53,8 @@ test("the camera is the app's own (the barcode scanner), geolocation stays off; 
   // The camera only for Tiedenwerk's own pages, never a framed dashboard.
   expect(policy).toBe("camera=(self), microphone=*, geolocation=(), interest-cohort=()");
 });
+
+test("responses do not advertise the framework", () => {
+  // X-Powered-By: Next.js tells a scanner which advisories to try.
+  expect(config).toMatch(/poweredByHeader:\s*false/);
+});

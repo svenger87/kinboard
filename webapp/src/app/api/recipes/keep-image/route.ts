@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomString } from "@/lib/secure-random";
 import sharp from "sharp";
 import { putObject, removeObjects } from "@/lib/files/store";
 import { publicStorageUrl } from "@/lib/db/public-url";
@@ -46,7 +47,7 @@ const base: Omit<KeepImageDeps, "store" | "urlFor"> = {
         .webp({ quality: 82 })
         .toBuffer(),
     ),
-  stamp: () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  stamp: () => `${Date.now()}-${randomString(6)}`,
 };
 
 /** A source that would not give its picture is not asked again for a while. */

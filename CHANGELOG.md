@@ -9,6 +9,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Security
 
 - **Recipe import, feed lookup and the news page need a signed-in device, and outgoing fetches refuse more kinds of local addresses.** Importing a recipe from a link, testing a news feed under Settings → News and loading the news now answer only a device that has joined the family; on the board nothing changes. When Tiedenwerk fetches an address someone typed, it now recognises local and private network addresses in every way they can be written, and refuses them as before.
+- A flood of anonymous requests can no longer lock out apps and assistants that are signed in, repeated sign-ins with unknown tokens from one address are slowed down, and family join codes now come from the system's secure random source. Responses no longer name the web framework.
 
 ## [1.51.0] - 2026-12-02
 

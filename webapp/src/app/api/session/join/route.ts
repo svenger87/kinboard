@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { createSession } from "@/lib/session";
 import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
-import { hitLimit, sessionAttemptLimit, clientIp } from "@/lib/rate-limit";
+import { hitLimit, hitAnonymousLimit, sessionAttemptLimit, clientIp } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -48,8 +48,8 @@ export async function POST(request: NextRequest) {
   // spoofable in x-forwarded-for — also cap per hardware id, which the request
   // supplies but which a single attacker cannot fan out cheaply.
   const ip = clientIp(request);
-  const byIp = hitLimit(`join:ip:${ip}`, sessionAttemptLimit(10), 60_000);
-  const byHw = hitLimit(`join:hw:${hardwareId}`, sessionAttemptLimit(10), 60_000);
+  const byIp = hitAnonymousLimit(`join:ip:${ip}`, sessionAttemptLimit(10), 60_000);
+  const byHw = hitAnonymousLimit(`join:hw:${hardwareId}`, sessionAttemptLimit(10), 60_000);
   const globalLimit = hitLimit("global:join", sessionAttemptLimit(100), 60_000);
   if (byIp.limited || byHw.limited || globalLimit.limited) {
     const retryAfter = Math.ceil(Math.max(byIp.retryAfterMs, byHw.retryAfterMs, globalLimit.retryAfterMs) / 1000);

@@ -28,6 +28,9 @@ const nextConfig = {
     .map((h) => h.trim())
     .filter(Boolean),
   output: 'standalone',
+  // No X-Powered-By: Next.js on every response. It tells a scanner which
+  // framework (and so which advisories) to try, and nobody else reads it.
+  poweredByHeader: false,
   // RFC-014 plan ruling 4: date-holidays-parser reaches moment-timezone
   // through caldate, and its default build carries ~730 KB of zone data.
   // The holiday adapter calls setTimezone(undefined), so no zone is ever

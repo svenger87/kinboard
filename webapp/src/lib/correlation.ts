@@ -33,9 +33,9 @@ export const CORRELATION_HEADER = "x-correlation-id";
  */
 export function newCorrelationId(): string {
   const time = Date.now().toString(16).slice(-8).padStart(8, "0");
-  const rand = Math.floor(Math.random() * 0xffffff)
-    .toString(16)
-    .padStart(6, "0");
+  // Web Crypto, not node:crypto: this also runs in the proxy.
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(3));
+  const rand = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   return `${time}${rand}`;
 }
 

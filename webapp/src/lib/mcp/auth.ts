@@ -4,6 +4,7 @@ import { findTokenByHash, touchToken, TokenLookupUnavailable, type StoredToken }
 import { wwwAuthenticate } from "@/lib/oauth/metadata";
 import { mcpResource } from "@/lib/oauth/origin";
 import { assistantsEnabledFor } from "@/lib/oauth/enabled";
+import { authFailuresExceeded, recordAuthFailure } from "@/lib/auth-failure-limit";
 
 export type McpAuthResult = { ok: true; authInfo: AuthInfo } | { ok: false; response: Response };
 
@@ -32,6 +33,19 @@ export async function authenticateMcpRequest(
 
   const match = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "");
   if (!match) return challenge();
+  // Too many unknown tokens from this address: refuse before the hash and
+  // the lookup (lib/auth-failure-limit.ts). Only a request carrying a token
+  // gets here, so sign-in discovery without one is never refused.
+  const failures = authFailuresExceeded(request);
+  if (failures.limited) {
+    return {
+      ok: false,
+      response: new Response(JSON.stringify({ error: "rate_limited" }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": String(failures.retryAfterSeconds) },
+      }),
+    };
+  }
   const token = match[1];
   const hash = hashIntegrationToken(token);
 
@@ -50,6 +64,7 @@ export async function authenticateMcpRequest(
   }
 
   const evaluated = evaluateToken(row, hash, now);
+  if (!evaluated.ok && evaluated.reason === "unknown") recordAuthFailure(request);
   if (!evaluated.ok || !row) return challenge("invalid_token");
   if (row.resource && row.resource !== mcpResource(origin)) return challenge("invalid_token");
 

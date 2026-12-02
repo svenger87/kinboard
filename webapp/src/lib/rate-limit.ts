@@ -18,38 +18,124 @@ interface Bucket {
   windowMs: number;
 }
 
-const buckets = new Map<string, Bucket>();
-const MAX_BUCKETS = 4096;
+/**
+ * Two stores, because there are two kinds of key.
+ *
+ * **Trusted keys** (`hitLimit`) can only be produced by a caller that is
+ * already signed in, or by the server itself: an integration token's id, a
+ * family or session id taken from a verified session, a fixed `global:` name.
+ * Their number is bounded by what the household has, so a full store means
+ * something is badly wrong, and refusing the newcomer is the safe answer:
+ * evicting a live bucket would reset a count still in its window (an
+ * integration token's destructive limit, say), which is a bypass.
+ *
+ * **Anonymous keys** (`hitAnonymousLimit`) are built from something any
+ * client can vary: its address, a hardware id it sends. Before they had their
+ * own store, a few thousand junk requests filled the one shared map and every
+ * *new* key was refused from then on, so the first request of a real
+ * integration token, or an assistant refreshing its OAuth token, got 429 for
+ * as long as the junk stayed in its window (an hour, for client
+ * registration). This store never refuses a newcomer: when full it drops
+ * entries that are past their window, and failing that the least recently
+ * used one. Evicting here gives an attacker nothing new: whoever can mint
+ * keys fast enough to churn it can already mint a fresh key per request, and
+ * the `global:` caps that bound the expensive work live in the trusted store,
+ * out of reach.
+ *
+ * Both are capped, so memory stays bounded whatever arrives.
+ */
+export const TRUSTED_CAPACITY = 4096;
+export const ANONYMOUS_CAPACITY = 4096;
+
+const trusted = new Map<string, Bucket>();
+const anonymous = new Map<string, Bucket>();
+
+/** A full anonymous store sweeps at most this often; between sweeps it drops the least recently used key. */
+const ANONYMOUS_SWEEP_INTERVAL_MS = 1_000;
+let lastAnonymousSweep = 0;
+
+type Result = { limited: boolean; retryAfterMs: number };
 
 /**
- * Register a hit against `key` and report whether it is now over `limit`
- * within the trailing `windowMs`. Old hits are pruned as they are counted, so
- * quiet keys are also pruned when the map reaches its size cap.
+ * Register a hit against a trusted `key` (see above: an authenticated
+ * identity or a fixed name, never an address or a client-supplied value) and
+ * report whether it is now over `limit` within the trailing `windowMs`.
  */
-export function hitLimit(key: string, limit: number, windowMs: number): { limited: boolean; retryAfterMs: number } {
+export function hitLimit(key: string, limit: number, windowMs: number): Result {
   const now = nowMs();
-  // Spoofed forwarded addresses can create a new key per request. Prune idle
-  // keys, and if the map is still full refuse the new key rather than evict a
-  // live one: evicting would reset the count of a bucket still in its window
-  // (an integration token's destructive limit, say), which is a bypass.
-  if (!buckets.has(key) && buckets.size >= MAX_BUCKETS) {
-    sweepIdle(windowMs);
-    if (buckets.size >= MAX_BUCKETS) return { limited: true, retryAfterMs: windowMs };
+  if (!trusted.has(key) && trusted.size >= TRUSTED_CAPACITY) {
+    sweep(trusted, windowMs, now);
+    if (trusted.size >= TRUSTED_CAPACITY) return { limited: true, retryAfterMs: windowMs };
   }
-  const bucket = buckets.get(key) ?? { hits: [], windowMs };
+  return count(trusted, key, limit, windowMs, now);
+}
+
+/**
+ * Register a hit against a key derived from something the client controls
+ * (its address, a hardware id) and report whether it is over `limit`.
+ * Anonymous traffic is kept here so it can never crowd out a trusted key.
+ */
+export function hitAnonymousLimit(key: string, limit: number, windowMs: number): Result {
+  const now = nowMs();
+  if (anonymous.has(key)) {
+    // Most recently used last, so the first key in the map is the one to drop.
+    const bucket = anonymous.get(key)!;
+    anonymous.delete(key);
+    anonymous.set(key, bucket);
+  } else {
+    makeAnonymousRoom(now);
+  }
+  return count(anonymous, key, limit, windowMs, now);
+}
+
+/**
+ * Whether an anonymous `key` is already at `limit`, without counting a hit.
+ * For limits on failures: the check comes before the work, the hit only
+ * after the work failed, so a success never spends anything.
+ */
+export function peekAnonymousLimit(key: string, limit: number, windowMs: number): Result {
+  const bucket = anonymous.get(key);
+  if (!bucket) return { limited: false, retryAfterMs: 0 };
+  const now = nowMs();
+  const live = bucket.hits.filter((t) => now - t < windowMs);
+  if (live.length < limit) return { limited: false, retryAfterMs: 0 };
+  return { limited: true, retryAfterMs: Math.max(0, windowMs - (now - live[0])) };
+}
+
+function makeAnonymousRoom(now: number): void {
+  if (anonymous.size < ANONYMOUS_CAPACITY) return;
+  if (now - lastAnonymousSweep >= ANONYMOUS_SWEEP_INTERVAL_MS) {
+    lastAnonymousSweep = now;
+    sweep(anonymous, 0, now);
+  }
+  while (anonymous.size >= ANONYMOUS_CAPACITY) {
+    const oldest = anonymous.keys().next().value;
+    if (oldest === undefined) break;
+    anonymous.delete(oldest);
+  }
+}
+
+function count(store: Map<string, Bucket>, key: string, limit: number, windowMs: number, now: number): Result {
+  const bucket = store.get(key) ?? { hits: [], windowMs };
   bucket.windowMs = windowMs;
   bucket.hits = bucket.hits.filter((t) => now - t < windowMs);
 
   if (bucket.hits.length >= limit) {
-    buckets.set(key, bucket);
+    store.set(key, bucket);
     // How long until the oldest hit falls out of the window.
     const retryAfterMs = windowMs - (now - bucket.hits[0]);
     return { limited: true, retryAfterMs: Math.max(0, retryAfterMs) };
   }
 
   bucket.hits.push(now);
-  buckets.set(key, bucket);
+  store.set(key, bucket);
   return { limited: false, retryAfterMs: 0 };
+}
+
+function sweep(store: Map<string, Bucket>, windowMs: number, now: number): void {
+  for (const [key, bucket] of store) {
+    if (bucket.hits.every((t) => now - t >= Math.max(windowMs, bucket.windowMs))) store.delete(key);
+  }
 }
 
 /**
@@ -67,18 +153,17 @@ export function hitLimit(key: string, limit: number, windowMs: number): { limite
  * resolved. Kong is gone and the webapp is published directly, where anyone
  * can send X-Real-IP, so it is only the last resort it always was elsewhere.
  */
-export function clientIp(request: NextRequest): string {
+export function clientIp(request: Pick<NextRequest, "headers"> | Pick<Request, "headers">): string {
   const forwarded = request.headers.get("x-forwarded-for");
   const value = forwarded?.split(",")[0].trim() || request.headers.get("x-real-ip") || "unknown";
   return value.slice(0, 128);
 }
 
-/** Drop keys with no hits inside `windowMs`, so an attacker cycling keys can't grow the map forever. */
+/** Drop keys with no hits inside `windowMs`, in both stores, so an attacker cycling keys can't grow either. */
 export function sweepIdle(windowMs: number): void {
   const now = nowMs();
-  for (const [key, bucket] of buckets) {
-    if (bucket.hits.every((t) => now - t >= Math.max(windowMs, bucket.windowMs))) buckets.delete(key);
-  }
+  sweep(trusted, windowMs, now);
+  sweep(anonymous, windowMs, now);
 }
 
 // Date.now() is fine in a request handler; only workflow scripts forbid it.

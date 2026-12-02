@@ -29,6 +29,7 @@ import {
 } from "@/lib/integration-auth";
 import { findTokenByHash, touchToken, TokenLookupUnavailable } from "@/lib/integration-store";
 import { hitLimit } from "@/lib/rate-limit";
+import { authFailuresExceeded, recordAuthFailure } from "@/lib/auth-failure-limit";
 import { apiError } from "@/lib/api-error";
 
 /**
@@ -63,13 +64,32 @@ export async function withIntegrationAuth(
   /** The scope the route needs; a list means any one of them. */
   scope: IntegrationScope | readonly IntegrationScope[],
   handler: (context: IntegrationContext) => Promise<NextResponse>,
+  /** The token lookup and heartbeat; replaced only by tests. */
+  deps: {
+    lookup?: typeof findTokenByHash;
+    touch?: typeof touchToken;
+  } = {},
 ): Promise<NextResponse> {
+  const lookup = deps.lookup ?? findTokenByHash;
+  const touch = deps.touch ?? touchToken;
+
+  // Before the hash and the lookup, which is the cost this saves. Reads the
+  // failure count only; see lib/auth-failure-limit.ts.
+  const failures = authFailuresExceeded(request);
+  if (failures.limited) {
+    return apiError("too many failed sign-in attempts — try again later", "rate_limited", {
+      headers: { "retry-after": String(failures.retryAfterSeconds) },
+    });
+  }
+
   let matched: Awaited<ReturnType<typeof findTokenByHash>> = null;
+  let lookedUp = false;
 
   let auth: Awaited<ReturnType<typeof requireIntegrationAuth>>;
   try {
     auth = await requireIntegrationAuth(request, scope, async (hash) => {
-      matched = await findTokenByHash(hash);
+      lookedUp = true;
+      matched = await lookup(hash);
       return matched;
     });
   } catch (err) {
@@ -86,7 +106,12 @@ export async function withIntegrationAuth(
     throw err;
   }
 
-  if (!auth.ok) return auth.response;
+  if (!auth.ok) {
+    // Only a token with no row behind it: a real token that is revoked,
+    // expired or lacks the scope is a misconfigured client, not guessing.
+    if (lookedUp && !matched) recordAuthFailure(request);
+    return auth.response;
+  }
 
   // Counted AFTER authorisation, so an unauthenticated caller cannot consume a
   // real token's budget — that would turn the limiter into a way to deny the
@@ -109,7 +134,7 @@ export async function withIntegrationAuth(
   // After authorisation, not before: a rejected token should leave no trace
   // that it was presented, and a failed write here must never fail the
   // request. touchToken is fire-and-forget and rate-limited to hourly.
-  if (matched) void touchToken(matched);
+  if (matched) void touch(matched);
 
   return handler(auth.context);
 }

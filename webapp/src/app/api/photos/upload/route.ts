@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomString } from "@/lib/secure-random";
 import sharp from "sharp";
 import { createAdminClient } from "@/lib/db/server";
 import { FilesNotConfiguredError, putObject, removeObjects } from "@/lib/files/store";
@@ -104,7 +105,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "undecodable" }, { status: 415 });
   }
 
-  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const stamp = `${Date.now()}-${randomString(6)}`;
   const storagePath = `${familyId}/${stamp}.${EXTENSION[file.type] ?? "jpg"}`;
   const thumbnailPath = `${familyId}/${stamp}-thumb.webp`;
 

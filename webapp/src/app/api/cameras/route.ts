@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomString } from "@/lib/secure-random";
 import { getMergedSetting } from "@/lib/integration-secrets";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -43,7 +44,7 @@ function generateDigestAuth(
 ): string {
   const { realm, nonce, qop, opaque } = challenge;
   const nc = "00000001";
-  const cnonce = Math.random().toString(36).substring(2, 10);
+  const cnonce = randomString(8);
 
   const ha1 = md5(`${username}:${realm}:${password}`);
   const ha2 = md5(`${method}:${uri}`);

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { hitLimit, clientIp, sessionAttemptLimit } from "@/lib/rate-limit";
+import { hitLimit, hitAnonymousLimit, clientIp, sessionAttemptLimit } from "@/lib/rate-limit";
 
 /**
  * "Is this device one we have seen before?" — asked by /join, before anyone is
@@ -40,7 +40,7 @@ export interface RecognizedDeviceSummary {
 }
 
 export async function POST(request: NextRequest) {
-  const limited = hitLimit(`recognize:${clientIp(request)}`, sessionAttemptLimit(20), 60_000);
+  const limited = hitAnonymousLimit(`recognize:${clientIp(request)}`, sessionAttemptLimit(20), 60_000);
   if (limited.limited || hitLimit("global:recognize", sessionAttemptLimit(100), 60_000).limited) {
     return NextResponse.json({ error: "too many requests" }, { status: 429 });
   }

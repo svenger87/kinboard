@@ -1,4 +1,4 @@
-import { generateJoinCode } from "@/lib/utils";
+import { generateJoinCode } from "@/lib/join-code";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 
 /** The holiday region every new family starts with: none, and nobody chose it. */
