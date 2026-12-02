@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import bank from "@/lib/trivia-questions.json";
+import bank from "@/lib/trivia/bank.json";
 
 // The bank itself never changes at runtime, but every call samples anew.
 export const dynamic = "force-dynamic";
 
 interface TriviaBank {
   cats: string[];
-  qs: [number, string, string, string, string, string][];
+  /** [category, difficulty, question, correct, wrong, wrong, wrong] */
+  qs: [number, number, string, string, string, string, string][];
 }
 
 const { cats, qs } = bank as unknown as TriviaBank;
@@ -14,9 +15,8 @@ const { cats, qs } = bank as unknown as TriviaBank;
 /**
  * A random handful of trivia questions for the screensaver's quiz card.
  * The bank is the Open Trivia DB's multiple-choice set (CC BY-SA 4.0),
- * baked into the app as lib/trivia-questions.json —
- * [category index, question, correct answer, wrong answer x3] per row —
- * so this works with no internet and never touches an outside service.
+ * baked into the app as lib/trivia/bank.json (the one copy the Trivia
+ * game reads too; source and licence in lib/trivia/NOTICE.md) — so this works with no internet and never touches an outside service.
  * The full choice set travels with each question: the card shows every
  * answer and crosses the wrong ones out one by one.
  */
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     picked.add(Math.floor(Math.random() * qs.length));
   }
   const questions = [...picked].map((i) => {
-    const [ci, q, a, w1, w2, w3] = qs[i];
+    const [ci, , q, a, w1, w2, w3] = qs[i];
     return { q, a, c: cats[ci] ?? "", wrong: [w1, w2, w3] };
   });
   return NextResponse.json({ questions });

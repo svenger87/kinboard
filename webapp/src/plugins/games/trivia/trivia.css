@@ -28,7 +28,7 @@
   padding: 13px 16px; font-size: 16.5px; box-shadow: none; display: flex; gap: 10px; align-items: baseline; }
 .kb-game-trivia .ans .letter { font-weight: 800; color: #c8b890; }
 .kb-game-trivia .ans:not(:disabled):active { transform: scale(.98); }
-.kb-game-trivia .ans.right { background: #dff2da; border-color: #6aaa64; color: #2f5d2a; }
+.kb-game-trivia .ans.right { background: #dff2da; border-color: #4f9a5a; color: #2f5d2a; }
 .kb-game-trivia .ans.wrong { background: #fbe3e0; border-color: #e5484d; color: #8c2b2e; }
 .kb-game-trivia .ans.dim { opacity: .55; }
 .kb-game-trivia .ans:disabled { cursor: default; }

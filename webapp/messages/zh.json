@@ -171,6 +171,7 @@
       "lessonsOn": "{day} 在学校",
       "lessonsBring": "带：{items}",
       "triviaLabel": "趣味问答",
+      "triviaCredit": "题目：Open Trivia Database（opentdb.com），CC BY-SA 4.0，英文",
       "holidayUntil": "至 {date}",
       "energySolar": "太阳能",
       "energyBattery": "电池",

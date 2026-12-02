@@ -1,16 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import bankJson from "./bank.json";
+import bankJson from "@/lib/trivia/bank.json";
 
 /**
- * Trivia, ported from the family's standalone games site into the
- * Games plugin. Same game: pick a category and difficulty, answer
- * 10 questions, streaks earn bonus points. The question bank is
- * the Open Trivia Database set (CC BY-SA 4.0) baked into the app
- * in ./bank.json — the same bank the screensaver draws from, in
- * the fuller shape the game needs (difficulty + wrong answers,
- * which the screensaver's slimmer copy doesn't carry). No network.
+ * Trivia: pick a category and difficulty, answer 10 questions,
+ * streaks earn bonus points. The question bank is the Open Trivia
+ * Database set (CC BY-SA 4.0, see lib/trivia/NOTICE.md) baked into
+ * the app, the same copy the screensaver draws from. No network.
  */
 export function TriviaGame() {
   const rootRef = useRef<HTMLDivElement>(null);

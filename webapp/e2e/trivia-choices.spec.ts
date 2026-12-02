@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 /**
  * The screensaver trivia is a quiz, not a fact card: the question shows
@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
  * the format silently).
  */
 
-const bank = JSON.parse(readFileSync("src/lib/trivia-questions.json", "utf8")) as {
+const bank = JSON.parse(readFileSync("src/lib/trivia/bank.json", "utf8")) as {
   cats: string[];
   qs: unknown[][];
 };
@@ -20,8 +20,10 @@ const component = readFileSync("src/components/screensaver-trivia.tsx", "utf8");
 test("every bank question carries three wrong answers beside the correct one", () => {
   expect(bank.qs.length).toBeGreaterThan(4000);
   for (const row of bank.qs) {
-    expect(row).toHaveLength(6);
-    const [, q, a, w1, w2, w3] = row as [number, string, string, string, string, string];
+    expect(row).toHaveLength(7);
+    const [cat, difficulty, q, a, w1, w2, w3] = row as [number, number, string, string, string, string, string];
+    expect(bank.cats[cat]).toBeTruthy();
+    expect([0, 1, 2]).toContain(difficulty);
     expect(q.length).toBeGreaterThan(0);
     expect(a.length).toBeGreaterThan(0);
     const wrong = [w1, w2, w3];
@@ -33,7 +35,19 @@ test("every bank question carries three wrong answers beside the correct one", (
 
 test("the trivia API returns the full choice set", () => {
   expect(route).toMatch(/wrong: \[w1, w2, w3\]/);
-  expect(route).toMatch(/\[number, string, string, string, string, string\]/);
+  expect(route).toMatch(/\[number, number, string, string, string, string, string\]/);
+});
+
+test("one copy of the bank, with its source and licence beside it", () => {
+  expect(existsSync("src/lib/trivia-questions.json")).toBe(false);
+  expect(existsSync("src/plugins/games/trivia/bank.json")).toBe(false);
+  expect(route).toContain('from "@/lib/trivia/bank.json"');
+  expect(readFileSync("src/plugins/games/trivia/TriviaGame.tsx", "utf8")).toContain('from "@/lib/trivia/bank.json"');
+  const notice = readFileSync("src/lib/trivia/NOTICE.md", "utf8");
+  expect(notice).toContain("Open Trivia Database");
+  expect(notice).toContain("CC BY-SA 4.0");
+  // The screensaver card credits the source wherever it shows a question.
+  expect(component).toContain('t("triviaCredit")');
 });
 
 test("the component renders every choice from the start", () => {

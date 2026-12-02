@@ -171,6 +171,7 @@
       "lessonsOn": "At school on {day}",
       "lessonsBring": "Bring: {items}",
       "triviaLabel": "Trivia",
+      "triviaCredit": "Questions: Open Trivia Database (opentdb.com), CC BY-SA 4.0",
       "holidayUntil": "until {date}",
       "energySolar": "Solar",
       "energyBattery": "Battery",

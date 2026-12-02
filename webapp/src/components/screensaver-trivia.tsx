@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Lightbulb } from "lucide-react";
+import { SectionLabel } from "@/components/screensaver-rows";
 
 interface TriviaQuestion {
   q: string;
@@ -126,13 +127,14 @@ export function ScreensaverTrivia({ large }: { large: boolean }) {
 
   return (
     <div className="flex flex-col gap-2 landscape:lg:gap-3" data-testid="screensaver-trivia">
-      <div className="flex items-center gap-2 text-white/60">
-        <Lightbulb className="size-4" />
-        <span className={`${large ? "text-lg" : "text-xs landscape:lg:text-sm"} font-medium uppercase tracking-wider`}>{t("triviaLabel")}</span>
-        <span className={`${large ? "text-base" : "text-xs"} text-white/40`}>{category}</span>
+      <div className="flex items-baseline gap-2">
+        <SectionLabel icon={Lightbulb} label={t("triviaLabel")} scale={large ? "large" : "normal"} />
+        <span className={`${large ? "text-base" : "text-xs"} panel-fg-60 truncate`}>{category}</span>
       </div>
-      <div className="bg-black/40 rounded-lg px-3 py-2 landscape:lg:px-4 landscape:lg:py-3 gpu-blur">
-        <p className={`text-white ${large ? "text-xl" : "text-sm"}`}>{current.q}</p>
+      {/* The screensaver's shared panel: its fill, opacity and text colour
+          follow Settings -> Screensaver like every other card here. */}
+      <div className="screensaver-panel rounded-lg px-3 py-2 landscape:lg:px-4 landscape:lg:py-3 gpu-blur">
+        <p className={`panel-fg ${large ? "text-xl" : "text-sm"}`}>{current.q}</p>
         <ul className="mt-2 flex flex-col gap-1" data-testid="trivia-choices">
           {round.choices.map((choice, i) => {
             const isStruck = struck.has(i);
@@ -144,10 +146,10 @@ export function ScreensaverTrivia({ large }: { large: boolean }) {
                 data-struck={isStruck || undefined}
                 className={`flex items-start gap-1.5 transition-all duration-700 ${large ? "text-lg" : "text-sm"} ${
                   isStruck
-                    ? "text-white/40 line-through opacity-50"
+                    ? "panel-fg-60 line-through opacity-50"
                     : isWinner
-                      ? "font-semibold text-amber-200"
-                      : "text-white/90"
+                      ? "font-semibold panel-amber"
+                      : "panel-fg-90"
                 }`}
               >
                 <Check
@@ -159,6 +161,8 @@ export function ScreensaverTrivia({ large }: { large: boolean }) {
             );
           })}
         </ul>
+        {/* The bank is CC BY-SA 4.0: its source is credited wherever a question shows. */}
+        <p className={`mt-2 panel-fg-60 ${large ? "text-sm" : "text-[10px]"}`}>{t("triviaCredit")}</p>
       </div>
     </div>
   );
