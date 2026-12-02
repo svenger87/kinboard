@@ -63,9 +63,9 @@
   51% { transform: rotateX(90deg); background: var(--c); color: var(--c-fg); border-color: var(--c-edge); }
   100% { transform: rotateX(0); background: var(--c); color: var(--c-fg); border-color: var(--c-edge); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .kb-game-words .tile.reveal, .kb-game-words .row.shake { animation: none; }
-}
+/* The device's Settings → Animations level, not the OS's alone (lib/motion.ts). */
+:root:not([data-motion="full"]) .kb-game-words .tile.reveal,
+:root:not([data-motion="full"]) .kb-game-words .row.shake { animation: none; }
 
 .kb-game-words .keys { display: flex; flex-direction: column; gap: 6px; align-items: center; user-select: none; width: 100%; max-width: 640px; }
 .kb-game-words .krow { display: flex; gap: 5px; width: 100%; justify-content: center; }
