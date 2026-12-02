@@ -51,6 +51,9 @@ INSERT INTO meal_plan_entries (meal_plan_id, date, meal_type)
 INSERT INTO push_subscriptions (device_id, family_id, endpoint, p256dh_key, auth_key)
   VALUES (:device, :'fam', 'https://push.invalid/' || :'fam', 'k', 'a');
 INSERT INTO notification_preferences (family_id, device_id) VALUES (:'fam', :device);
+-- Every device of the family, the token's own included: a device reads only
+-- its own notifications (migrations/104_device_notifications.sql).
+INSERT INTO device_notifications (family_id, device_id, title) SELECT :'fam', id, :m FROM devices WHERE family_id = :'fam';
 INSERT INTO notification_logs (family_id, notification_type, title) VALUES (:'fam', :m, :m);
 INSERT INTO scheduled_notifications (family_id, notification_type, scheduled_for, title) VALUES (:'fam', :m, now() + interval '1 day', :m);
 INSERT INTO device_sessions (token_hash, family_id, device_id, expires_at)

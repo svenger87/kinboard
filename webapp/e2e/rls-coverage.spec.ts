@@ -106,6 +106,7 @@ test("every family-scoped table is under row-level security", () => {
     "bring_removals",
     "event_series",
     "layouts",
+    "device_notifications",
   ]);
 
   // - event_series: repeating events in local calendars. Its own RLS + a
@@ -130,6 +131,20 @@ test("every family-scoped table is under row-level security", () => {
   expect(layoutsSql).toMatch(/REVOKE ALL ON TABLE public\.layouts FROM anon;/i);
   expect(layoutsSql).toMatch(/REVOKE ALL ON TABLE public\.layouts FROM authenticated;/i);
   expect(browserWriteGrants(layoutsSql, "layouts")).toEqual([]);
+
+  // - device_notifications (RFC-026): what each device was sent. Its own
+  //   RLS keyed on the family AND the device in the token, REVOKE ALL from
+  //   anon/authenticated, SELECT and UPDATE of read_at alone given back, in
+  //   migrations/104_device_notifications.sql. Every row is written by the
+  //   server; notification-area-db.spec.ts proves the policy on a database.
+  const areaSql = codeOnly(readFileSync(join(DOCKER, "migrations/104_device_notifications.sql"), "utf8"), { sql: true });
+  expect(areaSql).toMatch(/ALTER TABLE public\.device_notifications ENABLE ROW LEVEL SECURITY;/i);
+  expect(areaSql).toMatch(/CREATE POLICY device_notifications_own_read ON public\.device_notifications\s+FOR SELECT USING \(family_id = public\.current_family_id\(\) AND device_id = public\.current_device_id\(\)\);/i);
+  expect(areaSql).toMatch(/REVOKE ALL ON TABLE public\.device_notifications FROM anon;/i);
+  expect(areaSql).toMatch(/REVOKE ALL ON TABLE public\.device_notifications FROM authenticated;/i);
+  expect(browserWriteGrants(areaSql, "device_notifications")).toEqual([
+    "GRANT UPDATE (read_at) ON TABLE public.device_notifications TO authenticated;",
+  ]);
 
   // - bring_removals (#407): what the Bring! sync still has to take off the
   //   Bring! list. RLS on with no policy, REVOKE ALL from anon/authenticated

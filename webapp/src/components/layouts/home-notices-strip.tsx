@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { AttentionWidget } from "@/components/widgets/attention-widget";
 import { ConnectivityBanner } from "@/components/connectivity-banner";
 import { MessageTakeover } from "@/components/message-takeover";
+import { NotificationArrivalBanner } from "@/components/notifications/arrival-banner";
 
 /**
  * The notices of a designed Home that are not widgets (RFC-022 §3.4): "needs
- * attention", "server unreachable" and a message sent to this screen. They
+ * attention", "server unreachable", a message sent to this screen and a
+ * notification that just arrived for it (RFC-026 §5.1). They
  * come and go and vary in height, so they do not get a box: they slide in as
  * a strip over the top of the layout and leave when done, and the layout
  * never moves.
@@ -59,6 +61,8 @@ export function HomeNoticesStrip({ messages }: { messages: boolean }) {
         <ConnectivityBanner />
         <AttentionWidget />
         {messages && <MessageTakeover />}
+        {/* A notification for this wall screen, for 20 seconds (RFC-026 §5.1). */}
+        <NotificationArrivalBanner />
       </div>
     </div>
   );

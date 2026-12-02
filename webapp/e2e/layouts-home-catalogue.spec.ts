@@ -45,6 +45,7 @@ test.describe("Home catalogue", () => {
       weekOverview: "fixed", mealPlan: "list", wasteCollection: "list", notes: "list", tasks: "list",
       shopping: "list", vehicles: "fixed", stonks: "fixed", pocketMoney: "value", creatures: "fixed",
       photos: "fixed", timers: "fixed", media: "fixed", messages: "list", countdown: "list", calendar: "fixed",
+      notifications: "list",
     });
   });
 

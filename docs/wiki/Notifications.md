@@ -110,7 +110,8 @@ everywhere.
 
 **Wall screens** show everything live, so they get no notifications unless
 you switch them on for that screen. Windows may hold toasts back over a
-fullscreen app (Focus Assist).
+fullscreen app (Focus Assist); the wall screen's own banner shows them
+anyway (see [Looking them up later](#looking-them-up-later)).
 
 **Not arriving?** On Windows, check *Settings → System → Notifications* for
 Tiedenwerk (the installer's Start menu entry is what Windows knows it by; a
@@ -127,6 +128,44 @@ as web push (see the requirements above). The app's log (**Ctrl+,** or
 **Cmd+,** → **Copy log**) has a `notification` line for each one it was
 given, and on a Mac a `notifications-authorization` line with macOS's
 answer.
+
+## Looking them up later
+
+Every device keeps what was sent to it for **14 days**: the same
+notifications its phone or computer showed, in the order they came,
+including the ones it missed (a phone that was off, a push service that was
+down). Each device sees only its own: not another device's of the family,
+and nothing a notification wasn't sent to it for.
+
+**On a phone or a computer** there's a **bell** in the navigation bar: on a
+phone between Shopping and More, on a wider screen at the end of the bar.
+Its number is how many are unread. Tap it for the list; tap one to open the
+page it's about (that marks it read), or **Mark all read**.
+
+**On a wall screen** there's no bell, so children have nothing to poke.
+Instead:
+
+- **A banner** on Home when a notification for the screen arrives, for 20
+  seconds; tap it to open the page, or close it. If it arrives while the
+  screensaver is up, the banner waits until someone wakes the screen (for an
+  hour at most). Nothing at night: in the screen's night window (its display
+  rules in Settings → Devices, by default the family's bedtime) no banner
+  shows unless the night is set to *as by day*. This is also how a wall
+  screen running the desktop app fullscreen shows a notification Windows
+  holds back.
+- **A Notifications widget**, if you want one: add it in the layout designer
+  (Settings → Layouts) or, on today's Home, in Settings → Widgets (off until
+  you switch it on). It lists the screen's notifications, unread ones marked;
+  a tap opens the page. It has no "mark all read": one child's tap shouldn't
+  hide from everyone else what nobody has looked at.
+
+A wall screen only gets what you switched on for it (Settings →
+Notifications on that screen), and what's meant for one person never goes
+there: reward requests go to the parents' devices, the answer to the child's
+own.
+
+Not kept: **Send test**, and anything a device didn't get because of its
+quiet hours or its event switches.
 
 ## How push works (the boring bits)
 

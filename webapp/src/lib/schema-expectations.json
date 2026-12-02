@@ -132,6 +132,17 @@
     "style",
     "updated_at"
   ],
+  "device_notifications": [
+    "body",
+    "created_at",
+    "device_id",
+    "family_id",
+    "id",
+    "read_at",
+    "tag",
+    "title",
+    "url"
+  ],
   "device_sessions": [
     "created_at",
     "device_id",

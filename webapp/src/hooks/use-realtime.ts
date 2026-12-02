@@ -84,7 +84,8 @@ type TableName =
   | "pocket_money_goals"
   | "pocket_money_withdrawal_requests"
   | "layouts"
-  | "devices";
+  | "devices"
+  | "device_notifications";
 
 const ALL_TABLES: TableName[] = [
   "people",
@@ -124,6 +125,7 @@ const ALL_TABLES: TableName[] = [
   "pocket_money_withdrawal_requests",
   "layouts",
   "devices",
+  "device_notifications",
 ];
 
 interface UseRealtimeOptions {
@@ -321,6 +323,12 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
           batch.invalidateQueries({
             queryKey: ["item-catalog", family.id],
           });
+          break;
+        case "device_notifications":
+          // A notification sent to some device of the family (RFC-026). The
+          // feed says only that a row changed; each screen refetches its own
+          // rows through its own token, which reads no other device's.
+          batch.invalidateQueries({ queryKey: ["device-notifications", family.id] });
           break;
         case "push_subscriptions":
           batch.invalidateQueries({

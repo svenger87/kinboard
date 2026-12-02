@@ -28,6 +28,8 @@ import { MealPlanWidget } from "@/components/widgets/meal-plan-widget";
 import { WeekOverviewWidget } from "@/components/widgets/week-overview-widget";
 import { FloatingLightsFab } from "@/components/floating-lights-fab";
 import { AttentionWidget } from "@/components/widgets/attention-widget";
+import { NotificationArrivalBanner } from "@/components/notifications/arrival-banner";
+import { NotificationsWidget } from "@/components/widgets/notifications-widget";
 import { GettingStartedChecklist } from "@/components/getting-started-checklist";
 import { ConnectivityBanner } from "@/components/connectivity-banner";
 import { ShoppingInstallPrompt } from "@/components/shopping-install-prompt";
@@ -153,6 +155,7 @@ function BuiltInHome() {
     media: <MediaPlayerWidget />,
     messages: <MessagesWidget />,
     countdown: <CountdownWidget />,
+    notifications: <NotificationsWidget />,
   };
   const widgetKeys = mergeWidgetOrder(DEFAULT_WIDGET_ORDER, savedWidgetOrder);
 
@@ -188,6 +191,8 @@ function BuiltInHome() {
       >
         <h1 className="sr-only">{t("ariaWidgets")}</h1>
         <ConnectivityBanner />
+        {/* A notification that just arrived for this wall screen (RFC-026 §5.1); nothing elsewhere. */}
+        <div className="empty:hidden mb-4"><NotificationArrivalBanner /></div>
         <GettingStartedChecklist />
         <ShoppingInstallPrompt />
         <HomeClockBlock layout={homeLayout} showSeconds={showSeconds} />

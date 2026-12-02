@@ -7,6 +7,7 @@ import { getFamilyLocale } from "@/lib/family-locale";
 import { recordHeartbeat } from "@/lib/heartbeat";
 import { endedCameraPushes } from "@/lib/camera-takeover";
 import { desktopOutbox } from "@/lib/notifications/desktop-outbox";
+import { databaseInbox, retentionCutoff } from "@/lib/notifications/inbox";
 import type { PushSubscription } from "@/types/database";
 import { clockTime, eligibleFromRead, getPreferenceColumn } from "@/lib/notifications/delivery";
 import {
@@ -162,6 +163,11 @@ async function sweepOldNotifications(supabase: ReturnType<typeof createAdminClie
   await desktopOutbox()
     .sweep(new Date(now - 24 * 60 * 60 * 1000))
     .catch((err) => console.error("[process-notifications] Retention sweep (desktop outbox) failed:", err));
+
+  // The notification area (RFC-026 §2): what each device was sent, 14 days.
+  await databaseInbox(() => supabase)
+    .sweep(retentionCutoff(new Date(now)))
+    .catch((err) => console.error("[process-notifications] Retention sweep (notification area) failed:", err));
 }
 
 export async function POST(request: NextRequest) {

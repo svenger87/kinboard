@@ -1232,6 +1232,9 @@
       "largeTasksLabel": "Agrandir les tâches sur l’accueil",
       "countdownDescription": "Compter les jours avant les événements spéciaux",
       "countdownPreview1": "🎄 Noël — dans 92 jours",
+      "notificationsLabel": "Notifications",
+      "notificationsDescription": "Ce qui a été envoyé à cet écran ces 14 derniers jours, pour le retrouver",
+      "notificationsPreview1": "🛒 Lait ajouté à la liste — il y a 5 min",
       "subtitleCount": "{count} sur {total} widgets actifs",
       "intro": "Choisissez quels widgets s'affichent sur le tableau de bord.",
       "toggleAria": "{label} {state}",
@@ -3772,7 +3775,8 @@
           "media": "Média",
           "messages": "Messages",
           "countdown": "Compte à rebours",
-          "calendar": "Calendrier"
+          "calendar": "Calendrier",
+          "notifications": "Notifications"
         },
         "homeWidgetForChild": "{widget} · {name}",
         "homeWidgetForEveryone": "{widget} · tous les enfants",
@@ -6374,5 +6378,21 @@
   "creaturesOnHome": {
     "aria": "Les créatures des enfants",
     "tapAria": "La créature de {name}"
+  },
+  "notificationArea": {
+    "title": "Notifications",
+    "tab": "Alertes",
+    "bellAria": "Notifications, {count} non lues",
+    "description": "Ce qui a été envoyé à cet appareil ces 14 derniers jours.",
+    "markAllRead": "Tout marquer comme lu",
+    "empty": "Rien ces 14 derniers jours.",
+    "unread": "Non lue",
+    "off": "Les notifications sont désactivées sur cet appareil.",
+    "offWall": "Cet écran ne reçoit pas de notifications.",
+    "offLink": "Les activer dans Réglages → Notifications",
+    "offWallShort": "Cet écran ne reçoit pas de notifications : Réglages → Notifications",
+    "widgetEmpty": "Rien pour cet écran ces 14 derniers jours.",
+    "bannerMore": "+{count} autres",
+    "bannerClose": "Fermer"
   }
 }

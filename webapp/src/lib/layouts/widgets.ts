@@ -192,6 +192,8 @@ export const HOME_WIDGETS: Record<HomeWidgetKey, HomeWidgetSpec> = {
   // grid of about 1em an hour for the usual 6:00-22:00. Dropped as large as Tasks and Shopping
   // side by side.
   calendar: home("fixed", card(26, 24), { w: 24, h: 24 }),
+  // This screen's notifications (RFC-026 §5.2): a title, two lines of text and the time, as a note.
+  notifications: home("list", list(4.1, 1, 0.8), { w: 12, h: 12 }),
 };
 
 /** The catalogue of a surface. */

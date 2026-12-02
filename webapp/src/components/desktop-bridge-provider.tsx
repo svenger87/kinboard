@@ -122,20 +122,17 @@ function useNotificationClicks() {
 }
 
 /**
- * Hands the app this device's display rules (RFC-025 §7.2): on every page
- * load and whenever they change (Settings -> Devices, the family's bedtime,
- * the screensaver's night switch, the presence switch, the time zone). Only
- * once every input has loaded, so the app never gets a guess first, and only
- * from an app build that has the method.
+ * This screen's display rules (RFC-025 §7.2) as the app is handed them, or
+ * null until every input has loaded. Also what the notification area's
+ * banner reads, so it keeps quiet in the screen's night (RFC-026 §5.4).
  */
-function useDisplayPolicy() {
+export function useScreenDisplayPolicy(): DisplayPolicy | null {
   const own = useOwnDeviceLayout();
   const saver = useScreensaverSettings();
   const bedtime = useSetting<unknown>(SETTINGS_KEYS.creatureBedtime, null, { refetchInterval: 60_000 });
   const timeZone = useFamilyTimeZone();
-  const sent = useRef<DisplayPolicy | null>(null);
 
-  const policy = useMemo((): DisplayPolicy | null => {
+  return useMemo((): DisplayPolicy | null => {
     if (!own.data || saver.isLoading || bedtime.isLoading || !timeZone) return null;
     return displayPolicyFor({
       stored: own.data.displayPolicy,
@@ -145,6 +142,18 @@ function useDisplayPolicy() {
       hasPresenceSensor: own.data.hasPresenceSensor,
     });
   }, [own.data, saver.isLoading, saver.settings.night, bedtime.isLoading, bedtime.data, timeZone]);
+}
+
+/**
+ * Hands the app this device's display rules (RFC-025 §7.2): on every page
+ * load and whenever they change (Settings -> Devices, the family's bedtime,
+ * the screensaver's night switch, the presence switch, the time zone). Only
+ * once every input has loaded, so the app never gets a guess first, and only
+ * from an app build that has the method.
+ */
+function useDisplayPolicy() {
+  const policy = useScreenDisplayPolicy();
+  const sent = useRef<DisplayPolicy | null>(null);
 
   useEffect(() => {
     const bridge = desktopBridge();

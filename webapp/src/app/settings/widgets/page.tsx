@@ -26,6 +26,7 @@ import {
   MessageSquare,
   GripVertical,
   CalendarClock,
+  Bell,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -73,6 +74,7 @@ const WIDGET_CONFIGS: WidgetConfig[] = [
   { key: "media", labelKey: "mediaLabel", descriptionKey: "mediaDescription", previewKeys: ["mediaPreview1", "mediaPreview2"], icon: Music },
   { key: "messages", labelKey: "messagesLabel", descriptionKey: "messagesDescription", previewKeys: ["messagesPreview1", "messagesPreview2"], icon: MessageSquare },
   { key: "countdown", labelKey: "countdownLabel", descriptionKey: "countdownDescription", previewKeys: ["countdownPreview1"], icon: CalendarClock },
+  { key: "notifications", labelKey: "notificationsLabel", descriptionKey: "notificationsDescription", previewKeys: ["notificationsPreview1"], icon: Bell },
 ];
 
 export default function WidgetSettingsPage() {

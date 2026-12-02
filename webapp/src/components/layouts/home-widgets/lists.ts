@@ -10,10 +10,11 @@ import { BirthdayHomeWidget } from "./birthday";
 import { HolidaysHomeWidget } from "./holidays";
 import { WasteCollectionHomeWidget } from "./waste-collection";
 import { CountdownHomeWidget } from "./countdown";
+import { NotificationsHomeWidget } from "./notifications";
 
 /**
  * List widgets (RFC-022 §3.1): tasks, shopping, mealPlan, notes, messages,
- * birthday, holidays, wasteCollection, countdown. Each shows as many whole
+ * birthday, holidays, wasteCollection, countdown, notifications. Each shows as many whole
  * entries as its box fits and ends in "+n" (list-shared.tsx), keeps its
  * touch targets at 48px or more, and reuses its Home card's logic.
  */
@@ -27,4 +28,5 @@ export const LISTS_WIDGETS: Partial<Record<HomeWidgetKey, ComponentType<HomeWidg
   holidays: HolidaysHomeWidget,
   wasteCollection: WasteCollectionHomeWidget,
   countdown: CountdownHomeWidget,
+  notifications: NotificationsHomeWidget,
 };

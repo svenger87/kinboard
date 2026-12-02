@@ -579,6 +579,57 @@ export type Database = {
           },
         ]
       }
+      device_notifications: {
+        Row: {
+          body: string
+          created_at: string
+          device_id: string
+          family_id: string
+          id: string
+          read_at: string | null
+          tag: string | null
+          title: string
+          url: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          device_id: string
+          family_id: string
+          id?: string
+          read_at?: string | null
+          tag?: string | null
+          title: string
+          url?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          device_id?: string
+          family_id?: string
+          id?: string
+          read_at?: string | null
+          tag?: string | null
+          title?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "device_notifications_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "devices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "device_notifications_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       device_sessions: {
         Row: {
           created_at: string
@@ -3473,6 +3524,10 @@ export type Database = {
           p_family_id?: string
         }
         Returns: number
+      }
+      current_device_id: {
+        Args: never
+        Returns: string
       }
       current_family_id: {
         Args: never

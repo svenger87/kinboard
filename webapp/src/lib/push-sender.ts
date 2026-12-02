@@ -2,6 +2,7 @@ import webpush from "web-push";
 import { instanceVapidSubject } from "@/lib/instance-config";
 import { desktopRow, isDesktopTarget, oneTargetPerDevice } from "@/lib/notifications/desktop";
 import { desktopOutbox, type DesktopOutbox } from "@/lib/notifications/desktop-outbox";
+import { recordSent, type NotificationInbox } from "@/lib/notifications/inbox";
 
 // Push subscription type (matches what the browser returns)
 export interface PushSubscriptionJSON {
@@ -215,6 +216,7 @@ export async function sendPushToMultiple(
   subscriptions: DatabaseSubscription[],
   payload: NotificationPayload,
   outbox?: DesktopOutbox,
+  inbox?: NotificationInbox,
 ): Promise<{
   sent: number;
   failed: number;
@@ -222,9 +224,13 @@ export async function sendPushToMultiple(
 }> {
   // One delivery per device: a desktop app's row wins over a browser row of
   // the same device (lib/notifications/desktop.ts).
-  const results = await Promise.all(
-    oneTargetPerDevice(subscriptions).map((sub) => sendPushNotification(sub, payload, outbox).then((result) => ({ sub, result })))
-  );
+  const targets = oneTargetPerDevice(subscriptions);
+  // The notification area keeps what each device was sent, delivered or not
+  // (RFC-026 §2); alongside the delivery, and never in its way.
+  const [results] = await Promise.all([
+    Promise.all(targets.map((sub) => sendPushNotification(sub, payload, outbox).then((result) => ({ sub, result })))),
+    recordSent(targets, payload, inbox),
+  ]);
 
   const deactivated: string[] = [];
   const suspect: string[] = [];

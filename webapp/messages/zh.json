@@ -1232,6 +1232,9 @@
       "largeTasksLabel": "在主页显示更大的任务",
       "countdownDescription": "倒数距离特殊活动的天数",
       "countdownPreview1": "🎄 圣诞节 — 还有 92 天",
+      "notificationsLabel": "通知",
+      "notificationsDescription": "最近 14 天发送到此屏幕的通知，便于事后查看",
+      "notificationsPreview1": "🛒 牛奶已加入清单 — 5 分钟前",
       "subtitleCount": "{total} 个小组件中有 {count} 个活跃",
       "intro": "选择哪些小组件在仪表盘上显示。",
       "toggleAria": "{label} {state}",
@@ -3772,7 +3775,8 @@
           "media": "媒体",
           "messages": "消息",
           "countdown": "倒计时",
-          "calendar": "日历"
+          "calendar": "日历",
+          "notifications": "通知"
         },
         "homeWidgetForChild": "{widget} · {name}",
         "homeWidgetForEveryone": "{widget} · 所有孩子",
@@ -6374,5 +6378,21 @@
   "creaturesOnHome": {
     "aria": "孩子们的生物",
     "tapAria": "{name} 的生物"
+  },
+  "notificationArea": {
+    "title": "通知",
+    "tab": "通知",
+    "bellAria": "通知，{count} 条未读",
+    "description": "最近 14 天发送到此设备的通知。",
+    "markAllRead": "全部标为已读",
+    "empty": "最近 14 天没有通知。",
+    "unread": "未读",
+    "off": "此设备的通知已关闭。",
+    "offWall": "此屏幕不接收通知。",
+    "offLink": "在 设置 → 通知 中开启",
+    "offWallShort": "此屏幕不接收通知：设置 → 通知",
+    "widgetEmpty": "最近 14 天没有发给此屏幕的通知。",
+    "bannerMore": "还有 {count} 条",
+    "bannerClose": "关闭"
   }
 }
