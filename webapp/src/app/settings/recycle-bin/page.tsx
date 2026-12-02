@@ -102,7 +102,10 @@ export default function RecycleBinPage() {
   const humanise = (value: string) =>
     /^\d{4}-\d{2}-\d{2}$/.test(value)
       ? new Date(`${value}T12:00:00Z`).toLocaleDateString(locale, { dateStyle: "medium" })
-      : value;
+      : /^--\d{2}-\d{2}$/.test(value)
+        // A birthday without a birth year (lib/recycle-bin.ts): day and month only.
+        ? new Date(`2000${value.slice(1)}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "long" })
+        : value;
 
   return (
     <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">

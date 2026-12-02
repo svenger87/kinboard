@@ -11,17 +11,17 @@
  *
  * How the app stores a birthday, which this follows rather than reinvents:
  *
- * - `birthdays.date` is a DATE and NOT NULL. There is no "unknown year"
- *   column. Leaving the year blank in the birthday form stores the date with
- *   the *current* year (birthdays/page.tsx handleSave), and lib/birthday.ts
- *   `hasBirthYear` reads a stored year that is not before the current one as
- *   "no year". So `--MM-DD` here is stored as this year's date — this year in
- *   the family's time zone — and read back as `--MM-DD` with
- *   `year_known: false` and no age. A full date in the current year would be
- *   stored identically and lose its year on the way back, so it is refused
- *   with a pointer to `--MM-DD`; a later year is a birth in the future.
- * - 29 February without a year cannot be stored in a year that is not a leap
- *   year, and the form refuses it then too ("invalid date"); so does this.
+ * - `birthdays.date` is a DATE and NOT NULL. A birthday without a year is
+ *   stored in UNKNOWN_BIRTH_YEAR (2400, lib/birthday.ts) and
+ *   `birthdays.year_known` is false (migration 102 keeps the two in step).
+ *   Rows from before that kept a blank year as the year they were saved in,
+ *   and lib/birthday.ts `hasBirthYear` reads a stored year that is not before
+ *   the current one as "no year" for them. `--MM-DD` here is stored the new
+ *   way and read back as `--MM-DD` with `year_known: false` and no age. A
+ *   full date in the current year would still read back without its year
+ *   (it looks like one of those old rows), so it is refused with a pointer
+ *   to `--MM-DD`; a later year is a birth in the future.
+ * - 29 February without a year fits: 2400 is a leap year.
  * - 29 February falls on 1 March in a non-leap year — the day the birthdays
  *   page, the family summary and the reminder cron all use.
  * - `notify_days_before` is a real column (integer, default 7) that the
@@ -31,6 +31,7 @@
  */
 
 import { createAdminClient } from "@/lib/db/server";
+import { storedDateHasYear, yearlessBirthdayDate } from "@/lib/birthday";
 import { familyPersonId, invalidRequest, isUuid, type TaskDb } from "@/lib/integration-tasks";
 
 export type BirthdayDb = TaskDb;
@@ -42,9 +43,12 @@ export const DEFAULT_NOTIFY_DAYS = 7;
 export const MIN_BIRTH_YEAR = 1900;
 export { isUuid };
 
-const COLUMNS = "id, name, date, person_id, notify_days_before";
+const COLUMNS = "id, name, date, year_known, person_id, notify_days_before";
 
-type Row = { id: string; name: string; date: string; person_id: string | null; notify_days_before: number | null };
+type Row = {
+  id: string; name: string; date: string; year_known?: boolean | null;
+  person_id: string | null; notify_days_before: number | null;
+};
 
 export interface Birthday {
   id: string;
@@ -90,7 +94,7 @@ function splitDay(day: string): { y: number; m: number; d: number } {
 export function describeBirthday(row: Row, today: string): Birthday {
   const born = splitDay(row.date);
   const now = splitDay(today);
-  const yearKnown = born.y < now.y; // lib/birthday.ts hasBirthYear
+  const yearKnown = storedDateHasYear(row.date, today, row.year_known); // lib/birthday.ts hasBirthYear
 
   let next = occurrence(now.y, born.m, born.d);
   if (dayNumber(next) < dayNumber(now)) next = occurrence(now.y + 1, born.m, born.d);
@@ -119,12 +123,10 @@ export function describeBirthday(row: Row, today: string): Birthday {
  * `YYYY-MM-DD`, or `--MM-DD` for a birthday whose year nobody knows, as the
  * date to store. The year must be from 1900 (the form's lower bound) to
  * last year: the form's upper bound is this year, but a birth year of this
- * year is stored exactly like an unknown one and read back without it, so
- * accepting it would silently drop what the caller said. The day must exist
- * in that month. `--MM-DD` is stored
- * with the current year, as the form stores a blank year — so 29 February
- * without a year is refused unless this year is a leap year, as the form
- * refuses it.
+ * year reads back exactly like a birthday saved without a year before
+ * migration 102, so accepting it would silently drop what the caller said.
+ * The day must exist in that month. `--MM-DD` is stored in
+ * UNKNOWN_BIRTH_YEAR, a leap year, so 29 February without a year is fine.
  */
 export function parseBirthdayDate(value: unknown, today: string): Outcome<string> {
   const bad = (error: string) => ({ ok: false as const, error });
@@ -136,22 +138,24 @@ export function parseBirthdayDate(value: unknown, today: string): Outcome<string
   const yearless = /^--(\d{2})-(\d{2})$/.exec(value);
   if (!full && !yearless) return bad(shape);
 
-  const year = full ? Number(full[1]) : thisYear;
   const month = Number(full ? full[2] : yearless![1]);
   const day = Number(full ? full[3] : yearless![2]);
-
-  if (full && year > thisYear) return bad(`\`date\` is in the future: ${value}`);
-  if (full && year === thisYear) {
-    return bad(`a birth year of ${thisYear} cannot be told apart from an unknown year in Tiedenwerk; send --${full[2]}-${full[3]}, which is stored the same way and shows no age`);
+  if (yearless) {
+    if (month < 1 || month > 12 || day < 1 || day > daysInMonth(2000, month)) {
+      return bad(`\`date\` is not a real date: ${value}`);
+    }
+    return { ok: true, value: yearlessBirthdayDate(month, day) };
   }
-  if (full && year < MIN_BIRTH_YEAR) {
+
+  const year = Number(full![1]);
+  if (year > thisYear) return bad(`\`date\` is in the future: ${value}`);
+  if (year === thisYear) {
+    return bad(`a birth year of ${thisYear} cannot be told apart from an unknown year in Tiedenwerk; send --${full![2]}-${full![3]}, which shows no age`);
+  }
+  if (year < MIN_BIRTH_YEAR) {
     return bad(`the birth year must be from ${MIN_BIRTH_YEAR} to ${thisYear - 1}; use --MM-DD when it is unknown`);
   }
-  if (month < 1 || month > 12 || day < 1) return bad(`\`date\` is not a real date: ${value}`);
-  if (day > daysInMonth(year, month)) {
-    if (!full && month === 2 && day === 29) {
-      return bad(`29 February needs a birth year: without one Tiedenwerk stores the date in ${thisYear}, which has no 29 February`);
-    }
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
     return bad(`\`date\` is not a real date: ${value}`);
   }
   return { ok: true, value: `${year}-${pad(month)}-${pad(day)}` };

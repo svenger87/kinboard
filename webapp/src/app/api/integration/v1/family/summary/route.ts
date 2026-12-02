@@ -3,6 +3,7 @@ import { withIntegrationAuth } from "@/lib/integration-route";
 import { createAdminClient } from "@/lib/db/server";
 import { VISIBLE_CALENDARS } from "@/lib/google-calendar-reconcile";
 import { toLocalDateKey } from "@/lib/local-date";
+import { storedDateHasYear } from "@/lib/birthday";
 import { resolveDayContext } from "@/lib/attention/engine";
 import { detectWasteType } from "@/lib/waste-types";
 import { logApiError } from "@/lib/api-error";
@@ -70,6 +71,7 @@ export interface FamilySummary {
     /** The day it NEXT falls on. `born_on` is the original date. */
     date: string | null;
     born_on: string | null;
+    year_known: boolean | null;
   };
   tasks_overdue: number;
   meal_tomorrow: { state: string | null; meal: string | null; recipe_id: string | null };
@@ -262,7 +264,7 @@ export async function GET(request: NextRequest) {
 
         (supabase as any)
           .from("birthdays")
-          .select("name, date")
+          .select("name, date, year_known")
           .eq("family_id", familyId)
           .is("deleted_at", null),
 
@@ -404,7 +406,8 @@ export async function GET(request: NextRequest) {
       const overdue = openTodos.filter((t) => t.due_date !== null && t.due_date < today).length;
 
 
-      const nextBirthday = ((birthdays.data ?? []) as { name: string; date: string }[])
+      const todayKey = toLocalDateKey(todayAnchor);
+      const nextBirthday = ((birthdays.data ?? []) as { name: string; date: string; year_known?: boolean | null }[])
         .map((b) => {
           const days = daysUntilNextBirthday(b.date, todayAnchor);
           // The stored date carries the year of BIRTH. Reporting it as the
@@ -415,14 +418,20 @@ export async function GET(request: NextRequest) {
             days === null
               ? null
               : new Date(todayAnchor.getFullYear(), todayAnchor.getMonth(), todayAnchor.getDate() + days);
+          // Without a birth year the stored year is a placeholder (2400, or
+          // before migration 102 the year it was saved in): born_on is null
+          // then, so a Home Assistant template subtracting years gets nothing
+          // to subtract rather than a wrong age.
+          const yearKnown = storedDateHasYear(b.date, todayKey, b.year_known);
           return {
             name: b.name,
             days,
             date: next ? toLocalDateKey(next) : null,
-            born_on: b.date,
+            born_on: yearKnown ? b.date : null,
+            year_known: yearKnown,
           };
         })
-        .filter((b): b is { name: string; days: number; date: string; born_on: string } => b.days !== null)
+        .filter((b): b is { name: string; days: number; date: string; born_on: string | null; year_known: boolean } => b.days !== null)
         .sort((a, b) => a.days - b.days)[0];
 
       type MealRow = {
@@ -553,6 +562,7 @@ export async function GET(request: NextRequest) {
           days_remaining: nextBirthday?.days ?? null,
           date: nextBirthday?.date ?? null,
           born_on: nextBirthday?.born_on ?? null,
+          year_known: nextBirthday?.year_known ?? null,
         },
         tasks_overdue: overdue,
         meal_tomorrow: {

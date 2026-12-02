@@ -5,6 +5,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { format, getDayOfYear, startOfDay } from "date-fns";
 import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { personOn } from "@/lib/person-color";
+import { isImageAvatar } from "@/components/person-avatar";
 
 interface BirthdayDot {
   id: string;
@@ -230,9 +231,7 @@ export function BirthdayYearRing({
         {/* Birthday avatar marks */}
         {dots.map((dot) => {
           const isNext = dot.id === nextId;
-          const hasImage =
-            !!dot.avatarUrl &&
-            (dot.avatarUrl.startsWith("http") || dot.avatarUrl.startsWith("data:"));
+          const hasImage = isImageAvatar(dot.avatarUrl);
           const clipId = `bday-clip-${dot.id}`;
           return (
             <g key={dot.id} className="cursor-pointer">

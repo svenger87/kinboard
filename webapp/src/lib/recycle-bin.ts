@@ -1,3 +1,5 @@
+import { UNKNOWN_BIRTH_YEAR } from "@/lib/birthday";
+
 /**
  * Shared definitions for the recycle bin.
  *
@@ -52,11 +54,15 @@ export interface DeletedRow {
 export function describeDeletedRow(table: RecyclableTable, row: Record<string, unknown>): DeletedRow {
   const cfg = RECYCLABLE[table];
   const raw = row[cfg.title];
+  let subtitle = cfg.subtitle && row[cfg.subtitle] != null ? String(row[cfg.subtitle]).slice(0, 120) : null;
+  // A birthday without a birth year is stored in UNKNOWN_BIRTH_YEAR; it is
+  // shown the way the Integration API writes it, never as the year 2400.
+  if (table === "birthdays" && subtitle?.startsWith(`${UNKNOWN_BIRTH_YEAR}-`)) subtitle = `--${subtitle.slice(5, 10)}`;
   return {
     table,
     id: String(row.id),
     title: raw == null || raw === "" ? "—" : String(raw).slice(0, 120),
-    subtitle: cfg.subtitle && row[cfg.subtitle] != null ? String(row[cfg.subtitle]).slice(0, 120) : null,
+    subtitle,
     deleted_at: String(row.deleted_at),
   };
 }

@@ -47,17 +47,48 @@ export function getUpcomingAge(date: Date): number {
 }
 
 /**
+ * The year a birthday is stored in when nobody knows the birth year.
+ *
+ * `birthdays.date` is a DATE and NOT NULL, so a birthday without a year still
+ * needs one. 2400 because it is a leap year (29 February fits) and lies in the
+ * future: every check below, and every older image that still runs the
+ * `year < this year` test after a rollback, reads it as "no year" without
+ * knowing about this constant. A year in the past (1904, Apple's 1604) would
+ * read as a real one there and announce a 122nd birthday. Migration 102 keeps
+ * `birthdays.year_known` in step with it.
+ */
+export const UNKNOWN_BIRTH_YEAR = 2400;
+
+/** `YYYY-MM-DD` to store for a birthday on `month`/`day` whose year is unknown. */
+export function yearlessBirthdayDate(month: number, day: number): string {
+  return `${UNKNOWN_BIRTH_YEAR}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/**
  * Whether a stored birthday actually carries a birth year.
  *
- * Leaving the year blank in the birthday form does not store null — the form
- * falls back to the current year, so a yearless entry is a date whose year is
- * this one. Every age derived from it is therefore 0, which is how "Nils turns
- * 0" reached the dashboard for someone whose birth year nobody knew.
+ * Two kinds of "no year" exist in stored data:
  *
- * Check this before showing an age. A child genuinely born this year is
- * indistinguishable from a missing year in the stored data, and saying nothing
- * is the better failure of the two.
+ * - Since migration 102 a birthday without a year is stored in
+ *   UNKNOWN_BIRTH_YEAR (and `year_known` is false). That year lies in the
+ *   future, so the test below is false for it.
+ * - Before that, leaving the year blank in the birthday form stored the
+ *   date with the *current* year. Every age derived from it is 0, which is
+ *   how "Nils turns 0" reached the dashboard for someone whose birth year
+ *   nobody knew. A child genuinely born that year is indistinguishable from a
+ *   missing year in those rows, and saying nothing is the better failure of
+ *   the two. (Editing such a row in the form stores it the new way.)
+ *
+ * Check this before showing an age. `yearKnown` is the row's `year_known`
+ * where the caller has it; false always wins.
  */
-export function hasBirthYear(date: Date, now: Date = new Date()): boolean {
+export function hasBirthYear(date: Date, now: Date = new Date(), yearKnown?: boolean | null): boolean {
+  if (yearKnown === false) return false;
   return date.getFullYear() < now.getFullYear();
+}
+
+/** The same test on a stored `YYYY-MM-DD` string, in the family's `today` (`YYYY-MM-DD`). */
+export function storedDateHasYear(date: string, today: string, yearKnown?: boolean | null): boolean {
+  if (yearKnown === false) return false;
+  return Number(date.slice(0, 4)) < Number(today.slice(0, 4));
 }

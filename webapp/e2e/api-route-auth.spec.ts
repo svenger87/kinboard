@@ -204,6 +204,10 @@ test("a route that still takes family_id checks it against the session", () => {
     // column the row is read under and the local `familyId`, both from
     // auth.session.familyId; the request carries a row id and a kind only.
     "recipes/keep-image/route.ts",
+    // Importing birthdays from contacts (#625): the regex matches the local
+    // `familyId`, which is auth.session.familyId; the body carries birthdays
+    // only (contacts-import.spec.ts holds it to that).
+    "birthdays/import/route.ts",
     // Layouts (webapp/src/lib/layouts): the regex matches the `family_id`
     // column each query is scoped by and the local `familyId`, both from
     // auth.session.familyId; the requests carry layout and device ids only.

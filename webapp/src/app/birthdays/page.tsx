@@ -17,6 +17,7 @@ import {
   Trash2,
   Edit,
   Loader2,
+  Upload,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import { PersonAvatar } from "@/components/person-avatar";
 import { personTint, personStrongTint } from "@/lib/person-color";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -62,6 +64,7 @@ import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import { BirthdayYearRing } from "@/components/birthday-year-ring";
 import { BirthdayPhotoField } from "@/components/birthday-photo-field";
+import { BirthdayImportDialog } from "@/components/birthday-import-dialog";
 import { GiftIdeasList } from "@/components/gift-ideas-list";
 import { PageHeader } from "@/components/page-header";
 import { FAB } from "@/components/fab";
@@ -74,6 +77,8 @@ import {
   getDaysUntilBirthday,
   getAge,
   getUpcomingAge,
+  hasBirthYear,
+  UNKNOWN_BIRTH_YEAR,
 } from "@/lib/birthday";
 import {
   useBirthdays,
@@ -168,6 +173,7 @@ export default function BirthdaysPage() {
   const { family } = useFamilyStore();
 
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingBirthday, setEditingBirthday] = useState<Birthday | null>(null);
 
   // Form state
@@ -175,6 +181,10 @@ export default function BirthdaysPage() {
   const [formDay, setFormDay] = useState("");
   const [formMonth, setFormMonth] = useState("");
   const [formYear, setFormYear] = useState("");
+  // "Year unknown" (#625): stores the birthday without a year (2400). Also
+  // how a birthday saved before migration 102 with a blank year, which still
+  // carries the year it was entered, is told that it has none.
+  const [formYearUnknown, setFormYearUnknown] = useState(false);
   const [formPersonId, setFormPersonId] = useState<string>("none");
   const [formNotifyDays, setFormNotifyDays] = useState("7");
   const [formImage, setFormImage] = useState<string | null>(null);
@@ -202,6 +212,7 @@ export default function BirthdaysPage() {
     setFormDay("");
     setFormMonth("");
     setFormYear("");
+    setFormYearUnknown(false);
     setFormPersonId("none");
     setFormNotifyDays("7");
     setFormImage(null);
@@ -213,7 +224,11 @@ export default function BirthdaysPage() {
     setFormName(birthday.name);
     setFormDay(date.getDate().toString());
     setFormMonth((date.getMonth() + 1).toString());
-    setFormYear(date.getFullYear().toString());
+    // A birthday without a year shows an empty year field, not 2400 (or,
+    // stored before migration 102, this year).
+    const yearKnown = hasBirthYear(date, new Date(), birthday.year_known);
+    setFormYear(yearKnown ? date.getFullYear().toString() : "");
+    setFormYearUnknown(!yearKnown);
     setFormPersonId(birthday.person_id || "none");
     setFormNotifyDays(String(birthday.notify_days_before ?? 7));
     setFormImage(birthday.image_url ?? null);
@@ -226,7 +241,9 @@ export default function BirthdaysPage() {
   const handleSave = async () => {
     if (!formName || !formDay || !formMonth) return;
 
-    const year = formYear ? parseInt(formYear) : new Date().getFullYear();
+    // A blank year is stored as UNKNOWN_BIRTH_YEAR, a leap year, so 29
+    // February without a year is accepted.
+    const year = formYear && !formYearUnknown ? parseInt(formYear) : UNKNOWN_BIRTH_YEAR;
     const month = parseInt(formMonth);
     const day = parseInt(formDay);
     const maxDays = getMaxDaysInMonth(month, year);
@@ -384,12 +401,23 @@ export default function BirthdaysPage() {
                 </>
               }
               actions={
-                <DialogTrigger asChild>
-                  <Button className="hidden sm:inline-flex gap-2">
-                    <Plus className="size-4" />
-                    {t("newButton")}
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => setIsImportOpen(true)}
+                    data-testid="birthday-import-open"
+                  >
+                    <Upload className="size-4" />
+                    {t("import.button")}
                   </Button>
-                </DialogTrigger>
+                  <DialogTrigger asChild>
+                    <Button className="hidden sm:inline-flex gap-2">
+                      <Plus className="size-4" />
+                      {t("newButton")}
+                    </Button>
+                  </DialogTrigger>
+                </div>
               }
             />
               <DialogContent>
@@ -440,9 +468,27 @@ export default function BirthdaysPage() {
                         max={new Date().getFullYear()}
                         placeholder="1985"
                         value={formYear}
-                        onChange={(e) => setFormYear(e.target.value)}
+                        disabled={formYearUnknown}
+                        onChange={(e) => {
+                          setFormYear(e.target.value);
+                          if (e.target.value) setFormYearUnknown(false);
+                        }}
                       />
                     </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="birthday-year-unknown-add"
+                      data-testid="birthday-year-unknown"
+                      checked={formYearUnknown}
+                      onCheckedChange={(checked) => {
+                        setFormYearUnknown(checked === true);
+                        if (checked === true) setFormYear("");
+                      }}
+                    />
+                    <Label htmlFor="birthday-year-unknown-add" className="text-sm font-normal text-muted-foreground cursor-pointer">
+                      {t("yearUnknown")}
+                    </Label>
                   </div>
                   <div className="flex flex-col gap-2">
                     <Label>{t("fieldPersonOptional")}</Label>
@@ -685,7 +731,7 @@ export default function BirthdaysPage() {
                               <Calendar className="size-3.5" strokeWidth={1.75} />
                               {format(nextBirthdayDate, "d. MMMM", { locale: dateLocale })}
                             </span>
-                            {nextBirthdayDate.getFullYear() < new Date().getFullYear() && (
+                            {hasBirthYear(nextBirthdayDate, new Date(), nextBirthday?.year_known) && (
                               <Badge variant="outline" className="text-xs">
                                 {t("ageTurns", { age: nextUpcomingAge })}
                               </Badge>
@@ -772,7 +818,7 @@ export default function BirthdaysPage() {
                             size={420}
                             nextName={nextBirthday?.name}
                             nextAge={
-                              nextBirthdayDate && nextBirthdayDate.getFullYear() < new Date().getFullYear()
+                              nextBirthdayDate && hasBirthYear(nextBirthdayDate, new Date(), nextBirthday?.year_known)
                                 ? nextUpcomingAge
                                 : undefined
                             }
@@ -847,7 +893,7 @@ export default function BirthdaysPage() {
                                   <p className="font-medium truncate">{birthday.name}</p>
                                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                     <span className="tabular-nums">{format(date, "d. MMM", { locale: dateLocale })}</span>
-                                    {date.getFullYear() < new Date().getFullYear() && (
+                                    {hasBirthYear(date, new Date(), birthday.year_known) && (
                                       <span>{t("ageTurns", { age: upcomingAge })}</span>
                                     )}
                                   </div>
@@ -986,13 +1032,13 @@ export default function BirthdaysPage() {
                                           <span className="whitespace-nowrap tabular-nums">
                                             {format(date, "d. MMM", { locale: dateLocale })}
                                           </span>
-                                          {date.getFullYear() < new Date().getFullYear() && (
+                                          {hasBirthYear(date, new Date(), birthday.year_known) && (
                                             <span className="text-xs">
                                               ({date.getFullYear()})
                                             </span>
                                           )}
                                         </span>
-                                        {date.getFullYear() < new Date().getFullYear() && (
+                                        {hasBirthYear(date, new Date(), birthday.year_known) && (
                                           <Tooltip>
                                             <TooltipTrigger asChild>
                                               <span className="text-xs whitespace-nowrap">
@@ -1117,9 +1163,27 @@ export default function BirthdaysPage() {
                         min="1900"
                         max={new Date().getFullYear()}
                         value={formYear}
-                        onChange={(e) => setFormYear(e.target.value)}
+                        disabled={formYearUnknown}
+                        onChange={(e) => {
+                          setFormYear(e.target.value);
+                          if (e.target.value) setFormYearUnknown(false);
+                        }}
                       />
                     </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="birthday-year-unknown-edit"
+                      data-testid="birthday-year-unknown"
+                      checked={formYearUnknown}
+                      onCheckedChange={(checked) => {
+                        setFormYearUnknown(checked === true);
+                        if (checked === true) setFormYear("");
+                      }}
+                    />
+                    <Label htmlFor="birthday-year-unknown-edit" className="text-sm font-normal text-muted-foreground cursor-pointer">
+                      {t("yearUnknown")}
+                    </Label>
                   </div>
                   <div className="flex flex-col gap-2">
                     <Label>{t("fieldPerson")}</Label>
@@ -1190,6 +1254,8 @@ export default function BirthdaysPage() {
           )}
 
         </div>
+
+        <BirthdayImportDialog open={isImportOpen} onOpenChange={setIsImportOpen} existing={birthdays ?? []} />
 
         {/* Mobile add FAB — desktop uses the header button */}
         <FAB

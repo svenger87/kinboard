@@ -239,6 +239,7 @@ export type Database = {
           name: string
           notify_days_before: number | null
           person_id: string | null
+          year_known: boolean
         }
         Insert: {
           created_at?: string | null
@@ -250,6 +251,7 @@ export type Database = {
           name: string
           notify_days_before?: number | null
           person_id?: string | null
+          year_known?: boolean
         }
         Update: {
           created_at?: string | null
@@ -261,6 +263,7 @@ export type Database = {
           name?: string
           notify_days_before?: number | null
           person_id?: string | null
+          year_known?: boolean
         }
         Relationships: [
           {

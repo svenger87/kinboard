@@ -11,7 +11,7 @@ import {
   updateBirthday,
   type BirthdayDb,
 } from "../src/lib/integration-birthdays";
-import { hasBirthYear, parseBirthdayDate as appParse, getDaysUntilBirthday } from "../src/lib/birthday";
+import { hasBirthYear, parseBirthdayDate as appParse, getDaysUntilBirthday, UNKNOWN_BIRTH_YEAR, yearlessBirthdayDate } from "../src/lib/birthday";
 import { codeOnly } from "./source-helpers";
 
 /**
@@ -138,26 +138,52 @@ test.describe("next occurrence and age", () => {
     expect(describeBirthday(row("2025-11-05"), TODAY)).toMatchObject({ date: "2025-11-05", year_known: true, age: 0, turns: 1 });
   });
 
+  test("a birthday stored without a year (2400, year_known false) has no age and no year, and comes round on its day", () => {
+    expect(describeBirthday(row("2400-11-05", { year_known: false }), TODAY))
+      .toMatchObject({ date: "--11-05", year_known: false, age: null, turns: null, next_date: "2026-11-05", days_until: 35 });
+    // The year alone already says so: an older row with no flag, or a caller that did not select it.
+    expect(describeBirthday(row("2400-11-05"), TODAY)).toMatchObject({ date: "--11-05", year_known: false, age: null, turns: null });
+    expect(hasBirthYear(appParse("2400-11-05"), new Date("2026-10-01T12:00:00"))).toBe(false);
+    // 29 February without a year: on 1 March in a year without one, on the day in a leap year.
+    expect(describeBirthday(row("2400-02-29", { year_known: false }), "2027-01-10")).toMatchObject({ date: "--02-29", next_date: "2027-03-01", age: null });
+    expect(describeBirthday(row("2400-02-29", { year_known: false }), "2028-01-10")).toMatchObject({ next_date: "2028-02-29", age: null });
+  });
+
+  test("the year a missing year is stored in lies in the future and is a leap year, so the plain year test reads it as no year", () => {
+    // Every screen, and an older image after a rollback, still runs the
+    // `year < this year` test without the flag; a past stand-in year would
+    // announce a 122nd birthday there.
+    expect(UNKNOWN_BIRTH_YEAR).toBeGreaterThan(2100);
+    expect(new Date(UNKNOWN_BIRTH_YEAR, 1, 29).getDate()).toBe(29);
+    expect(hasBirthYear(appParse(yearlessBirthdayDate(3, 5)))).toBe(false);
+    expect(yearlessBirthdayDate(2, 29)).toBe("2400-02-29");
+  });
+
+  test("year_known false wins over a stored year before this one", () => {
+    expect(describeBirthday(row("1985-11-05", { year_known: false }), TODAY)).toMatchObject({ date: "--11-05", year_known: false, age: null, turns: null });
+    expect(hasBirthYear(appParse("1985-11-05"), new Date("2026-10-01T12:00:00"), false)).toBe(false);
+    expect(hasBirthYear(appParse("1985-11-05"), new Date("2026-10-01T12:00:00"), true)).toBe(true);
+  });
+
   test("a null notify_days_before reads as the column's default, 7", () => {
     expect(describeBirthday(row("1985-10-01", { notify_days_before: null }), TODAY).notify_days_before).toBe(7);
   });
 });
 
 test.describe("the date a caller sends", () => {
-  test("YYYY-MM-DD is stored as is; --MM-DD with the family's current year, as the form stores a blank year", () => {
+  test("YYYY-MM-DD is stored as is; --MM-DD in the year 2400, as the form stores a blank year", () => {
     expect(parseBirthdayDate("1985-03-07", TODAY)).toEqual({ ok: true, value: "1985-03-07" });
-    expect(parseBirthdayDate("--03-07", TODAY)).toEqual({ ok: true, value: "2026-03-07" });
-    expect(parseBirthdayDate("--03-07", "2027-01-01")).toEqual({ ok: true, value: "2027-03-07" });
+    expect(parseBirthdayDate("--03-07", TODAY)).toEqual({ ok: true, value: "2400-03-07" });
+    expect(parseBirthdayDate("--03-07", "2027-01-01")).toEqual({ ok: true, value: "2400-03-07" });
   });
 
-  test("29 February needs a real leap year, or a leap current year when there is no year", () => {
+  test("29 February needs a real leap year; without a year it is always fine", () => {
     expect(parseBirthdayDate("2000-02-29", TODAY).ok).toBe(true);
     expect(parseBirthdayDate("1900-02-29", TODAY).ok).toBe(false);
     expect(parseBirthdayDate("2001-02-29", TODAY).ok).toBe(false);
-    const yearless = parseBirthdayDate("--02-29", TODAY);
-    expect(yearless.ok).toBe(false);
-    if (!yearless.ok) expect(yearless.error).toContain("29 February needs a birth year");
-    expect(parseBirthdayDate("--02-29", "2028-05-01")).toEqual({ ok: true, value: "2028-02-29" });
+    expect(parseBirthdayDate("--02-29", TODAY)).toEqual({ ok: true, value: "2400-02-29" });
+    expect(parseBirthdayDate("--02-29", "2028-05-01")).toEqual({ ok: true, value: "2400-02-29" });
+    expect(parseBirthdayDate("--02-30", TODAY).ok).toBe(false);
   });
 
   test("the year is from 1900 to this year; the date must exist; anything else is refused", () => {
@@ -177,7 +203,7 @@ test.describe("the date a caller sends", () => {
     const future = parseBirthdayDate("2027-01-01", TODAY);
     expect(future.ok).toBe(false);
     if (!future.ok) expect(future.error).toContain("future");
-    expect(parseBirthdayDate("--03-14", TODAY)).toEqual({ ok: true, value: "2026-03-14" });
+    expect(parseBirthdayDate("--03-14", TODAY)).toEqual({ ok: true, value: "2400-03-14" });
   });
 
   test("name is trimmed and 1..100 characters; notify_days_before a whole number 0..60", () => {
@@ -205,7 +231,7 @@ test.describe("POST /birthdays", () => {
     const result = await createBirthday(OURS, { name: " Opa ", date: "--06-15", person_id: MIA, notify_days_before: 3 }, TODAY, db);
     expect(result.status).toBe(201);
     expect(result.response.birthday).toMatchObject({ name: "Opa", date: "--06-15", year_known: false, person_id: MIA, notify_days_before: 3 });
-    expect(tables.birthdays.at(-1)).toMatchObject({ family_id: OURS, name: "Opa", date: "2026-06-15", person_id: MIA, notify_days_before: 3 });
+    expect(tables.birthdays.at(-1)).toMatchObject({ family_id: OURS, name: "Opa", date: "2400-06-15", person_id: MIA, notify_days_before: 3 });
   });
 
   test("notify_days_before defaults to 7 and person_id to nobody", async () => {
@@ -225,7 +251,7 @@ test.describe("POST /birthdays", () => {
   });
 
   test("name and date are required; a bad field writes nothing", async () => {
-    for (const body of [{ date: "1950-06-15" }, { name: "Opa" }, { name: "Opa", date: "--02-29" }, { name: "Opa", date: "1950-06-15", notify_days_before: 90 }]) {
+    for (const body of [{ date: "1950-06-15" }, { name: "Opa" }, { name: "Opa", date: "--02-30" }, { name: "Opa", date: "1950-06-15", notify_days_before: 90 }]) {
       const { db, tables } = fakeDb();
       const before = tables.birthdays.length;
       expect((await createBirthday(OURS, body, TODAY, db)).status, JSON.stringify(body)).toBe(400);
@@ -241,7 +267,7 @@ test.describe("PATCH /birthdays/{id}", () => {
     expect(result.status).toBe(200);
     expect(tables.birthdays.find((b) => b.id === B_OMA)).toMatchObject({ name: "Oma", date: "1950-12-24", notify_days_before: 0, person_id: MIA });
     await updateBirthday(OURS, B_OMA, { person_id: null, date: "--12-25" }, TODAY, db);
-    expect(tables.birthdays.find((b) => b.id === B_OMA)).toMatchObject({ date: "2026-12-25", person_id: null });
+    expect(tables.birthdays.find((b) => b.id === B_OMA)).toMatchObject({ date: "2400-12-25", person_id: null });
   });
 
   test("another family's, a binned or a missing birthday is 404 and unchanged", async () => {
