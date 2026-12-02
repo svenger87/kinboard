@@ -79,37 +79,47 @@ test("the column: a nullable uuid that refers to people and is cleared when the 
   psql(`INSERT INTO people (id, family_id, name, is_child) VALUES ('${CHILD}', '${FAMILY}', 'claude-owner-kid', true)`);
 });
 
-test("the migration runs again on the next boot and changes nothing", () => {
-  const file = readFileSync(join(process.cwd(), "docker", "migrations/077_device_owner.sql"), "utf8");
-  const before = psql(`SELECT string_agg(grantee || ':' || privilege_type || ':' || column_name, ',' ORDER BY grantee, privilege_type, column_name)
+test("the grants migration runs again on the next boot and changes nothing", () => {
+  // 106_device_identifier_columns.sql sets every browser privilege on devices
+  // from scratch (077's writes, narrowed, and the reads). Not 077 again: it
+  // would hand the identifiers back to the browser until 106 ran, and a spec
+  // running beside this one would see that.
+  const files = ["migrations/106_device_identifier_columns.sql"]
+    .map((f) => readFileSync(join(process.cwd(), "docker", f), "utf8"));
+  const grants = () => psql(`SELECT string_agg(grantee || ':' || privilege_type || ':' || column_name, ',' ORDER BY grantee, privilege_type, column_name)
     FROM information_schema.column_privileges WHERE table_name = 'devices' AND grantee IN ('anon', 'authenticated')`);
-  psql(file);
-  psql(file);
-  const after = psql(`SELECT string_agg(grantee || ':' || privilege_type || ':' || column_name, ',' ORDER BY grantee, privilege_type, column_name)
-    FROM information_schema.column_privileges WHERE table_name = 'devices' AND grantee IN ('anon', 'authenticated')`);
-  expect(after).toBe(before);
+  const before = grants();
+  for (const file of [...files, ...files]) psql(file);
+  expect(grants()).toBe(before);
 });
 
 // Written only by the server, like person_id: screen (085_device_screen.sql,
 // POST /api/screen), so one screen cannot set another's size.
 // layout_id (086_layouts.sql, written only by the server): which layout it shows.
 // display_policy (099_device_display_policy.sql, PUT /api/devices/[id]/display): a wall screen's display rules.
-const SERVER_ONLY = new Set(["person_id", "screen", "layout_id", "display_policy"]);
+const SERVER_WRITES = new Set(["person_id", "screen", "layout_id", "display_policy"]);
+// Neither read nor written by the browser (106_device_identifier_columns.sql):
+// what the session routes check before they hand out a session.
+const SERVER_ONLY = new Set(["hardware_id", "fingerprint", "fingerprint_history"]);
 
-test("grants: the browser roles may write every column of a device but person_id, screen, layout_id and display_policy", () => {
+test("grants: a family token writes every column of a device but person_id, screen, layout_id, display_policy and the identifiers; anon nothing", () => {
+  const cols = psql(`SELECT column_name FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'devices' ORDER BY ordinal_position`).split("\n");
+  expect(cols).toContain("person_id");
+  expect(cols).toContain("hardware_id");
   for (const role of ["anon", "authenticated"]) {
-    const cols = psql(`SELECT column_name FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = 'devices' ORDER BY ordinal_position`).split("\n");
-    expect(cols).toContain("person_id");
     for (const col of cols) {
       const can = psql(`SELECT has_column_privilege('${role}', 'public.devices', '${col}', 'UPDATE')
         || '|' || has_column_privilege('${role}', 'public.devices', '${col}', 'INSERT')
         || '|' || has_column_privilege('${role}', 'public.devices', '${col}', 'SELECT')`);
-      expect(can, `${role} ${col}`).toBe(SERVER_ONLY.has(col) ? "false|false|true" : "true|true|true");
+      const want = role === "anon" || SERVER_ONLY.has(col) ? "false|false|false"
+        : SERVER_WRITES.has(col) ? "false|false|true" : "true|true|true";
+      expect(can, `${role} ${col}`).toBe(want);
     }
     // Not through a table-level grant either.
     expect(psql(`SELECT has_table_privilege('${role}', 'public.devices', 'UPDATE')
-      || '|' || has_table_privilege('${role}', 'public.devices', 'INSERT')`), role).toBe("false|false");
+      || '|' || has_table_privilege('${role}', 'public.devices', 'INSERT')
+      || '|' || has_table_privilege('${role}', 'public.devices', 'SELECT')`), role).toBe("false|false|false");
   }
   // RLS is still on, with the family scope policy.
   expect(psql(`SELECT relrowsecurity FROM pg_class WHERE oid = 'public.devices'::regclass`)).toBe("t");

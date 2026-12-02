@@ -50,7 +50,8 @@ test("resume returns the device row it read, not a hand-built subset", () => {
 });
 
 test("a browser fingerprint cannot authorize a resumed session", () => {
-  expect(source).toContain("row.hardware_id !== hardwareId");
+  expect(source).toContain("sameSecret(row.hardware_id, hardwareId)");
+  expect(source).toContain("timingSafeEqual");
   expect(source).not.toMatch(/byFingerprint|row\.fingerprint\s*===\s*fingerprint/);
   const recognize = readFileSync("src/app/api/session/recognize/route.ts", "utf8");
   expect(recognize).not.toContain("fingerprint.eq.");

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { toClientDevice } from "@/lib/device-columns";
 import { createAdminClient } from "@/lib/db/server";
 import { createSession } from "@/lib/session";
 import { setSessionCookie } from "@/lib/session-cookie";
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest) {
   const response = NextResponse.json(
     {
       family,
-      device,
+      device: toClientDevice(device as Record<string, unknown>),
       token: familyToken?.token ?? null,
       expiresAt: familyToken?.expiresAt ?? null,
     },

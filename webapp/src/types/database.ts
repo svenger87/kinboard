@@ -23,6 +23,7 @@
  */
 import type { Database as Generated, Json } from "./database.generated";
 import type { DeviceScreen } from "@/lib/device-screen";
+import type { DeviceServerOnlyColumn } from "@/lib/device-columns";
 import type { StoredDisplayPolicy } from "@/lib/desktop-display-policy";
 import type { HomeLayoutItem, LayoutItem } from "@/lib/layouts/types";
 
@@ -99,7 +100,8 @@ export type TableUpdate<T extends keyof Tables> = Tables[T]["Update"];
 
 // Convenience types
 export type Family = Database["public"]["Tables"]["families"]["Row"];
-export type Device = Database["public"]["Tables"]["devices"]["Row"];
+/** A device as the browser sees it: without its identifiers (lib/device-columns.ts). */
+export type Device = Omit<Database["public"]["Tables"]["devices"]["Row"], DeviceServerOnlyColumn>;
 export type Person = Database["public"]["Tables"]["people"]["Row"];
 export type Calendar = Database["public"]["Tables"]["calendars"]["Row"];
 export type CatalogueItem = Database["public"]["Tables"]["catalogue_items"]["Row"];

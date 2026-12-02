@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { toClientDevice } from "@/lib/device-columns";
 import { createAdminClient } from "@/lib/db/server";
 import { createSession } from "@/lib/session";
 import { setSessionCookie } from "@/lib/session-cookie";
@@ -90,10 +91,10 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
 
   const userAgent = request.headers.get("user-agent");
-  let device: { id: string } | null = null;
+  let device: { id: string } & Record<string, unknown> | null = null;
 
   if (existing) {
-    const row = existing as { id: string };
+    const row = existing as { id: string } & Record<string, unknown>;
     await supabase
       .from("devices")
       .update({ last_seen: new Date().toISOString(), fingerprint: body.fingerprint ?? null })
@@ -114,7 +115,7 @@ export async function POST(request: NextRequest) {
     if (deviceError) {
       return NextResponse.json({ error: "could not register device" }, { status: 500 });
     }
-    device = created as { id: string };
+    device = created as { id: string } & Record<string, unknown>;
   }
 
   if (!device) {
@@ -145,7 +146,7 @@ export async function POST(request: NextRequest) {
   const response = NextResponse.json(
     {
       family: familyRow,
-      device,
+      device: toClientDevice(device),
       token: familyToken?.token ?? null,
       expiresAt: familyToken?.expiresAt ?? null,
     },

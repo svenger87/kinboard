@@ -27,6 +27,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Restoring a backup larger than 10 MB, and uploading a photo larger than 10 MB, work.** Both are allowed up to 25 MB, but every request first passes the app's request filter, which only took the first 10 MB and dropped the rest without a word. A larger backup then failed with "Backup file is not valid JSON" and a larger photo with an upload error, although nothing was wrong with either file. A backup with many pictures in it gets past 10 MB quickly. The filter now lets through anything up to the routes' own limits; the limits themselves are unchanged (#636).
 
+### Security
+
+- **Devices in a family can no longer read each other's device identifiers.** A device's hardware identifier and browser fingerprints, a push subscription's address and keys, and the family's Google tokens are now readable and writable only by the server; screens read the rest of a device as before. Signing in, signing back in, notifications and the Google sync are unchanged. One migration (`106_device_identifier_columns.sql`) that changes only privileges. An older image on this database can't load or change the devices under Settings → Devices.
+
 ## [1.50.0] - 2026-12-01
 
 ### Added
