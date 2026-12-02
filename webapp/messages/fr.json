@@ -343,7 +343,10 @@
     "createError": "Échec de la création de la famille.",
     "restoreButton": "Restaurer depuis une sauvegarde",
     "restoreFailed": "La restauration a échoué. La raison est indiquée ci-dessous. Une sauvegarde Tiedenwerk est le fichier .json de Paramètres → Données & sécurité.",
-    "restoreWarnings": "Restauré avec {count} éléments ignorés"
+    "restoreWarnings": "Restauré avec {count} éléments ignorés",
+    "newFamiliesClosed": "Ce serveur a déjà une famille. Demandez-lui le code pour rejoindre.",
+    "insecureTransportTitle": "Cette connexion n'est pas sécurisée",
+    "insecureTransportBody": "Vous avez ouvert Tiedenwerk en http non chiffré depuis l'extérieur du réseau domestique, la connexion est donc désactivée ici. Utilisez son adresse https, ou ouvrez-le depuis le réseau de la maison."
   },
   "holidays": {
     "federalHoliday": "{name} (fédéral)",
@@ -3907,7 +3910,11 @@
       "installSummary": "Adresse, contact push, emplacement des données",
       "needsAttention": "Demande votre attention"
     },
-    "desktopKioskNeedsCage": "Cet ordinateur ne peut pas être un écran mural ici : sous Linux, les écrans muraux fonctionnent sous Cage. Tiedenwerk reste une fenêtre. Le guide kiosque explique la configuration."
+    "desktopKioskNeedsCage": "Cet ordinateur ne peut pas être un écran mural ici : sous Linux, les écrans muraux fonctionnent sous Cage. Tiedenwerk reste une fenêtre. Le guide kiosque explique la configuration.",
+    "insecureTransport": {
+      "title": "Ouvert en http non chiffré depuis Internet",
+      "body": "Cette page est arrivée par une connexion non chiffrée depuis l'extérieur de votre réseau domestique. Tout ce qui est envoyé peut être lu en chemin, donc les connexions et les jetons d'accès sont refusés depuis ici. Placez le serveur derrière un proxy inverse https, ou utilisez-le depuis le réseau de la maison."
+    }
   },
   "settingsSearch": {
     "placeholder": "Rechercher dans les paramètres",

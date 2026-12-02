@@ -7,6 +7,7 @@ import { restoredSyncSetting } from "@/lib/school-sync/reconcile";
 import { withHolidayRegion } from "@/lib/holidays/region";
 import { clientIp, hitLimit, hitAnonymousLimit } from "@/lib/rate-limit";
 import { generateJoinCode } from "@/lib/join-code";
+import { countFamilies, newFamilyRefusal } from "@/lib/family-gate";
 import { restorableAvatarStyle } from "@/lib/pocket-money/creatures/styles";
 import { restorableLook } from "@/lib/pocket-money/creatures/look";
 import { backupHasCreatures, personForOldRedemptions } from "@/lib/creatures/backup";
@@ -23,7 +24,8 @@ import { backupHasCreatures, personForOldRedemptions } from "@/lib/creatures/bac
 //
 // What that grants a stranger is bounded, and it is the same thing
 // /api/session/create already grants: make a *new* family from data they
-// supplied themselves. It reads nothing, and it cannot touch a family that
+// supplied themselves — and, like it, only while the server has no family
+// yet, unless TIEDENWERK_ALLOW_NEW_FAMILIES=true (lib/family-gate.ts). It reads nothing, and it cannot touch a family that
 // already exists — every row is rewritten to a freshly generated id, and the
 // join code for the result is returned only to the caller who uploaded the
 // file. The exposure is disk, so that is what the rate limit below bounds.
@@ -302,6 +304,13 @@ export async function POST(request: NextRequest) {
       { status: 429, headers: { "Retry-After": String(Math.ceil(Math.max(limit.retryAfterMs, globalLimit.retryAfterMs) / 1000)) } },
     );
   }
+
+  // A restore always makes a NEW family (every row gets a fresh id, see
+  // above), so it falls under the same rule as /api/session/create: once the
+  // server has a family, only by the operator's opt-in (lib/family-gate.ts).
+  // Checked before the body is read, so a refused upload costs nothing.
+  const refusal = newFamilyRefusal(await countFamilies(createAdminClient()));
+  if (refusal) return NextResponse.json(refusal.body, { status: refusal.status });
 
   const contentLength = request.headers.get("content-length");
   if (contentLength && Number(contentLength) > MAX_BYTES) {

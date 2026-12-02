@@ -44,8 +44,11 @@ device joins with the family's code.
 
 Optional settings: `TZ`, `SITE_URL` (the address other apps get in links, such
 as the calendar feed), `INSTANCE_ADMIN_FAMILY_ID` (the family that sees update
-notices when there is more than one), `GO2RTC_URL` (below), and the
-automatic backups' `TIEDENWERK_BACKUP_*` and a `/backups` folder ([Backups](#backups)).
+notices when there is more than one), `GO2RTC_URL` (below), the
+automatic backups' `TIEDENWERK_BACKUP_*` and a `/backups` folder ([Backups](#backups)),
+and for a server reachable from the internet `TIEDENWERK_ALLOW_NEW_FAMILIES`,
+`TIEDENWERK_TRUSTED_PROXIES` and `TIEDENWERK_ALLOW_INSECURE_WAN`
+([Security](Security-and-Threat-Model#exposing-tiedenwerk-to-the-internet)).
 
 The container speaks plain HTTP. Push notifications, the barcode scanner's
 live camera and installing the app need an `https://` address in front of it:

@@ -5,6 +5,7 @@ import {
   sanitiseCorrelationId,
 } from "@/lib/correlation";
 import { carryLegacySessionCookie } from "@/lib/session-cookie";
+import { insecureTransportRefusal } from "@/lib/transport-guard";
 
 export async function proxy(request: NextRequest) {
   // Correlation ID. This proxy used to also refresh Supabase auth cookies on
@@ -25,6 +26,16 @@ export async function proxy(request: NextRequest) {
   const correlationId =
     sanitiseCorrelationId(request.headers.get(CORRELATION_HEADER)) ?? newCorrelationId();
   request.headers.set(CORRELATION_HEADER, correlationId);
+
+  // Sign-ins and access tokens over plain http from the internet are refused
+  // (lib/transport-guard.ts). Here rather than in each route, so a new
+  // integration or OAuth route is covered without remembering to.
+  const refusal = insecureTransportRefusal({ headers: request.headers, pathname: request.nextUrl.pathname });
+  if (refusal) {
+    const refused = NextResponse.json(refusal.body, { status: refusal.status, headers: { "Cache-Control": "no-store" } });
+    refused.headers.set(CORRELATION_HEADER, correlationId);
+    return refused;
+  }
 
   const response = NextResponse.next({
     request: {

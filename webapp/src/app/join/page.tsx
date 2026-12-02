@@ -87,6 +87,12 @@ export default function JoinPage() {
   // mode and surface a welcome message instead of asking for a code that
   // doesn't exist.
   const [isFreshInstall, setIsFreshInstall] = useState(false);
+  // The server already has a family and takes no new ones
+  // (TIEDENWERK_ALLOW_NEW_FAMILIES unset): only joining is offered.
+  const [creationClosed, setCreationClosed] = useState(false);
+  // This page came over plain http from the internet, where the server
+  // refuses sign-ins (lib/transport-guard.ts): say so up front.
+  const [signInRefused, setSignInRefused] = useState(false);
 
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -120,8 +126,13 @@ export default function JoinPage() {
     let cancelled = false;
     fetch("/api/setup/status")
       .then((r) => r.json())
-      .then((data: { hasFamilies?: boolean }) => {
+      .then((data: { hasFamilies?: boolean; newFamiliesAllowed?: boolean; signInRefused?: boolean }) => {
         if (cancelled) return;
+        if (data.signInRefused === true) setSignInRefused(true);
+        if (data.hasFamilies !== false && data.newFamiliesAllowed === false) {
+          setCreationClosed(true);
+          setMode("join");
+        }
         if (data.hasFamilies === false) {
           setIsFreshInstall(true);
           setMode("create");
@@ -195,8 +206,10 @@ export default function JoinPage() {
         // wouldn't insert, the size, too many attempts); without it the only
         // message was "is this a Tiedenwerk backup file?" for every failure,
         // which left a family that had just lost its data guessing (#458).
-        const body = (await res.json().catch(() => null)) as { error?: string; table?: string } | null;
-        const reason = [body?.error, body?.table && `(${body.table})`].filter(Boolean).join(" ");
+        const body = (await res.json().catch(() => null)) as { error?: string; message?: string; table?: string } | null;
+        // A refusal (no new families here, plain http from the internet)
+        // carries a sentence for a person in `message`; prefer it to the code.
+        const reason = [body?.message ?? body?.error, body?.table && `(${body.table})`].filter(Boolean).join(" ");
         throw new RestoreError(reason || `HTTP ${res.status}`);
       }
       const result: {
@@ -245,8 +258,8 @@ export default function JoinPage() {
       // family onboarded in. Must never block or fail the join flow.
       postLocale(locale, family.id).catch(() => {});
       router.push("/setup");
-    } catch {
-      setError(t("createError"));
+    } catch (err) {
+      setError(err instanceof Error && err.message === "new_families_disabled" ? t("newFamiliesClosed") : t("createError"));
     }
   };
 
@@ -273,6 +286,19 @@ export default function JoinPage() {
           // roughly 70% of the first screen anyone ever sees empty (audit KB-45).
           className="relative z-10 w-full max-w-6xl"
         >
+          {/* Plain http from the internet: sign-ins are refused, so say why first. */}
+          {signInRefused && (
+            <Card role="alert" data-testid="insecure-transport" className="mb-6 border-destructive/40 bg-destructive/5 p-4">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-medium">{t("insecureTransportTitle")}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{t("insecureTransportBody")}</p>
+                </div>
+              </div>
+            </Card>
+          )}
+
           {/* Header / Welcome hero */}
           {!modeChosen && recognizedDevices.length === 0 && !isFreshInstall && !isCheckingDevice ? (
             // Landscape: 1024px at most, centred, and the card no wider than
@@ -325,6 +351,11 @@ export default function JoinPage() {
                     </div>
                   </div>
                   <div className="flex flex-col gap-3">
+                    {creationClosed ? (
+                      <p data-testid="new-families-closed" className="text-sm text-muted-foreground">
+                        {t("newFamiliesClosed")}
+                      </p>
+                    ) : (
                     <Button
                       size="kiosk"
                       className="w-full justify-between"
@@ -336,6 +367,7 @@ export default function JoinPage() {
                       <span className="flex items-center gap-2"><Plus className="size-5" strokeWidth={1.75} />{t("welcomeCreateCta")}</span>
                       <ArrowRight className="size-4" />
                     </Button>
+                    )}
                     <Button
                       size="kiosk"
                       variant="outline"
@@ -474,7 +506,7 @@ export default function JoinPage() {
           </AnimatePresence>
 
           {/* Mode Tabs — hidden on fresh install (Create is the only valid path) */}
-          {!isFreshInstall && modeChosen && recognizedDevices.length === 0 && (
+          {!isFreshInstall && !creationClosed && modeChosen && recognizedDevices.length === 0 && (
             <div className="flex gap-2 mb-6 p-1 bg-secondary/50 rounded-xl">
               <button
                 onClick={() => setMode("join")}
@@ -569,6 +601,13 @@ export default function JoinPage() {
                   />
                 </div>
 
+                {error ? (
+                  <p role="alert" className="flex items-center justify-center gap-1.5 text-sm font-medium text-destructive">
+                    <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                    {error}
+                  </p>
+                ) : null}
+
                 <Button
                   type="submit"
                   size="kiosk"
@@ -593,7 +632,7 @@ export default function JoinPage() {
           {/* Restore from backup — quiet secondary action, create-family
               screen only (a restore rebuilds a whole family, so it doesn't
               belong on the join-with-code tab). */}
-          {mode === "create" && (modeChosen || isFreshInstall) && recognizedDevices.length === 0 && (
+          {mode === "create" && !creationClosed && (modeChosen || isFreshInstall) && recognizedDevices.length === 0 && (
             <div className="mt-4 text-center">
               <input
                 ref={restoreInputRef}

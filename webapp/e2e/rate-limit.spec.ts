@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { hitLimit, clientIp, sweepIdle } from "../src/lib/rate-limit";
+import { PEER_HEADER, peerStamp } from "../src/lib/client-ip";
 
 /**
  * Pentest 2026-08-05, finding F1: POST /api/session/join was unmetered — 30
@@ -46,25 +47,25 @@ test.describe("the limiter", () => {
 });
 
 test.describe("client IP", () => {
-  const req = (headers: Record<string, string>) =>
-    ({ headers: { get: (k: string) => headers[k.toLowerCase()] ?? null } }) as never;
+  // The address comes from lib/client-ip.ts (e2e/wan-exposure.spec.ts has
+  // the full table): forwarded headers count only from a trusted proxy, and
+  // X-Forwarded-For is read from the right.
+  const req = (headers: Record<string, string>, peer?: string) =>
+    ({ headers: new Headers({ ...headers, ...(peer ? { [PEER_HEADER]: peerStamp(peer, false) } : {}) }) }) as never;
 
-  test("takes the left-most x-forwarded-for entry", () => {
-    expect(clientIp(req({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }))).toBe("203.0.113.7");
+  test("through a trusted proxy, the right-most address that isn't one", () => {
+    expect(clientIp(req({ "x-forwarded-for": "203.0.113.7, 198.51.100.4" }, "172.18.0.2"))).toBe("198.51.100.4");
   });
 
-  test("X-Real-IP does not beat X-Forwarded-For: with the webapp published itself, a client can set it", () => {
-    // Until 1.15, an install with Kong in front (KINBOARD_ENTRY=kong) trusted
-    // X-Real-IP, which Kong overwrote. Kong is gone; an old KINBOARD_ENTRY
-    // line in .env must not bring that trust back.
-    const forged = { "x-forwarded-for": "1.2.3.4, 198.51.100.4", "x-real-ip": "198.51.100.4" };
-    expect(clientIp(req(forged))).toBe("1.2.3.4");
+  test("a client's own X-Forwarded-For and X-Real-IP don't count", () => {
+    const forged = { "x-forwarded-for": "1.2.3.4", "x-real-ip": "10.0.0.1" };
+    expect(clientIp(req(forged, "198.51.100.4"))).toBe("198.51.100.4");
     expect(readFileSync("src/lib/rate-limit.ts", "utf8")).not.toMatch(/process\.env\.KINBOARD_ENTRY|x-real-ip.*\n.*if \(real\)/);
   });
 
-  test("falls back to x-real-ip, then a sentinel", () => {
-    expect(clientIp(req({ "x-real-ip": "198.51.100.9" }))).toBe("198.51.100.9");
-    expect(clientIp(req({}))).toBe("unknown");
+  test("X-Real-IP from a trusted proxy that sends no X-Forwarded-For, then a sentinel", () => {
+    expect(clientIp(req({ "x-real-ip": "198.51.100.9" }, "172.18.0.2"))).toBe("198.51.100.9");
+    expect(clientIp(req({ "x-forwarded-for": "198.51.100.9" }))).toBe("unknown");
   });
 });
 

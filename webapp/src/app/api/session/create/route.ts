@@ -6,6 +6,7 @@ import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
 import { hitLimit, hitAnonymousLimit, sessionAttemptLimit, clientIp } from "@/lib/rate-limit";
 import { insertFamilyWithRegion } from "@/lib/family-create";
+import { countFamilies, newFamilyRefusal } from "@/lib/family-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,11 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = createAdminClient();
+
+  // A second family only by the operator's opt-in (lib/family-gate.ts): on a
+  // server reachable from the internet this route answers anyone.
+  const refusal = newFamilyRefusal(await countFamilies(supabase));
+  if (refusal) return NextResponse.json(refusal.body, { status: refusal.status });
 
   // The family and its "no holiday region yet" row (RFC-014 §4.2), or
   // neither: see insertFamilyWithRegion for why one never exists alone.

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { googleAcceptsRedirect, googleRedirectUri } from "../src/lib/google-redirect";
 import { codeOnly } from "./source-helpers";
+import { PEER_HEADER, peerStamp } from "../src/lib/client-ip";
 
 /**
  * The Google redirect URI (#503). Docker installs never passed
@@ -14,7 +15,8 @@ import { codeOnly } from "./source-helpers";
  */
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
-const headers = (h: Record<string, string>) => new Headers(h);
+// From a proxy on the docker network, so forwarded headers count (lib/client-ip.ts).
+const headers = (h: Record<string, string>) => new Headers({ ...h, [PEER_HEADER]: peerStamp("172.18.0.2", false) });
 
 test("the redirect URI follows the address Tiedenwerk was opened on", () => {
   expect(googleRedirectUri(headers({ host: "192.168.1.20:3001" }), "http://192.168.1.20:3001", undefined))

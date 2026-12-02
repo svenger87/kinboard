@@ -129,6 +129,9 @@ in a terminal they go into a file called `.env` next to `compose.yml`.
 | `WEBRTC_LAN_IP` | empty | this server's LAN address, for cameras over WebRTC ([Cameras](Cameras)) |
 | `PUID`, `PGID` | empty | the user and group that own the uploaded files, when they sit in a NAS folder: `99` and `100` on Unraid, usually `1000` and `1000` elsewhere |
 | `INSTANCE_ADMIN_FAMILY_ID` | empty | on an install with several families, the one that sees the install's own notices (below) |
+| `TIEDENWERK_ALLOW_NEW_FAMILIES` | empty | `true`: more families may be created once the server has one (a public demo, several households) |
+| `TIEDENWERK_TRUSTED_PROXIES` | home-network ranges | the reverse proxies whose forwarded addresses count; `none` for none ([Security](Security-and-Threat-Model#how-tiedenwerk-knows-where-a-request-comes-from)) |
+| `TIEDENWERK_ALLOW_INSECURE_WAN` | empty | `true`: accept sign-ins over plain http from the internet. Not recommended ([Security](Security-and-Threat-Model#use-https)) |
 | `TIEDENWERK_IMAGE` | `ghcr.io/svenger87/tiedenwerk` | the image without its tag, for a mirror |
 | `TIEDENWERK_UPDATER_IMAGE` | `ghcr.io/svenger87/tiedenwerk-updater` | the same for the automatic updater, which starts only with `COMPOSE_PROFILES=autoupdate` ([Automatic updates](#automatic-updates)) |
 

@@ -343,7 +343,10 @@
     "createError": "Fehler beim Erstellen der Familie.",
     "restoreButton": "Aus Sicherung wiederherstellen",
     "restoreFailed": "Wiederherstellung fehlgeschlagen. Der Grund steht darunter. Eine Tiedenwerk-Sicherung ist die .json-Datei aus Einstellungen → Daten & Sicherheit.",
-    "restoreWarnings": "Mit {count} übersprungenen Einträgen wiederhergestellt"
+    "restoreWarnings": "Mit {count} übersprungenen Einträgen wiederhergestellt",
+    "newFamiliesClosed": "Auf diesem Server gibt es schon eine Familie. Frag sie nach dem Beitrittscode.",
+    "insecureTransportTitle": "Diese Verbindung ist nicht sicher",
+    "insecureTransportBody": "Du hast Tiedenwerk von außerhalb des Heimnetzes über unverschlüsseltes http geöffnet, deshalb ist die Anmeldung hier abgeschaltet. Nutze die https-Adresse oder öffne es im Heimnetz."
   },
   "holidays": {
     "federalHoliday": "{name} (Bundesfeiertag)",
@@ -3907,7 +3910,11 @@
       "installSummary": "Adresse, Push-Kontakt, wo die Daten liegen",
       "needsAttention": "Braucht Aufmerksamkeit"
     },
-    "desktopKioskNeedsCage": "Dieser Computer kann hier kein Wandbildschirm sein: Unter Linux laufen Wandbildschirme in Cage. Tiedenwerk bleibt ein Fenster. Die Kiosk-Anleitung zeigt die Einrichtung."
+    "desktopKioskNeedsCage": "Dieser Computer kann hier kein Wandbildschirm sein: Unter Linux laufen Wandbildschirme in Cage. Tiedenwerk bleibt ein Fenster. Die Kiosk-Anleitung zeigt die Einrichtung.",
+    "insecureTransport": {
+      "title": "Über unverschlüsseltes http aus dem Internet geöffnet",
+      "body": "Diese Seite kam über eine unverschlüsselte Verbindung von außerhalb deines Heimnetzes. Alles, was gesendet wird, kann unterwegs mitgelesen werden, deshalb werden Anmeldungen und Zugangstokens von hier abgelehnt. Stell den Server hinter einen https-Reverse-Proxy oder nutze ihn im Heimnetz."
+    }
   },
   "settingsSearch": {
     "placeholder": "Einstellungen durchsuchen",

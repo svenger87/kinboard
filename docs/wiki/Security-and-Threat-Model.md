@@ -53,7 +53,7 @@ For the typical home deployment:
 
 ### Required
 
-- **Don't expose the stack directly to the public internet.** Use a reverse proxy with auth in front, or restrict via WireGuard / Tailscale / Cloudflare Tunnel + Access.
+- **Don't expose the stack directly to the public internet.** Use a reverse proxy with auth in front, or restrict via WireGuard / Tailscale / Cloudflare Tunnel + Access. If you do expose it, read [Exposing Tiedenwerk to the internet](#exposing-tiedenwerk-to-the-internet).
 - **Generate strong secrets via `setup.sh`.** Don't hand-edit `.env` to use easily-guessed passwords.
 - **Set the Settings PIN** if you have curious kids or visiting guests with the join code. See below.
 
@@ -66,6 +66,70 @@ For the typical home deployment:
 
 - **Disable kiosk auto-login on the wall display** if family members have different trust levels. Tiedenwerk's PIN gate covers `/settings/*` but not the dashboard itself.
 - **Apply Postgres at-rest encryption** at the filesystem layer (LUKS, ZFS encryption, etc.).
+
+## Exposing Tiedenwerk to the internet
+
+Tiedenwerk is made for the home network. If you make it reachable from the
+internet anyway (a port forward, a tunnel, a public reverse proxy), three
+things protect the household, and you should know how each one behaves.
+
+### Use https
+
+From the internet, Tiedenwerk only accepts sign-ins over https. Joining with
+the code, creating or restoring a family, checking the Settings PIN, the
+setup steps, and everything that uses an access token (the Integration API,
+AI assistants, the OAuth endpoints) answer **403 `insecure_transport`** when
+the request came over plain http from a public address. Over http, a join
+code or a token can be read by anyone along the way.
+
+- At home nothing changes: the home network (including Tailscale's `100.x`
+  addresses) may still use plain http.
+- Pages, pictures and `/api/health` keep working over http, so a monitor or
+  the updater's health check is not affected.
+- Settings shows a warning when you open it over plain http from outside.
+- The fix is an https reverse proxy in front of Tiedenwerk: [HTTPS](HTTPS)
+  has the ways. The proxy must send `X-Forwarded-Proto` (the ones listed
+  there do).
+- `TIEDENWERK_ALLOW_INSECURE_WAN=true` switches the refusal off. Don't,
+  unless something else already encrypts the connection.
+
+### How Tiedenwerk knows where a request comes from
+
+A reverse proxy tells Tiedenwerk the visitor's address (`X-Forwarded-For`,
+`X-Real-IP`, `CF-Connecting-IP`) and whether the visitor used https
+(`X-Forwarded-Proto`, `X-Forwarded-Host`). Anybody can send those headers,
+so Tiedenwerk believes them **only when the connection itself comes from a
+trusted proxy**, and reads `X-Forwarded-For` from the right: the first
+address that is not a trusted proxy is the visitor.
+
+By default, trusted proxies are everything on the same machine, the Docker
+network or the home network (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`,
+`192.168.0.0/16`, `100.64.0.0/10`, `::1`, `fc00::/7`, `fe80::/10`). That
+covers Traefik, Caddy, nginx, SWAG, Nginx Proxy Manager or `cloudflared`
+running next to Tiedenwerk. A connection straight from the internet (a
+router port forward) is never trusted: its own address counts, whatever
+headers it sends.
+
+`TIEDENWERK_TRUSTED_PROXIES` replaces that list with your own, as addresses
+or ranges separated by commas (`TIEDENWERK_TRUSTED_PROXIES=172.18.0.0/16`).
+`TIEDENWERK_TRUSTED_PROXIES=none` trusts no proxy at all.
+
+Some setups hide the visitor's address before it reaches Tiedenwerk: a
+router that rewrites the sender of forwarded connections, or Docker passing
+IPv6 visitors in through its own proxy. Every visitor then seems to come
+from inside the home network. If that applies to you, put an https reverse
+proxy in front; Tiedenwerk can't tell the difference by itself.
+
+### One family per server
+
+Once a server has a family, nobody can create another one, and a backup
+can't be restored as a new family: the welcome screen says *"This server
+already has a family. Ask them for the join code."* A fresh install still
+creates its first family as before, and joining with the code works as
+always.
+
+If you run a public demo, or several households share one server, set
+`TIEDENWERK_ALLOW_NEW_FAMILIES=true`.
 
 ## The Settings PIN
 

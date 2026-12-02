@@ -1,3 +1,5 @@
+import { resolveRequest } from "@/lib/client-ip";
+
 /**
  * The origin a client reached us on.
  *
@@ -31,7 +33,7 @@ function withoutDefaultPort(host: string): string {
 }
 
 /** True when SITE_URL is https and names the host the request arrived on (default ports normalised). */
-function siteSaysHttps(siteUrl: string | undefined, host: string): boolean {
+export function siteSaysHttps(siteUrl: string | undefined, host: string): boolean {
   if (!siteUrl) return false;
   try {
     const site = new URL(siteUrl);
@@ -42,13 +44,13 @@ function siteSaysHttps(siteUrl: string | undefined, host: string): boolean {
 }
 
 /**
- * X-Forwarded-Host, or Host when there is none. Kong (KINBOARD_ENTRY=kong,
+ * X-Forwarded-Host (from a trusted proxy), or Host when there is none. Kong (KINBOARD_ENTRY=kong,
  * RFC-018) forwards the browser's Host untouched (preserve_host) but writes
  * X-Forwarded-Host without the port — `localhost` for `localhost:3001` — so a
  * forwarded host with no port takes Host's port when Host names the same host.
  */
-function requestHost(headers: Headers): string | null {
-  const forwarded = first(headers.get("x-forwarded-host"));
+function requestHost(headers: Headers, forwardedHost: string | null): string | null {
+  const forwarded = forwardedHost;
   const host = first(headers.get("host"));
   if (!forwarded) return host;
   if (host && !/:\d+$/.test(forwarded) && /:\d+$/.test(host)
@@ -63,11 +65,14 @@ export function publicOrigin(
   fallbackOrigin: string,
   siteUrl: string | undefined = process.env.SITE_URL,
 ): string {
-  const host = requestHost(headers);
+  // Forwarded host and scheme only from a trusted proxy (lib/client-ip.ts);
+  // otherwise Host, and the connection's own scheme.
+  const resolved = resolveRequest(headers);
+  const host = requestHost(headers, resolved.forwardedHost);
   if (!host || !HOST.test(host)) return fallbackOrigin;
   const lower = host.toLowerCase();
-  const proto = first(headers.get("x-forwarded-proto"))?.toLowerCase();
-  const scheme = proto === "https" || proto === "http" ? proto : new URL(fallbackOrigin).protocol.slice(0, -1);
+  const proto = resolved.proto;
+  const scheme = proto ?? (new URL(fallbackOrigin).protocol.slice(0, -1) === "https" ? "https" : "http");
   // Upgrade only. Matched modulo default ports, so it is SITE_URL's own origin: no port.
   if (scheme !== "https" && siteSaysHttps(siteUrl, lower)) return `https://${withoutDefaultPort(lower)}`;
   const bare = (scheme === "https" && lower.endsWith(":443")) || (scheme === "http" && lower.endsWith(":80"))

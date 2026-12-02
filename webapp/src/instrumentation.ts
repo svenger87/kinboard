@@ -1,7 +1,8 @@
 /**
  * Next calls register() once when a server starts.
  *
- * It starts the internal scheduler when KINBOARD_SCHEDULER=internal
+ * It stamps every request with its connection's address (lib/peer-stamp.ts),
+ * and starts the internal scheduler when KINBOARD_SCHEDULER=internal
  * (RFC-023 §4.5) and does nothing otherwise. Node runtime only: the
  * scheduler uses timers, child_process and the server's own port.
  *
@@ -16,6 +17,12 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // Every request gets the address of the socket it came in on, which Next
+    // 16 does not hand to routes (lib/client-ip.ts). First, before anything
+    // that could return early.
+    const { installPeerStamp } = await import("./lib/peer-stamp");
+    installPeerStamp();
+
     // Both names, inline: lib/env.ts is not for this file (it loads in edge
     // too). TIEDENWERK_SCHEDULER is the new name, KINBOARD_SCHEDULER the old.
     if (!process.env.TIEDENWERK_SCHEDULER && !process.env.KINBOARD_SCHEDULER) return;

@@ -1,5 +1,6 @@
 import { isIP } from "node:net";
 import { NextRequest } from "next/server";
+import { clientAddress } from "./client-ip";
 
 /**
  * A small in-memory rate limiter.
@@ -141,22 +142,12 @@ function sweep(store: Map<string, Bucket>, windowMs: number, now: number): void 
 /**
  * The client's address, as seen through the proxy in front of the webapp.
  *
- * x-forwarded-for is a client-controlled header, so the *first* entry is the
- * one to trust least, but it is the standard one to read. It is a rate-limit
- * key, not an authorization decision: the worst a forged value does is let
- * one attacker spread their attempts across many keys, which is why the
- * endpoints that use this also cap the expensive side effect (a device row)
- * on a value they control.
- *
- * Until 1.15 an install with Kong as its front door (KINBOARD_ENTRY=kong)
- * read X-Real-IP first, because Kong overwrote it with the address it had
- * resolved. Kong is gone and the webapp is published directly, where anyone
- * can send X-Real-IP, so it is only the last resort it always was elsewhere.
+ * lib/client-ip.ts decides: forwarded headers count only from a trusted
+ * proxy, and X-Forwarded-For is read from the right. "unknown" when the
+ * address can't be known (see there).
  */
 export function clientIp(request: Pick<NextRequest, "headers"> | Pick<Request, "headers">): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const value = forwarded?.split(",")[0].trim() || request.headers.get("x-real-ip") || "unknown";
-  return value.slice(0, 128);
+  return (clientAddress(request.headers) ?? "unknown").slice(0, 128);
 }
 
 /**
