@@ -497,6 +497,7 @@
     "photos": "Photos",
     "media": "Média",
     "games": "Jeux",
+    "videos": "Vidéos",
     "rewards": "Récompenses"
   },
   "cameras": {
@@ -1156,6 +1157,8 @@
     "itemStonksDescription": "Gérer votre liste de suivi d'investissements",
     "itemGamesLabel": "Jeux",
     "itemGamesDescription": "Les jeux intégrés à Tiedenwerk",
+    "itemVideosLabel": "Vidéos",
+    "itemVideosDescription": "Les services de streaming qu'ouvre le bouton Vidéos",
     "itemPocketMoneyLabel": "Argent de poche",
     "itemPocketMoneyDescription": "Gérer les comptes des enfants, l'argent de poche et les intérêts",
     "itemCreaturesLabel": "Créatures et récompenses",
@@ -3021,7 +3024,8 @@
         "pocket-money": "Argent de poche",
         "photos": "Photos",
         "media": "Média",
-        "games": "Jeux"
+        "games": "Jeux",
+        "videos": "Vidéos"
       },
       "description": {
         "vehicles": "Suivez les voitures de votre foyer via les entités Home Assistant. Les pilotes Tesla et VE générique sont inclus.",
@@ -3031,7 +3035,8 @@
         "pocket-money": "Comptes d'argent de poche virtuels par enfant avec allocation configurable, intérêts courus quotidiennement, objectifs d'épargne et un avatar qui évolue à mesure que l'enfant économise.",
         "photos": "Parcourez la photothèque sur le tableau lui-même, pas seulement sur l'écran de veille. Utilise la source que vous avez connectée — Immich, un serveur multimédia DLNA ou un album partagé iCloud.",
         "media": "Contrôlez depuis le tableau les enceintes et écrans que Home Assistant connaît déjà.",
-        "games": "Des jeux intégrés à Tiedenwerk — puzzle, démineur, sudoku, mot mystère, quiz et solitaire, joués directement sur le tableau."
+        "games": "Des jeux intégrés à Tiedenwerk — puzzle, démineur, sudoku, mot mystère, quiz et solitaire, joués directement sur le tableau.",
+        "videos": "Les services de streaming sur le tableau : YouTube, Netflix et les autres services de la famille, à un toucher."
       }
     },
     "games": {
@@ -3039,6 +3044,23 @@
       "description": "Les jeux intégrés à Tiedenwerk",
       "intro": "Le bouton Jeux dans la navigation ouvre l'étagère de jeux. Chaque jeu est intégré à Tiedenwerk et fonctionne directement sur cet appareil.",
       "libraryHeading": "Jeux intégrés"
+    },
+    "videos": {
+      "title": "Vidéos",
+      "description": "Les services de streaming qu'ouvre le bouton Vidéos",
+      "intro": "Le bouton Vidéos dans la navigation ouvre une page de services de streaming. Choisissez quels services intégrés apparaissent, et ajoutez les vôtres.",
+      "servicesHeading": "Services",
+      "customHeading": "Vos propres services",
+      "showService": "Afficher {name}",
+      "removeService": "Retirer {name}",
+      "noCustom": "Aucun service à vous pour l'instant — ajoutez-en un ci-dessous.",
+      "nameLabel": "Nom",
+      "urlLabel": "Adresse",
+      "addButton": "Ajouter le service",
+      "invalidService": "Donnez un nom au service et une adresse http(s) valide",
+      "saveButton": "Enregistrer",
+      "saved": "Enregistré",
+      "saveFailed": "Échec de l'enregistrement — veuillez réessayer"
     },
     "stonks": {
       "title": "Actions & Liste de suivi",
@@ -3952,6 +3974,7 @@
       "cameras": "caméra, caméras, sonnette, interphone, surveillance, RTSP, go2rtc, vidéo",
       "stonks": "actions, bourse, liste de suivi, investissements, ETF, portefeuille",
       "games": "jeux, jouer, puzzle, démineur, sudoku, mot mystère, jeu de mots, quiz, solitaire",
+      "videos": "vidéos, streaming, regarder, tv, netflix, youtube, hulu, disney",
       "pocket-money": "argent de poche, enfants, épargne, intérêts, argent, points, récompenses, points de tâches",
       "media-players": "médias, musique, enceintes, Sonos, télé, lecteurs",
       "google": "Google, Google Agenda, compte, synchroniser",
@@ -4023,6 +4046,8 @@
       "stonks_add-symbol": "ajouter un symbole, ticker, action, ETF, rechercher",
       "stonks_watchlist": "liste de suivi, actions, supprimer, surnom",
       "games_library": "jeux, bibliothèque, intégrés, puzzle, démineur, sudoku, mot mystère, quiz, solitaire",
+      "videos_services": "services, youtube, netflix, prime video, hulu, disney+, streaming",
+      "videos_custom": "propres services, ajouter un service, personnalisé, lien, adresse",
       "pocket-money_currency": "devise, monnaie, euro, dollar, livre, argent",
       "google_auto-sync": "synchronisation automatique, intervalle, synchroniser Google, fréquence",
       "google_google-contacts": "anniversaires, contacts, Google Contacts, libellé, carnet d'adresses, importer des anniversaires",
@@ -6245,6 +6270,12 @@
       "won": "Gagné !",
       "how": "Comment jouer : touchez la pioche pour retourner des cartes sur la défausse. Descendez les piles en alternant les couleurs — rouge sur noir, noir sur rouge — et montez chaque fondation par couleur, de l'As au Roi. Touchez une carte pour la prendre, touchez sa destination pour la poser, ou faites-la glisser. Touchez une carte deux fois pour l'envoyer dans sa fondation quand elle y va. Seul un Roi peut remplir un emplacement vide."
     }
+  },
+  "videos": {
+    "title": "Vidéos",
+    "intro": "Touchez un service pour l'ouvrir en plein écran. Le bouton retour de votre navigateur vous ramène à Kinboard.",
+    "empty": "Aucun service vidéo n'est encore activé pour cette famille.",
+    "settingsLink": "Réglages Vidéos"
   },
   "media": {
     "title": "Média",

@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   GraduationCap,
   Gamepad2,
+  Clapperboard,
   History,
   Home,
   Info,
@@ -181,6 +182,7 @@ const stonks = page({ id: "stonks", href: "/settings/stonks", category: "connect
 const pocketMoney = page({ id: "pocket-money", href: "/settings/pocket-money", category: "family", labelKey: "settings.itemPocketMoneyLabel", descriptionKey: "settings.itemPocketMoneyDescription", icon: PiggyBank, menu: true, visibility: { plugin: "pocket-money" } });
 const mediaPlayers = page({ id: "media-players", href: "/settings/media-players", category: "connections", labelKey: "media.settingsTitle", descriptionKey: "media.settingsDescription", icon: Music, menu: true, visibility: { plugin: "media" } });
 const games = page({ id: "games", href: "/settings/games", category: "connections", labelKey: "settings.itemGamesLabel", descriptionKey: "settings.itemGamesDescription", icon: Gamepad2, menu: true, visibility: { plugin: "games" } });
+const videos = page({ id: "videos", href: "/settings/videos", category: "connections", labelKey: "settings.itemVideosLabel", descriptionKey: "settings.itemVideosDescription", icon: Clapperboard, menu: true, visibility: { plugin: "videos" } });
 
 // Reached from another settings page rather than the menu.
 const google = page({ id: "google", href: "/settings/google", category: "calendars", labelKey: "settings.itemGoogleLabel", descriptionKey: "settings.itemGoogleDescription", icon: Calendar });
@@ -235,6 +237,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   vehicles,
   stonks,
   games,
+  videos,
   haRooms,
   haDashboards,
 
@@ -356,6 +359,10 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   ]),
   ...sectionsOf(games, [
     { anchor: "library", labelKey: "settings.games.libraryHeading" },
+  ]),
+  ...sectionsOf(videos, [
+    { anchor: "services", labelKey: "settings.videos.servicesHeading" },
+    { anchor: "custom", labelKey: "settings.videos.customHeading" },
   ]),
   ...sectionsOf(pocketMoney, [
     { anchor: "currency", labelKey: "settings.pocketMoney.currencyLabel" },

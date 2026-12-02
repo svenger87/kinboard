@@ -497,6 +497,7 @@
     "photos": "Photos",
     "media": "Media",
     "games": "Games",
+    "videos": "Videos",
     "rewards": "Rewards"
   },
   "cameras": {
@@ -1156,6 +1157,8 @@
     "itemStonksDescription": "Manage your investment watchlist",
     "itemGamesLabel": "Games",
     "itemGamesDescription": "The games built into Tiedenwerk",
+    "itemVideosLabel": "Videos",
+    "itemVideosDescription": "The streaming services the Videos button opens",
     "itemPocketMoneyLabel": "Pocket Money",
     "itemPocketMoneyDescription": "Manage kids' accounts, allowances, and interest",
     "itemCreaturesLabel": "Creatures & rewards",
@@ -3021,7 +3024,8 @@
         "pocket-money": "Pocket Money",
         "photos": "Photos",
         "media": "Media",
-        "games": "Games"
+        "games": "Games",
+        "videos": "Videos"
       },
       "description": {
         "vehicles": "Track cars in your household via Home Assistant entities. Tesla and Generic-EV drivers ship in core.",
@@ -3031,7 +3035,8 @@
         "pocket-money": "Per-kid virtual pocket-money accounts with configurable allowance, daily interest accrual, saving goals, and an avatar that evolves as the kid saves.",
         "photos": "Browse the photo library on the board itself, not only on the idle screen. Uses whichever source you have connected — Immich, a DLNA media server, or an iCloud Shared Album.",
         "media": "Control speakers and screens Home Assistant already knows about, right from the board.",
-        "games": "Games built into Tiedenwerk — jigsaw, minesweeper, sudoku, a word game, trivia and solitaire, played right on the board."
+        "games": "Games built into Tiedenwerk — jigsaw, minesweeper, sudoku, a word game, trivia and solitaire, played right on the board.",
+        "videos": "Streaming services on the board: YouTube, Netflix and the family's other services, one tap away."
       }
     },
     "games": {
@@ -3039,6 +3044,23 @@
       "description": "The games built into Tiedenwerk",
       "intro": "The Games button in the navigation opens the games shelf. Every game is built into Tiedenwerk and runs right on this device.",
       "libraryHeading": "Built-in games"
+    },
+    "videos": {
+      "title": "Videos",
+      "description": "The streaming services the Videos button opens",
+      "intro": "The Videos button in the navigation opens a page of streaming services. Choose which of the built-in services appear, and add your own.",
+      "servicesHeading": "Services",
+      "customHeading": "Your own services",
+      "showService": "Show {name}",
+      "removeService": "Remove {name}",
+      "noCustom": "No services of your own yet — add one below.",
+      "nameLabel": "Name",
+      "urlLabel": "Address",
+      "addButton": "Add service",
+      "invalidService": "Give the service a name and a valid http(s) address",
+      "saveButton": "Save",
+      "saved": "Saved",
+      "saveFailed": "Couldn't save — please try again"
     },
     "stonks": {
       "title": "Stocks & Watchlist",
@@ -3952,6 +3974,7 @@
       "cameras": "camera, cameras, doorbell, CCTV, security, RTSP, go2rtc, video",
       "stonks": "stocks, shares, watchlist, investments, ETF, portfolio",
       "games": "games, play, jigsaw, minesweeper, sudoku, word game, guess the word, trivia, solitaire",
+      "videos": "videos, streaming, watch, tv, netflix, youtube, hulu, disney",
       "pocket-money": "pocket money, allowance, kids, savings, interest, money, points, rewards, task points",
       "media-players": "media, music, speakers, Sonos, TV, players, cast",
       "google": "Google, Google Calendar, Gmail, sync, account",
@@ -4023,6 +4046,8 @@
       "stonks_add-symbol": "add symbol, ticker, stock, share, ETF, search",
       "stonks_watchlist": "watchlist, stocks, shares, remove, nickname",
       "games_library": "games, library, built-in, jigsaw, minesweeper, sudoku, word game, trivia, solitaire",
+      "videos_services": "services, youtube, netflix, prime video, hulu, disney+, streaming",
+      "videos_custom": "own services, add service, custom, link, address",
       "pocket-money_currency": "currency, euro, dollar, pound, money",
       "google_auto-sync": "automatic sync, sync interval, Google sync, how often",
       "google_google-contacts": "birthdays, contacts, Google Contacts, contact label, address book, import birthdays",
@@ -6245,6 +6270,12 @@
       "won": "You win!",
       "how": "How to play: tap the stock to turn cards onto the waste. Build the piles down in alternating colours — red on black, black on red — and each foundation up by suit from Ace to King. Tap a card to pick it up, tap where it goes to put it down, or just drag it. Double-tap a card to send it home when it fits. Only a King can fill an empty pile."
     }
+  },
+  "videos": {
+    "title": "Videos",
+    "intro": "Tap a service to open it full-screen. Your browser's back button brings you back to Kinboard.",
+    "empty": "No video services are switched on for this family yet.",
+    "settingsLink": "Videos settings"
   },
   "media": {
     "title": "Media",
