@@ -492,7 +492,8 @@
     "more": "更多",
     "photos": "照片",
     "media": "媒体",
-    "rewards": "奖励"
+    "rewards": "奖励",
+    "games": "游戏"
   },
   "cameras": {
     "title": "摄像头",
@@ -1151,8 +1152,6 @@
     "itemStonksDescription": "管理你的投资观察列表",
     "itemGamesLabel": "游戏",
     "itemGamesDescription": "Kinboard 内置的游戏",
-    "itemVideosLabel": "视频",
-    "itemVideosDescription": "视频按钮打开的流媒体服务",
     "itemPocketMoneyLabel": "零花钱",
     "itemPocketMoneyDescription": "管理孩子的账户、零花钱和利息",
     "itemCreaturesLabel": "小伙伴与奖励",
@@ -3017,7 +3016,8 @@
         "stonks": "股市",
         "pocket-money": "零花钱",
         "photos": "照片",
-        "media": "媒体"
+        "media": "媒体",
+        "games": "游戏"
       },
       "description": {
         "vehicles": "通过 Home Assistant 实体跟踪你家里的汽车。Tesla 和通用电动车驱动程序随核心一起提供。",
@@ -3027,8 +3027,7 @@
         "pocket-money": "按孩子划分的虚拟零花钱账户，具有可配置的零花钱、每日利息累积、储蓄目标，以及随着孩子储蓄而进化的头像。",
         "photos": "在看板本身浏览照片库，而不仅仅是在空闲屏幕上。使用你已连接的任何来源 — Immich、DLNA 媒体服务器或 iCloud 共享相册。",
         "media": "直接在看板上控制 Home Assistant 已经知道的扬声器和屏幕。",
-        "games": "Kinboard 内置的游戏 — 拼图、扫雷、数独、Wordle 和知识问答，直接在看板上玩。",
-        "videos": "看板上的流媒体服务：YouTube、Netflix 和家里的其他服务，只需点击一次。"
+        "games": "Kinboard 内置的游戏 — 拼图、扫雷、数独、Wordle 和知识问答，直接在看板上玩。"
       }
     },
     "games": {
@@ -3036,23 +3035,6 @@
       "description": "Kinboard 内置的游戏",
       "intro": "导航中的游戏按钮打开游戏架。每个游戏都内置在 Kinboard 中，直接在此设备上运行 — 无需托管门户，也无需设置地址。",
       "libraryHeading": "内置游戏"
-    },
-    "videos": {
-      "title": "视频",
-      "description": "视频按钮打开的流媒体服务",
-      "intro": "导航中的视频按钮打开一个流媒体服务页面。选择哪些内置服务出现，并添加你自己的。",
-      "servicesHeading": "服务",
-      "customHeading": "你自己的服务",
-      "showService": "显示 {name}",
-      "removeService": "移除 {name}",
-      "noCustom": "尚无你自己的服务 — 在下方添加一个。",
-      "nameLabel": "名称",
-      "urlLabel": "地址",
-      "addButton": "添加服务",
-      "invalidService": "给服务一个名称和一个有效的 http(s) 地址",
-      "saveButton": "保存",
-      "saved": "已保存",
-      "saveFailed": "无法保存 — 请重试"
     },
     "stonks": {
       "title": "股票与观察列表",
@@ -3962,7 +3944,6 @@
       "cameras": "摄像头，门铃，CCTV，安防，RTSP，go2rtc，视频",
       "stonks": "股票，股份，观察列表，投资，ETF，投资组合",
       "games": "游戏，玩，拼图，扫雷，数独，Wordle，问答",
-      "videos": "视频，流媒体，观看，电视，netflix，youtube，hulu，disney",
       "pocket-money": "零花钱，孩子，储蓄，利息，钱，积分，奖励，任务积分",
       "media-players": "媒体，音乐，扬声器，Sonos，电视，播放器，投射",
       "google": "Google，Google 日历，Gmail，同步，账户",
@@ -4033,8 +4014,6 @@
       "stonks_add-symbol": "添加代码，股票代码，股票，股份，ETF，搜索",
       "stonks_watchlist": "观察列表，股票，股份，移除，昵称",
       "games_library": "游戏，游戏库，内置，拼图，扫雷，数独，Wordle，问答",
-      "videos_services": "服务，youtube，netflix，prime video，hulu，disney+，流媒体",
-      "videos_custom": "自己的服务，添加服务，自定义，链接，地址",
       "pocket-money_currency": "货币，欧元，美元，英镑，钱",
       "google_auto-sync": "自动同步，同步间隔，Google 同步，多久一次",
       "google_google-contacts": "生日，联系人，Google 通讯录，联系人标签，通讯录，导入生日",
@@ -4047,7 +4026,8 @@
       "creatures_prices": "商店价格，价格，花费，积分，帽子，眼镜，背景，物品，小伙伴商店",
       "creatures_inbox": "奖励请求，等待，批准，拒绝，收件箱，兑换",
       "creatures_rewards": "奖励，积分，任务积分，兑换，奖品，零食",
-      "theme_festivals": "节日，圣诞节，将临期，圣尼古拉斯，圣马丁，灯笼，雪橇，圣诞老人，装饰，假日，季节性，除夕，烟花，五彩纸屑"
+      "theme_festivals": "节日，圣诞节，将临期，圣尼古拉斯，圣马丁，灯笼，雪橇，圣诞老人，装饰，假日，季节性，除夕，烟花，五彩纸屑",
+      "screensaver_trivia": "冷知识，问答，你知道吗，问题，常识，游戏"
     }
   },
   "calendar": {
@@ -6116,53 +6096,48 @@
     "startFailed": "无法启动该计时器",
     "soundOff": "声音关闭，直到有人触摸此屏幕",
     "soundOffShort": "点按开启声音"
-  },"games": {
-      "title": "游戏",
-      "intro": "就住在这块看板里的游戏 — 选一个就开始玩，不需要联网。",
-      "backToGames": "所有游戏",
-      "play": "开始玩",
-      "jigsaw": {
-        "name": "照片拼图",
-        "tagline": "把家庭照片切成真正的拼图块。把它们拖回家 — 原图就在棋盘旁边供参考。",
-        "yourPhotos": "你的照片",
-        "samplePhotos": "示例照片",
-        "newPhotos": "换一批照片"
-      },
-      "minesweeper": {
-        "name": "扫雷",
-        "tagline": "经典扫雷。数字告诉你附近有什么 — 标出地雷，清空雷区。第一次点击永远安全。"
-      },
-      "sudoku": {
-        "name": "数独",
-        "tagline": "每行、每列、每宫都要把 1–9 各填一次。三种难度的全新题目，每道都只有唯一解。"
-      },
-      "wordle": {
-        "name": "Wordle",
-        "tagline": "六次机会猜出五个字母的单词，使用真正的 Wordle 词表。每局都是新词。"
-      },
-      "trivia": {
-        "name": "知识问答",
-        "tagline": "从数千道题的题库中抽十题 — 选分类和难度，连对得分，冲击最高分。"
-      },
-      "solitaire": {
-        "name": "接龙",
-        "tagline": "经典的克朗代克接龙。把每个花色从 A 堆到 K — 每次翻一张，或者一次翻三张挑战一下。",
-        "newGame": "新游戏",
-        "undo": "撤销",
-        "draw1": "翻 1 张",
-        "draw3": "翻 3 张",
-        "time": "时间",
-        "moves": "步数",
-        "best": "最佳",
-        "won": "你赢了！",
-        "how": "玩法：点牌堆把牌翻到废牌堆。桌面牌列按红黑交替向下接 — 红压黑、黑压红；基础牌区按花色从 A 到 K 向上堆。点一张牌把它拿起，再点目标位置放下，也可以直接拖动。双击一张牌，能回家时它会自动回到基础牌区。空列只能由 K 来填。"
-      }
+  },
+  "games": {
+    "title": "游戏",
+    "intro": "就住在这块看板里的游戏 — 选一个就开始玩，不需要联网。",
+    "backToGames": "所有游戏",
+    "play": "开始玩",
+    "jigsaw": {
+      "name": "照片拼图",
+      "tagline": "把家庭照片切成真正的拼图块。把它们拖回家 — 原图就在棋盘旁边供参考。",
+      "yourPhotos": "你的照片",
+      "samplePhotos": "示例照片",
+      "newPhotos": "换一批照片"
     },
-  "videos": {
-    "title": "视频",
-    "intro": "点按一个服务以全屏打开它。浏览器的后退按钮会带你回到 Kinboard。",
-    "empty": "此家庭尚未开启任何视频服务。",
-    "settingsLink": "视频设置"
+    "minesweeper": {
+      "name": "扫雷",
+      "tagline": "经典扫雷。数字告诉你附近有什么 — 标出地雷，清空雷区。第一次点击永远安全。"
+    },
+    "sudoku": {
+      "name": "数独",
+      "tagline": "每行、每列、每宫都要把 1–9 各填一次。三种难度的全新题目，每道都只有唯一解。"
+    },
+    "wordle": {
+      "name": "Wordle",
+      "tagline": "六次机会猜出五个字母的单词，使用真正的 Wordle 词表。每局都是新词。"
+    },
+    "trivia": {
+      "name": "知识问答",
+      "tagline": "从数千道题的题库中抽十题 — 选分类和难度，连对得分，冲击最高分。"
+    },
+    "solitaire": {
+      "name": "接龙",
+      "tagline": "经典的克朗代克接龙。把每个花色从 A 堆到 K — 每次翻一张，或者一次翻三张挑战一下。",
+      "newGame": "新游戏",
+      "undo": "撤销",
+      "draw1": "翻 1 张",
+      "draw3": "翻 3 张",
+      "time": "时间",
+      "moves": "步数",
+      "best": "最佳",
+      "won": "你赢了！",
+      "how": "玩法：点牌堆把牌翻到废牌堆。桌面牌列按红黑交替向下接 — 红压黑、黑压红；基础牌区按花色从 A 到 K 向上堆。点一张牌把它拿起，再点目标位置放下，也可以直接拖动。双击一张牌，能回家时它会自动回到基础牌区。空列只能由 K 来填。"
+    }
   },
   "media": {
     "title": "媒体",
