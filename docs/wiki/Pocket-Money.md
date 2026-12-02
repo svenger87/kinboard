@@ -135,6 +135,49 @@ The new species automatically shows up in the create-account picker and the *Cha
 
 The set of stages and lifetime-saved thresholds is shared across all species and lives at `webapp/src/lib/pocket-money/types.ts` (`TIER_THRESHOLDS_CENTS`). Species must currently have exactly that many stages.
 
+## Keeping a ledger from another app in step
+
+If your family keeps pocket money in another app (a spreadsheet script, a
+small ledger app of your own), that app can push its entries to Tiedenwerk
+and keep them in step: `POST /api/integration/v1/pocket-money/ledger-sync`.
+The full request and answer are in `webapp/openapi/integration-v1.yaml`.
+
+- **The token.** Make one in **Settings → Integrations** with the
+  **`pocket_money:manage`** permission. It books money with no parent
+  confirming each entry, so only a token you make by hand can carry it:
+  AI assistants are never offered it, and a token an assistant was given
+  is refused even if it somehow has it. (`pocket_money:write` is different:
+  it only *asks* for a booking, which a parent confirms with the settings
+  PIN.)
+- **What a push changes.** Only the entries the sync booked itself, plus
+  rows it adopted. A booking made on a screen, the weekly allowance,
+  interest and approved withdrawals are never changed or removed by a push.
+  A new entry is booked, an edited one is rebooked, one the ledger no
+  longer has is reversed. The balance is never overwritten: it moves by
+  each booking, never below zero (a push that would take it below zero is
+  refused whole), and an allowance paid at the same moment keeps its part.
+- **Adopting.** On the first push, an entry whose amount, type and day
+  exactly match a deposit or withdrawal a parent booked by hand takes that
+  row over instead of booking it twice, as long as the match is
+  unambiguous. The allowance, interest and approved withdrawals are never
+  taken over. An adopted row keeps its type and amount for good: the
+  ledger can change its note and day, a changed amount is refused (change
+  it in Tiedenwerk), and when the ledger drops the entry the row stays and
+  is simply no longer the sync's. Entries that could match more than one
+  row are booked and listed as `ambiguous` in the answer.
+- **Dates.** Each entry is dated noon of its `entry_date` in the family's
+  time zone (Settings → Language), between 2000-01-01 and today.
+- **Trying it first.** Send `"dry_run": true` to see what a push would do
+  without changing anything.
+- **The guard.** A push that sends an account with no entries, or would
+  reverse all of the sync's entries on an account, more than five of them,
+  or more than a quarter of them, is refused (HTTP 409, `mass_delete`).
+  If you really mean it, send `"allow_mass_delete": true`.
+- **The record.** Each push that changed something is recorded on the
+  server (`integration_sync_runs`, kept 90 days) with the token's name and
+  the counts. A family backup carries which entries the sync owns, so a
+  restored install doesn't book them twice.
+
 ## What's not supported (yet)
 
 - Cosmetics shop, badges, streak counter — deliberately not in scope (see [`docs/superpowers/specs/2026-05-10-pocket-money-plugin-design.md`](../superpowers/specs/2026-05-10-pocket-money-plugin-design.md))

@@ -1982,6 +1982,134 @@ paths:
         "502": { description: "A trusted assistant's request ran, but Tiedenwerk could not tell whether it took effect (`allowed_by_trust`, `reason`). It may or may not have happened." }
         "503": { description: "Tiedenwerk could not check the PIN or this assistant's pending requests. Nothing was done." }
 
+  /pocket-money/ledger-sync:
+    post:
+      tags: [state]
+      summary: Mirror a pocket-money ledger kept in an outside app
+      description: |
+        An outside ledger pushes its full state for the accounts it names,
+        and Tiedenwerk reconciles the entries this sync owns: the ones it
+        booked itself, and ones it adopted. Nothing else on an account is
+        changed or removed: bookings made on a screen, the allowance and
+        interest Tiedenwerk books, redeemed requests all stay. The balance
+        is never set: every entry is booked, and a removed or changed one
+        reversed, through the same booking every balance change uses, so it
+        moves by deltas, never below zero, and the allowance running at the
+        same moment keeps its booking. The push applies in one transaction,
+        whole or not at all.
+
+        An entry keeps its identity through `entry_id`, the ledger's own id:
+        an edit there changes the same entry here, a delete there reverses
+        it here. A row already on the account is adopted only on a strict
+        match — the same amount, type and day, as many such entries as such
+        rows, and only a deposit or withdrawal a parent booked by hand (never
+        the allowance, interest, an adjustment, a goal's or an approved
+        request's withdrawal). Adoption rewrites nothing about the row; later
+        its note and day follow the ledger, but its amount never changes
+        (`409 reason: adopted_amount`) and a delete in the ledger only
+        releases it (`released`), never reverses it. Entries that could have
+        matched more than one row are booked and named in `ambiguous`. `entry_date` (from
+        2000-01-01 to the family's today) lands at noon of that day in the
+        family's time zone; `auto` entries become `allowance`, others
+        `manual_deposit` or `withdrawal` by their sign. Amounts are
+        non-zero.
+
+        Guards: `dry_run: true` answers what the push would do and writes
+        nothing. A push that sends an account with no entries, or would
+        remove all of the sync's entries on an account, more than five, or
+        more than a quarter of them (two or more), is refused with `409`
+        `reason: mass_delete` unless it sends `allow_mass_delete: true`.
+        A push that would take a balance below zero is refused (`409`
+        `reason: insufficient_funds`). Each applied push that changed
+        something is recorded on the server with the token's name.
+
+        `pocket_money:manage` books with no parent confirming each entry,
+        so it is for tokens made by hand in Settings → Integrations only;
+        an assistant's token never carries it.
+
+        No Idempotency-Key: the push asserts a state, so a repeat changes
+        nothing and answers with zero counts.
+      x-required-scope: pocket_money:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accounts]
+              properties:
+                dry_run: { type: boolean, default: false }
+                allow_mass_delete: { type: boolean, default: false }
+                accounts:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [account_id, entries]
+                    properties:
+                      account_id: { type: string, format: uuid }
+                      entries:
+                        type: array
+                        items:
+                          type: object
+                          required: [entry_id, amount_cents, entry_date, auto]
+                          properties:
+                            entry_id: { type: integer, minimum: 1 }
+                            amount_cents: { type: integer, not: { const: 0 }, minimum: -99999999, maximum: 99999999 }
+                            note: { type: [string, "null"], maxLength: 1000 }
+                            entry_date: { type: string, format: date }
+                            auto: { type: boolean, description: "An entry the ledger made itself (a recurring allowance); must be positive." }
+      responses:
+        "200":
+          description: The sync's entries now match the push (or, with dry_run, would); the counts say what it took
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dry_run, adopted, inserted, updated, deleted, released, unchanged, ambiguous, accounts, balances]
+                properties:
+                  dry_run: { type: boolean }
+                  adopted: { type: integer }
+                  inserted: { type: integer }
+                  updated: { type: integer }
+                  deleted: { type: integer, description: Entries the sync had booked, reversed. }
+                  released: { type: integer, description: Adopted rows the ledger dropped, left as they are and no longer the sync's. }
+                  unchanged: { type: integer }
+                  ambiguous:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        account_id: { type: string, format: uuid }
+                        entry_ids: { type: array, items: { type: integer } }
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        account_id: { type: string, format: uuid }
+                        balance_cents: { type: integer }
+                        owned: { type: integer, description: Entries this sync now owns on the account. }
+                        adopted: { type: integer }
+                        inserted: { type: integer }
+                        updated: { type: integer }
+                        deleted: { type: integer }
+                        released: { type: integer }
+                        unchanged: { type: integer }
+                  balances:
+                    type: object
+                    description: Each named account's balance after the push, in cents
+                    additionalProperties: { type: integer }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409":
+          description: "Refused, nothing changed: `reason: mass_delete` (with `accounts`: `reason` no_entries or too_many_removals, `removing`, `owned`) or `reason: insufficient_funds` (`account_id`), or `reason: adopted_amount` (`account_id`, `entry_id`)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
   /rewards:
     get:
       tags: [state]
@@ -2699,6 +2827,93 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "409": { description: The Idempotency-Key was used with different arguments. }
         "429": { $ref: "#/components/responses/RateLimited" }
+    put:
+      tags: [state]
+      summary: Mirror a shopping list kept in an outside app
+      description: |
+        Shopping only. An outside app pushes its full list, in its order,
+        and Tiedenwerk reconciles the items this push owns — the ones it
+        added, or adopted when asked. The board's list is shared: an item a
+        person, Bring! or another integration added is never renamed,
+        ticked or removed by a push. Items are told apart by `id` (the
+        outside app's own id) or, without one, by name, case and spaces
+        aside; per `source` (default `integration`), so two apps never
+        remove each other's items. Nothing is paired by position.
+
+        An owned item changes on the board only when the push differs from
+        what was last pushed for it, so a tick made on the board stays
+        until the outside app changes that item. New items are added in the
+        pushed order. A removed item is deleted as from the board (one
+        linked to Bring! then goes from Bring! too).
+
+        `adopt: true`: an item the push doesn't own yet may take over a
+        same-named row nobody owns and Bring! doesn't link, when exactly one
+        exists — for a first push onto a list that already holds the app's
+        items. `dry_run: true` answers what the push would do and writes
+        nothing. A push that would remove more than 20 of its items, or the
+        whole of a list of more than five, is refused with `409`
+        `reason: mass_delete` unless it sends `allow_mass_delete: true`.
+        Each applied push that changed something is recorded on the server
+        with the token's name.
+
+        No Idempotency-Key: the push asserts a state, so a repeat changes
+        nothing and answers with zero counts. A bare array body is read as
+        `items` with every flag off.
+      x-required-scope: shopping:write
+      parameters:
+        - name: list
+          in: path
+          required: true
+          schema: { type: string, enum: [shopping] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                source: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$", default: integration }
+                dry_run: { type: boolean, default: false }
+                allow_mass_delete: { type: boolean, default: false }
+                adopt: { type: boolean, default: false }
+                items:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [name, checked]
+                    properties:
+                      id: { type: [string, integer], description: "The item's id in the outside app (1–200 characters)." }
+                      name: { type: string, minLength: 1, maxLength: 300 }
+                      checked: { type: boolean }
+      responses:
+        "200":
+          description: The push's items now match (or, with dry_run, would)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dry_run, adopted, inserted, updated, deleted, unchanged, owned, total, source]
+                properties:
+                  dry_run: { type: boolean }
+                  adopted: { type: integer }
+                  inserted: { type: integer }
+                  updated: { type: integer }
+                  deleted: { type: integer }
+                  unchanged: { type: integer }
+                  owned: { type: integer, description: Items this source now owns on the list. }
+                  total: { type: integer }
+                  source: { type: string }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "Only the shopping list can be pushed whole." }
+        "409":
+          description: "Refused, nothing changed: `reason: mass_delete`, with `removing` and `owned`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /tasks/batch:
     post:
@@ -3087,6 +3302,7 @@ components:
         - birthdays:write
         - pocket_money:read
         - pocket_money:write
+        - pocket_money:manage
 
     ListId:
       type: string

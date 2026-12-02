@@ -124,6 +124,30 @@ Auto-categorization uses a German keyword list (~2000 entries) — works great i
 
 You don't need Bring at all — the built-in shopping list works fully on its own. Connect it only if your family already uses [Bring!](Bring) as their phone shopping app; the two-way sync mechanics live on that page. The sync indicator in the page header shows last-sync time + status — tap to force-sync.
 
+## A list kept in another app
+
+Another app can keep its shopping list on the board through the Integration
+API: `PUT /api/integration/v1/lists/shopping` with a token that has
+`shopping:write` (Settings → Integrations; details in
+`webapp/openapi/integration-v1.yaml`). The app sends its whole list each
+time, `{ "items": [{ "id": "…", "name": "Milk", "checked": false }] }`, and
+Tiedenwerk keeps the items it added in step: adds new ones, renames, ticks
+and removes its own.
+
+- It never touches an item someone added on a screen, from Bring! or through
+  another integration. Items are told apart by the app's own `id` (or by
+  name when it has none) and a `source` name, never by position.
+- A tick made on the board stays until the app itself changes that item.
+- `"dry_run": true` shows what a push would do without changing anything.
+- A push that would remove more than 20 of its items at once, or the whole
+  of a list of more than five, is refused (HTTP 409) unless it sends
+  `"allow_mass_delete": true`.
+- `"adopt": true` lets a first push take over items already on the list
+  with the same name, when exactly one nobody else owns exists (not one
+  linked to Bring!).
+- Removed items are deleted as if from the board; one that was also in
+  Bring! is then removed there too.
+
 ## Quick-add chips
 
 Below the input field, the most-frequently-added items show as one-tap chips. The list adapts to your family's habits:

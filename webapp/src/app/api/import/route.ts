@@ -176,6 +176,10 @@ const TABLE_SPECS: TableSpec[] = [
     requiredFks: ["account_id"],
     nullableFks: ["parent_decided_by_person_id", "related_goal_id"],
   }),
+  // What a full-state sync owns (migration 107): keyed by the rows they
+  // pair, so a restore keeps the pairing and the next push books nothing twice.
+  spec("ledger_sync_mirror", { hasOwnId: false, requiredFks: ["account_id", "transaction_id"] }),
+  spec("shopping_sync_items", { hasOwnId: false, requiredFks: ["shopping_item_id"] }),
   spec("point_rewards"),
   // Devices are never carried over, so who asked and who decided is lost;
   // the request, its cost and its status are what the balance needs.

@@ -41,9 +41,26 @@ export const INTEGRATION_SCOPES = [
   "birthdays:write",
   "pocket_money:read",
   "pocket_money:write",
+  "pocket_money:manage",
 ] as const;
 
 export type IntegrationScope = (typeof INTEGRATION_SCOPES)[number];
+
+/**
+ * Scopes only a token made by hand in Settings → Integrations may use.
+ *
+ * `pocket_money:manage` books, reverses and mirrors pocket money directly,
+ * with no parent confirming each entry — the trust a household gives a
+ * client it set up itself (an allowance ledger it runs), and never an
+ * assistant. `pocket_money:write` keeps its meaning: it *asks* for a
+ * booking, which a parent allows with the settings PIN.
+ *
+ * Two fences: these scopes are not in MCP_SCOPES (lib/oauth/config.ts), so
+ * the consent page never offers them, and `requireIntegrationAuth` drops
+ * them from an OAuth-issued token's scopes even if a row somehow carries
+ * one.
+ */
+export const MANUAL_TOKEN_ONLY_SCOPES: readonly IntegrationScope[] = ["pocket_money:manage"];
 
 export function isIntegrationScope(value: string): value is IntegrationScope {
   return (INTEGRATION_SCOPES as readonly string[]).includes(value);
@@ -218,7 +235,10 @@ export async function requireIntegrationAuth(
     return { ok: false, response: await apiError("not authenticated", "not_authenticated") };
   }
 
-  const scopes = (evaluated.row.scopes ?? []).filter(isIntegrationScope);
+  const assistant = evaluated.row.oauth_client_id != null;
+  const scopes = (evaluated.row.scopes ?? [])
+    .filter(isIntegrationScope)
+    .filter((scope) => !(assistant && MANUAL_TOKEN_ONLY_SCOPES.includes(scope)));
   const anyOf: readonly IntegrationScope[] = typeof required === "string" ? [required] : required;
   if (!anyOf.some((scope) => hasScope(scopes, scope))) {
     return { ok: false, response: await apiError("not authenticated", "not_authenticated") };
@@ -231,7 +251,7 @@ export async function requireIntegrationAuth(
       familyId: evaluated.row.family_id,
       scopes,
       name: evaluated.row.name,
-      assistant: evaluated.row.oauth_client_id != null,
+      assistant,
     },
   };
 }

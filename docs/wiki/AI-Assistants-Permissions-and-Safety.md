@@ -31,6 +31,12 @@ a write permission does not include reading what it writes.
 | `birthdays:write` | Add, change and delete birthdays | Adding, editing and deleting birthdays; restoring a deleted one |
 | `pocket_money:write` | Ask to book pocket money, ask for a child's reward, or ask a parent to approve or decline one — a parent confirms each with the settings PIN. A reward request notifies the parents and holds the child's points until then | Asking for a deposit or a withdrawal, which a family member must allow; following that request. Asking for a reward for a child, which waits for a parent like the child's own request. Asking a parent to approve or decline a reward request, which they confirm on a Tiedenwerk screen |
 
+Not on this list, and never offered to an assistant: **`pocket_money:manage`**,
+which books and reverses pocket money with nobody confirming each entry (an
+outside ledger kept in step, see [Pocket Money](Pocket-Money#keeping-a-ledger-from-another-app-in-step)).
+Only a token made by hand in Settings → Integrations can carry it; a token an
+assistant was given is refused even if its record somehow lists it.
+
 Which tool needs which permission: [What assistants can do](AI-Assistants-Capabilities#all-tools-by-permission).
 
 **Points.** Completing a task through an assistant is the same as ticking it

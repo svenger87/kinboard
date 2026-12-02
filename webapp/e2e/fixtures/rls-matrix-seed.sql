@@ -85,6 +85,12 @@ INSERT INTO pocket_money_accounts (family_id, person_id) VALUES (:'fam', :person
 INSERT INTO pocket_money_goals (account_id, name, target_amount_cents) VALUES (:account, :m, 100);
 INSERT INTO pocket_money_transactions (account_id, amount_cents, type) VALUES (:account, 100, 'manual_deposit');
 INSERT INTO pocket_money_withdrawal_requests (account_id, amount_cents) VALUES (:account, 1);
+-- The full-state syncs' pairings and audit (migrations/107_integration_sync.sql).
+INSERT INTO ledger_sync_mirror (family_id, account_id, ledger_entry_id, transaction_id, amount_cents, entry_date)
+  SELECT :'fam', account_id, 1, id, amount_cents, current_date FROM pocket_money_transactions WHERE account_id = :account;
+INSERT INTO shopping_sync_items (family_id, source, external_id, shopping_item_id, name)
+  SELECT :'fam', 'rls-matrix', 'rls-matrix', id, name FROM shopping_items WHERE family_id = :'fam' AND name = :m;
+INSERT INTO integration_sync_runs (family_id, kind) VALUES (:'fam', 'ledger');
 INSERT INTO point_rewards (family_id, title, cost_points) VALUES (:'fam', :m, 1);
 INSERT INTO point_redemptions (family_id, title, cost_points, person_id) VALUES (:'fam', :m, 1, :person);
 INSERT INTO point_purchases (family_id, person_id, item_id, cost) VALUES (:'fam', :person, 'rls_matrix', 1);
