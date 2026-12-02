@@ -20,3 +20,11 @@
 > ^relacl\|r\|public\.device_notifications\|authenticated\|SELECT\|f$
 > ^relacl\|r\|public\.device_notifications\|service_role\|(SELECT|INSERT|UPDATE|DELETE|TRUNCATE|REFERENCES|TRIGGER)\|f$
 > ^procacl\|public\.current_device_id\(\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|f$
+
+# 103_birthday_contact_source.sql (#625): the Google Contacts sync's
+# tombstones, a server-only table like kept_images: RLS on with no policy,
+# nothing for anon or authenticated, the service role only (the sync reads
+# it). Written only by a trigger function nobody may execute
+# (birthday-contact-source-db.spec.ts).
+> ^relacl\|r\|public\.birthday_contact_tombstones\|service_role\|(DELETE|INSERT|REFERENCES|SELECT|TRIGGER|TRUNCATE|UPDATE)\|f$
+> ^rls\|public\.birthday_contact_tombstones\|t\|f$
