@@ -4,6 +4,8 @@ import { withIntegrationAuth } from "../src/lib/integration-route";
 import { authenticateMcpRequest } from "../src/lib/mcp/auth";
 import { hashIntegrationToken } from "../src/lib/integration-auth";
 import type { StoredToken } from "../src/lib/integration-store";
+import * as rateLimit from "../src/lib/rate-limit";
+import { markInProcessRequest } from "../src/lib/auth-failure-limit";
 
 /**
  * Failed bearer-token sign-ins are limited per address.
@@ -34,7 +36,9 @@ const row = (over: Partial<StoredToken> = {}): StoredToken => ({
   expires_at: null, revoked_at: null, last_used_at: new Date().toISOString(), oauth_client_id: null, resource: null, ...over,
 });
 
-const ip = () => `198.51.100.${Math.floor(Math.random() * 250)}-${Math.random().toString(36).slice(2, 8)}`;
+// A real address (the limit skips anything else), unique per call.
+const octet = () => Math.floor(Math.random() * 254) + 1;
+const ip = () => `10.${octet()}.${octet()}.${octet()}`;
 const bogus = () => `kbi_${Math.random().toString(36).slice(2)}${"x".repeat(30)}`;
 
 function integrationRequest(token: string, address: string) {
@@ -136,4 +140,106 @@ test.describe("MCP endpoint", () => {
     const good = await mcpAuth(mcpRequest(GOOD, client), deps.lookup);
     expect(good.ok).toBe(true);
   });
+});
+
+test.describe("without a real client address the limit fails open", () => {
+  const noAddress = (token: string, xff?: string) =>
+    new NextRequest(`${ORIGIN}/api/integration/v1/family`, {
+      headers: { authorization: `Bearer ${token}`, ...(xff !== undefined ? { "x-forwarded-for": xff } : {}) },
+    });
+
+  for (const [label, xff] of [["no forwarding header", undefined], ["a forged 'unknown'", "unknown"], ["garbage", "not-an-address"]] as const) {
+    test(`${label}: unknown tokens are neither refused nor counted, and a valid token still works`, async () => {
+      const deps = makeDeps();
+      for (let i = 0; i < LIMIT + 10; i++) {
+        const r = await withIntegrationAuth(noAddress(bogus(), xff), "family:read", ok, deps);
+        expect(r.status, `attempt ${i + 1}`).toBe(401);
+      }
+      expect(deps.lookups, "every request was looked up, none refused early").toBe(LIMIT + 10);
+      expect((await withIntegrationAuth(noAddress(GOOD, xff), "family:read", ok, deps)).status).toBe(200);
+    });
+  }
+
+  test("the MCP endpoint, too", async () => {
+    const deps = makeDeps();
+    const r = (token: string) => new Request(`${ORIGIN}/api/mcp`, { method: "POST", headers: { authorization: `Bearer ${token}` } });
+    for (let i = 0; i < LIMIT + 10; i++) {
+      const res = await authenticateMcpRequest(r(bogus()), ORIGIN, deps.lookup, new Date(), async () => {}, async () => true);
+      if (!res.ok) expect(res.response.status, `attempt ${i + 1}`).toBe(401);
+    }
+    expect((await authenticateMcpRequest(r(GOOD), ORIGIN, deps.lookup, new Date(), async () => {}, async () => true)).ok).toBe(true);
+  });
+});
+
+test.describe("a token known to be valid is never refused by the failure limit", () => {
+  test("a forged address flooded with unknown tokens does not lock out the client really there", async () => {
+    const deps = makeDeps();
+    const homeAssistant = `192.168.1.${10 + Math.floor(Math.random() * 200)}`;
+    // Home Assistant polls; its token is seen.
+    expect((await withIntegrationAuth(integrationRequest(GOOD, homeAssistant), "family:read", ok, deps)).status).toBe(200);
+    // Someone sends unknown tokens claiming that address.
+    for (let i = 0; i < LIMIT + 5; i++) await withIntegrationAuth(integrationRequest(bogus(), homeAssistant), "family:read", ok, deps);
+    expect((await withIntegrationAuth(integrationRequest(bogus(), homeAssistant), "family:read", ok, deps)).status, "the flood itself is limited").toBe(429);
+    // Home Assistant's next poll still goes through, and is still looked up.
+    const before = deps.lookups;
+    expect((await withIntegrationAuth(integrationRequest(GOOD, homeAssistant), "family:read", ok, deps)).status).toBe(200);
+    expect(deps.lookups, "the real lookup still ran").toBe(before + 1);
+  });
+
+  test("revoking that token still takes effect at once", async () => {
+    const address = `192.168.2.${10 + Math.floor(Math.random() * 200)}`;
+    let revoked = false;
+    let lookups = 0;
+    const lookup = async (hash: string) => {
+      lookups++;
+      return hash === hashIntegrationToken(GOOD) ? row(revoked ? { revoked_at: new Date().toISOString() } : {}) : null;
+    };
+    const deps = { lookup, touch: async () => {} };
+    expect((await withIntegrationAuth(integrationRequest(GOOD, address), "family:read", ok, deps)).status).toBe(200);
+    for (let i = 0; i < LIMIT + 5; i++) await withIntegrationAuth(integrationRequest(bogus(), address), "family:read", ok, deps);
+    revoked = true;
+    expect((await withIntegrationAuth(integrationRequest(GOOD, address), "family:read", ok, deps)).status).toBe(401);
+    expect(lookups).toBeGreaterThan(LIMIT);
+  });
+
+  test("the MCP endpoint, too", async () => {
+    const deps = makeDeps();
+    const address = `192.168.3.${10 + Math.floor(Math.random() * 200)}`;
+    const r = (token: string) =>
+      new Request(`${ORIGIN}/api/mcp`, { method: "POST", headers: { authorization: `Bearer ${token}`, "x-forwarded-for": address } });
+    const call = (token: string) => authenticateMcpRequest(r(token), ORIGIN, deps.lookup, new Date(), async () => {}, async () => true);
+    expect((await call(GOOD)).ok).toBe(true);
+    for (let i = 0; i < LIMIT + 5; i++) await call(bogus());
+    const flood = await call(bogus());
+    expect(!flood.ok && flood.response.status).toBe(429);
+    expect((await call(GOOD)).ok).toBe(true);
+  });
+});
+
+test("an in-process request skips the check and the count; the same request from outside is limited", async () => {
+  const deps = makeDeps();
+  const address = ip();
+  const inProcess = () => {
+    const r = integrationRequest(bogus(), address);
+    markInProcessRequest(r);
+    return r;
+  };
+  // Marked requests are never counted...
+  for (let i = 0; i < LIMIT + 5; i++) expect((await withIntegrationAuth(inProcess(), "family:read", ok, deps)).status).toBe(401);
+  expect((await withIntegrationAuth(integrationRequest(bogus(), address), "family:read", ok, deps)).status, "nothing was counted").toBe(401);
+  // ...and never refused, once unmarked ones have used up the address.
+  for (let i = 0; i < LIMIT + 5; i++) await withIntegrationAuth(integrationRequest(bogus(), address), "family:read", ok, deps);
+  expect((await withIntegrationAuth(integrationRequest(bogus(), address), "family:read", ok, deps)).status).toBe(429);
+  expect((await withIntegrationAuth(inProcess(), "family:read", ok, deps)).status).toBe(401);
+});
+
+test("knownClientIp accepts addresses and nothing else", () => {
+  const knownClientIp = (rateLimit as { knownClientIp?: (r: unknown) => string | null }).knownClientIp;
+  expect(typeof knownClientIp, "exported").toBe("function");
+  const req = (xff?: string) => new NextRequest(`${ORIGIN}/`, { headers: xff ? { "x-forwarded-for": xff } : {} });
+  expect(knownClientIp!(req("203.0.113.9, 10.0.0.1"))).toBe("203.0.113.9");
+  expect(knownClientIp!(req("2001:db8::1"))).toBe("2001:db8::1");
+  expect(knownClientIp!(req())).toBeNull();
+  expect(knownClientIp!(req("unknown"))).toBeNull();
+  expect(knownClientIp!(req("<script>"))).toBeNull();
 });

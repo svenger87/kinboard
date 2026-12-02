@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { NextRequest } from "next/server";
 
 /**
@@ -50,10 +51,6 @@ export const ANONYMOUS_CAPACITY = 4096;
 const trusted = new Map<string, Bucket>();
 const anonymous = new Map<string, Bucket>();
 
-/** A full anonymous store sweeps at most this often; between sweeps it drops the least recently used key. */
-const ANONYMOUS_SWEEP_INTERVAL_MS = 1_000;
-let lastAnonymousSweep = 0;
-
 type Result = { limited: boolean; retryAfterMs: number };
 
 /**
@@ -104,15 +101,18 @@ export function peekAnonymousLimit(key: string, limit: number, windowMs: number)
 
 function makeAnonymousRoom(now: number): void {
   if (anonymous.size < ANONYMOUS_CAPACITY) return;
-  if (now - lastAnonymousSweep >= ANONYMOUS_SWEEP_INTERVAL_MS) {
-    lastAnonymousSweep = now;
-    sweep(anonymous, 0, now);
+  // An entry past its window first, wherever it sits: a short-window key used
+  // recently can be expired while an older one is still counting. The scan
+  // stops at the first one, and a full store of live keys costs one pass.
+  for (const [key, bucket] of anonymous) {
+    if (bucket.hits.every((t) => now - t >= bucket.windowMs)) {
+      anonymous.delete(key);
+      return;
+    }
   }
-  while (anonymous.size >= ANONYMOUS_CAPACITY) {
-    const oldest = anonymous.keys().next().value;
-    if (oldest === undefined) break;
-    anonymous.delete(oldest);
-  }
+  // Then the least recently used.
+  const oldest = anonymous.keys().next().value;
+  if (oldest !== undefined) anonymous.delete(oldest);
 }
 
 function count(store: Map<string, Bucket>, key: string, limit: number, windowMs: number, now: number): Result {
@@ -157,6 +157,18 @@ export function clientIp(request: Pick<NextRequest, "headers"> | Pick<Request, "
   const forwarded = request.headers.get("x-forwarded-for");
   const value = forwarded?.split(",")[0].trim() || request.headers.get("x-real-ip") || "unknown";
   return value.slice(0, 128);
+}
+
+/**
+ * The client's address when there is a real one, else null: no forwarding
+ * header at all (`unknown`), or a value that is not an IP address. A limit
+ * keyed on the result must skip a null rather than count it, or every client
+ * without a known address would share one bucket and one stranger could fill
+ * it for all of them.
+ */
+export function knownClientIp(request: Parameters<typeof clientIp>[0]): string | null {
+  const ip = clientIp(request);
+  return isIP(ip) ? ip : null;
 }
 
 /** Drop keys with no hits inside `windowMs`, in both stores, so an attacker cycling keys can't grow either. */

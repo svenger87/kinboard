@@ -23,13 +23,16 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
+  bearerFrom,
+  evaluateToken,
+  hashIntegrationToken,
   requireIntegrationAuth,
   type IntegrationContext,
   type IntegrationScope,
 } from "@/lib/integration-auth";
 import { findTokenByHash, touchToken, TokenLookupUnavailable } from "@/lib/integration-store";
 import { hitLimit } from "@/lib/rate-limit";
-import { authFailuresExceeded, recordAuthFailure } from "@/lib/auth-failure-limit";
+import { authFailuresExceeded, forgetValidToken, recordAuthFailure, rememberValidToken } from "@/lib/auth-failure-limit";
 import { apiError } from "@/lib/api-error";
 
 /**
@@ -73,9 +76,12 @@ export async function withIntegrationAuth(
   const lookup = deps.lookup ?? findTokenByHash;
   const touch = deps.touch ?? touchToken;
 
-  // Before the hash and the lookup, which is the cost this saves. Reads the
-  // failure count only; see lib/auth-failure-limit.ts.
-  const failures = authFailuresExceeded(request);
+  // Before the lookup, which is the cost this saves. Reads the failure count
+  // only, and never refuses a token recently seen to be valid; see
+  // lib/auth-failure-limit.ts. No token, no check: that answer is free.
+  const presented = bearerFrom(request);
+  const presentedHash = presented ? hashIntegrationToken(presented) : null;
+  const failures = presentedHash ? authFailuresExceeded(request, presentedHash) : { limited: false, retryAfterSeconds: 0 };
   if (failures.limited) {
     return apiError("too many failed sign-in attempts — try again later", "rate_limited", {
       headers: { "retry-after": String(failures.retryAfterSeconds) },
@@ -106,12 +112,20 @@ export async function withIntegrationAuth(
     throw err;
   }
 
-  if (!auth.ok) {
-    // Only a token with no row behind it: a real token that is revoked,
-    // expired or lacks the scope is a misconfigured client, not guessing.
-    if (lookedUp && !matched) recordAuthFailure(request);
-    return auth.response;
+  if (lookedUp && presentedHash) {
+    if (!matched) {
+      // Only a token with no row behind it counts: a real token that is
+      // revoked, expired or lacks the scope is a misconfigured client, not
+      // guessing.
+      recordAuthFailure(request, presentedHash);
+    } else if (evaluateToken(matched, presentedHash, new Date()).ok) {
+      rememberValidToken(presentedHash);
+    } else {
+      forgetValidToken(presentedHash);
+    }
   }
+
+  if (!auth.ok) return auth.response;
 
   // Counted AFTER authorisation, so an unauthenticated caller cannot consume a
   // real token's budget — that would turn the limiter into a way to deny the
