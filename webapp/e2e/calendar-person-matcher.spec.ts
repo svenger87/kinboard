@@ -40,6 +40,17 @@ test.describe("matching a title against the family's names", () => {
     expect(matchPersonByName("Mary-Jane's recital", [{ id: "mj", name: "Mary-Jane Watson" }])).toBe("mj");
   });
 
+  test("a name part several people share, such as the family name, names nobody", () => {
+    // Emma Gao and Matthew Gao: "Gao" would otherwise go to whoever is
+    // listed first, on every event that mentions the family.
+    expect(matchPersonByName("Gao family dinner", PEOPLE)).toBeNull();
+    expect(matchPersonByName("Gao family dinner", [MATTHEW, EMMA])).toBeNull();
+    // Each still answers to their own name, and the shared part does not
+    // pull the event towards the person listed first.
+    expect(matchPersonByName("Matthew Gao swim", PEOPLE)).toBe("matthew");
+    expect(matchPersonByName("Gao, Matthew: swim", PEOPLE)).toBe("matthew");
+  });
+
   test("a title may write a name short — the everyday shortening of the stored name", () => {
     expect(matchPersonByName("Matt taekwondo", PEOPLE)).toBe("matthew");
     expect(matchPersonByName("Matt & Emma dental follow up", PEOPLE)).toBe("matthew");
@@ -129,6 +140,12 @@ test.describe("every sync path feeds the fallback its family's people", () => {
     const lib = read("lib", "caldav-sync.ts");
     expect(lib).toContain("getFamilyPeople(familyId)");
     expect(read("app", "api", "caldav", "calendars", "route.ts")).toContain("getFamilyPeople(payload.family_id)");
+  });
+
+  test("people load in a fixed order, which the matcher's tie-break relies on", () => {
+    const source = codeOnly(read("lib", "google-sync-person.ts"));
+    const body = source.slice(source.indexOf("export async function familyMembers"));
+    expect(body.slice(0, body.indexOf("if (error)"))).toMatch(/\.order\("created_at"\)\s*\.order\("id"\)/);
   });
 
   test("the calendar page pre-selects from names as well as rules", () => {

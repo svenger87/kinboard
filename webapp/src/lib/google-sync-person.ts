@@ -48,7 +48,11 @@ export async function familyMembers(db: Db, familyId: string): Promise<PersonNam
     .from("people")
     .select("id, name")
     .eq("family_id", familyId)
-    .is("deleted_at", null);
+    .is("deleted_at", null)
+    // The matcher breaks a tie by this order, so it has to be stable or a
+    // re-sync could recolour an event; created_at is the app's own order.
+    .order("created_at")
+    .order("id");
   if (error) throw error;
   return ((data ?? []) as { id: string; name: string }[]).map((p) => ({ id: p.id, name: p.name }));
 }

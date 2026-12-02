@@ -96,11 +96,22 @@ export function matchPersonByName(
   const words = wordsOf(eventTitle);
   if (words.length === 0 || people.length === 0) return null;
 
+  // A part more than one person carries — a family surname, most often:
+  // "Anna Müller" and "Ben Müller" — says nothing about whose event it is.
+  // Counting it would hand "Müller" in any title to whoever is listed
+  // first, so it is left out; each person still answers to their own parts.
+  const carriers = new Map<string, number>();
+  for (const person of people) {
+    for (const part of new Set(wordsOf(person.name))) {
+      carriers.set(part, (carriers.get(part) ?? 0) + 1);
+    }
+  }
+
   let winner: string | null = null;
   let winnerAt = Number.POSITIVE_INFINITY;
 
   for (const person of people) {
-    const parts = wordsOf(person.name);
+    const parts = wordsOf(person.name).filter((part) => carriers.get(part) === 1);
     if (parts.length === 0) continue;
     for (let i = 0; i < words.length && i < winnerAt; i++) {
       if (parts.some((part) => wordNamesPart(words[i], part))) {
