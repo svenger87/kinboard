@@ -19,10 +19,9 @@
  * compares this list with the migration and with the database, and names
  * the column it finds in one and not the other.
  */
-import type { Database } from "@/types/database.generated";
-import type { Device } from "@/types/database";
+import type { Device, TableRow } from "@/types/database";
 
-type DeviceRow = Database["public"]["Tables"]["devices"]["Row"];
+type DeviceRow = TableRow<"devices">;
 
 /** Server-only: never selected by the browser, never in a response. */
 export const DEVICE_SERVER_ONLY_COLUMNS = ["hardware_id", "fingerprint", "fingerprint_history"] as const;
