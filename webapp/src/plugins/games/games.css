@@ -1,0 +1,57 @@
+/* Shared by every game on the shelf (imported by GameShell): the colours
+   the games' own stylesheets draw with, for light and dark (the app's
+   .dark class), and the 48px touch target every control gets. Game
+   boards (minesweeper cells, playing cards) keep their own colours in
+   both themes; the surfaces, panels, buttons and writing around them
+   follow the theme. The word game defines its own tokens (words.css). */
+.kb-game {
+  --g-surface: #f6f1e7;
+  --g-ink: #4a3f35;
+  --g-soft: #7a6a58;
+  --g-faint: #8a7a66;
+  --g-card: #fff;
+  --g-card-soft: #fdfaf3;
+  --g-tint: #f3ecdc;
+  --g-edge: #e3d9c8;
+  --g-edge-strong: #d8cbb4;
+  --g-accent: #c9603e;
+  --g-accent-fg: #fff;
+  --g-highlight: #ffd166;
+  --g-highlight-edge: #e0a92e;
+  --g-highlight-ink: #3a2a10;
+  --g-alert: #b3542e;
+  --g-given: #26324b;
+  --g-user: #4361ee;
+  --g-same: #f8dcc8;
+  --g-bad: #e01e37;
+}
+.dark .kb-game {
+  --g-surface: hsl(30 22% 13%);
+  --g-ink: hsl(38 40% 90%);
+  --g-soft: hsl(36 18% 72%);
+  --g-faint: hsl(36 14% 62%);
+  --g-card: hsl(30 20% 18%);
+  --g-card-soft: hsl(30 18% 16%);
+  --g-tint: hsl(32 20% 23%);
+  --g-edge: hsl(32 16% 29%);
+  --g-edge-strong: hsl(32 14% 38%);
+  --g-accent: #c9603e;
+  --g-accent-fg: #fff;
+  --g-highlight: #e8b84a;
+  --g-highlight-edge: #c9962a;
+  --g-highlight-ink: #2a1e08;
+  --g-alert: #f0906a;
+  --g-given: hsl(38 40% 92%);
+  --g-user: #8fa6ff;
+  --g-same: hsl(20 32% 27%);
+  --g-bad: #ff7a7a;
+}
+
+/* Touch targets: every button, picker and toggle in a game's bars and
+   panels is at least 48px tall (the app's minimum), however short its label. */
+.kb-game .bar button, .kb-game .bar select, .kb-game .bar label,
+.kb-game .panel button, .kb-game .panel select,
+.kb-game #win button, .kb-game #endPanel button, .kb-game .sampleBtn,
+.kb-game .ans, .kb-game #startBtn, .kb-game #nextBtn {
+  min-height: 48px;
+}

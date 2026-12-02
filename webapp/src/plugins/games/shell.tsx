@@ -7,6 +7,7 @@ import { ArrowLeft, Bomb, Brain, Hash, Puzzle, Spade, Type } from "lucide-react"
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { GameId } from "./catalog";
+import "./games.css";
 
 const GAME_ICONS: Record<GameId, LucideIcon> = {
   jigsaw: Puzzle,
