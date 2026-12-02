@@ -49,6 +49,8 @@ export const SETTINGS_KEYS = {
   newsSources: "news_sources",
   newsCustomFeeds: "news_custom_feeds",
   enabledPlugins: "enabled_plugins",
+  // The streaming services the Videos plugin lists (lib/videos.ts);
+  videosServices: "videos_services",
   bringSettings: "bring_settings",
   photoSource: "photo_source",
   settingsPin: "settings_pin",

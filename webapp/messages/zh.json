@@ -497,7 +497,8 @@
     "photos": "照片",
     "media": "媒体",
     "rewards": "奖励",
-    "games": "游戏"
+    "games": "游戏",
+    "videos": "视频"
   },
   "cameras": {
     "title": "摄像头",
@@ -1156,6 +1157,8 @@
     "itemStonksDescription": "管理你的投资观察列表",
     "itemGamesLabel": "游戏",
     "itemGamesDescription": "Tiedenwerk 内置的游戏",
+    "itemVideosLabel": "视频",
+    "itemVideosDescription": "视频按钮打开的流媒体服务",
     "itemPocketMoneyLabel": "零花钱",
     "itemPocketMoneyDescription": "管理孩子的账户、零花钱和利息",
     "itemCreaturesLabel": "小伙伴与奖励",
@@ -3023,7 +3026,8 @@
         "pocket-money": "零花钱",
         "photos": "照片",
         "media": "媒体",
-        "games": "游戏"
+        "games": "游戏",
+        "videos": "视频"
       },
       "description": {
         "vehicles": "通过 Home Assistant 实体跟踪你家里的汽车。Tesla 和通用电动车驱动程序随核心一起提供。",
@@ -3033,7 +3037,8 @@
         "pocket-money": "按孩子划分的虚拟零花钱账户，具有可配置的零花钱、每日利息累积、储蓄目标，以及随着孩子储蓄而进化的头像。",
         "photos": "在看板本身浏览照片库，而不仅仅是在空闲屏幕上。使用你已连接的任何来源 — Immich、DLNA 媒体服务器或 iCloud 共享相册。",
         "media": "直接在看板上控制 Home Assistant 已经知道的扬声器和屏幕。",
-        "games": "Tiedenwerk 内置的游戏 — 拼图、扫雷、数独、猜成语、知识问答和纸牌，直接在看板上玩。"
+        "games": "Tiedenwerk 内置的游戏 — 拼图、扫雷、数独、猜成语、知识问答和纸牌，直接在看板上玩。",
+        "videos": "看板上的流媒体服务：YouTube、Netflix 和家里的其他服务，只需点击一次。"
       }
     },
     "games": {
@@ -3041,6 +3046,23 @@
       "description": "Tiedenwerk 内置的游戏",
       "intro": "导航中的游戏按钮打开游戏架。每个游戏都内置在 Tiedenwerk 中，直接在此设备上运行。",
       "libraryHeading": "内置游戏"
+    },
+    "videos": {
+      "title": "视频",
+      "description": "视频按钮打开的流媒体服务",
+      "intro": "导航中的视频按钮打开一个流媒体服务页面。选择哪些内置服务出现，并添加你自己的。",
+      "servicesHeading": "服务",
+      "customHeading": "你自己的服务",
+      "showService": "显示 {name}",
+      "removeService": "移除 {name}",
+      "noCustom": "尚无你自己的服务 — 在下方添加一个。",
+      "nameLabel": "名称",
+      "urlLabel": "地址",
+      "addButton": "添加服务",
+      "invalidService": "给服务一个名称和一个有效的 http(s) 地址",
+      "saveButton": "保存",
+      "saved": "已保存",
+      "saveFailed": "无法保存 — 请重试"
     },
     "stonks": {
       "title": "股票与观察列表",
@@ -4027,6 +4049,9 @@
       "stonks_add-symbol": "添加代码，股票代码，股票，股份，ETF，搜索",
       "stonks_watchlist": "观察列表，股票，股份，移除，昵称",
       "games_library": "游戏，游戏库，内置，拼图，扫雷，数独，猜成语，问答，纸牌",
+      "videos": "视频，流媒体，观看，电视，netflix，youtube，hulu，disney",
+      "videos_services": "服务，youtube，netflix，prime video，hulu，disney+，流媒体",
+      "videos_custom": "自己的服务，添加服务，自定义，链接，地址",
       "pocket-money_currency": "货币，欧元，美元，英镑，钱",
       "google_auto-sync": "自动同步，同步间隔，Google 同步，多久一次",
       "google_google-contacts": "生日，联系人，Google 通讯录，联系人标签，通讯录，导入生日",
@@ -6250,6 +6275,16 @@
       "won": "你赢了！",
       "how": "玩法：点牌堆把牌翻到废牌堆。桌面牌列按红黑交替向下接 — 红压黑、黑压红；基础牌区按花色从 A 到 K 向上堆。点一张牌把它拿起，再点目标位置放下，也可以直接拖动。双击一张牌，能回家时它会自动回到基础牌区。空列只能由 K 来填。"
     }
+  },
+  "videos": {
+    "title": "视频",
+    "introDesktop": "点按服务即可打开。点顶部的 ✕ 返回看板。",
+    "introTab": "点按服务会在新标签页中打开。关闭该标签页即可返回看板。",
+    "introSameWindow": "点按服务即可打开。点顶部的“完成”或 ✕ 返回看板。",
+    "blockedKiosk": "此屏幕无法从其他网站返回，因此不会在这里打开服务。请在此屏幕上使用 Tiedenwerk 桌面应用，或在手机或电脑上打开视频。",
+    "blockedStrict": "此屏幕不打开其他网站：桌面应用菜单中的“严格链接”已开启。在那里关闭它即可在此打开服务。",
+    "empty": "此家庭尚未开启任何视频服务。",
+    "settingsLink": "视频设置"
   },
   "media": {
     "title": "媒体",

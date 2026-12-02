@@ -497,6 +497,7 @@
     "photos": "Fotos",
     "media": "Medien",
     "games": "Spiele",
+    "videos": "Videos",
     "rewards": "Belohnungen"
   },
   "cameras": {
@@ -1156,6 +1157,8 @@
     "itemStonksDescription": "Investitions-Watchlist verwalten",
     "itemGamesLabel": "Spiele",
     "itemGamesDescription": "Die in Tiedenwerk eingebauten Spiele",
+    "itemVideosLabel": "Videos",
+    "itemVideosDescription": "Die Streamingdienste, die die Videos-Schaltfläche öffnet",
     "itemPocketMoneyLabel": "Taschengeld",
     "itemPocketMoneyDescription": "Kinderkonten, Taschengelder und Zinsen verwalten",
     "itemCreaturesLabel": "Kreaturen & Belohnungen",
@@ -3023,7 +3026,8 @@
         "pocket-money": "Taschengeld",
         "photos": "Fotos",
         "media": "Medien",
-        "games": "Spiele"
+        "games": "Spiele",
+        "videos": "Videos"
       },
       "description": {
         "vehicles": "Fahrzeuge im Haushalt über Home-Assistant-Entitäten verfolgen. Tesla- und Generic-EV-Treiber sind im Kern enthalten.",
@@ -3033,7 +3037,8 @@
         "pocket-money": "Virtuelle Taschengeld-Konten für Kinder mit konfigurierbarem Taschengeld, täglicher Zinsgutschrift, Sparzielen und einem Avatar, der mit dem Ersparten wächst.",
         "photos": "Die Fotomediathek auf dem Board selbst durchsehen, nicht nur auf dem Ruhebildschirm. Nutzt die verbundene Quelle — Immich, einen DLNA-Medienserver oder ein geteiltes iCloud-Album.",
         "media": "Steuere Lautsprecher und Bildschirme, die Home Assistant bereits kennt, direkt vom Board aus.",
-        "games": "In Tiedenwerk eingebaute Spiele — Puzzle, Minesweeper, Sudoku, Wortraten, Quiz und Solitär, direkt auf dem Board gespielt."
+        "games": "In Tiedenwerk eingebaute Spiele — Puzzle, Minesweeper, Sudoku, Wortraten, Quiz und Solitär, direkt auf dem Board gespielt.",
+        "videos": "Streamingdienste am Board: YouTube, Netflix und die anderen Dienste der Familie, einen Fingertipp entfernt."
       }
     },
     "games": {
@@ -3041,6 +3046,23 @@
       "description": "Die in Tiedenwerk eingebauten Spiele",
       "intro": "Die Spiele-Schaltfläche in der Navigation öffnet das Spiele-Regal. Jedes Spiel ist in Tiedenwerk eingebaut und läuft direkt auf diesem Gerät.",
       "libraryHeading": "Eingebaute Spiele"
+    },
+    "videos": {
+      "title": "Videos",
+      "description": "Die Streamingdienste, die die Videos-Schaltfläche öffnet",
+      "intro": "Die Videos-Schaltfläche in der Navigation öffnet eine Seite mit Streamingdiensten. Wähle, welche der eingebauten Dienste erscheinen, und füge eigene hinzu.",
+      "servicesHeading": "Dienste",
+      "customHeading": "Eigene Dienste",
+      "showService": "{name} anzeigen",
+      "removeService": "{name} entfernen",
+      "noCustom": "Noch keine eigenen Dienste — füge unten einen hinzu.",
+      "nameLabel": "Name",
+      "urlLabel": "Adresse",
+      "addButton": "Dienst hinzufügen",
+      "invalidService": "Gib dem Dienst einen Namen und eine gültige http(s)-Adresse",
+      "saveButton": "Speichern",
+      "saved": "Gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen — bitte erneut versuchen"
     },
     "stonks": {
       "title": "Aktien & Watchlist",
@@ -3956,6 +3978,7 @@
       "cameras": "Kamera, Kameras, Türklingel, Klingel, Überwachung, RTSP, go2rtc, Video",
       "stonks": "Aktien, Watchlist, Anlagen, Börse, ETF, Depot",
       "games": "Spiele, spielen, Puzzle, Minesweeper, Sudoku, Wortraten, Worträtsel, Quiz, Solitär",
+      "videos": "Videos, Streaming, schauen, TV, Netflix, YouTube, Hulu, Disney",
       "pocket-money": "Taschengeld, Kinder, Sparen, Zinsen, Geld, Konto, Punkte, Belohnungen, Aufgabenpunkte",
       "media-players": "Medien, Musik, Lautsprecher, Sonos, Fernseher, TV, Player",
       "google": "Google, Google Kalender, Konto, synchronisieren",
@@ -4028,6 +4051,8 @@
       "stonks_add-symbol": "Symbol hinzufügen, Ticker, Aktie, ETF, suchen",
       "stonks_watchlist": "Watchlist, Beobachtungsliste, Aktien, entfernen, Spitzname",
       "games_library": "Spiele, Bibliothek, eingebaut, Puzzle, Minesweeper, Sudoku, Wortraten, Quiz, Solitär",
+      "videos_services": "Dienste, YouTube, Netflix, Prime Video, Hulu, Disney+, Streaming",
+      "videos_custom": "eigene Dienste, Dienst hinzufügen, benutzerdefiniert, Link, Adresse",
       "pocket-money_currency": "Währung, Euro, Dollar, Pfund, Geld",
       "google_auto-sync": "automatische Synchronisierung, Intervall, Google synchronisieren, wie oft",
       "google_google-contacts": "Geburtstage, Kontakte, Google Kontakte, Kontakt-Label, Adressbuch, Geburtstage importieren",
@@ -6250,6 +6275,16 @@
       "won": "Gewonnen!",
       "how": "So geht's: Tippe auf den Stapel, um Karten auf den Ablagestapel zu ziehen. Baue die Reihen abwechselnd nach Farben abwärts — Rot auf Schwarz, Schwarz auf Rot — und jede Grundreihe nach Farbe vom Ass zum König aufwärts. Tippe eine Karte an, um sie aufzunehmen, und tippe auf ihr Ziel, um sie abzulegen — oder ziehe sie einfach. Tippe eine Karte doppelt an, um sie nach Hause zu schicken, wenn sie passt. Nur ein König kann einen leeren Platz füllen."
     }
+  },
+  "videos": {
+    "title": "Videos",
+    "introDesktop": "Tippe auf einen Dienst, um ihn zu öffnen. Das ✕ oben bringt dich zurück zum Board.",
+    "introTab": "Tippe auf einen Dienst, um ihn in einem neuen Tab zu öffnen. Schließe den Tab, um zum Board zurückzukehren.",
+    "introSameWindow": "Tippe auf einen Dienst, um ihn zu öffnen. „Fertig“ oder ✕ oben bringt dich zurück zum Board.",
+    "blockedKiosk": "Dieser Bildschirm hat keinen Weg zurück von einer anderen Website, deshalb öffnen sich Dienste hier nicht. Nutze auf diesem Bildschirm die Tiedenwerk-Desktop-App oder öffne Videos auf einem Handy oder Computer.",
+    "blockedStrict": "Dieser Bildschirm öffnet keine anderen Websites: „Strenge Links“ ist im Menü der Desktop-App eingeschaltet. Schalte es dort aus, um hier einen Dienst zu öffnen.",
+    "empty": "Für diese Familie sind noch keine Videodienste eingeschaltet.",
+    "settingsLink": "Videos-Einstellungen"
   },
   "media": {
     "title": "Medien",

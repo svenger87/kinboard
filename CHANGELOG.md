@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **A Videos plugin: the family's streaming services, switched off until a family wants them.** The plugin adds a *Videos* button to the navigation opening a page of streaming-service tiles — YouTube (its TV interface), Netflix, Prime Video, Hulu and Disney+ out of the box — and a tap opens the service. The streaming sites refuse to be framed, so a tap leaves the board, in whichever way still leads back: in the desktop app the site opens under its bar with a large ✕, in a browser tab it opens in a new tab, and in an installed web app the system's Done or ✕ returns to the board. A browser in kiosk mode, or the desktop app with *Strict links* on, has no way back, so there the tiles stay off and the page says why. The list is the family's own: Settings → Videos switches the built-in services on or off and adds its own, each a name and an http(s) address (anything else is dropped, so a tile's link is always a web address). Streaming is an extra rather than part of the board's job, so the plugin ships **off** (it declares `defaultEnabled: false`, like Games) and stays out of the navigation and settings until a family switches it on under Settings → Plugins. A family's saved choice always wins over the default, in both directions. In English, German, French and Chinese.
+
 ### Fixed
 
 - **News feeds behind some CDNs load again.** Checking or reading a feed such as CBC's (served through Akamai) ended in "The site took too long to respond", although the feed answered at once from the same machine: the CDN's bot filter held requests open whose User-Agent carried the app's link. Feeds, reader mode and recipe import now send the app's name and version without it; the services whose usage policies ask for a way to reach us keep it. A failed feed check now also logs its cause, so it shows up in the container's log (#661).

@@ -60,7 +60,13 @@ export const DESKTOP_OPEN_EVENT = "tiedenwerk-desktop-open";
  * `typeof bridge.displayPolicy === "function"` before calling one.
  */
 export interface DesktopBridge {
-  hello(): Promise<{ version: string; capabilities: string[]; kiosk_supported: boolean }>;
+  hello(): Promise<{
+    version: string;
+    capabilities: string[];
+    kiosk_supported: boolean;
+    /** What a link to another site does: opens the sheet, or nothing (kiosk with other sites blocked). Apps before 1.52 leave it out. */
+    other_sites?: "sheet" | "blocked";
+  }>;
   /** Rejects with `kiosk-needs-cage` (Linux outside Cage) or `kiosk-unsupported`. */
   setMode(mode: "kiosk" | "window"): Promise<void>;
   setZoom(factor: number): Promise<void>;
