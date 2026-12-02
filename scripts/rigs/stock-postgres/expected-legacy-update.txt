@@ -5,16 +5,9 @@
 # expected-supabase15-vs-stock15.txt. Each line must still match something:
 # once FROM_IMAGE carries the migration, the rig says so and the line goes.
 
-# (101_desktop_notifications.sql's and 104_device_notifications.sql's lines
-# went once ghcr.io/…/tiedenwerk:main carried them.)
-
-# 103_birthday_contact_source.sql (#625): the Google Contacts sync's
-# tombstones, a server-only table like kept_images: RLS on with no policy,
-# nothing for anon or authenticated, the service role only (the sync reads
-# it). Written only by a trigger function nobody may execute
-# (birthday-contact-source-db.spec.ts).
-> ^relacl\|r\|public\.birthday_contact_tombstones\|service_role\|(DELETE|INSERT|REFERENCES|SELECT|TRIGGER|TRUNCATE|UPDATE)\|f$
-> ^rls\|public\.birthday_contact_tombstones\|t\|f$
+# (101_desktop_notifications.sql's, 103_birthday_contact_source.sql's and
+# 104_device_notifications.sql's lines went once ghcr.io/…/tiedenwerk:main
+# carried them.)
 
 # 106_device_identifier_columns.sql: a device's identifiers, a push
 # subscription's endpoint and keys and the family's OAuth tokens are the
