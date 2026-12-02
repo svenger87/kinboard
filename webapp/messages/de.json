@@ -23,7 +23,8 @@
     "confirmDeleteGiftBody": "Sie wird von diesem Geburtstag entfernt. Das lässt sich nicht rückgängig machen.",
     "confirmDeleteDashboardTitle": "Dieses Dashboard löschen?",
     "confirmDeleteDashboardBody": "Alle Karten darauf verschwinden mit, und du müsstest sie einzeln wieder anlegen. Das lässt sich nicht rückgängig machen.",
-    "httpsGuide": "So bekommst du HTTPS"
+    "httpsGuide": "So bekommst du HTTPS",
+    "copyFailed": "Kopieren nicht möglich. Markiere den Text und kopiere ihn von Hand."
   },
   "components": {
     "back": "Zurück",
@@ -1678,7 +1679,9 @@
         "wind": "Böen und Blätter, und schräger Schnee oder Regen, ab der Windgeschwindigkeit",
         "fog": "Ein langsamer Dunst, bei Dunst oder Nebel",
         "heat": "Sonnenglanz in der Ecke und aufsteigendes warmes Licht, ab der Hitzetemperatur"
-      }
+      },
+      "locationNeedsHttps": "Der Browser gibt seinen Standort nur über https weiter. Gib die Koordinaten ein oder suche nach deiner Stadt.",
+      "locationFailed": "Der Standort dieses Geräts ließ sich nicht ermitteln. Gib die Koordinaten ein oder suche nach deiner Stadt."
     },
     "notifications": {
       "title": "Benachrichtigungen",

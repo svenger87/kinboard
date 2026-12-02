@@ -13,6 +13,7 @@ import { useToday } from "@/hooks";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { toLocalDateKey } from "@/lib/local-date";
 import { COUNTDOWN_ICONS as ICONS } from "@/lib/countdown-icons";
+import { safeRandomUUID } from "@/lib/uuid";
 
 export interface Countdown {
   id: string;
@@ -73,7 +74,7 @@ export function CountdownForm({ countdowns, onSaved }: { countdowns: ReturnType<
     <form className="space-y-2" onSubmit={async (event) => {
       event.preventDefault();
       if (!title.trim() || !date) return;
-      if (await save([...visible, { id: crypto.randomUUID(), title: title.trim(), date, icon }])) {
+      if (await save([...visible, { id: safeRandomUUID(), title: title.trim(), date, icon }])) {
         setTitle(""); setDate(""); onSaved();
       }
     }}>

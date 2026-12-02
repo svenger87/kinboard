@@ -23,7 +23,8 @@
     "confirmDeleteGiftBody": "它将从这个生日中移除。此操作无法撤销。",
     "confirmDeleteDashboardTitle": "删除这个仪表盘？",
     "confirmDeleteDashboardBody": "上面的每张卡片都会随之删除，你需要逐一重新添加。此操作无法撤销。",
-    "httpsGuide": "如何启用 HTTPS"
+    "httpsGuide": "如何启用 HTTPS",
+    "copyFailed": "无法复制。请手动选择文本并复制。"
   },
   "components": {
     "back": "返回",
@@ -1678,7 +1679,9 @@
         "wind": "在风速达到或以上时，阵风和树叶吹过，雪或雨倾斜",
         "fog": "在薄雾或浓雾中，一层缓慢的雾气",
         "heat": "在炎热温度或以上，角落里有阳光的眩光和上升的暖光"
-      }
+      },
+      "locationNeedsHttps": "浏览器只在 https 下共享位置。请输入坐标，或搜索你的城市。",
+      "locationFailed": "无法获取此设备的位置。请输入坐标，或搜索你的城市。"
     },
     "notifications": {
       "title": "通知",

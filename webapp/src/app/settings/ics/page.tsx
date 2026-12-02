@@ -48,6 +48,7 @@ import {
   usePeople,
 } from "@/hooks";
 import type { Calendar } from "@/types/database";
+import { copyText } from "@/lib/clipboard";
 
 const PRESET_COLORS = [
   "#3b82f6",
@@ -222,11 +223,14 @@ export default function IcsSettingsPage() {
     });
   };
 
-  const copyUrl = (cal: Calendar) => {
+  const copyUrl = async (cal: Calendar) => {
     if (!cal.ics_url) return;
-    navigator.clipboard.writeText(cal.ics_url);
-    setCopiedId(cal.id);
-    setTimeout(() => setCopiedId(null), 2000);
+    if (await copyText(cal.ics_url)) {
+      setCopiedId(cal.id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } else {
+      toast.error(tCommon("copyFailed"));
+    }
   };
 
   const formatLastSynced = (ts: string | null) => {

@@ -88,6 +88,32 @@ const config = [
       ...REACT_19_TODO_RULES,
     },
   },
+  // Browser code runs on plain-http LAN addresses (http://192.168.…), the way
+  // most households reach Tiedenwerk. There, APIs that need a secure context
+  // are simply missing: a bare call throws, and the button that made it does
+  // nothing at all, with no message. It shipped in the setup wizard, then in
+  // five copy buttons and the countdown widget (#668). The helpers work on
+  // both: safeRandomUUID (lib/uuid.ts), copyText (lib/clipboard.ts).
+  {
+    files: ["src/components/**/*.{ts,tsx}", "src/hooks/**/*.{ts,tsx}", "src/app/**/*.tsx"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "crypto",
+          property: "randomUUID",
+          message:
+            "crypto.randomUUID is missing on a plain-http LAN address and throws. Use safeRandomUUID from @/lib/uuid.",
+        },
+        {
+          object: "navigator",
+          property: "clipboard",
+          message:
+            "navigator.clipboard is missing on a plain-http LAN address and throws. Use copyText from @/lib/clipboard, which falls back and says whether it copied.",
+        },
+      ],
+    },
+  },
 ];
 
 export default config;

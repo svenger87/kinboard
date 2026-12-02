@@ -27,6 +27,7 @@ import {
   useSaveApiKey,
 } from "@/hooks/use-api-keys";
 import type { ApiKeyName, ApiKeyStatus } from "@/lib/api-key-status";
+import { copyText } from "@/lib/clipboard";
 
 export interface ApiKeyFieldSpec {
   /** The stored field (lib/api-key-status.ts API_KEY_FIELDS). */
@@ -132,25 +133,13 @@ export function ApiKeyCard({ name, title, description, fields, noneNote, footnot
   // Works on a plain-http LAN address too, where the Clipboard API is missing.
   const copyFresh = async () => {
     if (!fresh) return;
-    let done = false;
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(fresh);
-        done = true;
-      }
-    } catch {
-      // fall through to selecting the field
-    }
-    if (!done && freshField.current) {
+    if (await copyText(fresh)) {
+      setCopied(true);
+    } else if (freshField.current) {
+      // Nothing could copy: select the key so it can be copied by hand.
       freshField.current.focus();
       freshField.current.select();
-      try {
-        done = document.execCommand("copy");
-      } catch {
-        done = false;
-      }
     }
-    if (done) setCopied(true);
   };
 
   const source = status?.source ?? "none";

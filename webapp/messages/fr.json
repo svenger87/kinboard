@@ -23,7 +23,8 @@
     "confirmDeleteGiftBody": "Elle sera retirée de cet anniversaire. Cette action est irréversible.",
     "confirmDeleteDashboardTitle": "Supprimer ce tableau de bord ?",
     "confirmDeleteDashboardBody": "Toutes ses cartes disparaîtront avec lui et devraient être recréées une par une. Cette action est irréversible.",
-    "httpsGuide": "Comment passer en HTTPS"
+    "httpsGuide": "Comment passer en HTTPS",
+    "copyFailed": "Copie impossible. Sélectionnez le texte et copiez-le à la main."
   },
   "components": {
     "back": "Retour",
@@ -1678,7 +1679,9 @@
         "wind": "Des rafales et des feuilles, et la neige ou la pluie en biais, à partir de la vitesse du vent",
         "fog": "Une brume lente, par brume ou brouillard",
         "heat": "L'éclat du soleil dans le coin et une lumière chaude qui monte, à partir de la température de chaleur"
-      }
+      },
+      "locationNeedsHttps": "Ce navigateur ne partage sa position qu'en https. Saisissez les coordonnées ou cherchez votre ville.",
+      "locationFailed": "Impossible d'obtenir la position de cet appareil. Saisissez les coordonnées ou cherchez votre ville."
     },
     "notifications": {
       "title": "Notifications",

@@ -23,7 +23,8 @@
     "confirmDeleteGiftBody": "It will be removed from this birthday. This cannot be undone.",
     "confirmDeleteDashboardTitle": "Delete this dashboard?",
     "confirmDeleteDashboardBody": "Every card on it goes with it, and you would have to add them again one by one. This cannot be undone.",
-    "httpsGuide": "How to get HTTPS"
+    "httpsGuide": "How to get HTTPS",
+    "copyFailed": "Couldn't copy. Select the text and copy it by hand."
   },
   "components": {
     "back": "Back",
@@ -1678,7 +1679,9 @@
         "wind": "Gusts and leaves blowing across, and snow or rain slanting, at or above the wind speed",
         "fog": "A slow haze, in mist or fog",
         "heat": "The sun's glare in the corner and warm light rising, at or above the hot temperature"
-      }
+      },
+      "locationNeedsHttps": "This browser shares its location only over https. Enter the coordinates, or search for your city.",
+      "locationFailed": "Couldn't get this device's location. Enter the coordinates, or search for your city."
     },
     "notifications": {
       "title": "Notifications",
