@@ -85,6 +85,8 @@ function initTrivia(root: HTMLElement, t: Translate) {
   const DIFFNAMES = [t("easy"), t("medium"), t("hard")];
   const LETTERS = ["A", "B", "C", "D"];
   const catSel = el<HTMLSelectElement>("catSel");
+  // A second mount (React runs effects twice in development) starts from an empty list.
+  catSel.textContent = "";
   const diffSel = el<HTMLSelectElement>("diffSel");
   const setupPanel = el("setupPanel");
   const gamePanel = el("gamePanel");

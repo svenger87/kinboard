@@ -26,24 +26,25 @@
   --g-bad: #e01e37;
 }
 .dark .kb-game {
-  --g-surface: hsl(30 22% 13%);
-  --g-ink: hsl(38 40% 90%);
-  --g-soft: hsl(36 18% 72%);
-  --g-faint: hsl(36 14% 62%);
-  --g-card: hsl(30 20% 18%);
-  --g-card-soft: hsl(30 18% 16%);
-  --g-tint: hsl(32 20% 23%);
-  --g-edge: hsl(32 16% 29%);
-  --g-edge-strong: hsl(32 14% 38%);
+  /* The app's own dark surfaces, so a game sits in the page like any card. */
+  --g-surface: hsl(var(--card));
+  --g-ink: hsl(var(--card-foreground));
+  --g-soft: hsl(var(--muted-foreground));
+  --g-faint: hsl(var(--muted-foreground) / 0.85);
+  --g-card: hsl(var(--muted));
+  --g-card-soft: hsl(var(--muted) / 0.7);
+  --g-tint: hsl(var(--accent));
+  --g-edge: hsl(var(--border));
+  --g-edge-strong: hsl(var(--muted-foreground) / 0.5);
   --g-accent: #c9603e;
   --g-accent-fg: #fff;
   --g-highlight: #e8b84a;
   --g-highlight-edge: #c9962a;
   --g-highlight-ink: #2a1e08;
   --g-alert: #f0906a;
-  --g-given: hsl(38 40% 92%);
+  --g-given: hsl(var(--card-foreground));
   --g-user: #8fa6ff;
-  --g-same: hsl(20 32% 27%);
+  --g-same: hsl(var(--accent));
   --g-bad: #ff7a7a;
 }
 

@@ -283,6 +283,8 @@ function initSudoku(root: HTMLElement, t: Translate) {
 
   /* Number pad */
   const padEl = el("pad");
+  // A second mount (React runs effects twice in development) starts from an empty pad.
+  padEl.textContent = "";
   for (let v = 1; v <= 9; v++) {
     const b = document.createElement("button");
     b.textContent = String(v);
