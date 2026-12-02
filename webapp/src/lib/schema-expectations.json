@@ -335,6 +335,17 @@
     "updated_at",
     "width"
   ],
+  "ledger_sync_mirror": [
+    "account_id",
+    "amount_cents",
+    "created_at",
+    "entry_date",
+    "family_id",
+    "kinboard_tx_id",
+    "ledger_entry_id",
+    "note",
+    "updated_at"
+  ],
   "meal_plan_entries": [
     "attendees",
     "created_at",
