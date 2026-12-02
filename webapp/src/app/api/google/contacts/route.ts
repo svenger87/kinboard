@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/require-session";
 import { createAdminClient } from "@/lib/db/server";
 import { apiError, logApiError } from "@/lib/api-error";
-import { hitLimit } from "@/lib/rate-limit";
 import { hasContactsScope, readContactsSettings, readContactsState } from "@/lib/google-contacts";
 import {
   CONTACTS_KEY,
   CONTACTS_STATE_KEY,
   connectPeople,
   contactsErrorKind,
+  onDemandSyncLimited,
+  saveContactsChoice,
   syncFamilyContacts,
 } from "@/lib/google-contacts-sync";
 
@@ -82,15 +83,10 @@ export async function PUT(request: NextRequest) {
   if (choice.enabled && !choice.group) return apiError("pick a label first", "invalid_request");
 
   try {
-    const { error } = await (createAdminClient() as any)
-      .from("settings")
-      .upsert(
-        { family_id: familyId, key: CONTACTS_KEY, value: choice, updated_at: new Date().toISOString() },
-        { onConflict: "family_id,key" },
-      );
-    if (error) throw error;
-    const outcome = choice.enabled ? await syncFamilyContacts(familyId) : null;
-    return NextResponse.json({ ...(await settingsOf(familyId)), outcome });
+    // Runs the sync only when just switched on or given another label, within
+    // the same budget as "Sync now" (lib/google-contacts-sync.ts).
+    const { outcome, throttled } = await saveContactsChoice(familyId, choice);
+    return NextResponse.json({ ...(await settingsOf(familyId)), outcome, throttled });
   } catch (error) {
     await logApiError("google/contacts", error);
     return apiError("could not save the contacts settings", "internal_error");
@@ -101,7 +97,7 @@ export async function POST(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
   const familyId = auth.session.familyId;
-  if (hitLimit(`google-contacts-sync:${familyId}`, 6, 60_000).limited) {
+  if (onDemandSyncLimited(familyId)) {
     return apiError("too many requests", "rate_limited");
   }
   try {

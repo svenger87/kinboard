@@ -4,7 +4,9 @@ import { getGoogleOAuth2Client } from "@/lib/google-calendar-auth";
 import { familyDateKey, familyTimeZone } from "@/lib/family-time";
 import { keepLinkedBirthdayPhoto, removeKeptBirthdayPhotos, BIRTHDAY_BUCKET, type PhotoOutcome } from "@/lib/birthday-photo";
 import { IMPORT_NOTIFY_DAYS, mapLimited } from "@/lib/birthday-import";
+import { hitLimit } from "@/lib/rate-limit";
 import {
+  type GoogleContactsSettings,
   contactFromPerson,
   contactHash,
   hasContactsScope,
@@ -311,4 +313,56 @@ export async function contactsSyncFamilies(db: any = createAdminClient()): Promi
       return s.enabled && s.group !== null;
     })
     .map((r) => r.family_id);
+}
+
+/**
+ * Runs the family asks for themselves ("Sync now", switching on, a new
+ * label) share one budget, so no screen can drive the family's Google token
+ * into the People API's quota. The hourly job is not counted.
+ */
+export const ON_DEMAND_SYNCS_PER_MINUTE = 6;
+export function onDemandSyncLimited(familyId: string): boolean {
+  return hitLimit(`google-contacts-sync:${familyId}`, ON_DEMAND_SYNCS_PER_MINUTE, 60_000).limited;
+}
+
+export interface ContactsChoiceDeps {
+  db?: any;
+  sync?: (familyId: string) => Promise<ContactsSyncOutcome>;
+  limited?: (familyId: string) => boolean;
+}
+
+/**
+ * PUT /api/google/contacts without the HTTP: saves the family's choice, and
+ * runs the sync at once only when it was just switched on or pointed at
+ * another label — and only within the on-demand budget. Saving the same
+ * choice again runs nothing; a throttled one is saved and left to the
+ * hourly job.
+ */
+export async function saveContactsChoice(
+  familyId: string,
+  choice: GoogleContactsSettings,
+  deps: ContactsChoiceDeps = {},
+): Promise<{ outcome: ContactsSyncOutcome | null; throttled: boolean }> {
+  const db = deps.db ?? createAdminClient();
+  const { data: prevRow, error: readError } = await db
+    .from("settings")
+    .select("value")
+    .eq("family_id", familyId)
+    .eq("key", CONTACTS_KEY)
+    .maybeSingle();
+  if (readError) throw readError;
+  const previous = readContactsSettings(prevRow?.value);
+
+  const { error } = await db
+    .from("settings")
+    .upsert(
+      { family_id: familyId, key: CONTACTS_KEY, value: choice, updated_at: new Date().toISOString() },
+      { onConflict: "family_id,key" },
+    );
+  if (error) throw error;
+
+  const changed = choice.enabled && (!previous.enabled || previous.group !== choice.group);
+  if (!changed) return { outcome: null, throttled: false };
+  if ((deps.limited ?? onDemandSyncLimited)(familyId)) return { outcome: null, throttled: true };
+  return { outcome: await (deps.sync ?? syncFamilyContacts)(familyId), throttled: false };
 }

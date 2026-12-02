@@ -13,7 +13,7 @@ import {
   type SyncContact,
   type SyncRow,
 } from "../src/lib/google-contacts";
-import { syncFamilyContacts, contactsErrorKind, type PeopleClient } from "../src/lib/google-contacts-sync";
+import { syncFamilyContacts, contactsErrorKind, saveContactsChoice, ON_DEMAND_SYNCS_PER_MINUTE, type PeopleClient } from "../src/lib/google-contacts-sync";
 import { JOBS } from "../src/lib/schedule/jobs";
 
 /**
@@ -163,10 +163,10 @@ test.describe("one run, decided", () => {
 // ---------------------------------------------------------------- the run
 
 /** A small in-memory PostgREST: the calls syncFamilyContacts makes, and the filters it uses. */
-function fakeDb(initial: { settings: { key: string; value: unknown }[]; birthdays: Record<string, unknown>[] }) {
+function fakeDb(initial: { settings: { key: string; value: unknown }[]; birthdays: Record<string, unknown>[] }, family = FAMILY) {
   const tables: Record<string, Record<string, unknown>[]> = {
-    settings: initial.settings.map((s) => ({ family_id: FAMILY, ...s })),
-    birthdays: initial.birthdays.map((b) => ({ family_id: FAMILY, ...b })),
+    settings: initial.settings.map((s) => ({ family_id: family, ...s })),
+    birthdays: initial.birthdays.map((b) => ({ family_id: family, ...b })),
     birthday_contact_tombstones: [],
   };
   const writes: { table: string; op: string; values: unknown }[] = [];
@@ -214,6 +214,10 @@ function fakeDb(initial: { settings: { key: string; value: unknown }[]; birthday
       update: (values: Record<string, unknown>) => ((op = { kind: "update", values }), chain),
       insert: (values: Record<string, unknown>) => ((op = { kind: "insert", values }), chain),
       upsert: (values: Record<string, unknown>) => ((op = { kind: "upsert", values }), chain),
+      maybeSingle: async () => {
+        const { data, error } = run() as { data: unknown[] | null; error: unknown };
+        return { data: data?.[0] ?? null, error };
+      },
       then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) => {
         try {
           resolve(run());
@@ -443,6 +447,52 @@ test.describe("a family's run, against a People API stub", () => {
     const db = fakeDb({ settings: [granted, chosen], birthdays: [] });
     expect(await syncFamilyContacts(FAMILY, { db, today: TODAY, connect: async () => stubPeople([], { missingGroup: true }).client })).toEqual({ status: "group_missing" });
     expect(await syncFamilyContacts(FAMILY, { db, today: TODAY, connect: async () => null })).toEqual({ status: "needs_reauth" });
+  });
+});
+
+test.describe("saving the choice (PUT /api/google/contacts)", () => {
+  const family = (n: number) => `0f0f0f0f-0000-4000-8000-00000000c6${String(n).padStart(2, "0")}`;
+  const setup = (fam: string) => {
+    const db = fakeDb({ settings: [granted, { ...chosen, value: { ...chosen.value, enabled: false } }], birthdays: [] }, fam);
+    const people = stubPeople([person("c1", "Mia", { month: 3, day: 5 })]);
+    const peopleCalls = () => people.calls.filter((c) => c.startsWith("members")).length;
+    const sync = (f: string) => syncFamilyContacts(f, { db, today: TODAY, connect: async () => people.client });
+    return { db, peopleCalls, sync };
+  };
+  const on = { enabled: true, group: "contactGroups/family", group_name: "Family" };
+  const off = { ...on, enabled: false };
+
+  test("saving 'on' again and again reaches the People API once", async () => {
+    const fam = family(1);
+    const { db, peopleCalls, sync } = setup(fam);
+    for (let i = 0; i < 10; i++) await saveContactsChoice(fam, on, { db, sync });
+    expect(peopleCalls()).toBe(1);
+    expect(db.tables.settings.find((r) => r.key === "google_contacts")?.value).toEqual(on);
+  });
+
+  test("switching off and on in a loop stays within the on-demand budget; the choice is still saved", async () => {
+    const fam = family(2);
+    const { db, peopleCalls, sync } = setup(fam);
+    let throttled = 0;
+    for (let i = 0; i < 20; i++) {
+      await saveContactsChoice(fam, off, { db, sync });
+      if ((await saveContactsChoice(fam, on, { db, sync })).throttled) throttled++;
+    }
+    expect(peopleCalls()).toBe(ON_DEMAND_SYNCS_PER_MINUTE);
+    expect(throttled).toBe(20 - ON_DEMAND_SYNCS_PER_MINUTE);
+    expect(db.tables.settings.find((r) => r.key === "google_contacts")?.value).toEqual(on);
+  });
+
+  test("another label runs the sync; the route uses this and shares the budget with Sync now", async () => {
+    const fam = family(3);
+    const { db, peopleCalls, sync } = setup(fam);
+    await saveContactsChoice(fam, on, { db, sync });
+    await saveContactsChoice(fam, { ...on, group: "contactGroups/starred", group_name: "Starred" }, { db, sync });
+    expect(peopleCalls()).toBe(2);
+    const route = readFileSync("src/app/api/google/contacts/route.ts", "utf8");
+    expect(route).toContain("await saveContactsChoice(familyId, choice)");
+    expect(route).toContain("if (onDemandSyncLimited(familyId))");
+    expect(route).not.toMatch(/choice\.enabled \? await syncFamilyContacts/);
   });
 });
 
