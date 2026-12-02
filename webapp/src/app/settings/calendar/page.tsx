@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
-import { Calendar, CalendarPlus, Rss, Server, ChevronRight, Check, AlertCircle } from "lucide-react";
+import { Calendar, CalendarPlus, Rss, Server, ChevronRight, Check, AlertCircle, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
 import { CalendarDisplayCard } from "@/components/settings/calendar-display-card";
@@ -211,6 +211,34 @@ export default function CalendarSettingsPage() {
                 )}
               </div>
               <p className="text-sm text-muted-foreground">{t("localDescription")}</p>
+            </div>
+            <ChevronRight className="size-5 text-muted-foreground shrink-0" />
+          </Card>
+        </Link>
+      </motion.div>
+
+      {/* Person assignment -- shared by every source above: a name in an
+          event's title is matched automatically, and the mapping rules
+          refine it. The rules editor lives on the Google page, outside
+          its connected gate, so households on any source can use it. */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, delay: 0.2 }}
+      >
+        <Link
+          href="/settings/google#person-mapping"
+          className="block group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-4 focus-visible:ring-offset-background rounded-lg"
+        >
+          <Card className="p-5 flex items-center gap-4 group-hover:bg-muted/30 transition-colors">
+            <div className="p-3 rounded-xl bg-primary/10 shrink-0">
+              <Users className="size-6 text-primary" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <h2 className="font-medium">{t("peopleHeading")}</h2>
+              </div>
+              <p className="text-sm text-muted-foreground">{t("peopleDescription")}</p>
             </div>
             <ChevronRight className="size-5 text-muted-foreground shrink-0" />
           </Card>

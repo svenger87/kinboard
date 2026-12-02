@@ -440,7 +440,7 @@ export default function CalendarPage() {
 
       // Auto-select person based on mapping rules (only if not manually set)
       if (!prev.person_id || prev.person_id === "") {
-        const matchedPersonId = matchPersonForEvent(title, mappingRules);
+        const matchedPersonId = matchPersonForEvent(title, mappingRules, people ?? []);
         if (matchedPersonId) {
           newState.person_id = matchedPersonId;
         }
@@ -1000,7 +1000,7 @@ export default function CalendarPage() {
                         </SelectContent>
                       </Select>
                       {/* Show hint when person was auto-selected by mapping rule */}
-                      {newEvent.person_id && matchPersonForEvent(newEvent.title, mappingRules) === newEvent.person_id && (
+                      {newEvent.person_id && matchPersonForEvent(newEvent.title, mappingRules, people ?? []) === newEvent.person_id && (
                         <p className="text-xs text-success">
                           ✓ {t("autoAssignedHint")}
                         </p>

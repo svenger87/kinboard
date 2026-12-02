@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations, useLocale } from "next-intl";
-import { Rss, Plus, Pencil, Trash2, Copy, Check, Loader2, Info, RefreshCw } from "lucide-react";
+import { Rss, Plus, Pencil, Trash2, Copy, Check, Loader2, Info, RefreshCw, Users, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -389,6 +390,32 @@ export default function IcsSettingsPage() {
             </AnimatePresence>
           </Card>
         )}
+
+        {/* Person assignment is family-wide, not per source: a name in an
+            event's title is matched automatically, and the shared mapping
+            rules apply to ICS events exactly as to Google and CalDAV ones.
+            The rules editor lives on the Google settings page, outside its
+            connected gate, so ICS households can use it too — point there
+            rather than growing a second editor here. */}
+        <Link
+          href="/settings/google#person-mapping"
+          className="block group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-4 focus-visible:ring-offset-background rounded-lg"
+        >
+          <Card
+            id="person-mapping"
+            data-setting="person-mapping"
+            className="p-5 flex items-center gap-4 group-hover:bg-muted/30 transition-colors"
+          >
+            <div className="p-3 rounded-xl bg-primary/10 shrink-0">
+              <Users className="size-6 text-primary" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <h2 className="font-medium mb-1">{t("peopleHeading")}</h2>
+              <p className="text-sm text-muted-foreground">{t("peopleDescription")}</p>
+            </div>
+            <ChevronRight className="size-5 text-muted-foreground shrink-0" />
+          </Card>
+        </Link>
       </div>
 
       {/* Add / Edit dialog */}

@@ -339,7 +339,7 @@ test.describe("guards", () => {
   */
   const NOT_SECTIONS: Record<string, { count: number; why: string }> = {
     "components/settings/settings-categories.tsx": { count: 1, why: "the index's category rows (one <h2> in the map), each opening a group of page entries" },
-    "app/settings/calendar/page.tsx": { count: 4, why: "link cards to Google, ICS, CalDAV and local calendars, each a page entry of its own" },
+    "app/settings/calendar/page.tsx": { count: 5, why: "link cards to Google, ICS, CalDAV and local calendars, and to person assignment, each a page entry of its own" },
     "app/settings/catalogue/page.tsx": { count: 2, why: "one heading per room, from the family's data" },
     "app/settings/google/page.tsx": { count: 1, why: "the result of a person-mapping test" },
     "app/settings/homeassistant/page.tsx": { count: 4, why: "link cards to the Energy, Rooms and Home Assistant dashboards pages, and the help box" },
