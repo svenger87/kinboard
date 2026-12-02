@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { google } from "googleapis";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { googleRedirectUri } from "@/lib/google-redirect";
+import { publicOrigin } from "@/lib/oauth/origin";
 import { resolveGoogleClient } from "@/lib/api-keys";
 import { CONTACTS_SCOPE } from "@/lib/google-contacts";
 
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
     // The settings page renders ?error= codes as a toast; a JSON 500 on a
     // full-page navigation would strand the user on a raw error body.
     return NextResponse.redirect(
-      new URL("/settings/google?error=not_configured", request.url)
+      new URL("/settings/google?error=not_configured", publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 

@@ -2498,7 +2498,8 @@
           "needs_scope": "Google hasn't allowed reading contacts. Connect again for contacts.",
           "needs_reauth": "Google wants the connection made again before contacts can be read.",
           "group_missing": "That label no longer exists in Google Contacts. Pick another one.",
-          "failed": "The last sync didn't work. It will try again within the hour."
+          "failed": "The last sync didn't work. It will try again within the hour.",
+          "api_disabled": "The People API is switched off in your Google Cloud project, so contacts can't be read. Enable it there (APIs & Services → Library → People API), then reload this page."
         }
       }
     },

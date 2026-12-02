@@ -2498,7 +2498,8 @@
           "needs_scope": "Google 未允许读取通讯录。请为通讯录重新连接。",
           "needs_reauth": "Google 要求重新建立连接后才能读取通讯录。",
           "group_missing": "该标签在 Google 通讯录中已不存在。请选择其他标签。",
-          "failed": "上次同步未成功，将在一小时内重试。"
+          "failed": "上次同步未成功，将在一小时内重试。",
+          "api_disabled": "您的 Google Cloud 项目中未启用 People API，因此无法读取通讯录。请在该项目中启用（API 和服务 → 库 → People API），然后重新加载此页面。"
         }
       }
     },

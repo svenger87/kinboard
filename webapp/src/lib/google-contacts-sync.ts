@@ -117,12 +117,15 @@ export function contactsErrorKind(e: unknown): GoogleContactsState["error"] {
   // Only a missing scope; a 403 for "People API not enabled in the project" is
   // not something connecting again would fix.
   if (code === 403 && /ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficient authentication scopes/i.test(text)) return "needs_scope";
+  // The People API switched off in the OAuth client's Cloud project: only the
+  // operator can fix that there, so Settings says where instead of "failed".
+  if (code === 403 && /SERVICE_DISABLED|has not been used in project|is disabled/i.test(text)) return "api_disabled";
   return "failed";
 }
 
 export type ContactsSyncOutcome =
   | { status: "off" }
-  | { status: "needs_scope" | "needs_reauth" | "group_missing" | "failed" }
+  | { status: "needs_scope" | "needs_reauth" | "group_missing" | "api_disabled" | "failed" }
   | { status: "synced"; counts: SyncCounts; photos: { kept: number; placeholder: number; failed: number } };
 
 export interface ContactsSyncDeps {

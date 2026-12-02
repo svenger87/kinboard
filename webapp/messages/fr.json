@@ -2498,7 +2498,8 @@
           "needs_scope": "Google n'a pas autorisé la lecture des contacts. Reconnectez-vous pour les contacts.",
           "needs_reauth": "Google demande de refaire la connexion avant de pouvoir lire les contacts.",
           "group_missing": "Ce libellé n'existe plus dans Google Contacts. Choisissez-en un autre.",
-          "failed": "La dernière synchronisation a échoué. Elle réessaiera dans l'heure."
+          "failed": "La dernière synchronisation a échoué. Elle réessaiera dans l'heure.",
+          "api_disabled": "L'API People est désactivée dans votre projet Google Cloud, les contacts ne peuvent donc pas être lus. Activez-la (API et services → Bibliothèque → People API), puis rechargez cette page."
         }
       }
     },

@@ -72,3 +72,14 @@ test("the wiring: both routes ask the helper, the container gets the variable, S
     }
   }
 });
+
+test("after Google, the browser is sent back to the address it came from, not the server's bind address", () => {
+  // The all-in-one image listens on 0.0.0.0:3000, and request.url says so:
+  // a redirect built on it sent every successful connect to
+  // https://0.0.0.0:3000/settings/google?success=true, which no browser opens.
+  for (const file of ["src/app/api/google/callback/route.ts", "src/app/api/google/auth/route.ts"]) {
+    const src = codeOnly(read(file));
+    expect(src, file).not.toMatch(/new URL\([^;]*request\.url\)/);
+    expect(src, file).toMatch(/publicOrigin\(request\.headers, request\.nextUrl\.origin\)/);
+  }
+});
