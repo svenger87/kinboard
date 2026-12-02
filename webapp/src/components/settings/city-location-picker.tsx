@@ -120,21 +120,32 @@ export function CityLocationPicker({ value, onChange }: CityLocationPickerProps)
     }
   };
 
+  // Browsers share a position only with a secure page (https, or localhost);
+  // on a plain-http LAN address the request is refused without a prompt.
+  const [locationNote, setLocationNote] = useState<string | null>(null);
   const handleGetLocation = () => {
-    if ("geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const latStr = position.coords.latitude.toFixed(4);
-          const lonStr = position.coords.longitude.toFixed(4);
-          setLat(latStr);
-          setLon(lonStr);
-          emit({ type: "coordinates", lat: parseFloat(latStr), lon: parseFloat(lonStr) });
-        },
-        (error) => {
-          console.error("Geolocation error:", error);
-        }
-      );
+    setLocationNote(null);
+    if (!window.isSecureContext) {
+      setLocationNote(t("locationNeedsHttps"));
+      return;
     }
+    if (!("geolocation" in navigator)) {
+      setLocationNote(t("locationFailed"));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const latStr = position.coords.latitude.toFixed(4);
+        const lonStr = position.coords.longitude.toFixed(4);
+        setLat(latStr);
+        setLon(lonStr);
+        emit({ type: "coordinates", lat: parseFloat(latStr), lon: parseFloat(lonStr) });
+      },
+      (error) => {
+        console.error("Geolocation error:", error);
+        setLocationNote(t("locationFailed"));
+      },
+    );
   };
 
   const handleSelectCity = (cityResult: CityResult) => {
@@ -300,8 +311,8 @@ export function CityLocationPicker({ value, onChange }: CityLocationPickerProps)
                 <Navigation className="size-4 mr-2" />
                 {t("useCurrentLocation")}
               </Button>
-              <p className="text-xs text-muted-foreground">
-                {t("useCurrentLocationHint")}
+              <p className="text-xs text-muted-foreground" role={locationNote ? "status" : undefined}>
+                {locationNote ?? t("useCurrentLocationHint")}
               </p>
             </div>
           )}

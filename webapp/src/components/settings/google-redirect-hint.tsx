@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { AlertTriangle, Check, Copy, Link2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { copyText } from "@/lib/clipboard";
 
 interface GoogleRedirectHintProps {
   /** The redirect URI a Connect from this screen asks Google for. */
@@ -26,27 +27,13 @@ export function GoogleRedirectHint({ redirectUri, fixed, accepted }: GoogleRedir
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
-    let done = false;
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(redirectUri);
-        done = true;
-      }
-    } catch {
-      // fall through to selecting the field
-    }
-    if (!done && field.current) {
-      field.current.focus();
-      field.current.select();
-      try {
-        done = document.execCommand("copy");
-      } catch {
-        done = false;
-      }
-    }
-    if (done) {
+    if (await copyText(redirectUri)) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
+    } else if (field.current) {
+      // Nothing could copy: select the address so it can be copied by hand.
+      field.current.focus();
+      field.current.select();
     }
   };
 

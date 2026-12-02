@@ -19,6 +19,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
+import { copyText } from "@/lib/clipboard";
 
 interface TokenRow {
   id: string;
@@ -202,20 +203,18 @@ export default function IntegrationsPage() {
 
   const copySecret = async () => {
     if (!secret) return;
-    try {
-      await navigator.clipboard.writeText(secret);
+    if (await copyText(secret)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch {
+    } else {
       toast.error(t("copyFailed"));
     }
   };
 
   const copyMcpUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(mcpUrl);
+    if (await copyText(mcpUrl)) {
       toast.success(t("copied"));
-    } catch {
+    } else {
       toast.error(t("copyFailed"));
     }
   };

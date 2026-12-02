@@ -56,6 +56,7 @@ import { useScreensaverSettings } from "@/hooks/use-screensaver-settings";
 import { useCreatureBedtime } from "@/hooks/use-creature-mood";
 import { DeviceDisplayPolicy } from "@/components/settings/device-display-policy";
 import { DesktopAppControls } from "@/components/settings/desktop-app-controls";
+import { copyText } from "@/lib/clipboard";
 
 function getDeviceType(userAgent: string | null): string {
   if (!userAgent) return "display";
@@ -89,6 +90,7 @@ function isOnline(lastSeen: string | null): boolean {
 
 export default function DevicesSettingsPage() {
   const t = useTranslations("settings.devices");
+  const tCommon = useTranslations("common");
   const { device: currentDevice } = useFamilyStore();
   const { data: devices, isLoading, error, refetch } = useDevices();
   const { data: apiKeys } = useApiKeys();
@@ -121,10 +123,13 @@ export default function DevicesSettingsPage() {
     return t("lastSeenDays", { days: diffDays });
   };
 
-  const handleCopyDeviceId = (id: string) => {
-    navigator.clipboard.writeText(id);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+  const handleCopyDeviceId = async (id: string) => {
+    if (await copyText(id)) {
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } else {
+      toast.error(tCommon("copyFailed"));
+    }
   };
 
   const handleStartEdit = (device: Device) => {

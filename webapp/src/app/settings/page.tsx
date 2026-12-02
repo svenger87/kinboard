@@ -77,6 +77,7 @@ import { SettingsCategories, useOpenSettingsCategory, type SettingsCategoryItem 
 import { useInstanceSetup } from "@/hooks/use-instance-setup";
 import { useEnabledPlugins, isPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { getPlugin } from "@/plugins/registry";
+import { copyText } from "@/lib/clipboard";
 
 /** Where Tiedenwerk's source lives, linked from the version line at the foot of the page. */
 const SOURCE_CODE_URL = "https://github.com/svenger87/tiedenwerk";
@@ -245,18 +246,14 @@ export default function SettingsPage() {
     }
   };
 
-  const handleFeedCopy = () => {
+  const handleFeedCopy = async () => {
     if (!feedUrl) return;
-    navigator.clipboard
-      .writeText(feedUrl)
-      .then(() => {
-        setFeedCopied(true);
-        setTimeout(() => setFeedCopied(false), 2000);
-      })
-      .catch((err) => {
-        console.error("settings: calendar feed copy failed:", err);
-        toast.error(t("feedFailed"));
-      });
+    if (await copyText(feedUrl)) {
+      setFeedCopied(true);
+      setTimeout(() => setFeedCopied(false), 2000);
+    } else {
+      toast.error(tCommon("copyFailed"));
+    }
   };
 
   const handleExport = async () => {
@@ -320,11 +317,13 @@ export default function SettingsPage() {
     </div>
   );
 
-  const copyJoinCode = () => {
-    if (family?.join_code) {
-      navigator.clipboard.writeText(family.join_code);
+  const copyJoinCode = async () => {
+    if (!family?.join_code) return;
+    if (await copyText(family.join_code)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    } else {
+      toast.error(tCommon("copyFailed"));
     }
   };
 
