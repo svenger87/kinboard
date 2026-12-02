@@ -3,11 +3,9 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Sudoku, ported from the family's standalone games site into the
- * Games plugin. The generator/solver below is the original,
- * unchanged (fill a solution, dig mirrored holes, prove uniqueness
- * by counting); only element lookups are scoped to this component
- * and the page chrome is Kinboard's.
+ * Sudoku: fill a solution, dig mirrored holes, prove uniqueness by
+ * counting. Element lookups are scoped to this component; the page
+ * chrome is the app's (GameShell).
  */
 export function SudokuGame() {
   const rootRef = useRef<HTMLDivElement>(null);

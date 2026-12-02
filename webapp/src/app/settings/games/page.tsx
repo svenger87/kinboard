@@ -8,10 +8,8 @@ import { Card } from "@/components/ui/card";
 import { GAMES } from "@/plugins/games/catalog";
 
 /**
- * Settings → Games. There used to be a portal address here, from
- * when the Games button framed a separate games site; the games
- * are built into Kinboard now, so this page is the shelf list —
- * nothing to configure, nothing to host.
+ * Settings → Games: the shelf list. The games are built into the
+ * app, so there is nothing to configure and nothing to host.
  */
 export default function GamesSettingsPage() {
   const t = useTranslations("settings.games");

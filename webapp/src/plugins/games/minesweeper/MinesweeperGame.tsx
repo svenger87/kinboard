@@ -3,11 +3,8 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Minesweeper, ported from the family's standalone games site
- * (where it lived as a single HTML file) into the Games plugin.
- * The game logic below is the original, unchanged; only the
- * element lookups are scoped to this component's root and the
- * page chrome (title, back link) is Kinboard's now.
+ * Minesweeper. Element lookups are scoped to this component's
+ * root; the page chrome (title, back link) is the app's (GameShell).
  */
 export function MinesweeperGame() {
   const rootRef = useRef<HTMLDivElement>(null);

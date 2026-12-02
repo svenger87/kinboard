@@ -5,11 +5,9 @@ import { useTranslations } from "next-intl";
 import { usePhotoSource } from "@/hooks";
 
 /**
- * Photo Jigsaw, ported from the family's standalone games site
- * into the Games plugin. Real tab-and-blank pieces, drag-and-snap,
- * a guide image on the board, hold-to-peek — the original game,
- * unchanged below; only element lookups are scoped to this
- * component, and the page chrome is Kinboard's.
+ * Photo Jigsaw: real tab-and-blank pieces, drag-and-snap, a guide
+ * image on the board, hold-to-peek. Element lookups are scoped to
+ * this component; the page chrome is the app's (GameShell).
  *
  * The picker opens on the public-domain samples bundled with the
  * plugin (public/games/jigsaw/samples), so the game is playable
