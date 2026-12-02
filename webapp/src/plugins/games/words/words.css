@@ -1,0 +1,109 @@
+/* The word game. Colours are the game's own tokens, defined once here for
+   light and dark (the app's .dark class); the font is the app's. */
+.kb-game-words {
+  --words-surface: hsl(var(--card));
+  --words-ink: hsl(var(--card-foreground));
+  --words-soft: hsl(var(--muted-foreground));
+  --words-tile: hsl(var(--background));
+  --words-edge: hsl(var(--border));
+  --words-edge-filled: hsl(var(--muted-foreground) / 0.7);
+  --words-key: hsl(var(--muted));
+  --words-hit: hsl(188 64% 32%);
+  --words-hit-fg: #fff;
+  --words-near: hsl(36 88% 50%);
+  --words-near-fg: hsl(30 45% 12%);
+  --words-miss: hsl(28 7% 46%);
+  --words-miss-fg: #fff;
+  --words-alert: hsl(var(--destructive));
+}
+.dark .kb-game-words {
+  --words-hit: hsl(186 55% 45%);
+  --words-hit-fg: hsl(190 40% 8%);
+  --words-near: hsl(38 80% 58%);
+  --words-near-fg: hsl(30 45% 10%);
+  --words-miss: hsl(28 8% 30%);
+  --words-miss-fg: hsl(38 30% 88%);
+}
+
+.kb-game-words, .kb-game-words * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.kb-game-words {
+  background: var(--words-surface); color: var(--words-ink); border: 1px solid var(--words-edge);
+  border-radius: 18px; display: flex; flex-direction: column; align-items: center; padding: 16px 12px 32px;
+}
+.kb-game-words .bar { display: flex; gap: 8px; justify-content: center; margin-bottom: 6px; }
+.kb-game-words .action {
+  font: inherit; font-size: 15px; font-weight: 600; min-height: 48px; padding: 0 20px; border: none;
+  border-radius: 999px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); cursor: pointer;
+}
+.kb-game-words .action:disabled { opacity: 0.5; cursor: default; }
+.kb-game-words button:active:not(:disabled) { transform: scale(.96); }
+.kb-game-words .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font-size: 14.5px; color: var(--words-soft); margin-bottom: 10px; }
+.kb-game-words .stats b { color: var(--words-ink); }
+.kb-game-words .msg { min-height: 24px; font-size: 15.5px; font-weight: 600; color: var(--words-alert); text-align: center; margin-bottom: 8px; }
+
+.kb-game-words .grid { display: grid; gap: 6px; margin-bottom: 18px; }
+.kb-game-words .row { display: grid; grid-template-columns: repeat(var(--words-len), 1fr); gap: 6px; }
+.kb-game-words .row.shake { animation: kb-words-shake .3s; }
+@keyframes kb-words-shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+.kb-game-words .tile {
+  --c: var(--words-tile); --c-fg: var(--words-ink); --c-edge: var(--words-edge);
+  width: min(15.5vw, 60px); height: min(15.5vw, 60px); border: 2px solid var(--c-edge); border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800;
+  text-transform: uppercase; background: var(--c); color: var(--c-fg);
+}
+.kb-game-words.lang-zh .tile { width: min(19vw, 68px); height: min(19vw, 68px); font-size: 34px; font-weight: 600; text-transform: none; }
+.kb-game-words .tile.filled { --c-edge: var(--words-edge-filled); }
+.kb-game-words .hit { --c: var(--words-hit); --c-fg: var(--words-hit-fg); --c-edge: var(--words-hit); }
+.kb-game-words .near { --c: var(--words-near); --c-fg: var(--words-near-fg); --c-edge: var(--words-near); }
+.kb-game-words .miss { --c: var(--words-miss); --c-fg: var(--words-miss-fg); --c-edge: var(--words-miss); }
+.kb-game-words .tile.reveal { animation: kb-words-flip .3s ease both; }
+@keyframes kb-words-flip {
+  0% { transform: rotateX(0); background: var(--words-tile); color: var(--words-ink); border-color: var(--words-edge-filled); }
+  49% { transform: rotateX(90deg); background: var(--words-tile); color: var(--words-ink); border-color: var(--words-edge-filled); }
+  51% { transform: rotateX(90deg); background: var(--c); color: var(--c-fg); border-color: var(--c-edge); }
+  100% { transform: rotateX(0); background: var(--c); color: var(--c-fg); border-color: var(--c-edge); }
+}
+/* The device's Settings → Animations level, not the OS's alone (lib/motion.ts). */
+:root:not([data-motion="full"]) .kb-game-words .tile.reveal,
+:root:not([data-motion="full"]) .kb-game-words .row.shake { animation: none; }
+
+.kb-game-words .keys { display: flex; flex-direction: column; gap: 6px; align-items: center; user-select: none; width: 100%; max-width: 640px; }
+.kb-game-words .krow { display: flex; gap: 5px; width: 100%; justify-content: center; }
+.kb-game-words .key {
+  --c: var(--words-key); --c-fg: var(--words-ink);
+  flex: 1 1 0; min-width: 0; max-width: 52px; height: 56px; padding: 0 2px; border: none; border-radius: 8px;
+  background: var(--c); color: var(--c-fg); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
+  text-transform: uppercase; display: flex; align-items: center; justify-content: center;
+}
+.kb-game-words .key.wide { flex: 1.6 1 0; max-width: 84px; font-size: 13px; }
+/* On a wall screen or a tablet every key is a full 48px target; only a
+   phone's width squeezes eleven letters below that, as its own keyboard does. */
+@media (min-width: 640px) { .kb-game-words .key { min-width: 48px; } .kb-game-words .key.wide { min-width: 76px; } }
+
+.kb-game-words .typed { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; max-width: 420px; }
+.kb-game-words .typed input {
+  flex: 1 1 180px; min-height: 48px; border: 2px solid var(--words-edge-filled); border-radius: 12px; padding: 0 14px;
+  font: inherit; font-size: 22px; background: var(--words-tile); color: var(--words-ink); letter-spacing: .1em;
+}
+.kb-game-words .seen { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 4px; }
+.kb-game-words .seen-char { min-width: 32px; height: 32px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: var(--c); color: var(--c-fg); font-size: 18px; }
+
+.kb-game-words .banner {
+  margin: 0 0 16px; background: var(--words-tile); border: 2px solid var(--words-near); border-radius: 16px;
+  padding: 14px 22px; text-align: center; font-size: 16.5px; display: flex; flex-direction: column; gap: 4px;
+}
+.kb-game-words .pinyin { color: var(--words-soft); font-size: 15px; }
+.kb-game-words .how { max-width: 560px; color: var(--words-soft); font-size: 13.5px; text-align: center; margin-top: 18px; line-height: 1.55; }
+.kb-game-words .legend { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 0; margin: 8px 0; }
+.kb-game-words .legend li { display: inline-flex; align-items: center; gap: 6px; }
+.kb-game-words .swatch { width: 16px; height: 16px; border-radius: 4px; background: var(--c); display: inline-block; }
+.kb-game-words .credit { font-size: 12px; margin-top: 8px; }
+.kb-game-words .credit a { text-decoration: underline; color: inherit; }
+/* A wall screen has room: bigger tiles and keys, read from across the kitchen. */
+@media (min-width: 900px) and (min-height: 1000px) {
+  .kb-game-words .tile { width: 76px; height: 76px; font-size: 38px; }
+  .kb-game-words.lang-zh .tile { width: 88px; height: 88px; font-size: 44px; }
+  .kb-game-words .key { max-width: 64px; height: 68px; font-size: 20px; }
+  .kb-game-words .key.wide { max-width: 104px; font-size: 15px; }
+  .kb-game-words .keys { max-width: 800px; }
+}

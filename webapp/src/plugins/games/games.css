@@ -1,0 +1,62 @@
+/* Shared by every game on the shelf (imported by GameShell): the colours
+   the games' own stylesheets draw with, for light and dark (the app's
+   .dark class), and the 48px touch target every control gets. Game
+   boards (minesweeper cells, playing cards) keep their own colours in
+   both themes; the surfaces, panels, buttons and writing around them
+   follow the theme. The word game defines its own tokens (words.css). */
+.kb-game {
+  --g-surface: #f6f1e7;
+  --g-ink: #4a3f35;
+  --g-soft: #7a6a58;
+  --g-faint: #8a7a66;
+  --g-card: #fff;
+  --g-card-soft: #fdfaf3;
+  --g-tint: #f3ecdc;
+  --g-edge: #e3d9c8;
+  --g-edge-strong: #d8cbb4;
+  --g-accent: #c9603e;
+  --g-accent-fg: #fff;
+  --g-highlight: #ffd166;
+  --g-highlight-edge: #e0a92e;
+  --g-highlight-ink: #3a2a10;
+  --g-alert: #b3542e;
+  --g-given: #26324b;
+  --g-user: #4361ee;
+  --g-same: #f8dcc8;
+  --g-bad: #e01e37;
+}
+.dark .kb-game {
+  /* The app's own dark surfaces, so a game sits in the page like any card. */
+  --g-surface: hsl(var(--card));
+  --g-ink: hsl(var(--card-foreground));
+  --g-soft: hsl(var(--muted-foreground));
+  --g-faint: hsl(var(--muted-foreground) / 0.85);
+  --g-card: hsl(var(--muted));
+  --g-card-soft: hsl(var(--muted) / 0.7);
+  --g-tint: hsl(var(--accent));
+  --g-edge: hsl(var(--border));
+  --g-edge-strong: hsl(var(--muted-foreground) / 0.5);
+  --g-accent: #c9603e;
+  --g-accent-fg: #fff;
+  --g-highlight: #e8b84a;
+  --g-highlight-edge: #c9962a;
+  --g-highlight-ink: #2a1e08;
+  --g-alert: #f0906a;
+  --g-given: hsl(var(--card-foreground));
+  --g-user: #8fa6ff;
+  --g-same: hsl(var(--accent));
+  --g-bad: #ff7a7a;
+}
+
+/* Touch targets: every button, picker and toggle in a game's bars and
+   panels is at least 48px tall (the app's minimum), however short its label. */
+.kb-game .bar button, .kb-game .bar select, .kb-game .bar label,
+.kb-game .panel button, .kb-game .panel select,
+.kb-game #win button, .kb-game #endPanel button, .kb-game .sampleBtn,
+.kb-game .ans, .kb-game #startBtn, .kb-game #nextBtn {
+  min-height: 48px;
+}
+
+/* Right and wrong, as the trivia feedback line says them. */
+.kb-game { --g-ok: #2f6e3a; --g-no: #a3302f; }
+.dark .kb-game { --g-ok: #7fd18e; --g-no: #ff8b84; }

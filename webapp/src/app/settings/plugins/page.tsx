@@ -8,7 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { PLUGINS } from "@/plugins/registry";
-import { useEnabledPlugins, useUpdateEnabledPlugins } from "@/hooks/use-enabled-plugins";
+import type { SurfacePlugin } from "@/plugins/types";
+import { useEnabledPlugins, useUpdateEnabledPlugins, isPluginEnabled } from "@/hooks/use-enabled-plugins";
 import type { EnabledPluginsMap } from "@/hooks/use-enabled-plugins";
 
 export default function PluginsSettingsPage() {
@@ -16,8 +17,8 @@ export default function PluginsSettingsPage() {
   const { data: enabled = {} as EnabledPluginsMap } = useEnabledPlugins();
   const update = useUpdateEnabledPlugins();
 
-  function isEnabled(id: string): boolean {
-    return enabled[id] !== false;
+  function isEnabled(p: SurfacePlugin): boolean {
+    return isPluginEnabled(enabled, p.id, p.defaultEnabled ?? true);
   }
 
   async function toggle(id: string, next: boolean) {
@@ -50,7 +51,7 @@ export default function PluginsSettingsPage() {
             <div className="space-y-4">
               {PLUGINS.map((p) => {
                 const Icon = p.navItem.icon;
-                const checked = isEnabled(p.id);
+                const checked = isEnabled(p);
                 return (
                   <div
                     key={p.id}

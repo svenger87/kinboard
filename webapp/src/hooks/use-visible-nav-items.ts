@@ -74,7 +74,7 @@ export function useVisibleNavItems(includeUserHidden = false): NavEntry[] {
   const pluginEnabledFlags = PLUGINS.map((p) => ({
     id: p.id,
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    enabled: useIsPluginEnabled(p.id),
+    enabled: useIsPluginEnabled(p.id, p.defaultEnabled ?? true),
   }));
 
   const haConnected = Boolean(haSettings?.url && haSettings?.access_token);

@@ -14,6 +14,7 @@ import {
   DoorOpen,
   LayoutDashboard,
   GraduationCap,
+  Gamepad2,
   History,
   Home,
   Info,
@@ -179,6 +180,7 @@ const cameras = page({ id: "cameras", href: "/settings/cameras", category: "conn
 const stonks = page({ id: "stonks", href: "/settings/stonks", category: "connections", labelKey: "settings.itemStonksLabel", descriptionKey: "settings.itemStonksDescription", icon: LineChart, menu: true, visibility: { plugin: "stonks" } });
 const pocketMoney = page({ id: "pocket-money", href: "/settings/pocket-money", category: "family", labelKey: "settings.itemPocketMoneyLabel", descriptionKey: "settings.itemPocketMoneyDescription", icon: PiggyBank, menu: true, visibility: { plugin: "pocket-money" } });
 const mediaPlayers = page({ id: "media-players", href: "/settings/media-players", category: "connections", labelKey: "media.settingsTitle", descriptionKey: "media.settingsDescription", icon: Music, menu: true, visibility: { plugin: "media" } });
+const games = page({ id: "games", href: "/settings/games", category: "connections", labelKey: "settings.itemGamesLabel", descriptionKey: "settings.itemGamesDescription", icon: Gamepad2, menu: true, visibility: { plugin: "games" } });
 
 // Reached from another settings page rather than the menu.
 const google = page({ id: "google", href: "/settings/google", category: "calendars", labelKey: "settings.itemGoogleLabel", descriptionKey: "settings.itemGoogleDescription", icon: Calendar });
@@ -232,6 +234,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   energy,
   vehicles,
   stonks,
+  games,
   haRooms,
   haDashboards,
 
@@ -295,6 +298,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     { anchor: "panel-opacity", labelKey: "settings.screensaver.panelOpacityLabel", descriptionKey: "settings.screensaver.panelOpacityDescription" },
     { anchor: "panel-color", labelKey: "settings.screensaver.panelColorLabel", descriptionKey: "settings.screensaver.panelColorDescription" },
     { anchor: "panel-text-color", labelKey: "settings.screensaver.panelTextColorLabel", descriptionKey: "settings.screensaver.panelTextColorDescription" },
+    { anchor: "trivia", labelKey: "settings.screensaver.showTriviaLabel", descriptionKey: "settings.screensaver.showTriviaDescription" },
     { anchor: "weather-effects", labelKey: "settings.screensaver.weatherEffectsLabel" },
     { anchor: "night", labelKey: "settings.screensaver.nightLabel" },
     { anchor: "timeout", labelKey: "settings.screensaver.timeoutHeading" },
@@ -349,6 +353,9 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   ...sectionsOf(stonks, [
     { anchor: "add-symbol", labelKey: "settings.stonks.addHeading" },
     { anchor: "watchlist", labelKey: "settings.stonks.watchlistHeading" },
+  ]),
+  ...sectionsOf(games, [
+    { anchor: "library", labelKey: "settings.games.libraryHeading" },
   ]),
   ...sectionsOf(pocketMoney, [
     { anchor: "currency", labelKey: "settings.pocketMoney.currencyLabel" },

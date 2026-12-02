@@ -44,6 +44,11 @@ export interface ScreensaverSettings {
   // (#282); in the evening the next school day, from the schedule widget's
   // "next school day from" time.
   showLessons?: boolean;
+  // A rotating trivia quiz under the news list: the question shows
+  // with all its answers, the wrong ones crossed out one by one
+  // until only the correct one is left (bank: the
+  // Open Trivia DB, baked into the app — no network needed).
+  showTrivia?: boolean;
   // Home's weather effects (snow, rain, frost...) over the photos too, with
   // the thresholds from Settings -> Weather; separate from Home's own switch.
   weatherEffects?: boolean;
@@ -170,6 +175,7 @@ export const DEFAULT_SCREENSAVER_SETTINGS: ScreensaverSettings = {
   night: false,
   showForecast: false,
   showLessons: false,
+  showTrivia: false,
   weatherEffects: false,
   overlayOpacity: SCREENSAVER_OVERLAY_OPACITY_DEFAULT,
   panelColor: "black",

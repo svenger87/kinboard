@@ -74,7 +74,8 @@ import { LegacyImageNotice } from "@/components/settings/legacy-image-notice";
 import { SETTINGS_ENTRIES, isEntryVisible, type SettingsCategory } from "@/lib/settings-search/registry";
 import { SettingsCategories, useOpenSettingsCategory, type SettingsCategoryItem } from "@/components/settings/settings-categories";
 import { useInstanceSetup } from "@/hooks/use-instance-setup";
-import { useEnabledPlugins } from "@/hooks/use-enabled-plugins";
+import { useEnabledPlugins, isPluginEnabled } from "@/hooks/use-enabled-plugins";
+import { getPlugin } from "@/plugins/registry";
 
 /** Where Tiedenwerk's source lives, linked from the version line at the foot of the page. */
 const SOURCE_CODE_URL = "https://github.com/svenger87/tiedenwerk";
@@ -176,11 +177,14 @@ export default function SettingsPage() {
   const pinIsSet = !!pinStatus?.set;
   const [pinSaving, setPinSaving] = useState(false);
   // The menu's visibility rule, shared with the search: a plugin switched
-  // off hides its page in both. Same policy as useIsPluginEnabled — enabled
-  // while loading, and unless explicitly false.
+  // off hides its page in both. Same policy as useIsPluginEnabled: the saved
+  // choice wins, and until one exists (or while it loads) the plugin
+  // manifest's default decides, so an opt-in plugin's page neither flashes
+  // in while loading nor shows until the family switches the plugin on.
   const { data: enabledPlugins, isPending: pluginsPending } = useEnabledPlugins();
   const pluginEnabled = useCallback(
-    (id: string) => pluginsPending || !enabledPlugins || enabledPlugins[id] !== false,
+    (id: string) =>
+      isPluginEnabled(pluginsPending ? null : enabledPlugins, id, getPlugin(id)?.defaultEnabled ?? true),
     [pluginsPending, enabledPlugins],
   );
   const menuVisibility = useMemo(() => ({ pluginEnabled }), [pluginEnabled]);
