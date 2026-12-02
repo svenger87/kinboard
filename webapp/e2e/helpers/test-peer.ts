@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 /**
  * The test seam for specs that call route handlers in-process.
  *
@@ -18,7 +19,7 @@ import { test } from "@playwright/test";
 import { PEER_HEADER, peerStamp } from "../../src/lib/client-ip";
 
 export function lanPeer(prefix = "10.96"): Record<string, string> {
-  return { [PEER_HEADER]: peerStamp(`${prefix}.${Math.floor(Math.random() * 250)}.${1 + Math.floor(Math.random() * 250)}`, false) };
+  return { [PEER_HEADER]: peerStamp(`${prefix}.${randomInt(250)}.${1 + randomInt(250)}`, false) };
 }
 
 export function allowNewFamilies(): void {
