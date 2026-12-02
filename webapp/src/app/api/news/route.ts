@@ -11,7 +11,7 @@ import { parseFeed } from "@/lib/rss-parser";
 import { validateExternalUrl } from "@/lib/validate-external-url";
 import { safeFetch } from "@/lib/safe-fetch";
 import { isDemoMode, getDemoNewsItems } from "@/lib/demo-news";
-import { appUserAgent } from "@/lib/user-agent";
+import { browserCompatibleUserAgent } from "@/lib/user-agent";
 import { requireSession, familyMatchesSession } from "@/lib/require-session";
 
 interface NewsItem {
@@ -77,7 +77,9 @@ async function fetchProvider(provider: NewsProvider): Promise<NewsItem[]> {
     // same call means a custom feed can never be the one that skips the
     // address check by accident.
     const response = await safeFetch(provider.url, {
-      headers: { "User-Agent": appUserAgent("news") },
+      // A feed is a web page, not an API: the browser-compatible header
+      // (lib/user-agent.ts says why it carries no link).
+      headers: { "User-Agent": browserCompatibleUserAgent("news") },
       // 10s connection budget — slow feeds shouldn't block the others
       signal: AbortSignal.timeout(10_000),
     });
