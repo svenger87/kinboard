@@ -12,9 +12,16 @@ import type { SurfacePlugin } from "../types";
  * button framed a separate games site the family hosted; the games
  * moved in and the portal address setting went away.) The plugin
  * holds no data, so it is visible whenever it is enabled.
+ *
+ * It ships switched off (defaultEnabled: false): games are an extra,
+ * not part of the board's job, so a family turns them on under
+ * Settings → Plugins. A family that already saved a choice — on or
+ * off — keeps it; the default only speaks for families that never
+ * touched the switch.
  */
 export const gamesPlugin: SurfacePlugin = {
   id: "games",
+  defaultEnabled: false,
   navItem: {
     href: "/games",
     icon: Gamepad2,

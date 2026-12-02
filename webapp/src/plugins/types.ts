@@ -56,6 +56,16 @@ export interface SurfacePlugin {
     descriptionKey: string;
   };
 
+  /** Whether the plugin is on for a family that has never toggled it.
+   *  Defaults to true — the "missing key means enabled" rule in
+   *  hooks/use-enabled-plugins.ts. A plugin that ships as an optional
+   *  extra (games) sets this to false: it stays out of the navigation
+   *  and its settings page stays hidden until the family switches it on
+   *  under Settings → Plugins. A family's saved choice always wins over
+   *  this default, in both directions — a family that already enabled
+   *  the plugin keeps it, whatever the default says. */
+  defaultEnabled?: boolean;
+
   /** Optional dashboard widget. Declared here for the manifest's sake;
    *  `src/app/page.tsx` imports and gates it directly (by the matching
    *  `WidgetVisibility` flag), the same as every other dashboard widget —
