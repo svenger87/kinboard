@@ -1,6 +1,6 @@
 {
   "name": "kinboard",
-  "version": "1.50.0",
+  "version": "1.51.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "packageManager": "npm@11.19.0",
