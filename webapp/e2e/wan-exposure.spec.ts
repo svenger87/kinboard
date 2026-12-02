@@ -16,8 +16,19 @@ import { clientIp } from "../src/lib/rate-limit";
 import { requestIsSecure } from "../src/lib/session-cookie";
 import { publicOrigin } from "../src/lib/oauth/origin";
 import { proxy } from "../src/proxy";
-import { INSECURE_TRANSPORT } from "../src/lib/transport-guard";
-import { newFamilyRefusal, NEW_FAMILIES_DISABLED } from "../src/lib/family-gate";
+import {
+  isInsecureWan,
+  INSECURE_TRANSPORT,
+  INSECURE_TRANSPORT_WIKI,
+  TRANSPORT_HEADER,
+  insecureTransportRefusal,
+  transportVerdict,
+} from "../src/lib/transport-guard";
+import { countFamilies, newFamilyRefusal, NEW_FAMILIES_DISABLED } from "../src/lib/family-gate";
+import { setupStatusBody } from "../src/lib/setup-status";
+import { upstreamRequestHeaders } from "../src/lib/rest-proxy";
+import { config as proxyConfig } from "../src/proxy";
+import type { NetworkInterfaceInfo } from "node:os";
 
 /**
  * Internet-exposed installs (three owner decisions, 2026-12):
@@ -301,5 +312,203 @@ test.describe("new families once one exists", () => {
     const joinPage = readFileSync(join(__dirname, "..", "src", "app", "join", "page.tsx"), "utf8");
     expect(joinPage).toContain("newFamiliesAllowed");
     expect(joinPage).toContain('t("newFamiliesClosed")');
+  });
+});
+
+// ---------------------------------------------------------------- review round
+
+const CF_EDGE = "104.16.0.10"; // in Cloudflare's 104.16.0.0/13
+
+test.describe("TIEDENWERK_TRUSTED_PROXIES keywords", () => {
+  const cases: Array<[string, string, Record<string, string>, string | undefined, string]> = [
+    ["cloudflare: an orange-cloud edge's CF-Connecting-IP is the client",
+      CF_EDGE, { "cf-connecting-ip": OTHER_WAN, "x-forwarded-for": `1.2.3.4, ${OTHER_WAN}` }, "private,cloudflare", OTHER_WAN],
+    ["cloudflare in IPv6", "2606:4700::6810:1", { "cf-connecting-ip": "2001:db8::7" }, "cloudflare", "2001:db8::7"],
+    ["cloudflare behind a local proxy: XFF walks past the edge", PROXY, { "x-forwarded-for": `1.2.3.4, ${OTHER_WAN}, ${CF_EDGE}` }, "private,cloudflare", OTHER_WAN],
+    ["without the keyword an edge is just a public peer", CF_EDGE, { "cf-connecting-ip": OTHER_WAN }, undefined, CF_EDGE],
+    ["CF-Connecting-IP from a peer that isn't Cloudflare is not believed over X-Forwarded-For",
+      PROXY, { "cf-connecting-ip": "9.9.9.9", "x-forwarded-for": OTHER_WAN }, "private,cloudflare", OTHER_WAN],
+    ["cloudflare alone replaces the default: a docker-network proxy is no longer trusted",
+      PROXY, { "x-forwarded-for": OTHER_WAN }, "cloudflare", PROXY],
+    ["keywords mix with CIDRs and are case-insensitive", "203.0.113.1", { "x-forwarded-for": OTHER_WAN }, "Private, 203.0.113.0/24", OTHER_WAN],
+    ["private is the default spelled out", PROXY, { "x-forwarded-for": OTHER_WAN }, "private", OTHER_WAN],
+  ];
+  for (const [name, peer, extra, value, expected] of cases) {
+    test(name, () => {
+      withEnv({ ...NO_OVERRIDES, TIEDENWERK_TRUSTED_PROXIES: value }, () => {
+        expect(clientAddress(headers(peer, extra))).toBe(expected);
+      });
+    });
+  }
+
+  test("orange cloud in Full mode is let in, Flexible (plain http to the server) is not", async () => {
+    const env = { ...NO_OVERRIDES, TIEDENWERK_TRUSTED_PROXIES: "private,cloudflare" };
+    const go = (proto: string) => withEnv(env, () => proxy(new NextRequest("http://kb.example.com/api/session/join", {
+      method: "POST", headers: headers(CF_EDGE, { "cf-connecting-ip": OTHER_WAN, "x-forwarded-proto": proto }) })));
+    expect((await go("https")).status).not.toBe(403);
+    expect((await go("http")).status).toBe(403);
+  });
+});
+
+test.describe("global IPv6 on the home network", () => {
+  const ifaces = {
+    eth0: [
+      { address: "192.168.1.10", family: "IPv4", internal: false, netmask: "255.255.255.0" },
+      { address: "2001:db8:5:6::10", family: "IPv6", internal: false, netmask: "ffff:ffff:ffff:ffff::" },
+      { address: "fe80::1", family: "IPv6", internal: false, netmask: "ffff:ffff:ffff:ffff::" },
+    ],
+    lo: [{ address: "::1", family: "IPv6", internal: true, netmask: "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff" }],
+  } as unknown as NodeJS.Dict<NetworkInterfaceInfo[]>;
+
+  test("a client in the same /64 as one of the server's own global addresses is at home", () => {
+    expect(isPublicAddress("2001:db8:5:6::99", ifaces)).toBe(false);
+    expect(isPublicAddress("2001:db8:5:6:aaaa:bbbb:cccc:dddd", ifaces)).toBe(false);
+    expect(isPublicAddress("2001:db8:5:7::99", ifaces)).toBe(true);
+    expect(isPublicAddress("2001:db8:5:6::99", {})).toBe(true);
+  });
+
+  test("so it isn't refused over http", () => {
+    withEnv(NO_OVERRIDES, () => {
+      const req = (ip: string) => ({ headers: headers(ip), pathname: "/api/session/join" });
+      expect(insecureTransportRefusal(req("2001:db8:5:6::99"), process.env, ifaces)).toBeNull();
+      expect(insecureTransportRefusal(req("2001:db8:9::1"), process.env, ifaces)?.status).toBe(403);
+    });
+  });
+});
+
+test.describe("malformed forwarded values from a trusted proxy", () => {
+  const cases: Array<[string, Record<string, string>, string]> = [
+    ["X-Forwarded-For: unknown falls back to the peer", { "x-forwarded-for": "unknown" }, PROXY],
+    ["garbage entries are skipped", { "x-forwarded-for": `${OTHER_WAN}, garbage` }, OTHER_WAN],
+    ["…on either side", { "x-forwarded-for": `unknown, ${OTHER_WAN}` }, OTHER_WAN],
+    ["a garbage X-Real-IP falls back to the peer", { "x-real-ip": "not-an-ip" }, PROXY],
+  ];
+  for (const [name, extra, expected] of cases) {
+    test(name, () => withEnv(NO_OVERRIDES, () => expect(clientAddress(headers(PROXY, extra))).toBe(expected)));
+  }
+
+  test("a LAN client behind a proxy that writes 'unknown' is not refused", async () => {
+    const res = await withEnv(NO_OVERRIDES, () => proxy(new NextRequest("http://kb.example.com/api/session/join", {
+      method: "POST", headers: headers(PROXY, { "x-forwarded-for": "unknown" }) })));
+    expect(res.status).not.toBe(403);
+  });
+});
+
+test.describe("the welcome screen's status and the family count", () => {
+  test("a count that failed keeps Create visible and leaves the decision to the create route", () => {
+    const body = setupStatusBody(null, false, {});
+    expect(body.hasFamilies).toBe(true);
+    expect(body.newFamiliesAllowed).toBeNull();
+    expect(setupStatusBody(0, false, {}).newFamiliesAllowed).toBe(true);
+    expect(setupStatusBody(2, false, {}).newFamiliesAllowed).toBe(false);
+    expect(setupStatusBody(2, false, { TIEDENWERK_ALLOW_NEW_FAMILIES: "true" }).newFamiliesAllowed).toBe(true);
+  });
+
+  test("countFamilies fails closed: no count is an error, not zero", async () => {
+    const db = (r: { count: number | null; error: unknown }) => ({ from: () => ({ select: async () => r }) }) as never;
+    expect(await countFamilies(db({ count: null, error: null }))).toBeNull();
+    expect(await countFamilies(db({ count: 3, error: { message: "x" } }))).toBeNull();
+    expect(await countFamilies(db({ count: 0, error: null }))).toBe(0);
+  });
+});
+
+test.describe("the proxy runs for every API path", () => {
+  // The matcher sources as Next compiles them: path-to-regexp, Next's own
+  // copy. (Next's getMiddlewareMatchers wraps the same thing with data-route
+  // suffixes, and loading it in a spec process breaks NextResponse for the
+  // specs after it.)
+  const { pathToRegexp } = require("next/dist/compiled/path-to-regexp") as { pathToRegexp: (s: string) => RegExp };
+  const matchers = (proxyConfig.matcher as string[]).map((m) => pathToRegexp(m));
+  const matches = (path: string) => matchers.some((m) => m.test(path));
+
+  test("including API paths that end like an image", () => {
+    for (const p of ["/api/integration/v1/recipes/x.png", "/api/mcp/a.svg", "/api/session/join", "/api/health"]) {
+      expect(matches(p), p).toBe(true);
+    }
+  });
+
+  test("static files still skip it", () => {
+    for (const p of ["/logo.png", "/icons/a.svg", "/_next/static/chunk.js", "/favicon.ico"]) {
+      expect(matches(p), p).toBe(false);
+    }
+    expect(matches("/calendar")).toBe(true);
+  });
+});
+
+test.describe("one verdict for the proxy and the banner", () => {
+  test("the proxy passes its verdict on; a route reads it even after Next filled in X-Forwarded-Proto", async () => {
+    const env = { ...NO_OVERRIDES, SITE_URL: "https://kb.example.com" };
+    const viaProxy = async (extra: Record<string, string>) => {
+      const res = await withEnv(env, () => proxy(new NextRequest("http://kb.example.com/api/setup/status", { headers: headers(PROXY, extra) })));
+      return res.headers.get(`x-middleware-request-${TRANSPORT_HEADER}`);
+    };
+    // A TLS proxy without X-Forwarded-Proto, for SITE_URL's host: secure.
+    const ok = await viaProxy({ "x-forwarded-for": OTHER_WAN, host: "kb.example.com" });
+    expect(ok).toBeTruthy();
+    expect(transportVerdict(new Headers({ [TRANSPORT_HEADER]: ok!, "x-forwarded-proto": "http" }))).toBe(false);
+    // Plain http from the internet: insecure.
+    const bad = await viaProxy({ "x-forwarded-for": OTHER_WAN, "x-forwarded-proto": "http" });
+    expect(transportVerdict(new Headers({ [TRANSPORT_HEADER]: bad! }))).toBe(true);
+  });
+
+  test("a verdict the client wrote itself is ignored", () => {
+    expect(transportVerdict(new Headers({ [TRANSPORT_HEADER]: "0000 secure" }))).toBeNull();
+  });
+
+  test("the refusal points at the wiki section", async () => {
+    const res = await withEnv(NO_OVERRIDES, () => proxy(new NextRequest("http://kb.example.com/api/session/join", { method: "POST", headers: headers(WAN) })));
+    const body = await res.json();
+    expect(body.message).toContain(INSECURE_TRANSPORT_WIKI);
+    expect(INSECURE_TRANSPORT_WIKI).toMatch(/Security-and-Threat-Model#exposing-tiedenwerk-to-the-internet$/);
+    expect(body.message).not.toMatch(/sends X-Forwarded-Proto/);
+  });
+});
+
+test("PostgREST never sees the peer stamp or the verdict", () => {
+  const out = upstreamRequestHeaders(new Headers({ [PEER_HEADER]: peerStamp(PROXY, false), [TRANSPORT_HEADER]: "x secure", accept: "application/json" }));
+  expect(out.get(PEER_HEADER)).toBeNull();
+  expect(out.get(TRANSPORT_HEADER)).toBeNull();
+  expect(out.get("accept")).toBe("application/json");
+});
+
+test.describe("X-Forwarded-Proto that Next filled in is not the proxy's", () => {
+  // Next 16 adds `x-forwarded-proto: http` (and -host, -port, -for) before the
+  // proxy and the routes see a request that came without one. Whether the
+  // request itself carried it is in the peer stamp.
+  const env = { ...NO_OVERRIDES, SITE_URL: "https://kb.example.com" };
+  const asNextHandsItOn = (sentXfp: boolean) => new Headers({
+    [PEER_HEADER]: peerStamp(PROXY, false, sentXfp),
+    "x-forwarded-for": OTHER_WAN,
+    "x-forwarded-proto": "http",
+    "x-forwarded-host": "kb.example.com",
+    host: "kb.example.com",
+  });
+
+  test("a TLS proxy that sent none still gets the SITE_URL allowance", () => {
+    expect(isInsecureWan(asNextHandsItOn(false), env)).toBe(false);
+  });
+
+  test("a proxy that did send http is refused as before", () => {
+    expect(isInsecureWan(asNextHandsItOn(true), env)).toBe(true);
+  });
+
+  test("the server's stamp records whether the request carried one", async () => {
+    installPeerStamp();
+    const seen: string[] = [];
+    const server = createServer((req, res) => {
+      seen.push(String(req.headers[PEER_HEADER]).split(" ")[3]);
+      res.end();
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as AddressInfo;
+    const hit = (h: Record<string, string>) => new Promise<void>((resolve, reject) => {
+      const r = httpRequest({ host: "127.0.0.1", port, path: "/", headers: h }, (res) => { res.resume(); res.on("end", resolve); });
+      r.on("error", reject);
+      r.end();
+    });
+    await hit({});
+    await hit({ "x-forwarded-proto": "https" });
+    server.close();
+    expect(seen).toEqual(["-", "xfp"]);
   });
 });

@@ -45,8 +45,9 @@ type CountingClient = {
 export async function countFamilies(db: CountingClient): Promise<number | null> {
   try {
     const { count, error } = await db.from("families").select("id", { count: "exact", head: true });
-    if (error) return null;
-    return count ?? 0;
+    // No count is an error, not zero: zero opens the gate.
+    if (error || typeof count !== "number") return null;
+    return count;
   } catch {
     return null;
   }

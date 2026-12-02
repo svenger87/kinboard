@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { hasServiceKey } from "./helpers/service-key";
+import { allowNewFamilies, lanPeer } from "./helpers/test-peer";
 import { NextRequest } from "next/server";
 import { createAdminClient } from "../src/lib/db/server";
 import { SESSION_COOKIE } from "../src/lib/session";
@@ -23,6 +24,7 @@ const HAS_STACK =
   hasServiceKey() && !!(process.env.POSTGREST_URL || process.env.SUPABASE_URL);
 test.skip(!HAS_STACK, "needs KINBOARD_SERVICE_ROLE_KEY and POSTGREST_URL for a running stack");
 test.describe.configure({ mode: "serial" });
+allowNewFamilies();
 
 const STAMP = Date.now();
 const FEED_HOST = "https://feeds.news-session.invalid";
@@ -42,7 +44,7 @@ function req(path: string, cookie?: string): NextRequest {
   return new NextRequest(`http://localhost:3000${path}`, {
     headers: {
       "content-type": "application/json",
-      "x-forwarded-for": `10.97.${Math.floor(Math.random() * 250)}.1`,
+      ...lanPeer("10.97"),
       ...(cookie ? { cookie: `${SESSION_COOKIE}=${cookie}` } : {}),
     },
   });
@@ -53,7 +55,7 @@ async function family(tag: string): Promise<Fam> {
   const res = await createFamily(
     new NextRequest("http://localhost:3000/api/session/create", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-forwarded-for": `10.97.${Math.floor(Math.random() * 250)}.2` },
+      headers: { "content-type": "application/json", ...lanPeer("10.97") },
       body: JSON.stringify({ familyName: name, deviceName: name, hardwareId: name }),
     }),
   );

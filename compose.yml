@@ -32,9 +32,10 @@
 #                      true: more families may be created once one exists
 #                      (a public demo, several households on one server)
 #   TIEDENWERK_TRUSTED_PROXIES
-#                      the reverse proxies whose forwarded addresses count,
-#                      as addresses or CIDRs (default: home-network ranges;
-#                      `none` trusts none)
+#                      the reverse proxies whose forwarded addresses count:
+#                      `private` (the default), `cloudflare`, addresses or
+#                      CIDRs; `private,cloudflare` behind Cloudflare's orange
+#                      cloud; `none` trusts none
 #   TIEDENWERK_ALLOW_INSECURE_WAN
 #                      true: accept sign-ins over plain http from the
 #                      internet (not recommended)

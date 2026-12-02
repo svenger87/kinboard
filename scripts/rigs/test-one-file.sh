@@ -128,10 +128,12 @@ dc() {
       docker compose -p "$project" "$@" )
 }
 # The stack on the image under test, in the install folder.
-up_test()  { dc "$INSTALL" "$RIG_PROJECT" KINBOARD_IMAGE="$IMAGE_REPO" KINBOARD_TAG="$IMAGE_TAG" WEBAPP_PORT="$RIG_WEBAPP_PORT" "$@" -- up -d; }
-dc_test()  { dc "$INSTALL" "$RIG_PROJECT" KINBOARD_IMAGE="$IMAGE_REPO" KINBOARD_TAG="$IMAGE_TAG" WEBAPP_PORT="$RIG_WEBAPP_PORT" -- "$@"; }
+# TIEDENWERK_ALLOW_NEW_FAMILIES: several scenarios make a family on a stack
+# that already has one, which a household's server refuses (#659).
+up_test()  { dc "$INSTALL" "$RIG_PROJECT" KINBOARD_IMAGE="$IMAGE_REPO" KINBOARD_TAG="$IMAGE_TAG" WEBAPP_PORT="$RIG_WEBAPP_PORT" TIEDENWERK_ALLOW_NEW_FAMILIES=true "$@" -- up -d; }
+dc_test()  { dc "$INSTALL" "$RIG_PROJECT" KINBOARD_IMAGE="$IMAGE_REPO" KINBOARD_TAG="$IMAGE_TAG" WEBAPP_PORT="$RIG_WEBAPP_PORT" TIEDENWERK_ALLOW_NEW_FAMILIES=true -- "$@"; }
 dc_test_with() { local v=(); while [ "$1" != "--" ]; do v+=("$1"); shift; done; shift
-  dc "$INSTALL" "$RIG_PROJECT" KINBOARD_IMAGE="$IMAGE_REPO" KINBOARD_TAG="$IMAGE_TAG" WEBAPP_PORT="$RIG_WEBAPP_PORT" "${v[@]}" -- "$@"; }
+  dc "$INSTALL" "$RIG_PROJECT" KINBOARD_IMAGE="$IMAGE_REPO" KINBOARD_TAG="$IMAGE_TAG" WEBAPP_PORT="$RIG_WEBAPP_PORT" TIEDENWERK_ALLOW_NEW_FAMILIES=true "${v[@]}" -- "$@"; }
 
 # What the stack left in Docker, whichever project made it.
 remove_stack() {
@@ -441,7 +443,7 @@ if want paste; then
     remove_stack; remove_volumes
     PASTE_REUSES=0
   fi
-  if dc "$WORK/paste" "$PASTE_PROJECT" KINBOARD_IMAGE="$IMAGE_REPO" KINBOARD_TAG="$IMAGE_TAG" WEBAPP_PORT="$RIG_WEBAPP_PORT" \
+  if dc "$WORK/paste" "$PASTE_PROJECT" KINBOARD_IMAGE="$IMAGE_REPO" KINBOARD_TAG="$IMAGE_TAG" WEBAPP_PORT="$RIG_WEBAPP_PORT" TIEDENWERK_ALLOW_NEW_FAMILIES=true \
        -- -f - up -d <"$INSTALL/compose.yml" >"$SCRATCH/paste.log" 2>&1; then
     pass "paste: up from stdin"
   else

@@ -18,7 +18,8 @@ const INSTALLED = Symbol.for("tiedenwerk.peer-stamp");
 
 export function stampRequest(req: IncomingMessage): void {
   const socket = req.socket as TLSSocket | undefined;
-  req.headers[PEER_HEADER] = peerStamp(socket?.remoteAddress, Boolean(socket?.encrypted));
+  // Whether X-Forwarded-Proto came with the request: Next adds one later.
+  req.headers[PEER_HEADER] = peerStamp(socket?.remoteAddress, Boolean(socket?.encrypted), req.headers["x-forwarded-proto"] !== undefined);
 }
 
 export function installPeerStamp(): void {

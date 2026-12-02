@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { countFamilies, newFamiliesAllowedByEnv } from "@/lib/family-gate";
-import { insecureWanAllowed, isInsecureWan } from "@/lib/transport-guard";
+import { countFamilies } from "@/lib/family-gate";
+import { isInsecureWan, transportVerdict } from "@/lib/transport-guard";
+import { setupStatusBody } from "@/lib/setup-status";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +15,12 @@ export const dynamic = "force-dynamic";
  *  - newFamiliesAllowed: whether "Create family" and "Restore from backup"
  *    would be accepted (lib/family-gate.ts). False once a family exists,
  *    unless TIEDENWERK_ALLOW_NEW_FAMILIES=true, so the page can say "ask them
- *    for the join code" instead of failing.
+ *    for the join code" instead of failing; null when the count failed.
  *  - insecureWan: this very request came over plain http from a public
  *    address; signInRefused: and sign-ins are refused because of it
  *    (lib/transport-guard.ts). Only about the caller's own connection.
  *
- * A count that fails answers as if families exist: never push anybody into
- * "Create" unless the database is known to be empty.
+ * The body is lib/setup-status.ts's.
  */
 export async function GET(request: NextRequest) {
   let count: number | null = null;
@@ -30,15 +30,11 @@ export async function GET(request: NextRequest) {
     console.error("setup/status: unexpected error:", err);
   }
   if (count === null) console.error("setup/status: failed to count families");
-  const hasFamilies = count === null || count > 0;
-  const insecureWan = isInsecureWan(request.headers);
+  // The proxy's own verdict (lib/transport-guard.ts), so the banner and the
+  // refusal can't disagree; worked out here only if the proxy left none.
+  const insecureWan = transportVerdict(request.headers) ?? isInsecureWan(request.headers);
   return NextResponse.json(
-    {
-      hasFamilies,
-      newFamiliesAllowed: !hasFamilies || newFamiliesAllowedByEnv(),
-      insecureWan,
-      signInRefused: insecureWan && !insecureWanAllowed(),
-    },
+    setupStatusBody(count, insecureWan),
     { headers: { "Cache-Control": "no-store" } },
   );
 }

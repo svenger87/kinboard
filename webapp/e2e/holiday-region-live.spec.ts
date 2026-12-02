@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { hasServiceKey } from "./helpers/service-key";
+import { allowNewFamilies, lanPeer } from "./helpers/test-peer";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { createAdminClient } from "../src/lib/db/server";
@@ -23,6 +24,8 @@ import { POST as importBackup } from "../src/app/api/import/route";
 
 const HAS_STACK = hasServiceKey() && !!(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
 test.skip(!HAS_STACK && !process.env.FAMILY_CODE, "needs KINBOARD_SERVICE_ROLE_KEY and SUPABASE_URL for a running stack");
+// These make families of their own on a database that has one already.
+allowNewFamilies();
 test.describe.configure({ mode: "serial" });
 
 const HARDWARE_ID = "e2e-claude-holiday-region";
@@ -49,7 +52,7 @@ function post(path: string, body: unknown): NextRequest {
   return new NextRequest(`http://localhost${path}`, {
     method: "POST",
     body: JSON.stringify(body),
-    headers: { "content-type": "application/json", "x-forwarded-for": `10.99.${Math.floor(Math.random() * 250)}.1` },
+    headers: { "content-type": "application/json", ...lanPeer("10.99") },
   });
 }
 

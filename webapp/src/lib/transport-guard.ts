@@ -1,4 +1,5 @@
-import { isPublicAddress, resolveRequest } from "./client-ip";
+import type { NetworkInterfaceInfo } from "node:os";
+import { isPublicAddress, peerNonce, resolveRequest } from "./client-ip";
 import { siteSaysHttps } from "./oauth/origin";
 
 /**
@@ -23,9 +24,12 @@ import { siteSaysHttps } from "./oauth/origin";
 
 export const INSECURE_TRANSPORT = "insecure_transport";
 
+export const INSECURE_TRANSPORT_WIKI =
+  "https://github.com/svenger87/tiedenwerk/wiki/Security-and-Threat-Model#exposing-tiedenwerk-to-the-internet";
+
 export const INSECURE_TRANSPORT_MESSAGE =
   "This server only accepts sign-ins and access tokens over https when they come from the internet. " +
-  "Put it behind an https reverse proxy (one that sends X-Forwarded-Proto), or use it from your home network.";
+  `Use it from your home network, or see ${INSECURE_TRANSPORT_WIKI}`;
 
 /** Access-token endpoints: every method. */
 const TOKEN_PREFIXES = ["/api/integration", "/api/mcp"];
@@ -63,11 +67,17 @@ export function insecureWanAllowed(env: EnvLike = process.env): boolean {
  * (lib/oauth/origin.ts): a trusted proxy that terminates TLS but sends no
  * X-Forwarded-Proto, for the host SITE_URL says is served over https.
  */
-export function isInsecureWan(headers: { get(name: string): string | null }, env: EnvLike = process.env): boolean {
+type Interfaces = NodeJS.Dict<NetworkInterfaceInfo[]>;
+
+export function isInsecureWan(
+  headers: { get(name: string): string | null },
+  env: EnvLike = process.env,
+  interfaces?: Interfaces,
+): boolean {
   const r = resolveRequest(headers, env);
   if (r.client === null || r.proto === "https") return false;
-  if (!isPublicAddress(r.client)) return false;
-  if (r.peerTrusted && !headers.get("x-forwarded-proto")) {
+  if (!isPublicAddress(r.client, interfaces)) return false;
+  if (r.peerTrusted && !r.forwardedProtoSent) {
     const host = (r.forwardedHost ?? headers.get("host") ?? "").toLowerCase();
     if (host && siteSaysHttps(env["SITE_URL"], host)) return false;
   }
@@ -78,8 +88,33 @@ export function isInsecureWan(headers: { get(name: string): string | null }, env
 export function insecureTransportRefusal(
   request: { headers: { get(name: string): string | null }; pathname: string },
   env: EnvLike = process.env,
+  interfaces?: Interfaces,
 ): { status: 403; body: { error: string; message: string } } | null {
   if (insecureWanAllowed(env) || !isGuardedPath(request.pathname)) return null;
-  if (!isInsecureWan(request.headers, env)) return null;
+  if (!isInsecureWan(request.headers, env, interfaces)) return null;
   return { status: 403, body: { error: INSECURE_TRANSPORT, message: INSECURE_TRANSPORT_MESSAGE } };
+}
+
+/**
+ * The proxy's verdict, passed on to the route handlers, so a route showing
+ * the banner and the proxy refusing a sign-in decide once, the same way. The
+ * proxy writes it into this header, with this process's peer nonce so a
+ * client can't write one, and /api/setup/status reads it back. (Next fills in
+ * X-Forwarded-Proto/-Host/-For before the proxy runs, in the proxy as much as
+ * in a route; whether the request itself carried X-Forwarded-Proto is kept
+ * in the peer stamp, lib/client-ip.ts.)
+ */
+export const TRANSPORT_HEADER = "x-tiedenwerk-transport";
+
+export function transportVerdictValue(insecure: boolean): string {
+  return `${peerNonce()} ${insecure ? "insecure" : "secure"}`;
+}
+
+/** true: plain http from the internet; false: not; null: no verdict from this process's proxy. */
+export function transportVerdict(headers: { get(name: string): string | null }): boolean | null {
+  const [nonce, verdict] = (headers.get(TRANSPORT_HEADER) ?? "").split(" ");
+  if (nonce !== peerNonce()) return null;
+  if (verdict === "insecure") return true;
+  if (verdict === "secure") return false;
+  return null;
 }

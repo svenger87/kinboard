@@ -73,6 +73,12 @@ Tiedenwerk is made for the home network. If you make it reachable from the
 internet anyway (a port forward, a tunnel, a public reverse proxy), three
 things protect the household, and you should know how each one behaves.
 
+### Before you expose it
+
+Set up your family first, on the home network, and only then make the
+server reachable from outside. Once a family exists, nobody else can create
+one on it (see [One family per server](#one-family-per-server)).
+
 ### Use https
 
 From the internet, Tiedenwerk only accepts sign-ins over https. Joining with
@@ -83,15 +89,20 @@ the request came over plain http from a public address. Over http, a join
 code or a token can be read by anyone along the way.
 
 - At home nothing changes: the home network (including Tailscale's `100.x`
-  addresses) may still use plain http.
+  addresses, and IPv6 addresses in the same network as the server) may still
+  use plain http.
 - Pages, pictures and `/api/health` keep working over http, so a monitor or
   the updater's health check is not affected.
 - Settings shows a warning when you open it over plain http from outside.
 - The fix is an https reverse proxy in front of Tiedenwerk: [HTTPS](HTTPS)
   has the ways. The proxy must send `X-Forwarded-Proto` (the ones listed
   there do).
-- `TIEDENWERK_ALLOW_INSECURE_WAN=true` switches the refusal off. Don't,
-  unless something else already encrypts the connection.
+- **Cloudflare's "Flexible" SSL mode** talks to your server over plain http,
+  so sign-ins through it are refused. Use **Full (strict)** with a
+  certificate on your side (or a Cloudflare Tunnel, which needs no open port
+  at all).
+- `TIEDENWERK_ALLOW_INSECURE_WAN=true` switches the refusal off. Only set it
+  if you know the connection is protected some other way.
 
 ### How Tiedenwerk knows where a request comes from
 
@@ -102,17 +113,25 @@ so Tiedenwerk believes them **only when the connection itself comes from a
 trusted proxy**, and reads `X-Forwarded-For` from the right: the first
 address that is not a trusted proxy is the visitor.
 
-By default, trusted proxies are everything on the same machine, the Docker
-network or the home network (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`,
-`192.168.0.0/16`, `100.64.0.0/10`, `::1`, `fc00::/7`, `fe80::/10`). That
-covers Traefik, Caddy, nginx, SWAG, Nginx Proxy Manager or `cloudflared`
-running next to Tiedenwerk. A connection straight from the internet (a
-router port forward) is never trusted: its own address counts, whatever
-headers it sends.
+`TIEDENWERK_TRUSTED_PROXIES` says which proxies are trusted, as a
+comma-separated list of:
 
-`TIEDENWERK_TRUSTED_PROXIES` replaces that list with your own, as addresses
-or ranges separated by commas (`TIEDENWERK_TRUSTED_PROXIES=172.18.0.0/16`).
-`TIEDENWERK_TRUSTED_PROXIES=none` trusts no proxy at all.
+| Entry | Means |
+|---|---|
+| `private` | this machine, the Docker network and the home network (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `::1`, `fc00::/7`, `fe80::/10`). **The default.** Covers Traefik, Caddy, nginx, SWAG, Nginx Proxy Manager or `cloudflared` running next to Tiedenwerk |
+| `cloudflare` | Cloudflare's own servers, for a domain proxied through Cloudflare (the orange cloud). The visitor's address then comes from `CF-Connecting-IP` |
+| an address or range | such as `203.0.113.5` or `172.18.0.0/16` |
+| `none` | no proxy at all |
+
+The setting **replaces** the default, so keep `private` in it when you
+still have a proxy at home. Behind Cloudflare's orange cloud:
+
+```
+TIEDENWERK_TRUSTED_PROXIES=private,cloudflare
+```
+
+A connection straight from the internet (a router port forward) is never
+trusted: its own address counts, whatever headers it sends.
 
 Some setups hide the visitor's address before it reaches Tiedenwerk: a
 router that rewrites the sender of forwarded connections, or Docker passing
@@ -130,6 +149,11 @@ always.
 
 If you run a public demo, or several households share one server, set
 `TIEDENWERK_ALLOW_NEW_FAMILIES=true`.
+
+Restoring a backup on the welcome screen always makes a new family. To do
+that on a server that already has one (moving to a fresh family after a
+problem, say), set `TIEDENWERK_ALLOW_NEW_FAMILIES=true` for that moment,
+restart, restore, then remove it again and restart.
 
 ## The Settings PIN
 

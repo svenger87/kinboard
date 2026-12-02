@@ -238,7 +238,7 @@ mkdir -p "$WORK/data"
 printf '{\n    "%s": {"local": "%s", "remote": "%s", "status": "true"},\n    "lscr.io/linuxserver/plex:latest": {"local": "sha256:%s", "remote": "sha256:%s", "status": "true"}\n}\n' \
   "$REF" "$D0" "$D0" "$(printf 1%.0s $(seq 64))" "$(printf 1%.0s $(seq 64))" >"$WORK/unraid-update-status.json"
 docker run -d --name "$AIO" --restart unless-stopped --stop-timeout 60 -p "127.0.0.1:$P_AIO:3000" -v "$WORK/data:/data" \
-  -e PUID="$(id -u)" -e PGID="$(id -g)" -e TZ=Europe/Berlin -e SESSION_RATE_LIMIT_PER_MINUTE=1000 \
+  -e PUID="$(id -u)" -e PGID="$(id -g)" -e TZ=Europe/Berlin -e SESSION_RATE_LIMIT_PER_MINUTE=1000 -e TIEDENWERK_ALLOW_NEW_FAMILIES=true \
   -l net.unraid.docker.managed=dockerman -l "net.unraid.docker.webui=http://[IP]:[PORT:3000]/" -l kbaup.household=1 \
   "$REF" >/dev/null
 wait_healthy "$AIO" || { logs "$AIO" | tail -30; exit 1; }

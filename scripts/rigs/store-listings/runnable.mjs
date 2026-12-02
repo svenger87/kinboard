@@ -65,13 +65,14 @@ export function runnable(store, doc, o) {
     if (store === "umbrel" && name === webService) ports.push(`127.0.0.1:${o.webPort}:3000/tcp`);
     if (ports.length) s.ports = ports; else delete s.ports;
     if (name === webService) {
-      if (Array.isArray(s.environment)) s.environment.push("SESSION_RATE_LIMIT_PER_MINUTE=1000");
-      else s.environment = { ...(s.environment ?? {}), SESSION_RATE_LIMIT_PER_MINUTE: "1000" };
+      // The rig makes more than one family on a stack (#659).
+      if (Array.isArray(s.environment)) s.environment.push("SESSION_RATE_LIMIT_PER_MINUTE=1000", "TIEDENWERK_ALLOW_NEW_FAMILIES=true");
+      else s.environment = { ...(s.environment ?? {}), SESSION_RATE_LIMIT_PER_MINUTE: "1000", TIEDENWERK_ALLOW_NEW_FAMILIES: "true" };
     }
   }
   if (o.dataRoot) changes.push(`data root ${o.dataRoot} → ${o.data}`);
   changes.push(`ports on loopback: web ${o.webPort}, rest ${o.restPort}, webrtc ${o.webrtcPort}/udp`);
-  changes.push(`${webService}: SESSION_RATE_LIMIT_PER_MINUTE=1000`);
+  changes.push(`${webService}: SESSION_RATE_LIMIT_PER_MINUTE=1000, TIEDENWERK_ALLOW_NEW_FAMILIES=true`);
   return { doc, changes };
 }
 

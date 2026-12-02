@@ -5,7 +5,15 @@ import {
   sanitiseCorrelationId,
 } from "@/lib/correlation";
 import { carryLegacySessionCookie } from "@/lib/session-cookie";
-import { insecureTransportRefusal } from "@/lib/transport-guard";
+import {
+  INSECURE_TRANSPORT_MESSAGE,
+  INSECURE_TRANSPORT,
+  isGuardedPath,
+  insecureWanAllowed,
+  isInsecureWan,
+  TRANSPORT_HEADER,
+  transportVerdictValue,
+} from "@/lib/transport-guard";
 
 export async function proxy(request: NextRequest) {
   // Correlation ID. This proxy used to also refresh Supabase auth cookies on
@@ -29,10 +37,16 @@ export async function proxy(request: NextRequest) {
 
   // Sign-ins and access tokens over plain http from the internet are refused
   // (lib/transport-guard.ts). Here rather than in each route, so a new
-  // integration or OAuth route is covered without remembering to.
-  const refusal = insecureTransportRefusal({ headers: request.headers, pathname: request.nextUrl.pathname });
-  if (refusal) {
-    const refused = NextResponse.json(refusal.body, { status: refusal.status, headers: { "Cache-Control": "no-store" } });
+  // integration or OAuth route is covered without remembering to. The
+  // verdict goes on to the routes too, worked out once, from the headers as
+  // they arrived (before Next fills in X-Forwarded-*).
+  const insecure = isInsecureWan(request.headers);
+  request.headers.set(TRANSPORT_HEADER, transportVerdictValue(insecure));
+  if (insecure && !insecureWanAllowed() && isGuardedPath(request.nextUrl.pathname)) {
+    const refused = NextResponse.json(
+      { error: INSECURE_TRANSPORT, message: INSECURE_TRANSPORT_MESSAGE },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
     refused.headers.set(CORRELATION_HEADER, correlationId);
     return refused;
   }
@@ -57,6 +71,10 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // Every API path, whatever it ends in: the transport check
+    // (lib/transport-guard.ts) must not be skipped by a path like
+    // /api/integration/v1/recipes/x.png. The entry below would.
+    "/api/:path*",
     /*
      * Match all request paths except:
      * - _next/static (static files)

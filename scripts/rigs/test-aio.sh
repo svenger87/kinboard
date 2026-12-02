@@ -174,7 +174,7 @@ aio_run() {
   local image="$AIO_IMAGE"
   if [ "${1:-}" = --image ]; then image="$2"; shift 2; fi
   docker run -d --name "$name" --stop-timeout 60 -p "127.0.0.1:$port:3000" -v "$data:/data" \
-    -e SESSION_RATE_LIMIT_PER_MINUTE=1000 "$@" "$image" >/dev/null
+    -e SESSION_RATE_LIMIT_PER_MINUTE=1000 -e TIEDENWERK_ALLOW_NEW_FAMILIES=true "$@" "$image" >/dev/null
 }
 # wait_healthy <name> [seconds]: 0 healthy; 1 exited or timed out (says which)
 wait_healthy() {
@@ -496,6 +496,7 @@ services:
     container_name: $p-webapp
     environment:
       SESSION_RATE_LIMIT_PER_MINUTE: "1000"
+      TIEDENWERK_ALLOW_NEW_FAMILIES: "true"
   go2rtc: { container_name: $p-go2rtc }
 volumes:
   tiedenwerk-db: { name: $p-db }

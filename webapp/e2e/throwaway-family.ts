@@ -59,7 +59,17 @@ export async function createThrowawayFamily(page: Page, familyName: string): Pro
       { familyName, hardwareId: `e2e-${familyName}` }
       );
     if ("id" in created) return created.id;
-    if ("error" in created) throw new Error(`create family: ${created.error}`);
+    if ("error" in created) {
+      // A server with a family already refuses another one unless it runs
+      // with TIEDENWERK_ALLOW_NEW_FAMILIES=true (src/lib/family-gate.ts). CI's
+      // stack sets it (docker-compose.demo.yml.example); a dev server needs
+      // it in its environment. This helper drives the server over HTTP, so
+      // the test process can't set it for it.
+      const hint = created.error.includes("new_families_disabled")
+        ? " (start the server under test with TIEDENWERK_ALLOW_NEW_FAMILIES=true)"
+        : "";
+      throw new Error(`create family: ${created.error}${hint}`);
+    }
     if (attempt >= 2) throw new Error("create family: rate limited three times over");
     await page.waitForTimeout(created.retryAfterMs);
   }
