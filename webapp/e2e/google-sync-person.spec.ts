@@ -24,8 +24,10 @@ const RULES: PersonMappingRule[] = [{ id: "r1", person_id: DAD, match_type: "con
 
 function peopleDb() {
   const people = [
-    { id: MIA, family_id: OURS, deleted_at: null, name: "Mia" },
-    { id: DAD, family_id: OURS, deleted_at: null, name: "Dad" },
+    // Stored out of order on purpose: familyMembers must sort, because the
+    // name fallback breaks a tie by this order.
+    { id: DAD, family_id: OURS, deleted_at: null, name: "Dad", created_at: "2026-02-01T00:00:00Z" },
+    { id: MIA, family_id: OURS, deleted_at: null, name: "Mia", created_at: "2026-01-01T00:00:00Z" },
     { id: BINNED, family_id: OURS, deleted_at: "2026-09-30T10:00:00Z", name: "Binned" },
     { id: OTHER_CHILD, family_id: THEIRS, deleted_at: null, name: "Other" },
   ];
@@ -33,15 +35,25 @@ function peopleDb() {
     from(table: string) {
       expect(table).toBe("people");
       const filters: Array<[string, unknown]> = [];
+      const orders: string[] = [];
       const chain = {
         select: () => chain,
         eq: (c: string, v: unknown) => { filters.push([c, v]); return chain; },
         is: (c: string, v: unknown) => { filters.push([c, v]); return chain; },
-        then: <T>(resolve: (r: { data: unknown[]; error: null }) => T) =>
-          Promise.resolve(resolve({
-            data: people.filter((p) => filters.every(([c, v]) => ((p as Record<string, unknown>)[c] ?? null) === v)),
-            error: null,
-          })),
+        order: (c: string) => { orders.push(c); return chain; },
+        then: <T>(resolve: (r: { data: unknown[]; error: null }) => T) => {
+          const key = (p: unknown, c: string) => String((p as Record<string, unknown>)[c] ?? "");
+          const data = people
+            .filter((p) => filters.every(([c, v]) => ((p as Record<string, unknown>)[c] ?? null) === v))
+            .sort((a, b) => {
+              for (const c of orders) {
+                const d = key(a, c).localeCompare(key(b, c));
+                if (d !== 0) return d;
+              }
+              return 0;
+            });
+          return Promise.resolve(resolve({ data, error: null }));
+        },
       };
       return chain;
     },

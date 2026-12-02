@@ -79,9 +79,13 @@ test.describe("matching a title against the family's names", () => {
   test("when a title names two people, the one named first wins", () => {
     expect(matchPersonByName("Emma & Matthew Dental Follow up", PEOPLE)).toBe("emma");
     expect(matchPersonByName("Matthew and Emma recital", PEOPLE)).toBe("matthew");
-    // Same word, two people's family name: the list order decides, so
-    // the answer is at least stable from one sync to the next.
-    expect(matchPersonByName("Gao family dinner", PEOPLE)).toBe("emma");
+    // Two first names at the same distance cannot happen in one title, but
+    // two people answering to the same shortening can: the list order
+    // decides, so the answer is stable from one sync to the next.
+    const MAXIMILIAN = { id: "maximilian", name: "Maximilian" };
+    const MAXINE = { id: "maxine", name: "Maxine" };
+    expect(matchPersonByName("Max swim", [MAXIMILIAN, MAXINE])).toBe("maximilian");
+    expect(matchPersonByName("Max swim", [MAXINE, MAXIMILIAN])).toBe("maxine");
   });
 
   test("no name in the title, no person", () => {
