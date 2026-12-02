@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { splitSecrets, upsertSecrets } from "@/lib/integration-secrets";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { googleRedirectUri } from "@/lib/google-redirect";
+import { publicOrigin } from "@/lib/oauth/origin";
 import { mergeReconnectedGoogleSettings } from "@/lib/google-calendar-reconcile";
 import { resolveGoogleClient } from "@/lib/api-keys";
 
@@ -16,12 +17,15 @@ import { resolveGoogleClient } from "@/lib/api-keys";
 // that is actually signed in, not against whatever came back in the URL.
 //
 // Failures redirect rather than returning JSON: this is a page navigation,
-// and the settings screen turns ?error= into a toast.
+// and the settings screen turns ?error= into a toast. Every redirect goes to
+// the address the browser came in on (publicOrigin), never request.url: in
+// the all-in-one image that is the server's own bind address,
+// http://0.0.0.0:3000, which no browser can open.
 export async function GET(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) {
     return NextResponse.redirect(
-      new URL("/settings/google?error=not_authenticated", request.url)
+      new URL("/settings/google?error=not_authenticated", publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 
@@ -34,13 +38,13 @@ export async function GET(request: NextRequest) {
   if (error) {
     console.error("Google OAuth error:", error);
     return NextResponse.redirect(
-      new URL(`/settings/google?error=${encodeURIComponent(error)}`, request.url)
+      new URL(`/settings/google?error=${encodeURIComponent(error)}`, publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 
   if (!code || !state) {
     return NextResponse.redirect(
-      new URL("/settings/google?error=missing_params", request.url)
+      new URL("/settings/google?error=missing_params", publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 
@@ -51,13 +55,13 @@ export async function GET(request: NextRequest) {
     familyId = stateData.family_id;
   } catch {
     return NextResponse.redirect(
-      new URL("/settings/google?error=invalid_state", request.url)
+      new URL("/settings/google?error=invalid_state", publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 
   if (!familyMatchesSession(auth.session, familyId)) {
     return NextResponse.redirect(
-      new URL("/settings/google?error=not_authenticated", request.url)
+      new URL("/settings/google?error=not_authenticated", publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 
@@ -66,7 +70,7 @@ export async function GET(request: NextRequest) {
   const client = await resolveGoogleClient(familyId);
   if (!client) {
     return NextResponse.redirect(
-      new URL("/settings/google?error=not_configured", request.url)
+      new URL("/settings/google?error=not_configured", publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 
@@ -118,7 +122,7 @@ export async function GET(request: NextRequest) {
     if (existingError) {
       console.error("Error reading Google settings:", existingError);
       return NextResponse.redirect(
-        new URL("/settings/google?error=save_failed", request.url)
+        new URL("/settings/google?error=save_failed", publicOrigin(request.headers, request.nextUrl.origin))
       );
     }
 
@@ -144,7 +148,7 @@ export async function GET(request: NextRequest) {
     } catch (secretsError) {
       console.error("Error saving Google secrets:", secretsError);
       return NextResponse.redirect(
-        new URL("/settings/google?error=save_failed", request.url)
+        new URL("/settings/google?error=save_failed", publicOrigin(request.headers, request.nextUrl.origin))
       );
     }
 
@@ -167,18 +171,18 @@ export async function GET(request: NextRequest) {
     if (upsertError) {
       console.error("Error saving Google credentials:", upsertError);
       return NextResponse.redirect(
-        new URL("/settings/google?error=save_failed", request.url)
+        new URL("/settings/google?error=save_failed", publicOrigin(request.headers, request.nextUrl.origin))
       );
     }
 
     // Success - redirect back to settings
     return NextResponse.redirect(
-      new URL("/settings/google?success=true", request.url)
+      new URL("/settings/google?success=true", publicOrigin(request.headers, request.nextUrl.origin))
     );
   } catch (err) {
     console.error("Google OAuth callback error:", err);
     return NextResponse.redirect(
-      new URL("/settings/google?error=token_exchange_failed", request.url)
+      new URL("/settings/google?error=token_exchange_failed", publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 }

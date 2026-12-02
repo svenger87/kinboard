@@ -434,7 +434,9 @@ test.describe("a family's run, against a People API stub", () => {
       [{ code: 401, message: "Request had invalid authentication credentials." }, "needs_reauth"],
       [{ message: "invalid_grant" }, "needs_reauth"],
       [{ code: 403, message: "Request had insufficient authentication scopes." }, "needs_scope"],
-      [{ code: 403, message: "People API has not been used in project 123 before or it is disabled.", response: { data: { error: { status: "PERMISSION_DENIED" } } } }, "failed"],
+      // What Google said on prod with the API off (2026-12-02): only the Cloud project can fix it.
+      [{ code: 403, message: "People API has not been used in project 123 before or it is disabled.", response: { data: { error: { status: "PERMISSION_DENIED", details: [{ reason: "SERVICE_DISABLED" }] } } } }, "api_disabled"],
+      [{ code: 403, message: "The caller does not have permission", response: { data: { error: { status: "PERMISSION_DENIED" } } } }, "failed"],
       [{ code: 500, message: "backend" }, "failed"],
     ];
     for (const [error, kind] of cases) {

@@ -76,7 +76,7 @@ export function GoogleContactsCard({ familyId, formatTime }: { familyId: string;
   const { granted, settings, state } = data;
   const groups = data.groups ?? [];
   // The last run's trouble, else why the labels couldn't be read just now.
-  const known = ["needs_scope", "needs_reauth", "group_missing", "failed"] as const;
+  const known = ["needs_scope", "needs_reauth", "group_missing", "api_disabled", "failed"] as const;
   const groupsError = known.find((k) => k === data.groups_error) ?? null;
   const error = (state.error === "needs_scope" && granted ? null : state.error) ?? groupsError;
 

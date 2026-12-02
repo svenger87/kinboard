@@ -46,7 +46,7 @@ export interface GoogleContactsSettings {
 /** settings `google_contacts_state`: written by the sync only. */
 export interface GoogleContactsState {
   last_sync: string | null;
-  error: "needs_scope" | "needs_reauth" | "group_missing" | "failed" | null;
+  error: "needs_scope" | "needs_reauth" | "group_missing" | "api_disabled" | "failed" | null;
   counts: SyncCounts | null;
 }
 
@@ -73,7 +73,7 @@ export function readContactsState(value: unknown): GoogleContactsState {
   const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   return {
     last_sync: typeof v.last_sync === "string" ? v.last_sync : null,
-    error: (["needs_scope", "needs_reauth", "group_missing", "failed"] as const).find((e) => e === v.error) ?? null,
+    error: (["needs_scope", "needs_reauth", "group_missing", "api_disabled", "failed"] as const).find((e) => e === v.error) ?? null,
     counts: v.counts && typeof v.counts === "object" ? (v.counts as SyncCounts) : null,
   };
 }

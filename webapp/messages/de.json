@@ -2498,7 +2498,8 @@
           "needs_scope": "Google hat das Lesen der Kontakte nicht erlaubt. Verbindet für Kontakte neu.",
           "needs_reauth": "Google möchte, dass die Verbindung neu hergestellt wird, bevor Kontakte gelesen werden können.",
           "group_missing": "Dieses Label gibt es in Google Kontakte nicht mehr. Wählt ein anderes.",
-          "failed": "Der letzte Abgleich hat nicht geklappt. Er versucht es innerhalb der nächsten Stunde erneut."
+          "failed": "Der letzte Abgleich hat nicht geklappt. Er versucht es innerhalb der nächsten Stunde erneut.",
+          "api_disabled": "Die People API ist in eurem Google-Cloud-Projekt ausgeschaltet, deshalb lassen sich keine Kontakte lesen. Schaltet sie dort ein (APIs & Dienste → Bibliothek → People API) und ladet diese Seite neu."
         }
       }
     },
