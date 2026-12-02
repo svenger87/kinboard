@@ -2110,6 +2110,172 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
+  /pocket-money/transactions:
+    get:
+      tags: [state]
+      summary: Read the children's pocket-money entries
+      description: |
+        Every entry on the children's pocket-money accounts, newest
+        first, in currency units (`amount` is signed: money in positive,
+        a withdrawal negative). `entry_date` is the day the entry belongs
+        to, in the family's time zone — an entry's date, which a dated
+        write (below) may set in the past; `created_at` is the instant it
+        sits at on the timeline (noon on its entry date for a dated
+        entry, the moment it was booked otherwise).
+
+        `person_id` narrows to one child; `from` and `to` bound the
+        entry dates, both inclusive. `limit` (default 100, at most 500)
+        and `offset` page through, and `has_more` says whether another
+        page follows.
+      x-required-scope: [family:read, pocket_money:read]
+      parameters:
+        - name: person_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: The entries, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [transactions, has_more]
+                properties:
+                  transactions:
+                    type: array
+                    items: { $ref: "#/components/schemas/PocketMoneyTransaction" }
+                  has_more: { type: boolean }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { description: The entries could not be read. }
+    post:
+      tags: [state]
+      summary: Book a pocket-money entry directly
+      description: |
+        Books one entry at once, on the day it belongs to, with no
+        parent confirming it — for an app of the family's own that keeps
+        a ledger. It needs `pocket_money:manage`, which only a token made
+        by hand in Settings → Integrations can carry: an assistant's
+        token never holds it, even when asked for. An assistant asks
+        through the booking requests (`POST /pocket-money/bookings`,
+        `pocket_money:write`) instead, which book nothing until a family
+        member allows them with the settings PIN.
+
+        `person_id` must be a child of this family, not in the recycle
+        bin, with a pocket-money account (`GET /pocket-money`):
+        otherwise `404` (`reason` `no_person` or `no_account`) or `400`
+        (`reason` `not_a_child`). `amount` is in the account's currency,
+        0.01 to 999999.99, at most two decimals — the 500 cap on booking
+        requests is a property of the human-confirmation flow, not of
+        this one. A withdrawal larger than the balance is refused
+        (`400`, `reason: insufficient_funds`), checked when asked and
+        again atomically as it books. `note` (at most 1000 characters)
+        is stored with the entry; invisible control and format
+        characters are removed first. `entry_date` is the day the entry
+        belongs to, from 2000-01-01 to the family's today (`400`
+        otherwise); a past day (an outside ledger catching up) places the
+        entry at noon on that day in the family's time zone. Without one,
+        or dated today, the entry keeps the instant it was booked at. The
+        balance and the row are written in one step.
+
+        The Idempotency-Key is required and is reserved before the entry
+        is booked. Repeating it with the same body answers the same entry
+        (`idempotent-replay`); while the first request still runs, a
+        repeat is `409` (`in_progress`); the same key with another body is
+        `409`. Only a `201` is remembered, so a refusal may be retried with
+        the same key once corrected.
+      x-required-scope: pocket_money:manage
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [person_id, amount, type]
+              properties:
+                person_id: { type: string, format: uuid }
+                amount: { type: number, minimum: 0.01, maximum: 999999.99, description: "Currency units, at most two decimals." }
+                type: { type: string, enum: [deposit, withdrawal] }
+                note: { type: [string, "null"], maxLength: 1000, description: Trimmed first. }
+                entry_date: { type: string, format: date, description: "The day the entry belongs to, 2000-01-01 to the family's today. Defaults to today." }
+      responses:
+        "201":
+          description: The entry as booked, and the account's new balance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [transaction, balance]
+                properties:
+                  transaction: { $ref: "#/components/schemas/PocketMoneyTransaction" }
+                  balance: { type: number, description: Currency units. }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "No such person in this family (`reason: no_person`), or the child has no account (`reason: no_account`)." }
+        "409": { description: "Idempotency key reused with different arguments, or still in progress." }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { description: The entry could not be booked. }
+
+  /pocket-money/transactions/{id}:
+    delete:
+      tags: [state]
+      summary: Remove a pocket-money entry
+      description: |
+        Removes one entry a parent could have booked by hand and gives
+        its money back, in one step: the row goes, the account's balance
+        moves back by exactly the entry's amount, and lifetime savings by
+        what the entry added to them. Only a deposit or a withdrawal can
+        be removed; interest, the allowance, adjustments, a goal's
+        withdrawal and an approved withdrawal request's stay (`409`,
+        `reason: not_reversible`), and so does an entry a ledger sync
+        keeps (`reason: ledger_sync`; remove it in that ledger). A removal
+        that would take the balance below zero, because the deposit has
+        been spent, is refused (`409`, `reason: insufficient_funds`). An
+        id that is not an entry of the token's family is a `404` —
+        existence never leaks across families. Like every destructive
+        route it spends the token's edit/delete budget.
+      x-required-scope: pocket_money:manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The entry is removed; the account's new balance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, id, balance]
+                properties:
+                  ok: { type: boolean, enum: [true] }
+                  id: { type: string, format: uuid }
+                  balance: { type: number, description: Currency units. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: No such entry in this family. }
+        "409": { description: "Not removable: `reason` `not_reversible`, `ledger_sync` or `insufficient_funds`. Nothing was changed." }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { description: The entry could not be removed. }
+
   /rewards:
     get:
       tags: [state]
@@ -3449,6 +3615,19 @@ components:
               saved: { type: number, description: "The balance counted towards it, at most the target." }
               percent: { type: integer, minimum: 0, maximum: 100 }
               is_primary: { type: boolean }
+
+    PocketMoneyTransaction:
+      type: object
+      required: [id, person_id, account_id, amount, type, entry_date, note, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        person_id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        amount: { type: number, description: "Signed currency units: money in is positive, a withdrawal negative." }
+        type: { type: string, enum: [allowance, manual_deposit, interest, withdrawal, adjustment] }
+        entry_date: { type: string, format: date, description: "The day the entry belongs to, in the family's time zone." }
+        note: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
 
     RewardsOverview:
       type: object

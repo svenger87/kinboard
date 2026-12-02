@@ -178,6 +178,26 @@ The full request and answer are in `webapp/openapi/integration-v1.yaml`.
   the counts. A family backup carries which entries the sync owns, so a
   restored install doesn't book them twice.
 
+### One entry at a time
+
+The same kind of token can also read, book and remove single entries,
+for an app that keeps its ledger entry by entry rather than pushing all
+of it:
+
+- `GET /api/integration/v1/pocket-money/transactions` lists the
+  children's entries with their dates and notes (`pocket_money:read` or
+  `family:read` is enough).
+- `POST` on the same path books one deposit or withdrawal at once, on its
+  `entry_date` (2000-01-01 to today; noon of that day in the family's
+  time zone), with an `Idempotency-Key` so a retry never books it twice.
+  Needs `pocket_money:manage`.
+- `DELETE /api/integration/v1/pocket-money/transactions/{id}` removes one
+  deposit or withdrawal and gives its money back. Interest, the
+  allowance, adjustments, a goal's withdrawal and an approved withdrawal
+  request stay, an entry the ledger sync keeps is removed in that ledger,
+  and a deposit whose money is already spent can't be removed (the
+  balance never goes below zero). Needs `pocket_money:manage`.
+
 ## What's not supported (yet)
 
 - Cosmetics shop, badges, streak counter — deliberately not in scope (see [`docs/superpowers/specs/2026-05-10-pocket-money-plugin-design.md`](../superpowers/specs/2026-05-10-pocket-money-plugin-design.md))
