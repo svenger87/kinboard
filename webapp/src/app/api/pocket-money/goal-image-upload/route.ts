@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomString } from "@/lib/secure-random";
 import { FilesNotConfiguredError, putObject } from "@/lib/files/store";
 import { publicStorageUrl } from "@/lib/db/public-url";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
     }
 
     const timestamp = Date.now();
-    const randomId = Math.random().toString(36).substring(2, 8);
+    const randomId = randomString(6);
     const extension = file.type.split("/")[1];
     const filename = `${familyId}/${timestamp}-${randomId}.${extension}`;
 

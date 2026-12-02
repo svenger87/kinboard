@@ -73,7 +73,7 @@ interface Entry {
 }
 
 const randomId = () =>
-  Array.from({ length: 12 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+  Array.from(globalThis.crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 function duration(ms: number): string {
   return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(3).replace(/\.?0+$/, "")}s`;

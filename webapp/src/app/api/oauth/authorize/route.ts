@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientIp, hitLimit } from "@/lib/rate-limit";
+import { clientIp, hitAnonymousLimit } from "@/lib/rate-limit";
 import { publicOrigin } from "@/lib/oauth/origin";
 import { AUTH_REQUEST_TTL_S, OAUTH_REQUEST_COOKIE } from "@/lib/oauth/config";
 import { resolveClient } from "@/lib/oauth/clients";
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   if (!(await assistantsEnabledAnywhere())) {
     return page(404, "AI assistants are not switched on for this Tiedenwerk. Turn them on under Settings → Smart home & connections → Integration tokens, then start the connection again.");
   }
-  if (hitLimit(`oauth-authorize:${clientIp(request)}`, 30, 60_000).limited) return page(429, "Too many attempts. Try again in a minute.");
+  if (hitAnonymousLimit(`oauth-authorize:${clientIp(request)}`, 30, 60_000).limited) return page(429, "Too many attempts. Try again in a minute.");
   const origin = publicOrigin(request.headers, request.nextUrl.origin);
   const q = request.nextUrl.searchParams;
   const clientId = q.get("client_id");

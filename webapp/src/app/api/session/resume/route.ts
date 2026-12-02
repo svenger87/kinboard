@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { createSession } from "@/lib/session";
 import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
-import { hitLimit, clientIp } from "@/lib/rate-limit";
+import { hitLimit, hitAnonymousLimit, clientIp } from "@/lib/rate-limit";
 import { toClientDevice } from "@/lib/device-columns";
 
 /**
@@ -30,7 +30,7 @@ interface ResumeBody {
 }
 
 export async function POST(request: NextRequest) {
-  const limited = hitLimit(`resume:${clientIp(request)}`, 10, 60_000);
+  const limited = hitAnonymousLimit(`resume:${clientIp(request)}`, 10, 60_000);
   if (limited.limited || hitLimit("global:resume", 100, 60_000).limited) {
     return NextResponse.json({ error: "too many requests" }, { status: 429 });
   }

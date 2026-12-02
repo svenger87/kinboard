@@ -5,7 +5,8 @@ import { SECRET_FIELDS, splitSecrets } from "@/lib/integration-secrets";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { restoredSyncSetting } from "@/lib/school-sync/reconcile";
 import { withHolidayRegion } from "@/lib/holidays/region";
-import { clientIp, hitLimit } from "@/lib/rate-limit";
+import { clientIp, hitLimit, hitAnonymousLimit } from "@/lib/rate-limit";
+import { generateJoinCode } from "@/lib/join-code";
 import { restorableAvatarStyle } from "@/lib/pocket-money/creatures/styles";
 import { restorableLook } from "@/lib/pocket-money/creatures/look";
 import { backupHasCreatures, personForOldRedemptions } from "@/lib/creatures/backup";
@@ -53,7 +54,6 @@ import { backupHasCreatures, personForOldRedemptions } from "@/lib/creatures/bac
 
 const MAX_BYTES = 25 * 1024 * 1024; // 25 MB
 const CHUNK_SIZE = 500;
-const JOIN_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const JOIN_CODE_MAX_ATTEMPTS = 10;
 
 // Per-table remap spec. Every column NOT listed here is copied through
@@ -230,14 +230,6 @@ interface ExportPayload {
   };
 }
 
-function generateJoinCode(): string {
-  let result = "";
-  for (let i = 0; i < 6; i++) {
-    result += JOIN_CODE_CHARS.charAt(Math.floor(Math.random() * JOIN_CODE_CHARS.length));
-  }
-  return result;
-}
-
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
@@ -302,7 +294,7 @@ export async function POST(request: NextRequest) {
   // something a person does once, twice if the first attempt failed — nobody
   // legitimately does it in a loop.
   const ip = clientIp(request);
-  const limit = hitLimit(`import:ip:${ip}`, 3, 60_000);
+  const limit = hitAnonymousLimit(`import:ip:${ip}`, 3, 60_000);
   const globalLimit = hitLimit("global:import", 12, 60_000);
   if (limit.limited || globalLimit.limited) {
     return NextResponse.json(

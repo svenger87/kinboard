@@ -33,8 +33,13 @@ test.describe("rotating the join code", () => {
   });
 
   test("draws the code from a cryptographic source", () => {
-    expect(route).toContain("randomInt(JOIN_CODE_CHARS.length)");
+    // The generator is shared with creating and importing a family
+    // (e2e/join-code-random.spec.ts).
+    expect(route).toContain('import { generateJoinCode } from "@/lib/join-code"');
     expect(route).not.toContain("Math.random");
+    const lib = src("lib", "join-code.ts");
+    expect(lib).toContain("randomInt(JOIN_CODE_CHARS.length)");
+    expect(lib).not.toContain("Math.random");
   });
 
   test("the settings page goes through the route, not a direct update", () => {

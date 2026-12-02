@@ -1,20 +1,12 @@
-import { randomInt } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
 import { revokeFamilySessions } from "@/lib/session";
+import { generateJoinCode } from "@/lib/join-code";
 
 export const dynamic = "force-dynamic";
 
-/** The alphabet every join code uses: no 0/O, 1/I. */
-const JOIN_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-function generateJoinCode(): string {
-  let code = "";
-  for (let i = 0; i < 6; i++) code += JOIN_CODE_CHARS[randomInt(JOIN_CODE_CHARS.length)];
-  return code;
-}
 
 /**
  * POST /api/family/join-code — rotate the family's join code and sign every

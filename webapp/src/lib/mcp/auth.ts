@@ -4,6 +4,7 @@ import { findTokenByHash, touchToken, TokenLookupUnavailable, type StoredToken }
 import { wwwAuthenticate } from "@/lib/oauth/metadata";
 import { mcpResource } from "@/lib/oauth/origin";
 import { assistantsEnabledFor } from "@/lib/oauth/enabled";
+import { authFailuresExceeded, forgetValidToken, recordAuthFailure, rememberValidToken } from "@/lib/auth-failure-limit";
 
 export type McpAuthResult = { ok: true; authInfo: AuthInfo } | { ok: false; response: Response };
 
@@ -35,6 +36,21 @@ export async function authenticateMcpRequest(
   const token = match[1];
   const hash = hashIntegrationToken(token);
 
+  // Too many unknown tokens from this address: refuse before the lookup
+  // (lib/auth-failure-limit.ts), unless this token was recently seen to be
+  // valid. Only a request carrying a token gets here, so sign-in discovery
+  // without one is never refused.
+  const failures = authFailuresExceeded(request, hash);
+  if (failures.limited) {
+    return {
+      ok: false,
+      response: new Response(JSON.stringify({ error: "rate_limited" }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": String(failures.retryAfterSeconds) },
+      }),
+    };
+  }
+
   // 503, never 401: a 401 tells the client to throw its credential away.
   const unavailable = (): McpAuthResult => ({
     ok: false,
@@ -50,6 +66,9 @@ export async function authenticateMcpRequest(
   }
 
   const evaluated = evaluateToken(row, hash, now);
+  if (evaluated.ok) rememberValidToken(hash);
+  else if (evaluated.reason === "unknown") recordAuthFailure(request, hash);
+  else forgetValidToken(hash);
   if (!evaluated.ok || !row) return challenge("invalid_token");
   if (row.resource && row.resource !== mcpResource(origin)) return challenge("invalid_token");
 

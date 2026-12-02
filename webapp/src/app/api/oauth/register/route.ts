@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientIp, hitLimit } from "@/lib/rate-limit";
+import { clientIp, hitAnonymousLimit } from "@/lib/rate-limit";
 import { admitDcrRegistration, parseRegistrationRequest } from "@/lib/oauth/clients";
 import { registerDcrClient } from "@/lib/oauth/store";
 import { logApiError } from "@/lib/api-error";
@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   // Absent until a family switches assistants on (lib/oauth/enabled.ts).
   const off = await assistantsGate();
   if (off) return off;
-  if (hitLimit(`oauth-register:${clientIp(request)}`, 10, 60 * 60_000).limited) {
+  if (hitAnonymousLimit(`oauth-register:${clientIp(request)}`, 10, 60 * 60_000).limited) {
     return NextResponse.json({ error: "temporarily_unavailable", error_description: "too many registrations" }, { status: 429 });
   }
   const contentLength = request.headers.get("content-length");

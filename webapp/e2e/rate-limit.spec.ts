@@ -73,8 +73,8 @@ test("both endpoints wire the limiter in before doing any work", () => {
   const createSrc = readFileSync(join(__dirname, "..", "src", "app", "api", "session", "create", "route.ts"), "utf8");
 
   // Join caps on IP *and* hardware id, since x-forwarded-for is spoofable.
-  expect(joinSrc).toContain('hitLimit(`join:ip:');
-  expect(joinSrc).toContain('hitLimit(`join:hw:');
+  expect(joinSrc).toContain('hitAnonymousLimit(`join:ip:');
+  expect(joinSrc).toContain('hitAnonymousLimit(`join:hw:');
   // Both must reject before touching the database.
   for (const [name, src] of [["join", joinSrc], ["create", createSrc]] as const) {
     const guard = src.indexOf("status: 429");
@@ -84,10 +84,11 @@ test("both endpoints wire the limiter in before doing any work", () => {
   }
 });
 
-test("a flood of new addresses can't reset a bucket that is still counting", async () => {
-  // A token at its limit, then 5,000 forged addresses on a 50 ms window: the
-  // map fills, and a full map must refuse the newcomers, not evict the token's
-  // bucket and hand it a fresh count.
+test("a trusted store that is somehow full refuses newcomers rather than reset a bucket still counting", async () => {
+  // Trusted keys (token ids, families, fixed names) cannot be minted by a
+  // stranger, so this store filling up means something is wrong; it must
+  // still never evict a live bucket and hand it a fresh count. Anonymous keys
+  // have their own store (e2e/rate-limit-stores.spec.ts).
   const token = `token-${Math.random()}`;
   for (let i = 0; i < 3; i++) hitLimit(token, 3, 60_000);
   expect(hitLimit(token, 3, 60_000).limited).toBe(true);

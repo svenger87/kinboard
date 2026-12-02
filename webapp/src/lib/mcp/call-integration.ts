@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
+import { markInProcessRequest } from "@/lib/auth-failure-limit";
 
 /**
  * Tools call the Integration API route handlers directly, with the caller's
@@ -62,10 +63,10 @@ export async function callIntegration(handler: RouteHandler, opts: CallOptions):
   if (method === "POST" || opts.idempotent) {
     headers.set("idempotency-key", randomUUID());
   }
-  const response = await handler(
-    new NextRequest(url, { method, headers, body }),
-    { params: Promise.resolve(opts.params ?? {}) },
-  );
+  const request = new NextRequest(url, { method, headers, body });
+  // It carries no client address; the MCP sign-in already ran for it.
+  markInProcessRequest(request);
+  const response = await handler(request, { params: Promise.resolve(opts.params ?? {}) });
   const data = (await response.json().catch(() => null)) as { error?: unknown; code?: unknown } | null;
   if (!response.ok) {
     throw new IntegrationCallError(
