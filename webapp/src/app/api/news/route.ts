@@ -12,6 +12,7 @@ import { validateExternalUrl } from "@/lib/validate-external-url";
 import { safeFetch } from "@/lib/safe-fetch";
 import { isDemoMode, getDemoNewsItems } from "@/lib/demo-news";
 import { appUserAgent } from "@/lib/user-agent";
+import { requireSession, familyMatchesSession } from "@/lib/require-session";
 
 interface NewsItem {
   title: string;
@@ -98,6 +99,13 @@ async function fetchProvider(provider: NewsProvider): Promise<NewsItem[]> {
 }
 
 export async function GET(request: NextRequest) {
+  // A signed-in device only. The route fetches feeds on the caller's behalf,
+  // including the family's own, which it used to find by a family id from
+  // the query string — so anyone who had that id could read the family's
+  // feed list back through it.
+  const auth = await requireSession(request);
+  if (!auth.ok) return auth.response;
+
   // On public-demo deployments (TIEDENWERK_DEMO_FAMILY_CODE set on the
   // server), short-circuit with synthetic articles instead of fetching
   // real RSS. Avoids re-displaying copyrighted publisher content to
@@ -121,9 +129,13 @@ export async function GET(request: NextRequest) {
     : DEFAULT_NEWS_SOURCES;
 
   // Custom ids only mean something in the context of a family, so they
-  // resolve against that family's saved feeds. Without a family_id they
-  // simply don't resolve, and are dropped like any unknown id.
-  const familyId = request.nextUrl.searchParams.get("family_id") ?? "";
+  // resolve against that family's saved feeds — the session's family. A
+  // family_id the client still sends must be that same family.
+  const requestedFamilyId = request.nextUrl.searchParams.get("family_id");
+  if (!familyMatchesSession(auth.session, requestedFamilyId)) {
+    return NextResponse.json({ error: "not authenticated" }, { status: 401 });
+  }
+  const familyId = auth.session.familyId;
   const custom = requested.some(isCustomFeedId) ? await loadCustomFeeds(familyId) : [];
 
   // Resolve & sanitize: drop unknown IDs silently, fall back to defaults if empty

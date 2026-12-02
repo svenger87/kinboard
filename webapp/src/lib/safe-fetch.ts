@@ -38,6 +38,21 @@ export class BlockedAddressError extends Error {
   }
 }
 
+/**
+ * True when `err` is, or was caused by, a refused address. A refusal at
+ * connection time (the lookup hook below) reaches the caller wrapped by
+ * undici as `TypeError: fetch failed` with the refusal on `cause`, so an
+ * `instanceof` on the outer error alone misses it.
+ */
+export function isBlockedAddressError(err: unknown): boolean {
+  let current: unknown = err;
+  for (let depth = 0; current && depth < 6; depth++) {
+    if (current instanceof BlockedAddressError) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 const MAX_REDIRECTS = 5;
 
 // Check the address at connection time as well as before each hop. Without
@@ -65,7 +80,11 @@ const publicAgent = new Agent({
 async function assertPublicAddress(url: URL): Promise<void> {
   const host = url.hostname.replace(/^\[|\]$/g, "");
 
-  // Literal IPs and `localhost` never reach the resolver.
+  // Literal IPs and `localhost`. This is the only check a literal meets:
+  // Node's net.connect skips the `lookup` hook for an IP address, so the
+  // connection-time check below never sees one. isPrivateOrLoopbackHostname
+  // parses the address, so every spelling of it (hex-mapped IPv6, NAT64,
+  // `127.1`) gets the same answer.
   if (isPrivateOrLoopbackHostname(host)) throw new BlockedAddressError(host);
 
   let addresses: Array<{ address: string }>;
@@ -122,6 +141,9 @@ export async function safeFetch(input: string, options: SafeFetchOptions = {}): 
     } catch {
       return response;
     }
+
+    // Not returned, so nobody else will read it: release the connection.
+    await response.body?.cancel().catch(() => {});
 
     const checked = validateExternalUrl(next.href);
     if (!checked.ok) throw new BlockedAddressError(next.hostname || location);

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { JSDOM } from "jsdom";
 import { validateExternalUrl } from "@/lib/validate-external-url";
-import { safeFetch, BlockedAddressError } from "@/lib/safe-fetch";
+import { safeFetch, isBlockedAddressError } from "@/lib/safe-fetch";
 import { parseFeed } from "@/lib/rss-parser";
 import { browserCompatibleUserAgent } from "@/lib/user-agent";
+import { requireSession } from "@/lib/require-session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -165,6 +166,12 @@ async function probeWellKnown(pageUrl: URL): Promise<string | null> {
 }
 
 export async function POST(request: NextRequest) {
+  // A signed-in device only: the URL comes from the request body, and
+  // without a session the server would fetch it for anyone who can reach it
+  // (e2e/api-route-auth.spec.ts holds every such route to this).
+  const auth = await requireSession(request);
+  if (!auth.ok) return auth.response;
+
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -246,7 +253,8 @@ export async function POST(request: NextRequest) {
     }
   } catch (err) {
     result =
-      err instanceof BlockedAddressError
+      // Also a refusal at connection time, which undici wraps in `cause`.
+      isBlockedAddressError(err)
         ? {
             ok: false,
             error:
@@ -288,5 +296,6 @@ function describe(raw: string): string {
   if (/too large/i.test(raw)) return "That feed is unusually large; only the newest articles were read.";
   if (/HTTP 5\d\d/.test(raw)) return `${raw} — the site is having trouble right now.`;
   if (/fetch failed/i.test(raw)) return "Could not reach that address.";
-  return raw;
+  // Anything unrecognised: no raw error text in the reply.
+  return "Could not load that address.";
 }
