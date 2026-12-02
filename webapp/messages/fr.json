@@ -1151,7 +1151,7 @@
     "itemStonksLabel": "Actions & Liste de suivi",
     "itemStonksDescription": "Gérer votre liste de suivi d'investissements",
     "itemGamesLabel": "Jeux",
-    "itemGamesDescription": "Les jeux intégrés à Kinboard",
+    "itemGamesDescription": "Les jeux intégrés à Tiedenwerk",
     "itemPocketMoneyLabel": "Argent de poche",
     "itemPocketMoneyDescription": "Gérer les comptes des enfants, l'argent de poche et les intérêts",
     "itemCreaturesLabel": "Créatures et récompenses",
@@ -3027,13 +3027,13 @@
         "pocket-money": "Comptes d'argent de poche virtuels par enfant avec allocation configurable, intérêts courus quotidiennement, objectifs d'épargne et un avatar qui évolue à mesure que l'enfant économise.",
         "photos": "Parcourez la photothèque sur le tableau lui-même, pas seulement sur l'écran de veille. Utilise la source que vous avez connectée — Immich, un serveur multimédia DLNA ou un album partagé iCloud.",
         "media": "Contrôlez depuis le tableau les enceintes et écrans que Home Assistant connaît déjà.",
-        "games": "Des jeux intégrés à Kinboard — puzzle, démineur, sudoku, wordle et quiz, joués directement sur le tableau."
+        "games": "Des jeux intégrés à Tiedenwerk — puzzle, démineur, sudoku, mot mystère, quiz et solitaire, joués directement sur le tableau."
       }
     },
     "games": {
       "title": "Jeux",
-      "description": "Les jeux intégrés à Kinboard",
-      "intro": "Le bouton Jeux dans la navigation ouvre l'étagère de jeux. Chaque jeu est intégré à Kinboard et fonctionne directement sur cet appareil — aucun portail à héberger, aucune adresse à régler.",
+      "description": "Les jeux intégrés à Tiedenwerk",
+      "intro": "Le bouton Jeux dans la navigation ouvre l'étagère de jeux. Chaque jeu est intégré à Tiedenwerk et fonctionne directement sur cet appareil.",
       "libraryHeading": "Jeux intégrés"
     },
     "stonks": {
@@ -3943,7 +3943,7 @@
       "energy": "énergie, électricité, solaire, photovoltaïque, batterie, réseau",
       "cameras": "caméra, caméras, sonnette, interphone, surveillance, RTSP, go2rtc, vidéo",
       "stonks": "actions, bourse, liste de suivi, investissements, ETF, portefeuille",
-      "games": "jeux, jouer, puzzle, démineur, sudoku, wordle, quiz",
+      "games": "jeux, jouer, puzzle, démineur, sudoku, mot mystère, jeu de mots, quiz, solitaire",
       "pocket-money": "argent de poche, enfants, épargne, intérêts, argent, points, récompenses, points de tâches",
       "media-players": "médias, musique, enceintes, Sonos, télé, lecteurs",
       "google": "Google, Google Agenda, compte, synchroniser",
@@ -4014,7 +4014,7 @@
       "integrations_tokens": "jetons existants, révoquer, clés API, accès",
       "stonks_add-symbol": "ajouter un symbole, ticker, action, ETF, rechercher",
       "stonks_watchlist": "liste de suivi, actions, supprimer, surnom",
-      "games_library": "jeux, bibliothèque, intégrés, puzzle, démineur, sudoku, wordle, quiz",
+      "games_library": "jeux, bibliothèque, intégrés, puzzle, démineur, sudoku, mot mystère, quiz, solitaire",
       "pocket-money_currency": "devise, monnaie, euro, dollar, livre, argent",
       "google_auto-sync": "synchronisation automatique, intervalle, synchroniser Google, fréquence",
       "google_google-contacts": "anniversaires, contacts, Google Contacts, libellé, carnet d'adresses, importer des anniversaires",
@@ -6096,48 +6096,72 @@
     "startFailed": "Impossible de lancer ce minuteur",
     "soundOff": "Son coupé jusqu'à ce que quelqu'un touche cet écran",
     "soundOffShort": "Touchez pour le son"
-  },"games": {
-      "title": "Jeux",
-      "intro": "Des jeux qui vivent ici même, sur le tableau — choisissez-en un et jouez. Pas besoin d'internet.",
-      "backToGames": "Tous les jeux",
-      "play": "Jouer",
-      "jigsaw": {
-        "name": "Puzzle photo",
-        "tagline": "Des photos de famille découpées en vraies pièces de puzzle. Faites-les glisser à leur place — l'original reste à côté du plateau pour aider.",
-        "yourPhotos": "Vos photos",
-        "samplePhotos": "Photos d'exemple",
-        "newPhotos": "Nouvelles photos"
-      },
-      "minesweeper": {
-        "name": "Démineur",
-        "tagline": "La chasse aux mines classique. Les chiffres disent ce qui est proche — marquez les mines et dégagez le champ. Le premier toucher est toujours sûr."
-      },
-      "sudoku": {
-        "name": "Sudoku",
-        "tagline": "Chaque ligne, colonne et boîte reçoit 1 à 9 exactement une fois. Des grilles fraîches en trois difficultés, chacune avec une seule solution."
-      },
-      "wordle": {
-        "name": "Wordle",
-        "tagline": "Devinez le mot de cinq lettres en six essais, avec les vraies listes de mots Wordle. Un mot frais à chaque partie."
-      },
-      "trivia": {
-        "name": "Quiz",
-        "tagline": "Dix questions tirées d'une banque de milliers — choisissez une catégorie et une difficulté, enchaînez les bonnes réponses, visez le meilleur score."
-      },
-      "solitaire": {
-        "name": "Solitaire",
-        "tagline": "Le Klondike, la patience classique. Montez chaque couleur de l'As au Roi — tirez une carte à la fois, ou trois pour le défi.",
-        "newGame": "Nouvelle partie",
-        "undo": "Annuler",
-        "draw1": "Tirer 1",
-        "draw3": "Tirer 3",
-        "time": "Temps",
-        "moves": "Coups",
-        "best": "Record",
-        "won": "Gagné !",
-        "how": "Comment jouer : touchez la pioche pour retourner des cartes sur la défausse. Descendez les piles en alternant les couleurs — rouge sur noir, noir sur rouge — et montez chaque fondation par couleur, de l'As au Roi. Touchez une carte pour la prendre, touchez sa destination pour la poser, ou faites-la glisser. Touchez une carte deux fois pour l'envoyer dans sa fondation quand elle y va. Seul un Roi peut remplir un emplacement vide."
-      }
+  },
+  "games": {
+    "title": "Jeux",
+    "intro": "Des jeux qui vivent ici même, sur le tableau — choisissez-en un et jouez. Pas besoin d'internet.",
+    "backToGames": "Tous les jeux",
+    "play": "Jouer",
+    "jigsaw": {
+      "name": "Puzzle photo",
+      "tagline": "Des photos de famille découpées en vraies pièces de puzzle. Faites-les glisser à leur place — l'original reste à côté du plateau pour aider.",
+      "yourPhotos": "Vos photos",
+      "samplePhotos": "Photos d'exemple",
+      "newPhotos": "Nouvelles photos"
     },
+    "minesweeper": {
+      "name": "Démineur",
+      "tagline": "La chasse aux mines classique. Les chiffres disent ce qui est proche — marquez les mines et dégagez le champ. Le premier toucher est toujours sûr."
+    },
+    "sudoku": {
+      "name": "Sudoku",
+      "tagline": "Chaque ligne, colonne et boîte reçoit 1 à 9 exactement une fois. Des grilles fraîches en trois difficultés, chacune avec une seule solution."
+    },
+    "words": {
+      "name": "Mot mystère",
+      "tagline": "Trouvez le mot caché de cinq lettres en six essais — chaque proposition montre les bonnes lettres. Un nouveau mot à chaque partie.",
+      "newWord": "Nouveau mot",
+      "played": "Parties",
+      "won": "Gagnées",
+      "streak": "Série",
+      "bestStreak": "Meilleure série",
+      "loading": "Chargement des mots…",
+      "notEnough": "Il faut {length} lettres",
+      "notInList": "Ce mot n'est pas dans la liste",
+      "wonMessage": "Trouvé en {count, plural, one {un essai} other {# essais}} — le mot était {word} !",
+      "lostMessage": "Le mot était {word}. Touchez « Nouveau mot » pour rejouer.",
+      "enter": "Entrée",
+      "backspace": "Effacer la lettre",
+      "keyboard": "Lettres",
+      "inputLabel": "Votre proposition",
+      "inputPlaceholder": "Quatre caractères",
+      "guess": "Proposer",
+      "seenLabel": "Caractères essayés",
+      "howLetters": "Tapez un mot de {length} lettres — sur les touches ici ou sur un clavier — puis Entrée. Vous avez {tries} essais. Les accents ne comptent pas : E vaut aussi É, È et Ê.",
+      "howIdiom": "Devinez l'expression chinoise cachée de quatre caractères en {tries} essais. Tapez-la avec la saisie chinoise de l'appareil, puis Proposer.",
+      "legendHit": "Bonne lettre, bonne place",
+      "legendNear": "Dans le mot, mais ailleurs",
+      "legendMiss": "Pas dans le mot",
+      "credit": "Liste de mots :"
+    },
+    "trivia": {
+      "name": "Quiz",
+      "tagline": "Dix questions tirées d'une banque de milliers — choisissez une catégorie et une difficulté, enchaînez les bonnes réponses, visez le meilleur score."
+    },
+    "solitaire": {
+      "name": "Solitaire",
+      "tagline": "Le Klondike, la patience classique. Montez chaque couleur de l'As au Roi — tirez une carte à la fois, ou trois pour le défi.",
+      "newGame": "Nouvelle partie",
+      "undo": "Annuler",
+      "draw1": "Tirer 1",
+      "draw3": "Tirer 3",
+      "time": "Temps",
+      "moves": "Coups",
+      "best": "Record",
+      "won": "Gagné !",
+      "how": "Comment jouer : touchez la pioche pour retourner des cartes sur la défausse. Descendez les piles en alternant les couleurs — rouge sur noir, noir sur rouge — et montez chaque fondation par couleur, de l'As au Roi. Touchez une carte pour la prendre, touchez sa destination pour la poser, ou faites-la glisser. Touchez une carte deux fois pour l'envoyer dans sa fondation quand elle y va. Seul un Roi peut remplir un emplacement vide."
+    }
+  },
   "media": {
     "title": "Média",
     "navLabel": "Média",

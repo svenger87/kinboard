@@ -12,7 +12,7 @@ const GAME_ICONS: Record<GameId, LucideIcon> = {
   jigsaw: Puzzle,
   minesweeper: Bomb,
   sudoku: Hash,
-  wordle: Type,
+  words: Type,
   trivia: Brain,
   solitaire: Spade,
 };

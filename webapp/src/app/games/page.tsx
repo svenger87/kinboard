@@ -8,10 +8,8 @@ import type { GameId } from "@/plugins/games/catalog";
 
 /**
  * The games shelf (the Games plugin's surface): one card per game
- * that ships with Kinboard. The games live in the app now — until
- * they moved in, this page framed the family's separate games site.
- * A tap opens the game on its own page inside Kinboard, so the
- * board's navigation stays on screen throughout.
+ * that ships with the app. A tap opens the game on its own page,
+ * so the board's navigation stays on screen throughout.
  */
 export default function GamesPage() {
   const t = useTranslations("games");
@@ -55,12 +53,21 @@ const GAME_ART_BG: Record<GameId, string> = {
   jigsaw: "#fdf3e3",
   minesweeper: "#e9e4d8",
   sudoku: "#fdf3e3",
-  wordle: "#e9e4d8",
+  words: "#e9e4d8",
   trivia: "#fdf3e3",
   solitaire: "#e9e4d8",
 };
 
-/** The card art, carried over from the old standalone games hub. */
+const WORDS_HIT = "#1d7a86";
+const WORDS_NEAR = "#f0a020";
+const WORDS_MISS = "#7d756d";
+const WORDS_ART: [string, string | null][][] = [
+  [["S", WORDS_HIT], ["T", WORDS_NEAR], ["O", WORDS_MISS], ["N", WORDS_MISS], ["E", WORDS_NEAR]],
+  [["S", WORDS_HIT], ["E", WORDS_HIT], ["T", WORDS_HIT], ["U", WORDS_HIT], ["P", WORDS_HIT]],
+  [["", null], ["", null], ["", null], ["", null], ["", null]],
+];
+
+/** The card art for each game on the shelf. */
 function GameArt({ id }: { id: GameId }) {
   switch (id) {
     case "jigsaw":
@@ -113,25 +120,23 @@ function GameArt({ id }: { id: GameId }) {
           </g>
         </svg>
       );
-    case "wordle":
+    case "words":
+      // The game's own colours (words.css): teal for the right place,
+      // amber for elsewhere in the word, warm grey for not in it.
       return (
         <svg width="168" height="132" viewBox="0 0 150 118" aria-hidden="true">
           <g fontSize="21" fontWeight="bold" textAnchor="middle">
-            <rect x="9" y="7" width="24" height="24" rx="4" fill="#6aaa64" /><text x="21" y="26" fill="#fff">C</text>
-            <rect x="37" y="7" width="24" height="24" rx="4" fill="#c9b458" /><text x="49" y="26" fill="#fff">R</text>
-            <rect x="65" y="7" width="24" height="24" rx="4" fill="#787c7e" /><text x="77" y="26" fill="#fff">A</text>
-            <rect x="93" y="7" width="24" height="24" rx="4" fill="#6aaa64" /><text x="105" y="26" fill="#fff">N</text>
-            <rect x="121" y="7" width="24" height="24" rx="4" fill="#787c7e" /><text x="133" y="26" fill="#fff">E</text>
-            <rect x="9" y="47" width="24" height="24" rx="4" fill="#6aaa64" /><text x="21" y="66" fill="#fff">C</text>
-            <rect x="37" y="47" width="24" height="24" rx="4" fill="#6aaa64" /><text x="49" y="66" fill="#fff">R</text>
-            <rect x="65" y="47" width="24" height="24" rx="4" fill="#6aaa64" /><text x="77" y="66" fill="#fff">A</text>
-            <rect x="93" y="47" width="24" height="24" rx="4" fill="#6aaa64" /><text x="105" y="66" fill="#fff">N</text>
-            <rect x="121" y="47" width="24" height="24" rx="4" fill="#6aaa64" /><text x="133" y="66" fill="#fff">E</text>
-            <rect x="9" y="87" width="24" height="24" rx="4" fill="#fff" stroke="#d8cbb4" strokeWidth="2" />
-            <rect x="37" y="87" width="24" height="24" rx="4" fill="#fff" stroke="#d8cbb4" strokeWidth="2" />
-            <rect x="65" y="87" width="24" height="24" rx="4" fill="#fff" stroke="#d8cbb4" strokeWidth="2" />
-            <rect x="93" y="87" width="24" height="24" rx="4" fill="#fff" stroke="#d8cbb4" strokeWidth="2" />
-            <rect x="121" y="87" width="24" height="24" rx="4" fill="#fff" stroke="#d8cbb4" strokeWidth="2" />
+            {WORDS_ART.map((row, r) =>
+              row.map(([ch, fill], c) => (
+                <g key={`${r}-${c}`}>
+                  <rect
+                    x={9 + c * 28} y={7 + r * 40} width="24" height="24" rx="4"
+                    fill={fill ?? "#fff"} stroke={fill ? undefined : "#d8cbb4"} strokeWidth={fill ? undefined : 2}
+                  />
+                  {ch && <text x={21 + c * 28} y={26 + r * 40} fill={fill === WORDS_NEAR ? "#2e2310" : "#fff"}>{ch}</text>}
+                </g>
+              )),
+            )}
           </g>
         </svg>
       );
@@ -155,8 +160,8 @@ function GameArt({ id }: { id: GameId }) {
         <svg width="168" height="150" viewBox="0 0 120 108" aria-hidden="true">
           <path d="M14 12 h92 a8 8 0 0 1 8 8 v44 a8 8 0 0 1 -8 8 H48 l-20 20 v-20 H14 a8 8 0 0 1 -8 -8 V20 a8 8 0 0 1 8 -8 z" fill="#fff" stroke="#e07856" strokeWidth="3" />
           <text x="60" y="60" fontSize="44" fontWeight="bold" fill="#e07856" textAnchor="middle">?</text>
-          <circle cx="30" cy="97" r="5" fill="#6aaa64" />
-          <circle cx="60" cy="97" r="5" fill="#c9b458" />
+          <circle cx="30" cy="97" r="5" fill="#1d7a86" />
+          <circle cx="60" cy="97" r="5" fill="#f0a020" />
           <circle cx="90" cy="97" r="5" fill="#4361EE" />
         </svg>
       );

@@ -56,7 +56,7 @@ test("games ship off, and the saved switch turns them on", async ({ page }) => {
     // The shelf holds all six games.
     await gamesLink.first().click();
     await expect(page).toHaveURL(/\/games$/, { timeout: 30_000 });
-    for (const id of ["jigsaw", "minesweeper", "sudoku", "wordle", "trivia", "solitaire"]) {
+    for (const id of ["jigsaw", "minesweeper", "sudoku", "words", "trivia", "solitaire"]) {
       await expect(page.locator(`a[href="/games/${id}"]`).first()).toBeVisible({ timeout: 30_000 });
     }
   });

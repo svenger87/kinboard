@@ -1151,7 +1151,7 @@
     "itemStonksLabel": "Stocks & Watchlist",
     "itemStonksDescription": "Manage your investment watchlist",
     "itemGamesLabel": "Games",
-    "itemGamesDescription": "The games built into Kinboard",
+    "itemGamesDescription": "The games built into Tiedenwerk",
     "itemPocketMoneyLabel": "Pocket Money",
     "itemPocketMoneyDescription": "Manage kids' accounts, allowances, and interest",
     "itemCreaturesLabel": "Creatures & rewards",
@@ -3027,13 +3027,13 @@
         "pocket-money": "Per-kid virtual pocket-money accounts with configurable allowance, daily interest accrual, saving goals, and an avatar that evolves as the kid saves.",
         "photos": "Browse the photo library on the board itself, not only on the idle screen. Uses whichever source you have connected — Immich, a DLNA media server, or an iCloud Shared Album.",
         "media": "Control speakers and screens Home Assistant already knows about, right from the board.",
-        "games": "Games built into Kinboard — jigsaw, minesweeper, sudoku, wordle and trivia, played right on the board."
+        "games": "Games built into Tiedenwerk — jigsaw, minesweeper, sudoku, a word game, trivia and solitaire, played right on the board."
       }
     },
     "games": {
       "title": "Games",
-      "description": "The games built into Kinboard",
-      "intro": "The Games button in the navigation opens the games shelf. Every game is built into Kinboard and runs right on this device — there's no portal to host and no address to set.",
+      "description": "The games built into Tiedenwerk",
+      "intro": "The Games button in the navigation opens the games shelf. Every game is built into Tiedenwerk and runs right on this device.",
       "libraryHeading": "Built-in games"
     },
     "stonks": {
@@ -3943,7 +3943,7 @@
       "energy": "energy, solar, PV, battery, grid, power, electricity",
       "cameras": "camera, cameras, doorbell, CCTV, security, RTSP, go2rtc, video",
       "stonks": "stocks, shares, watchlist, investments, ETF, portfolio",
-      "games": "games, play, jigsaw, minesweeper, sudoku, wordle, trivia",
+      "games": "games, play, jigsaw, minesweeper, sudoku, word game, guess the word, trivia, solitaire",
       "pocket-money": "pocket money, allowance, kids, savings, interest, money, points, rewards, task points",
       "media-players": "media, music, speakers, Sonos, TV, players, cast",
       "google": "Google, Google Calendar, Gmail, sync, account",
@@ -4014,7 +4014,7 @@
       "integrations_tokens": "existing tokens, revoke, API keys, access",
       "stonks_add-symbol": "add symbol, ticker, stock, share, ETF, search",
       "stonks_watchlist": "watchlist, stocks, shares, remove, nickname",
-      "games_library": "games, library, built-in, jigsaw, minesweeper, sudoku, wordle, trivia",
+      "games_library": "games, library, built-in, jigsaw, minesweeper, sudoku, word game, trivia, solitaire",
       "pocket-money_currency": "currency, euro, dollar, pound, money",
       "google_auto-sync": "automatic sync, sync interval, Google sync, how often",
       "google_google-contacts": "birthdays, contacts, Google Contacts, contact label, address book, import birthdays",
@@ -6096,48 +6096,72 @@
     "startFailed": "Could not start that timer",
     "soundOff": "Sound is off until someone touches this screen",
     "soundOffShort": "Tap for sound"
-  },"games": {
-      "title": "Games",
-      "intro": "Games that live right here on the board — pick one and play. No internet needed.",
-      "backToGames": "All games",
-      "play": "Play",
-      "jigsaw": {
-        "name": "Photo Jigsaw",
-        "tagline": "Family photos cut into real jigsaw pieces. Drag them home — the original stays beside the board to help.",
-        "yourPhotos": "Your photos",
-        "samplePhotos": "Sample photos",
-        "newPhotos": "New photos"
-      },
-      "minesweeper": {
-        "name": "Minesweeper",
-        "tagline": "The classic mine hunt. Numbers tell you what's nearby — flag the mines and clear the field. First tap is always safe."
-      },
-      "sudoku": {
-        "name": "Sudoku",
-        "tagline": "Every row, column, and box gets 1–9 exactly once. Fresh puzzles at three difficulties, each with one solution."
-      },
-      "wordle": {
-        "name": "Wordle",
-        "tagline": "Guess the five-letter word in six tries, with the real Wordle word lists. A fresh word every game."
-      },
-      "trivia": {
-        "name": "Trivia",
-        "tagline": "Ten questions from a bank of thousands — pick a category and difficulty, build a streak, chase the best score."
-      },
-      "solitaire": {
-        "name": "Solitaire",
-        "tagline": "Klondike, the classic patience. Build each suit from Ace to King — draw one card at a time, or three for a challenge.",
-        "newGame": "New game",
-        "undo": "Undo",
-        "draw1": "Draw 1",
-        "draw3": "Draw 3",
-        "time": "Time",
-        "moves": "Moves",
-        "best": "Best",
-        "won": "You win!",
-        "how": "How to play: tap the stock to turn cards onto the waste. Build the piles down in alternating colours — red on black, black on red — and each foundation up by suit from Ace to King. Tap a card to pick it up, tap where it goes to put it down, or just drag it. Double-tap a card to send it home when it fits. Only a King can fill an empty pile."
-      }
+  },
+  "games": {
+    "title": "Games",
+    "intro": "Games that live right here on the board — pick one and play. No internet needed.",
+    "backToGames": "All games",
+    "play": "Play",
+    "jigsaw": {
+      "name": "Photo Jigsaw",
+      "tagline": "Family photos cut into real jigsaw pieces. Drag them home — the original stays beside the board to help.",
+      "yourPhotos": "Your photos",
+      "samplePhotos": "Sample photos",
+      "newPhotos": "New photos"
     },
+    "minesweeper": {
+      "name": "Minesweeper",
+      "tagline": "The classic mine hunt. Numbers tell you what's nearby — flag the mines and clear the field. First tap is always safe."
+    },
+    "sudoku": {
+      "name": "Sudoku",
+      "tagline": "Every row, column, and box gets 1–9 exactly once. Fresh puzzles at three difficulties, each with one solution."
+    },
+    "words": {
+      "name": "Guess the Word",
+      "tagline": "Find the hidden five-letter word in six tries — every guess shows which letters are right. A fresh word every game.",
+      "newWord": "New word",
+      "played": "Played",
+      "won": "Won",
+      "streak": "Streak",
+      "bestStreak": "Best streak",
+      "loading": "Loading words…",
+      "notEnough": "Type all {length} letters",
+      "notInList": "Not in the word list",
+      "wonMessage": "Got it in {count, plural, one {one try} other {# tries}} — the word was {word}!",
+      "lostMessage": "The word was {word}. Tap New word to try another.",
+      "enter": "Enter",
+      "backspace": "Delete letter",
+      "keyboard": "Letters",
+      "inputLabel": "Your guess",
+      "inputPlaceholder": "Four characters",
+      "guess": "Guess",
+      "seenLabel": "Characters tried",
+      "howLetters": "Type a {length}-letter word — tap the letters or use a keyboard — and press Enter. You have {tries} tries.",
+      "howIdiom": "Guess the hidden four-character idiom in {tries} tries. Type it with your device's Chinese input and press Guess.",
+      "legendHit": "Right letter, right place",
+      "legendNear": "In the word, but elsewhere",
+      "legendMiss": "Not in the word",
+      "credit": "Word list:"
+    },
+    "trivia": {
+      "name": "Trivia",
+      "tagline": "Ten questions from a bank of thousands — pick a category and difficulty, build a streak, chase the best score."
+    },
+    "solitaire": {
+      "name": "Solitaire",
+      "tagline": "Klondike, the classic patience. Build each suit from Ace to King — draw one card at a time, or three for a challenge.",
+      "newGame": "New game",
+      "undo": "Undo",
+      "draw1": "Draw 1",
+      "draw3": "Draw 3",
+      "time": "Time",
+      "moves": "Moves",
+      "best": "Best",
+      "won": "You win!",
+      "how": "How to play: tap the stock to turn cards onto the waste. Build the piles down in alternating colours — red on black, black on red — and each foundation up by suit from Ace to King. Tap a card to pick it up, tap where it goes to put it down, or just drag it. Double-tap a card to send it home when it fits. Only a King can fill an empty pile."
+    }
+  },
   "media": {
     "title": "Media",
     "navLabel": "Media",

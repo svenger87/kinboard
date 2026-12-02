@@ -3,12 +3,10 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * The Games plugin, as data: the games moved into Kinboard from the
- * family's standalone games site, and these guards keep them in.
- * The old surface framed an external portal — a regression here
- * (an iframe creeping back, a game dropped from the catalog, a
- * route without a page) would not fail any render test, because
- * every page would still draw *something*.
+ * The Games plugin, as data: six games that ship with the app and run
+ * on the device. A regression here (an iframe creeping in, a game
+ * dropped from the catalog, a route without a page) would not fail
+ * any render test, because every page would still draw *something*.
  *
  * Like plugin-registry-i18n.spec.ts, the bundles and sources are
  * checked as data rather than through the app.
@@ -19,7 +17,7 @@ const SRC = join(WEBAPP, "src");
 const MESSAGES = join(WEBAPP, "messages");
 const LOCALES = ["en", "de", "fr", "zh"] as const;
 
-const EXPECTED_GAMES = ["jigsaw", "minesweeper", "sudoku", "wordle", "trivia", "solitaire"] as const;
+const EXPECTED_GAMES = ["jigsaw", "minesweeper", "sudoku", "words", "trivia", "solitaire"] as const;
 
 function read(path: string): string {
   return readFileSync(path, "utf8");
@@ -40,8 +38,6 @@ test.describe("games plugin", () => {
     );
     expect(ids.map((g) => g.id)).toEqual([...EXPECTED_GAMES]);
     for (const g of ids) expect(g.slug).toBe(g.id);
-    // Pixel Puzzle was shelved by the family; it stays on the old site only.
-    expect(catalog).not.toContain("pixel");
   });
 
   test("every game has a route, a component and a stylesheet in the plugin", () => {
@@ -58,7 +54,7 @@ test.describe("games plugin", () => {
     expect(existsSync(join(SRC, "app", "games", "page.tsx")), "hub route /games").toBe(true);
   });
 
-  test("nothing frames the old portal any more", () => {
+  test("the games run inside the app: nothing framed, nothing fetched from outside", () => {
     const surfaces = [
       join(SRC, "app", "games", "page.tsx"),
       join(SRC, "app", "settings", "games", "page.tsx"),
@@ -70,12 +66,8 @@ test.describe("games plugin", () => {
     for (const file of surfaces) {
       const source = read(file);
       expect(source, `${file} must not frame`).not.toContain("<iframe");
-      expect(source, `${file} must not point at the old portal`).not.toContain("play.gaofam.cc");
-      expect(source, `${file} must not read the portal setting`).not.toContain("gamesPortalUrl");
+      expect(source, `${file} must not fetch from outside`).not.toMatch(/fetch\(\s*["'`]https?:/);
     }
-    // The portal helper and its setting key are gone entirely.
-    expect(existsSync(join(SRC, "lib", "games.ts"))).toBe(false);
-    expect(read(join(SRC, "lib", "settings-keys.ts"))).not.toContain("gamesPortalUrl");
   });
 
   test("the plugin keeps its identity, so family settings carry over", () => {
@@ -105,10 +97,6 @@ test.describe("games plugin", () => {
           }
         }
       }
-      // The framed-portal copy is gone from the shelf's namespace.
-      expect(lookup(bundle, "games.frameTitle"), `${locale}: games.frameTitle removed`).toBeUndefined();
-      expect(lookup(bundle, "games.mixedContent"), `${locale}: games.mixedContent removed`).toBeUndefined();
-      expect(lookup(bundle, "settings.games.portalHeading"), `${locale}: portal heading removed`).toBeUndefined();
       expect(
         typeof lookup(bundle, "settings.games.libraryHeading"),
         `${locale}: settings.games.libraryHeading present`,

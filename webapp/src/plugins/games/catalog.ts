@@ -10,7 +10,7 @@ export const GAMES = [
   { id: "jigsaw", href: "/games/jigsaw" },
   { id: "minesweeper", href: "/games/minesweeper" },
   { id: "sudoku", href: "/games/sudoku" },
-  { id: "wordle", href: "/games/wordle" },
+  { id: "words", href: "/games/words" },
   { id: "trivia", href: "/games/trivia" },
   { id: "solitaire", href: "/games/solitaire" },
 ] as const;
