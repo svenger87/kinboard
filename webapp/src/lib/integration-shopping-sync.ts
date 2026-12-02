@@ -1,35 +1,35 @@
 /**
- * The shopping list mirrored from the household's Lists app, through the
- * Integration API (PUT /api/integration/v1/lists/shopping).
+ * A shopping list kept in an outside app, mirrored through the Integration
+ * API (PUT /api/integration/v1/lists/shopping).
  *
- * The Lists app — a small standalone web app the household uses on phones —
- * is the source of truth for the shopping list, and Kinboard's list is the
- * wall display. Like the pocket-money ledger sync, the push is the FULL
- * state, not a stream of changes: `[{ name, checked }]` in the app's order,
- * reconciled onto `shopping_items` until the family's list matches. That
- * shape makes the endpoint safe to call after every edit — a repeat push is
- * a no-op by construction and answers with zero counts, so no
- * Idempotency-Key is needed (RFC-001 §3's keys protect operations that act
- * per call; this one asserts a state).
+ * The push is the outside app's FULL list, `[{ id?, name, checked }]` in its
+ * order. The list on the board is shared — people add to it on a screen,
+ * Bring! adds to it, other integrations add to it — so the push manages
+ * only the items it brought in itself, and the rules for that live in one
+ * SQL function, `shopping_sync_apply()`
+ * (docker/migrations/107_integration_sync.sql), one transaction per push:
  *
- * How a pushed item keeps its row: the wire carries no ids, so identity is
- * the name. A row whose name matches a pushed item is kept — ticked or
- * unticked as pushed — and a name that changed is paired with the leftover
- * row at the same position, so a rename in the app renames the row here
- * rather than deleting and re-adding it. Rows nothing pairs with are
- * deleted; pushed items nothing pairs with are inserted.
+ *   - Each pushed item is known by its `id` in the outside app (or, when
+ *     the app has none, by its name, case and spaces aside), per `source`.
+ *     The pairings are `shopping_sync_items`. An item the board, Bring! or
+ *     anything else added is never renamed, ticked or removed by a push.
+ *     Nothing is paired by position.
+ *   - A pushed item is changed on the board only when it differs from what
+ *     was last pushed for it, so a tick made on the board stays until the
+ *     outside app itself changes that item.
+ *   - `adopt: true` lets an item take over a same-named row nobody owns and
+ *     Bring! doesn't link, when exactly one exists — for a first push onto
+ *     a list that already holds the app's items. Off by default.
+ *   - `dry_run` runs the same code and rolls it back.
+ *   - A push that would remove more than 20 of its own items, or the whole
+ *     of a list of more than five, is refused (409) unless it says
+ *     `allow_mass_delete: true`.
+ *   - Each applied push that changed something is recorded, with the
+ *     token, in `integration_sync_runs`.
  *
- * Order is part of the state. The board reads the list newest-first
- * (`created_at` descending), so a kept row's place is its timestamp: when
- * the pushed order is not the order the rows already stand in, the rows are
- * re-stamped into the pushed order (counted as `adopted` — the row was
- * taken over into the pushed ordering without its text or tick changing).
- * An insert between two kept rows takes a timestamp between theirs, so a
- * single added item disturbs nothing else's place.
- *
- * `reconcileShoppingList` takes its store as a dependency so every rule is
- * tested against fakes (e2e/integration-shopping-sync.spec.ts); the live
- * store is below it.
+ * Removed items are deleted as a person deleting them on the board would
+ * (shopping items have no recycle bin); one linked to Bring! is then
+ * removed there too by the Bring! sync, as it would be from the board.
  */
 
 import { createAdminClient } from "@/lib/db/server";
@@ -37,36 +37,21 @@ import { itemSummary } from "@/lib/integration-lists";
 
 /** Enough for a household's list; the list route caps reads at the same. */
 export const SHOPPING_SYNC_MAX_ITEMS = 500;
+export const DEFAULT_SHOPPING_SOURCE = "integration";
+const SOURCE_SHAPE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
 
-export interface ShoppingItemInput {
+export interface ShoppingSyncItem {
+  external_id: string;
   name: string;
   checked: boolean;
 }
 
-export interface ShoppingRow {
-  id: string;
-  name: string;
-  checked: boolean;
-  /** ISO timestamp; the board's order is this, descending. */
-  createdAt: string;
-}
-
-export interface ShoppingSyncDeps {
-  /** The family's rows, in the board's order (newest first). */
-  listItems: (familyId: string) => Promise<ShoppingRow[]>;
-  insertItem: (
-    familyId: string,
-    item: ShoppingItemInput,
-    createdAt: string,
-  ) => Promise<{ id: string }>;
-  updateItem: (
-    familyId: string,
-    id: string,
-    patch: { name?: string; checked?: boolean; createdAt?: string },
-  ) => Promise<void>;
-  deleteItem: (familyId: string, id: string) => Promise<void>;
-  /** Injectable for the specs; the live store uses the wall clock. */
-  now?: () => Date;
+export interface ShoppingSyncRequest {
+  source: string;
+  items: ShoppingSyncItem[];
+  dryRun: boolean;
+  allowMassDelete: boolean;
+  adopt: boolean;
 }
 
 export interface ShoppingSyncResult {
@@ -74,219 +59,119 @@ export interface ShoppingSyncResult {
   body: Record<string, unknown>;
 }
 
-const fail = (error: string): ShoppingSyncResult =>
-  ({ status: 400, body: { error, code: "invalid_request" } });
+const fail = (status: number, code: string, error: string, extra: Record<string, unknown> = {}): ShoppingSyncResult =>
+  ({ status, body: { error, code, ...extra } });
 
-/** The body, checked: the Lists app's full shopping state, or the 400. */
+function flag(value: unknown): boolean | null {
+  if (value === undefined || value === null) return false;
+  return typeof value === "boolean" ? value : null;
+}
+
+/** An item's identity when the outside app sends no id: its name, case and spaces aside. */
+export const nameKey = (name: string) => `name:${name.trim().replace(/\s+/g, " ").toLowerCase()}`;
+
+/** The body, checked: the outside app's full list, or the 400 that says what is wrong. */
 export function parseShoppingSyncBody(body: unknown):
-  | { ok: true; items: ShoppingItemInput[] }
+  | { ok: true; value: ShoppingSyncRequest }
   | { ok: false; error: string } {
-  const raw: unknown = Array.isArray(body)
-    ? body
-    : (body && typeof body === "object" ? (body as Record<string, unknown>).items : undefined);
+  const b: Record<string, unknown> = Array.isArray(body)
+    ? { items: body }
+    : (body && typeof body === "object" ? (body as Record<string, unknown>) : {});
+  const raw = b.items;
   if (!Array.isArray(raw)) {
-    return { ok: false, error: "items must be an array of { name, checked }" };
+    return { ok: false, error: "items must be an array of { id?, name, checked }" };
   }
   if (raw.length > SHOPPING_SYNC_MAX_ITEMS) {
     return { ok: false, error: `items must list at most ${SHOPPING_SYNC_MAX_ITEMS} items` };
   }
-  const items: ShoppingItemInput[] = [];
+  const dryRun = flag(b.dry_run);
+  const allowMassDelete = flag(b.allow_mass_delete);
+  const adopt = flag(b.adopt);
+  if (dryRun === null) return { ok: false, error: "dry_run must be true or false" };
+  if (allowMassDelete === null) return { ok: false, error: "allow_mass_delete must be true or false" };
+  if (adopt === null) return { ok: false, error: "adopt must be true or false" };
+  let source = DEFAULT_SHOPPING_SOURCE;
+  if (b.source !== undefined && b.source !== null) {
+    if (typeof b.source !== "string" || !SOURCE_SHAPE.test(b.source)) {
+      return { ok: false, error: "source must be 1–100 letters, digits or . _ : - (a name for the outside app)" };
+    }
+    source = b.source;
+  }
+
+  const items: ShoppingSyncItem[] = [];
+  const seen = new Set<string>();
   for (const entry of raw) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-      return { ok: false, error: "each item must be an object { name, checked }" };
+      return { ok: false, error: "each item must be an object { id?, name, checked }" };
     }
     const e = entry as Record<string, unknown>;
     const name = itemSummary(e.name);
-    if (!name) {
-      return { ok: false, error: "each item's name must be 1–300 characters" };
-    }
+    if (!name) return { ok: false, error: "each item's name must be 1–300 characters" };
     if (typeof e.checked !== "boolean") {
       return { ok: false, error: "each item's checked must be true or false" };
     }
-    items.push({ name, checked: e.checked });
+    let externalId: string;
+    if (e.id === undefined || e.id === null) {
+      externalId = nameKey(name);
+    } else if ((typeof e.id === "string" && e.id.trim().length > 0 && e.id.length <= 200) || (typeof e.id === "number" && Number.isSafeInteger(e.id))) {
+      externalId = `id:${String(e.id)}`;
+    } else {
+      return { ok: false, error: "an item's id must be a string of 1–200 characters or an integer" };
+    }
+    if (seen.has(externalId)) {
+      return {
+        ok: false,
+        error: e.id === undefined || e.id === null
+          ? `"${name}" is listed twice; send each item's id from the outside app to tell them apart`
+          : `id ${String(e.id)} is listed twice`,
+      };
+    }
+    seen.add(externalId);
+    items.push({ external_id: externalId, name, checked: e.checked });
   }
-  return { ok: true, items };
+  return { ok: true, value: { source, items, dryRun, allowMassDelete, adopt } };
 }
 
-const nameKey = (name: string) => name.trim().toLowerCase();
-
-interface Slot {
-  item: ShoppingItemInput;
-  row: ShoppingRow | null;
+export interface ShoppingSyncDeps {
+  apply: (args: {
+    familyId: string; request: ShoppingSyncRequest; tokenId: string; tokenName: string;
+  }) => Promise<Record<string, unknown>>;
 }
 
-/**
- * Make the family's shopping list match the pushed state. Everything is
- * validated before anything is written, and every store call is scoped to
- * the token's family — a push can only ever move its own household's list.
- */
 export async function reconcileShoppingList(
-  input: { familyId: string; body: unknown },
+  input: { familyId: string; tokenId: string; tokenName: string; body: unknown },
   deps: ShoppingSyncDeps,
 ): Promise<ShoppingSyncResult> {
   const parsed = parseShoppingSyncBody(input.body);
-  if (!parsed.ok) return fail(parsed.error);
-  const desired = parsed.items;
-
-  const existing = await deps.listItems(input.familyId);
-
-  // ── pairing: name first, then position ────────────────────────────────
-  const byName = new Map<string, ShoppingRow[]>();
-  for (const row of existing) {
-    const key = nameKey(row.name);
-    byName.set(key, [...(byName.get(key) ?? []), row]);
-  }
-  const used = new Set<string>();
-  const slots: Slot[] = desired.map((item) => {
-    const queue = byName.get(nameKey(item.name)) ?? [];
-    const row = queue.find((r) => !used.has(r.id)) ?? null;
-    if (row) used.add(row.id);
-    return { item, row };
+  if (!parsed.ok) return fail(400, "invalid_request", parsed.error);
+  const answer = await deps.apply({
+    familyId: input.familyId, request: parsed.value, tokenId: input.tokenId, tokenName: input.tokenName,
   });
-  // What is left over on each side pairs up in order: that is a rename in
-  // the app (the row keeps its identity, its text changes), not a delete
-  // plus an insert.
-  const leftoverRows = existing.filter((r) => !used.has(r.id));
-  let li = 0;
-  for (const slot of slots) {
-    if (!slot.row && li < leftoverRows.length) {
-      slot.row = leftoverRows[li++];
-      used.add(slot.row.id);
-    }
+  if (answer.ok === true) {
+    const { ok: _ok, ...rest } = answer;
+    return { status: 200, body: { ...rest, source: parsed.value.source, total: parsed.value.items.length } };
   }
-  const doomed = existing.filter((r) => !used.has(r.id));
-
-  // ── order: the pushed order against the rows' standing order ─────────
-  const standingOrder = existing.map((r) => r.id);
-  const pushedOrder = slots.filter((s) => s.row).map((s) => s.row!.id);
-  const standingPaired = standingOrder.filter((id) => pushedOrder.includes(id));
-  const orderDiffers = pushedOrder.some((id, i) => standingPaired[i] !== id);
-
-  const now = (deps.now ?? (() => new Date()))();
-  const slotMs = (i: number) => now.getTime() - i * 1000;
-
-  // Timestamps for inserts when the standing order already serves: an
-  // insert sits between its neighbours, before the first, or after the
-  // last. If two neighbours stand too close together to fit the inserts
-  // between them, the whole list is re-stamped instead.
-  let restamp = orderDiffers;
-  const insertAt = new Map<number, string>();
-  if (!restamp) {
-    for (let i = 0; i < slots.length; i++) {
-      if (slots[i].row) continue;
-      let before: ShoppingRow | null = null;
-      let after: ShoppingRow | null = null;
-      for (let j = i - 1; j >= 0; j--) if (slots[j].row) { before = slots[j].row; break; }
-      for (let j = i + 1; j < slots.length; j++) if (slots[j].row) { after = slots[j].row; break; }
-      // Consecutive inserts share the same neighbours; count this one's
-      // place among them so they land in order.
-      let runStart = i;
-      while (runStart > 0 && !slots[runStart - 1].row) runStart--;
-      let runEnd = i;
-      while (runEnd < slots.length - 1 && !slots[runEnd + 1].row) runEnd++;
-      const place = i - runStart;
-      const runLength = runEnd - runStart + 1;
-      if (before && after) {
-        const hi = Date.parse(before.createdAt);
-        const lo = Date.parse(after.createdAt);
-        if (hi - lo <= runLength) { restamp = true; break; }
-        insertAt.set(i, new Date(hi - Math.floor(((hi - lo) * (place + 1)) / (runLength + 1))).toISOString());
-      } else if (after) {
-        insertAt.set(i, new Date(Date.parse(after.createdAt) + (runLength - place) * 1000).toISOString());
-      } else if (before) {
-        insertAt.set(i, new Date(Date.parse(before.createdAt) - (place + 1) * 1000).toISOString());
-      } else {
-        insertAt.set(i, new Date(slotMs(i)).toISOString());
-      }
-    }
+  if (answer.error === "mass_delete") {
+    return fail(409, "conflict",
+      "This push would remove more of the items it added than a sync normally does; nothing was changed. Check it with dry_run, and send allow_mass_delete: true if it is meant.",
+      { reason: "mass_delete", removing: answer.removing, owned: answer.owned, dry_run: answer.dry_run });
   }
-
-  // ── apply ──────────────────────────────────────────────────────────────
-  let adopted = 0;
-  let inserted = 0;
-  let updated = 0;
-
-  for (let i = 0; i < slots.length; i++) {
-    const { item, row } = slots[i];
-    if (!row) {
-      const createdAt = restamp ? new Date(slotMs(i)).toISOString() : insertAt.get(i)!;
-      await deps.insertItem(input.familyId, item, createdAt);
-      inserted += 1;
-      continue;
-    }
-    const patch: { name?: string; checked?: boolean; createdAt?: string } = {};
-    if (row.name !== item.name) patch.name = item.name;
-    if (row.checked !== item.checked) patch.checked = item.checked;
-    if (restamp) {
-      const target = new Date(slotMs(i)).toISOString();
-      if (row.createdAt !== target) patch.createdAt = target;
-    }
-    if (Object.keys(patch).length === 0) continue;
-    await deps.updateItem(input.familyId, row.id, patch);
-    if (patch.name !== undefined || patch.checked !== undefined) updated += 1;
-    else adopted += 1;
-  }
-
-  for (const row of doomed) {
-    await deps.deleteItem(input.familyId, row.id);
-  }
-
-  return {
-    status: 200,
-    body: {
-      adopted,
-      inserted,
-      updated,
-      deleted: doomed.length,
-      total: desired.length,
-    },
-  };
+  throw new Error(`shopping_sync_apply answered ${JSON.stringify(answer).slice(0, 200)}`);
 }
 
-// ── the live store ─────────────────────────────────────────────────────────
-
 export const liveShoppingSyncDeps: ShoppingSyncDeps = {
-  async listItems(familyId) {
-    const { data, error } = await (createAdminClient() as any)
-      .from("shopping_items")
-      .select("id, name, checked, created_at")
-      .eq("family_id", familyId)
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return (data ?? []).map((r: Record<string, unknown>) => ({
-      id: String(r.id),
-      name: String(r.name ?? ""),
-      checked: r.checked === true,
-      createdAt: String(r.created_at),
-    }));
-  },
-  async insertItem(familyId, item, createdAt) {
-    const { data, error } = await (createAdminClient() as any)
-      .from("shopping_items")
-      .insert({ family_id: familyId, name: item.name, checked: item.checked, created_at: createdAt })
-      .select("id")
-      .single();
-    if (error) throw error;
-    return { id: String(data.id) };
-  },
-  async updateItem(familyId, id, patch) {
-    const row: Record<string, unknown> = {};
-    if (patch.name !== undefined) row.name = patch.name;
-    if (patch.checked !== undefined) row.checked = patch.checked;
-    if (patch.createdAt !== undefined) row.created_at = patch.createdAt;
-    const { error } = await (createAdminClient() as any)
-      .from("shopping_items")
-      .update(row)
-      .eq("id", id)
-      .eq("family_id", familyId);
-    if (error) throw error;
-  },
-  async deleteItem(familyId, id) {
-    const { error } = await (createAdminClient() as any)
-      .from("shopping_items")
-      .delete()
-      .eq("id", id)
-      .eq("family_id", familyId);
-    if (error) throw error;
+  async apply({ familyId, request, tokenId, tokenName }) {
+    const { data, error } = await (createAdminClient() as any).rpc("shopping_sync_apply", {
+      p_family_id: familyId,
+      p_source: request.source,
+      p_items: request.items,
+      p_dry_run: request.dryRun,
+      p_allow_mass_delete: request.allowMassDelete,
+      p_adopt: request.adopt,
+      p_token_id: tokenId,
+      p_token_name: tokenName,
+    });
+    if (error) throw new Error(`shopping_sync_apply failed: ${error.message}`);
+    return (data ?? {}) as Record<string, unknown>;
   },
 };

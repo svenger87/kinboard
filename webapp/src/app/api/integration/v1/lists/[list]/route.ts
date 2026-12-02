@@ -23,6 +23,7 @@ import { addShoppingItemFromText } from "@/lib/shopping-enrich";
 import { parseQuantityText, type Quantity } from "@/lib/shopping-merge";
 import { createListTask } from "@/lib/integration-tasks";
 import { liveShoppingSyncDeps, reconcileShoppingList } from "@/lib/integration-shopping-sync";
+import { destructiveLimitResponse } from "@/lib/integration-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -204,16 +205,21 @@ export async function POST(
 
 /**
  * PUT /api/integration/v1/lists/shopping
- * `{ items: [{ name, checked }] }` — the caller's FULL shopping list, in
- * its order, reconciled onto the family's list (lib/integration-shopping-
- * sync.ts): the Lists app is the source of truth and the board mirrors it,
- * the shape the pocket-money ledger sync uses for the same reason.
+ * `{ items: [{ id?, name, checked }], source?, dry_run?, allow_mass_delete?,
+ * adopt? }` — an outside app's full shopping list, in its order.
  *
- * Shopping only — the task list has no outside source of truth to mirror —
- * and no Idempotency-Key: the push asserts a state, so a repeat is a no-op
- * by construction and answers with zero counts.
+ * The board's list is shared, so the push manages only the items it added
+ * (or adopted when asked): it adds, renames, ticks and removes those, and
+ * never an item a person, Bring! or another integration put there
+ * (lib/integration-shopping-sync.ts, migration 107). A push that would
+ * remove many of its own items at once is refused unless confirmed;
+ * `dry_run` reports without writing.
  *
- * Answers 200 `{ adopted, inserted, updated, deleted, total }`.
+ * Shopping only, and no Idempotency-Key: the push asserts a state, so a
+ * repeat changes nothing and answers with zero counts.
+ *
+ * Answers 200 `{ adopted, inserted, updated, deleted, unchanged, owned,
+ * total, source, dry_run }`, 409 when the guard refuses.
  */
 export async function PUT(
   request: NextRequest,
@@ -229,6 +235,8 @@ export async function PUT(
         { status: 404 },
       );
     }
+    const limited = destructiveLimitResponse(context);
+    if (limited) return limited;
 
     let body: unknown;
     try {
@@ -238,13 +246,13 @@ export async function PUT(
     }
     try {
       const result = await reconcileShoppingList(
-        { familyId: context.familyId, body },
+        { familyId: context.familyId, tokenId: context.tokenId, tokenName: context.name, body },
         liveShoppingSyncDeps,
       );
       return NextResponse.json(result.body, { status: result.status });
     } catch (err) {
       await logApiError("integration/lists/shopping/sync", err);
-      return NextResponse.json({ error: "Could not reconcile the shopping list", code: "internal_error" }, { status: 500 });
+      return NextResponse.json({ error: "Could not reconcile the shopping list; nothing was changed", code: "internal_error" }, { status: 500 });
     }
   });
 }

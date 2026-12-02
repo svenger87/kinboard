@@ -25,6 +25,8 @@ import { familyMatchesSession, requireSession } from "@/lib/require-session";
 //     RFC-017; account_id kept, nullable, for one release)
 //   people → point_purchases (RFC-017 §5, the creature shop)
 //   people → creatures (RFC-017; keyed by person_id, no id of its own)
+//   pocket_money_transactions → ledger_sync_mirror; shopping_items →
+//     shopping_sync_items (what a full-state sync owns, migration 107)
 //
 // NEVER included: families.join_code, devices, push_subscriptions,
 // notification_preferences, scheduled_notifications, notification_logs,
@@ -200,6 +202,15 @@ export async function GET(request: NextRequest) {
     let pocket_money_goals = await fetchAllByIds(db, "pocket_money_goals", "account_id", pocketMoneyAccountIds);
     const pocket_money_transactions = await fetchAllByIds(db, "pocket_money_transactions", "account_id", pocketMoneyAccountIds);
     const pocket_money_withdrawal_requests = await fetchAllByIds(db, "pocket_money_withdrawal_requests", "account_id", pocketMoneyAccountIds);
+    // Which entries and items a full-state sync owns (migrations/
+    // 107_integration_sync.sql): without them, the first push after a
+    // restore would find nothing it owns and book its ledger a second time.
+    const ledger_sync_mirror = await fetchAll(db, (q, from, to) =>
+      q.from("ledger_sync_mirror").select("*").eq("family_id", familyId).order("transaction_id").range(from, to)
+    );
+    const shopping_sync_items = await fetchAll(db, (q, from, to) =>
+      q.from("shopping_sync_items").select("*").eq("family_id", familyId).order("shopping_item_id").range(from, to)
+    );
     // Rewards bought with task points (migrations/070_point_rewards.sql).
     // The requests are what makes a points balance: without them a restore
     // would hand back every point already spent.
@@ -298,6 +309,8 @@ export async function GET(request: NextRequest) {
         pocket_money_goals,
         pocket_money_transactions,
         pocket_money_withdrawal_requests,
+        ledger_sync_mirror,
+        shopping_sync_items,
         point_rewards,
         point_redemptions,
         point_purchases,

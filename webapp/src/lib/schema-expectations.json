@@ -282,6 +282,15 @@
     "updated_at",
     "value"
   ],
+  "integration_sync_runs": [
+    "counts",
+    "created_at",
+    "family_id",
+    "id",
+    "kind",
+    "token_id",
+    "token_name"
+  ],
   "integration_tokens": [
     "created_at",
     "expires_at",
@@ -337,13 +346,15 @@
   ],
   "ledger_sync_mirror": [
     "account_id",
+    "adopted",
     "amount_cents",
+    "auto",
     "created_at",
     "entry_date",
     "family_id",
-    "kinboard_tx_id",
     "ledger_entry_id",
     "note",
+    "transaction_id",
     "updated_at"
   ],
   "meal_plan_entries": [
@@ -701,6 +712,17 @@
     "recipe_id",
     "source_device_id",
     "unit"
+  ],
+  "shopping_sync_items": [
+    "adopted",
+    "checked",
+    "created_at",
+    "external_id",
+    "family_id",
+    "name",
+    "shopping_item_id",
+    "source",
+    "updated_at"
   ],
   "subjects": [
     "color",

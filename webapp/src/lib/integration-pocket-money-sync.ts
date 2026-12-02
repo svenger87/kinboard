@@ -1,90 +1,103 @@
 /**
- * Pocket money mirrored from the Allowance Ledger, through the Integration
- * API (POST /api/integration/v1/pocket-money/ledger-sync).
+ * A pocket-money ledger kept in an outside app, mirrored through the
+ * Integration API (POST /api/integration/v1/pocket-money/ledger-sync).
  *
- * The Allowance Ledger — a small app of the household's that lives outside
- * Kinboard — is the single source of truth for the children's pocket money.
- * Kinboard's side is display-only: what the ledger says is what the accounts
- * show, and a transaction a family member adds on a Kinboard screen to one
- * of these accounts is removed by the next push, exactly as the direct
- * database sync that this replaces used to remove it.
+ * The push is the ledger's FULL state for the accounts it names, and the
+ * answer is a reconcile. What that reconcile may touch is the whole safety
+ * story, and it lives in one SQL function, `ledger_sync_apply()`
+ * (docker/migrations/107_integration_sync.sql), so it runs in one
+ * transaction per push under a per-family lock:
  *
- * The push is the ledger's FULL state for the accounts it manages, not a
- * stream of changes, and the answer is a reconcile: make Kinboard match.
- * That shape is what makes the endpoint safe to call on every ledger save
- * and on a five-minute timer alike, with no Idempotency-Key (RFC-001 §3's
- * keys exist for operations that DO something per call; this one asserts a
- * state, so a repeat is a no-op by construction — the specs prove the second
- * identical push changes nothing and reports zeros).
+ *   - Only rows the sync booked itself, or adopted on a strict match
+ *     (amount, type and day all equal, as many entries as rows of that
+ *     key), are ever changed or removed. A booking made on a screen, the
+ *     allowance and interest the server books, a redeemed request: never.
+ *     The pairings are `ledger_sync_mirror`.
+ *   - Every balance change is `book_pocket_money()` or
+ *     `reverse_pocket_money_transaction()`: deltas under the account's row
+ *     lock, never below zero, so the allowance cron running alongside keeps
+ *     its booking. The balance is the result, not something the push sets.
+ *   - `dry_run` runs the same code and rolls it back.
+ *   - A push that would remove more than a few of the sync's own rows, or
+ *     all of them, or that sends an account with no entries, is refused
+ *     (409) unless it says `allow_mass_delete: true`.
+ *   - Each applied push that changed something is recorded, with the token,
+ *     in `integration_sync_runs`.
  *
- * How an entry keeps its identity across the two systems: the ledger's own
- * entry id, remembered in ledger_sync_mirror (migration 102)
- * together with the amount / note / date last pushed. An edit in the ledger
- * is therefore an UPDATE of the same Kinboard transaction, a delete in the
- * ledger deletes it here, and a transaction already on the account when an
- * entry is first seen — the opening balances, historically — is adopted
- * when account and amount match, rather than duplicated.
- *
- * A mirrored entry whose transaction has meanwhile been deleted on a
- * Kinboard screen is the one deliberate divergence from the old sync: the
- * old one's state file went on believing the pairing, and the entry never
- * came back. Here the stale pairing is dropped and the entry is adopted or
- * inserted afresh — the ledger is the source of truth, so its entries win.
- *
- * `reconcileLedgerPocketMoney` takes its store as a dependency so every
- * rule — adoption, update, deletion, the display-only sweep, the balances —
- * is tested against fakes (e2e/integration-pocket-money-sync.spec.ts); the
- * live store is below it.
+ * This file checks the body and turns the function's answer into HTTP.
+ * Entries are dated noon of their day in the family's time zone: noon
+ * belongs to its day however a reader's clock is set and is never inside a
+ * DST gap.
  */
 
 import { createAdminClient } from "@/lib/db/server";
-
-const db = () => createAdminClient() as any;
+import { familyDateKey } from "@/lib/family-time";
 
 // ── the wire shape ───────────────────────────────────────────────────────────
 
 /** A ledger note is a household scribble, not a document. */
 export const LEDGER_NOTE_MAX = 1000;
-/** Far beyond any household ledger; a cap exists so a broken client cannot
- *  ask for a hundred thousand writes in one request. */
+/** A cap so a broken client cannot ask for a hundred thousand writes in one request. */
 export const LEDGER_SYNC_MAX_ACCOUNTS = 100;
 export const LEDGER_SYNC_MAX_ENTRIES = 20_000;
-/** $1,000,000.00 — a sanity bound, two orders past any real entry. */
+/** 999,999.99 in the account's currency — a sanity bound. */
 export const LEDGER_SYNC_MAX_AMOUNT_CENTS = 99_999_999;
+/** No entry may be dated before this; nothing after the family's today. */
+export const EARLIEST_ENTRY_DATE = "2000-01-01";
 
 export interface LedgerEntryInput {
-  entryId: number;
-  amountCents: number;
+  entry_id: number;
+  amount_cents: number;
   note: string | null;
   /** `YYYY-MM-DD`, the day the ledger dates the entry. */
-  entryDate: string;
-  /** True when the ledger created the entry itself (the weekly allowance). */
+  entry_date: string;
+  /** True when the ledger created the entry itself (a recurring allowance). */
   auto: boolean;
 }
 
 export interface LedgerAccountInput {
-  accountId: string;
+  account_id: string;
   entries: LedgerEntryInput[];
+}
+
+export interface LedgerSyncRequest {
+  accounts: LedgerAccountInput[];
+  dryRun: boolean;
+  allowMassDelete: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
 
-function isRealDate(value: string): boolean {
+export function isRealDate(value: string): boolean {
   if (!DATE_SHAPE.test(value)) return false;
   const [y, m, d] = value.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }
 
-/** The body, checked: the ledger's full state, or the 400 that says what is wrong. */
-export function parseLedgerSyncBody(body: unknown):
-  | { ok: true; accounts: LedgerAccountInput[] }
+/** An optional boolean flag: absent is false, anything but a boolean is refused. */
+function flag(value: unknown): boolean | null {
+  if (value === undefined || value === null) return false;
+  return typeof value === "boolean" ? value : null;
+}
+
+/**
+ * The body, checked: the ledger's full state, or the 400 that says what is
+ * wrong. `today` is the family's date (`YYYY-MM-DD`); no entry may be dated
+ * after it.
+ */
+export function parseLedgerSyncBody(body: unknown, today: string):
+  | { ok: true; value: LedgerSyncRequest }
   | { ok: false; error: string } {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { ok: false, error: "A JSON object body is required" };
   }
   const b = body as Record<string, unknown>;
+  const dryRun = flag(b.dry_run);
+  const allowMassDelete = flag(b.allow_mass_delete);
+  if (dryRun === null) return { ok: false, error: "dry_run must be true or false" };
+  if (allowMassDelete === null) return { ok: false, error: "allow_mass_delete must be true or false" };
   if (!Array.isArray(b.accounts) || b.accounts.length === 0) {
     return { ok: false, error: "accounts must be a non-empty array" };
   }
@@ -102,10 +115,11 @@ export function parseLedgerSyncBody(body: unknown):
     if (typeof a.account_id !== "string" || !UUID.test(a.account_id)) {
       return { ok: false, error: "account_id must be the id of a pocket money account (GET /pocket-money)" };
     }
-    if (seenAccounts.has(a.account_id)) {
+    const accountId = a.account_id.toLowerCase();
+    if (seenAccounts.has(accountId)) {
       return { ok: false, error: `account ${a.account_id} is listed twice` };
     }
-    seenAccounts.add(a.account_id);
+    seenAccounts.add(accountId);
     if (!Array.isArray(a.entries)) {
       return { ok: false, error: `entries for account ${a.account_id} must be an array` };
     }
@@ -120,7 +134,7 @@ export function parseLedgerSyncBody(body: unknown):
         return { ok: false, error: "each entry must be an object" };
       }
       const e = rawEntry as Record<string, unknown>;
-      if (typeof e.entry_id !== "number" || !Number.isInteger(e.entry_id) || e.entry_id < 1) {
+      if (typeof e.entry_id !== "number" || !Number.isSafeInteger(e.entry_id) || e.entry_id < 1) {
         return { ok: false, error: "entry_id must be a positive integer (the ledger's own id for the entry)" };
       }
       if (seenEntries.has(e.entry_id)) {
@@ -128,352 +142,117 @@ export function parseLedgerSyncBody(body: unknown):
       }
       seenEntries.add(e.entry_id);
       if (
-        typeof e.amount_cents !== "number" || !Number.isInteger(e.amount_cents)
+        typeof e.amount_cents !== "number" || !Number.isInteger(e.amount_cents) || e.amount_cents === 0
         || Math.abs(e.amount_cents) > LEDGER_SYNC_MAX_AMOUNT_CENTS
       ) {
-        return { ok: false, error: "amount_cents must be an integer number of cents" };
+        return { ok: false, error: `entry ${e.entry_id}: amount_cents must be a non-zero integer number of cents` };
       }
       let note: string | null = null;
       if (e.note !== undefined && e.note !== null) {
-        if (typeof e.note !== "string") return { ok: false, error: "note must be a string" };
+        if (typeof e.note !== "string") return { ok: false, error: `entry ${e.entry_id}: note must be a string` };
         if (e.note.length > LEDGER_NOTE_MAX) {
-          return { ok: false, error: `note must be at most ${LEDGER_NOTE_MAX} characters` };
+          return { ok: false, error: `entry ${e.entry_id}: note must be at most ${LEDGER_NOTE_MAX} characters` };
         }
         note = e.note.length > 0 ? e.note : null;
       }
       if (typeof e.entry_date !== "string" || !isRealDate(e.entry_date)) {
-        return { ok: false, error: "entry_date must be a real date as YYYY-MM-DD" };
+        return { ok: false, error: `entry ${e.entry_id}: entry_date must be a real date as YYYY-MM-DD` };
+      }
+      if (e.entry_date < EARLIEST_ENTRY_DATE || e.entry_date > today) {
+        return { ok: false, error: `entry ${e.entry_id}: entry_date must be between ${EARLIEST_ENTRY_DATE} and today (${today})` };
       }
       if (typeof e.auto !== "boolean") {
-        return { ok: false, error: "auto must be true or false" };
+        return { ok: false, error: `entry ${e.entry_id}: auto must be true or false` };
       }
-      entries.push({
-        entryId: e.entry_id,
-        amountCents: e.amount_cents,
-        note,
-        entryDate: e.entry_date,
-        auto: e.auto,
-      });
+      if (e.auto && e.amount_cents < 0) {
+        return { ok: false, error: `entry ${e.entry_id}: an automatic entry (an allowance) must be positive` };
+      }
+      entries.push({ entry_id: e.entry_id, amount_cents: e.amount_cents, note, entry_date: e.entry_date, auto: e.auto });
     }
-    accounts.push({ accountId: a.account_id, entries });
+    accounts.push({ account_id: accountId, entries });
   }
-  return { ok: true, accounts };
+  return { ok: true, value: { accounts, dryRun, allowMassDelete } };
 }
 
-// ── how an entry lands on the account ────────────────────────────────────────
-
-/** The transaction type a ledger entry wears, as the old sync derived it. */
-export function ledgerTxType(amountCents: number, auto: boolean): string {
-  if (auto) return "allowance";
-  return amountCents >= 0 ? "manual_deposit" : "withdrawal";
-}
-
-const LEDGER_TZ = "America/Los_Angeles";
-
-/** The zone's offset from UTC at an instant, in milliseconds. */
-function zoneOffsetMs(instant: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-  }).formatToParts(instant);
-  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  const wallAsUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
-  return wallAsUtc - Math.floor(instant.getTime() / 1000) * 1000;
-}
-
-/**
- * When a ledger entry sits on the Kinboard timeline: noon on its date in
- * the household's timezone — the old sync's `entry_date 12:00:00 AT TIME
- * ZONE 'America/Los_Angeles'`. Noon, not midnight, so the entry belongs to
- * its day however the reader's clock is set; noon is also never inside a
- * DST gap or fold, so the correction below settles in one step.
- */
-export function ledgerEntryCreatedAt(entryDate: string): string {
-  const [y, m, d] = entryDate.split("-").map(Number);
-  let utcMs = Date.UTC(y, m - 1, d, 12, 0, 0);
-  for (let i = 0; i < 2; i++) {
-    const corrected = Date.UTC(y, m - 1, d, 12, 0, 0) - zoneOffsetMs(new Date(utcMs), LEDGER_TZ);
-    if (corrected === utcMs) break;
-    utcMs = corrected;
-  }
-  return new Date(utcMs).toISOString();
-}
-
-interface TxFields {
-  amountCents: number;
-  note: string | null;
-  type: string;
-  createdAt: string;
-}
-
-function txFields(entry: LedgerEntryInput): TxFields {
-  return {
-    amountCents: entry.amountCents,
-    note: entry.note,
-    type: ledgerTxType(entry.amountCents, entry.auto),
-    createdAt: ledgerEntryCreatedAt(entry.entryDate),
-  };
-}
-
-// ── the store ────────────────────────────────────────────────────────────────
-
-export interface MirrorRow {
-  entryId: number;
-  kinboardTxId: string;
-  amountCents: number;
-  note: string | null;
-  entryDate: string;
-}
-
-export interface LedgerSyncDeps {
-  /** Every pocket-money account id of the family — the payload may only name these. */
-  familyAccountIds: (familyId: string) => Promise<string[]>;
-  /** The account's transactions, oldest first: adoption takes the earliest match. */
-  listTransactions: (accountId: string) => Promise<{ id: string; amountCents: number }[]>;
-  listMirror: (familyId: string, accountId: string) => Promise<MirrorRow[]>;
-  insertTransaction: (accountId: string, fields: TxFields) => Promise<{ id: string }>;
-  updateTransaction: (txId: string, fields: TxFields) => Promise<void>;
-  deleteTransaction: (txId: string) => Promise<void>;
-  insertMirror: (familyId: string, accountId: string, row: MirrorRow) => Promise<void>;
-  updateMirror: (familyId: string, accountId: string, row: MirrorRow) => Promise<void>;
-  deleteMirror: (familyId: string, accountId: string, entryId: number) => Promise<void>;
-  setBalance: (accountId: string, balanceCents: number) => Promise<void>;
-}
+// ── the push ─────────────────────────────────────────────────────────────────
 
 export interface LedgerSyncResult {
   status: number;
   body: Record<string, unknown>;
 }
 
+/** What the push needs from the outside world; the live one is below. */
+export interface LedgerSyncDeps {
+  timeZone: (familyId: string) => Promise<string>;
+  apply: (args: {
+    familyId: string; timeZone: string; accounts: LedgerAccountInput[];
+    dryRun: boolean; allowMassDelete: boolean; tokenId: string; tokenName: string;
+  }) => Promise<Record<string, unknown>>;
+  now?: () => Date;
+}
+
 const fail = (status: number, code: string, error: string, extra: Record<string, unknown> = {}): LedgerSyncResult =>
   ({ status, body: { error, code, ...extra } });
 
-/**
- * Make the named accounts match the pushed state. Everything is validated
- * before anything is written: a push naming an account outside the token's
- * family is refused whole, so a bad push can never half-apply.
- */
+/** The function's answer, with the account balances in cents and in currency units. */
+function okBody(answer: Record<string, unknown>): Record<string, unknown> {
+  const accounts = Array.isArray(answer.accounts) ? (answer.accounts as Record<string, unknown>[]) : [];
+  const balances: Record<string, number> = {};
+  for (const a of accounts) balances[String(a.account_id)] = Number(a.balance_cents);
+  const { ok: _ok, ...rest } = answer;
+  return { ...rest, balances };
+}
+
 export async function reconcileLedgerPocketMoney(
-  input: { familyId: string; body: unknown },
+  input: { familyId: string; tokenId: string; tokenName: string; body: unknown },
   deps: LedgerSyncDeps,
 ): Promise<LedgerSyncResult> {
-  const parsed = parseLedgerSyncBody(input.body);
+  const timeZone = await deps.timeZone(input.familyId);
+  const today = familyDateKey((deps.now ?? (() => new Date()))(), timeZone);
+  const parsed = parseLedgerSyncBody(input.body, today);
   if (!parsed.ok) return fail(400, "invalid_request", parsed.error);
 
-  const familyAccounts = new Set(await deps.familyAccountIds(input.familyId));
-  for (const account of parsed.accounts) {
-    if (!familyAccounts.has(account.accountId)) {
-      return fail(
-        400, "invalid_request",
-        `Account ${account.accountId} is not a pocket money account of this family; nothing was changed`,
-        { reason: "unknown_account", account_id: account.accountId },
-      );
-    }
+  const answer = await deps.apply({
+    familyId: input.familyId, timeZone, accounts: parsed.value.accounts,
+    dryRun: parsed.value.dryRun, allowMassDelete: parsed.value.allowMassDelete,
+    tokenId: input.tokenId, tokenName: input.tokenName,
+  });
+  if (answer.ok === true) return { status: 200, body: okBody(answer) };
+  switch (answer.error) {
+    case "unknown_account":
+      return fail(400, "invalid_request",
+        `Account ${String(answer.account_id)} is not a pocket money account of this family; nothing was changed`,
+        { reason: "unknown_account", account_id: answer.account_id });
+    case "mass_delete":
+      return fail(409, "conflict",
+        "This push would remove more of the entries it booked than a sync normally does, or sends an account with no entries; nothing was changed. Check it with dry_run, and send allow_mass_delete: true if it is meant.",
+        { reason: "mass_delete", accounts: answer.accounts, dry_run: answer.dry_run });
+    case "insufficient_funds":
+      return fail(409, "conflict",
+        `The push would take account ${String(answer.account_id)} below zero (money booked here has already been spent); nothing was changed`,
+        { reason: "insufficient_funds", account_id: answer.account_id, dry_run: answer.dry_run });
+    default:
+      throw new Error(`ledger_sync_apply answered ${JSON.stringify(answer).slice(0, 200)}`);
   }
-
-  let adopted = 0;
-  let inserted = 0;
-  let updated = 0;
-  let deleted = 0;
-  const balances: Record<string, number> = {};
-
-  for (const account of parsed.accounts) {
-    const entries = [...account.entries].sort((x, y) => x.entryId - y.entryId);
-    const mirror = new Map<number, MirrorRow>(
-      (await deps.listMirror(input.familyId, account.accountId)).map((row) => [row.entryId, row]),
-    );
-    const existing = await deps.listTransactions(account.accountId);
-    const existingById = new Map(existing.map((t) => [t.id, t]));
-    const usedTx = new Set([...mirror.values()].map((row) => row.kinboardTxId));
-    const live = new Set(entries.map((e) => e.entryId));
-
-    for (const entry of entries) {
-      const fields = txFields(entry);
-      let paired = mirror.get(entry.entryId);
-      // A pairing whose transaction is gone (deleted on a screen) is no
-      // pairing: drop it and let the entry adopt or insert below, so the
-      // ledger's entries always land.
-      if (paired && !existingById.has(paired.kinboardTxId)) {
-        await deps.deleteMirror(input.familyId, account.accountId, entry.entryId);
-        usedTx.delete(paired.kinboardTxId);
-        mirror.delete(entry.entryId);
-        paired = undefined;
-      }
-      if (paired) {
-        if (
-          paired.amountCents !== entry.amountCents
-          || paired.note !== entry.note
-          || paired.entryDate !== entry.entryDate
-        ) {
-          await deps.updateTransaction(paired.kinboardTxId, fields);
-          const row = { ...paired, amountCents: entry.amountCents, note: entry.note, entryDate: entry.entryDate };
-          await deps.updateMirror(input.familyId, account.accountId, row);
-          mirror.set(entry.entryId, row);
-          updated += 1;
-        }
-        continue;
-      }
-      const match = existing.find((t) => t.amountCents === entry.amountCents && !usedTx.has(t.id));
-      let txId: string;
-      if (match) {
-        txId = match.id;
-        await deps.updateTransaction(txId, fields);
-        adopted += 1;
-      } else {
-        txId = (await deps.insertTransaction(account.accountId, fields)).id;
-        inserted += 1;
-      }
-      usedTx.add(txId);
-      existingById.set(txId, { id: txId, amountCents: entry.amountCents });
-      const row: MirrorRow = {
-        entryId: entry.entryId, kinboardTxId: txId,
-        amountCents: entry.amountCents, note: entry.note, entryDate: entry.entryDate,
-      };
-      await deps.insertMirror(input.familyId, account.accountId, row);
-      mirror.set(entry.entryId, row);
-    }
-
-    // Ledger deletions propagate.
-    for (const [entryId, row] of [...mirror]) {
-      if (!live.has(entryId)) {
-        await deps.deleteTransaction(row.kinboardTxId);
-        await deps.deleteMirror(input.familyId, account.accountId, entryId);
-        mirror.delete(entryId);
-        deleted += 1;
-      }
-    }
-
-    // Display-only: a transaction on the account that no ledger entry
-    // mirrors does not survive a push.
-    const keep = new Set([...mirror.values()].map((row) => row.kinboardTxId));
-    for (const tx of await deps.listTransactions(account.accountId)) {
-      if (!keep.has(tx.id)) {
-        await deps.deleteTransaction(tx.id);
-        deleted += 1;
-      }
-    }
-
-    // The balance is the ledger's sum, never a running total of our own.
-    const balance = entries.reduce((sum, e) => sum + e.amountCents, 0);
-    await deps.setBalance(account.accountId, balance);
-    balances[account.accountId] = balance;
-  }
-
-  return { status: 200, body: { adopted, inserted, updated, deleted, balances } };
 }
 
-// ── the live store ───────────────────────────────────────────────────────────
+// ── the live wiring ──────────────────────────────────────────────────────────
 
-function must<T>(result: { data: T; error: { message: string } | null }, what: string): T {
-  if (result.error) throw new Error(`Failed to ${what}: ${result.error.message}`);
-  return result.data;
+export function liveLedgerSyncDeps(timeZone: (familyId: string) => Promise<string>): LedgerSyncDeps {
+  return {
+    timeZone,
+    async apply(args) {
+      const { data, error } = await (createAdminClient() as any).rpc("ledger_sync_apply", {
+        p_family_id: args.familyId,
+        p_time_zone: args.timeZone,
+        p_accounts: args.accounts,
+        p_dry_run: args.dryRun,
+        p_allow_mass_delete: args.allowMassDelete,
+        p_token_id: args.tokenId,
+        p_token_name: args.tokenName,
+      });
+      if (error) throw new Error(`ledger_sync_apply failed: ${error.message}`);
+      return (data ?? {}) as Record<string, unknown>;
+    },
+  };
 }
-
-export const liveLedgerSyncDeps: LedgerSyncDeps = {
-  async familyAccountIds(familyId) {
-    const rows = must(
-      await db().from("pocket_money_accounts").select("id").eq("family_id", familyId),
-      "read the family's accounts",
-    ) as { id: string }[];
-    return rows.map((r) => r.id);
-  },
-  async listTransactions(accountId) {
-    const rows = must(
-      await db().from("pocket_money_transactions")
-        .select("id, amount_cents")
-        .eq("account_id", accountId)
-        .order("created_at", { ascending: true })
-        .order("id", { ascending: true }),
-      "read the account's transactions",
-    ) as { id: string; amount_cents: number }[];
-    return rows.map((r) => ({ id: r.id, amountCents: r.amount_cents }));
-  },
-  async listMirror(familyId, accountId) {
-    const rows = must(
-      await db().from("ledger_sync_mirror")
-        .select("ledger_entry_id, kinboard_tx_id, amount_cents, note, entry_date")
-        .eq("family_id", familyId)
-        .eq("account_id", accountId),
-      "read the ledger mirror",
-    ) as { ledger_entry_id: number; kinboard_tx_id: string; amount_cents: number; note: string | null; entry_date: string }[];
-    return rows.map((r) => ({
-      entryId: Number(r.ledger_entry_id), kinboardTxId: r.kinboard_tx_id,
-      amountCents: r.amount_cents, note: r.note, entryDate: r.entry_date,
-    }));
-  },
-  async insertTransaction(accountId, fields) {
-    const row = must(
-      await db().from("pocket_money_transactions")
-        .insert({
-          account_id: accountId, amount_cents: fields.amountCents,
-          type: fields.type, note: fields.note, created_at: fields.createdAt,
-        })
-        .select("id")
-        .single(),
-      "insert a transaction",
-    ) as { id: string };
-    return { id: row.id };
-  },
-  async updateTransaction(txId, fields) {
-    must(
-      await db().from("pocket_money_transactions")
-        .update({
-          amount_cents: fields.amountCents, note: fields.note,
-          type: fields.type, created_at: fields.createdAt,
-        })
-        .eq("id", txId)
-        .select("id"),
-      "update a transaction",
-    );
-  },
-  async deleteTransaction(txId) {
-    must(
-      await db().from("pocket_money_transactions").delete().eq("id", txId).select("id"),
-      "delete a transaction",
-    );
-  },
-  async insertMirror(familyId, accountId, row) {
-    must(
-      await db().from("ledger_sync_mirror").insert({
-        family_id: familyId, account_id: accountId, ledger_entry_id: row.entryId,
-        kinboard_tx_id: row.kinboardTxId, amount_cents: row.amountCents,
-        note: row.note, entry_date: row.entryDate,
-      }).select("ledger_entry_id"),
-      "remember a mirrored entry",
-    );
-  },
-  async updateMirror(familyId, accountId, row) {
-    must(
-      await db().from("ledger_sync_mirror")
-        .update({
-          amount_cents: row.amountCents, note: row.note, entry_date: row.entryDate,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("family_id", familyId)
-        .eq("account_id", accountId)
-        .eq("ledger_entry_id", row.entryId)
-        .select("ledger_entry_id"),
-      "update a mirrored entry",
-    );
-  },
-  async deleteMirror(familyId, accountId, entryId) {
-    must(
-      await db().from("ledger_sync_mirror")
-        .delete()
-        .eq("family_id", familyId)
-        .eq("account_id", accountId)
-        .eq("ledger_entry_id", entryId)
-        .select("ledger_entry_id"),
-      "forget a mirrored entry",
-    );
-  },
-  async setBalance(accountId, balanceCents) {
-    must(
-      await db().from("pocket_money_accounts")
-        .update({ balance_cents: balanceCents })
-        .eq("id", accountId)
-        .select("id"),
-      "set the account balance",
-    );
-  },
-};

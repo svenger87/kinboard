@@ -52,11 +52,14 @@ test.describe("migrations", () => {
     expect(touching).toContain("migrations/070_point_rewards.sql");
     // A later file may name the tables — the change-feed trigger
     // (084_change_feed.sql) puts a trigger on them, 100_tiedenwerk_schema.sql
-    // reads one in the notify function it renames — but only if it grants
-    // nothing and creates no pocket_money_* table, so it cannot undo the revoke.
+    // reads one in the notify function it renames, 107_integration_sync.sql
+    // books through functions on them — but only if it grants nothing to
+    // anyone but the service role and creates no pocket_money_* table, so it
+    // cannot undo the revoke.
     for (const f of touching.filter((t) => t > SELF)) {
       const sql = sqlOf(f);
-      expect(sql, `${f} sorts after ${SELF} and grants`).not.toMatch(/\bGRANT\b/i);
+      const grants = [...sql.matchAll(/\bGRANT\b[\s\S]*?;/gi)].map((m) => m[0].replace(/\s+/g, " "));
+      expect(grants.filter((g) => !/\bTO\s+service_role\s*;$/i.test(g)), `${f} sorts after ${SELF} and grants`).toEqual([]);
       expect(sql, `${f} sorts after ${SELF} and creates a pocket money table`)
         .not.toMatch(/\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?pocket_money_/i);
     }

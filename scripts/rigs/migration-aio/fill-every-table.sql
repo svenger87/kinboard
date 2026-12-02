@@ -34,6 +34,13 @@ BEGIN
   INSERT INTO pocket_money_transactions (account_id, amount_cents, type, note, related_goal_id)
     VALUES (acct, 500, 'allowance', awkward, goal), (acct, -120, 'withdrawal', '', NULL), (acct, 3, 'interest', NULL, NULL);
   INSERT INTO pocket_money_withdrawal_requests (account_id, amount_cents, reason, status) VALUES (acct, 250, 'Kino', 'pending');
+  INSERT INTO ledger_sync_mirror (family_id, account_id, ledger_entry_id, transaction_id, amount_cents, note, entry_date, auto, adopted)
+    SELECT fam, acct, 9001, id, amount_cents, awkward, current_date, true, false FROM pocket_money_transactions
+     WHERE account_id = acct AND type = 'allowance' AND note = awkward LIMIT 1 ON CONFLICT DO NOTHING;
+  INSERT INTO integration_sync_runs (family_id, kind, token_name, counts) VALUES (fam, 'ledger', awkward, '{"inserted": 1}');
+  INSERT INTO shopping_sync_items (family_id, source, external_id, shopping_item_id, name, checked)
+    SELECT fam, 'mig-fill', 'id:' || awkward, id, name, checked FROM shopping_items WHERE family_id = fam ORDER BY created_at LIMIT 1
+    ON CONFLICT DO NOTHING;
   INSERT INTO point_rewards (id, family_id, title, cost_points, icon, active) VALUES (rew, fam, 'Extra story', 30, '📚', true) ON CONFLICT DO NOTHING;
   INSERT INTO point_redemptions (family_id, account_id, reward_id, title, icon, cost_points, status, person_id)
     VALUES (fam, acct, rew, 'Extra story', '📚', 30, 'approved', per);

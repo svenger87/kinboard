@@ -1219,6 +1219,44 @@ export type Database = {
           },
         ]
       }
+      integration_sync_runs: {
+        Row: {
+          counts: Json
+          created_at: string
+          family_id: string
+          id: string
+          kind: "ledger" | "shopping"
+          token_id: string | null
+          token_name: string | null
+        }
+        Insert: {
+          counts?: Json
+          created_at?: string
+          family_id: string
+          id?: string
+          kind: "ledger" | "shopping"
+          token_id?: string | null
+          token_name?: string | null
+        }
+        Update: {
+          counts?: Json
+          created_at?: string
+          family_id?: string
+          id?: string
+          kind?: "ledger" | "shopping"
+          token_id?: string | null
+          token_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integration_sync_runs_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       integration_tokens: {
         Row: {
           created_at: string
@@ -1432,35 +1470,41 @@ export type Database = {
       ledger_sync_mirror: {
         Row: {
           account_id: string
+          adopted: boolean
           amount_cents: number
+          auto: boolean
           created_at: string
           entry_date: string
           family_id: string
-          kinboard_tx_id: string
           ledger_entry_id: number
           note: string | null
+          transaction_id: string
           updated_at: string
         }
         Insert: {
           account_id: string
+          adopted?: boolean
           amount_cents: number
+          auto?: boolean
           created_at?: string
           entry_date: string
           family_id: string
-          kinboard_tx_id: string
           ledger_entry_id: number
           note?: string | null
+          transaction_id: string
           updated_at?: string
         }
         Update: {
           account_id?: string
+          adopted?: boolean
           amount_cents?: number
+          auto?: boolean
           created_at?: string
           entry_date?: string
           family_id?: string
-          kinboard_tx_id?: string
           ledger_entry_id?: number
           note?: string | null
+          transaction_id?: string
           updated_at?: string
         }
         Relationships: [
@@ -1479,9 +1523,9 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "ledger_sync_mirror_kinboard_tx_id_fkey"
-            columns: ["kinboard_tx_id"]
-            isOneToOne: false
+            foreignKeyName: "ledger_sync_mirror_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: true
             referencedRelation: "pocket_money_transactions"
             referencedColumns: ["id"]
           },
@@ -3048,6 +3092,57 @@ export type Database = {
           },
         ]
       }
+      shopping_sync_items: {
+        Row: {
+          adopted: boolean
+          checked: boolean
+          created_at: string
+          external_id: string
+          family_id: string
+          name: string
+          shopping_item_id: string
+          source: string
+          updated_at: string
+        }
+        Insert: {
+          adopted?: boolean
+          checked?: boolean
+          created_at?: string
+          external_id: string
+          family_id: string
+          name: string
+          shopping_item_id: string
+          source: string
+          updated_at?: string
+        }
+        Update: {
+          adopted?: boolean
+          checked?: boolean
+          created_at?: string
+          external_id?: string
+          family_id?: string
+          name?: string
+          shopping_item_id?: string
+          source?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shopping_sync_items_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shopping_sync_items_shopping_item_id_fkey"
+            columns: ["shopping_item_id"]
+            isOneToOne: true
+            referencedRelation: "shopping_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subjects: {
         Row: {
           color: string
@@ -3596,6 +3691,17 @@ export type Database = {
         }
         Returns: Json
       }
+      book_pocket_money_dated: {
+        Args: {
+          p_family_id: string
+          p_account_id: string
+          p_amount_cents: number
+          p_type: string
+          p_note: string
+          p_created_at: string
+        }
+        Returns: Json
+      }
       close_todo_days: {
         Args: {
           p_fallback_tz?: string
@@ -3711,6 +3817,18 @@ export type Database = {
           age: number
         }[]
       }
+      ledger_sync_apply: {
+        Args: {
+          p_family_id: string
+          p_time_zone: string
+          p_accounts: Json
+          p_dry_run?: boolean
+          p_allow_mass_delete?: boolean
+          p_token_id?: string
+          p_token_name?: string
+        }
+        Returns: Json
+      }
       pay_pocket_money_allowance: {
         Args: {
           p_account_id: string
@@ -3824,12 +3942,33 @@ export type Database = {
         }
         Returns: Json
       }
+      reverse_pocket_money_transaction: {
+        Args: {
+          p_family_id: string
+          p_transaction_id: string
+          p_manual_only?: boolean
+        }
+        Returns: Json
+      }
       school_holiday_sync_unset_families: {
         Args: never
         Returns: {
           family_id: string
           holiday_region: string
         }[]
+      }
+      shopping_sync_apply: {
+        Args: {
+          p_family_id: string
+          p_source: string
+          p_items: Json
+          p_dry_run?: boolean
+          p_allow_mass_delete?: boolean
+          p_adopt?: boolean
+          p_token_id?: string
+          p_token_name?: string
+        }
+        Returns: Json
       }
       todo_actor: {
         Args: {

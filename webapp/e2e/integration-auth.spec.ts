@@ -1,6 +1,11 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MCP_SCOPES } from "../src/lib/oauth/config";
+import { codeOnly } from "./source-helpers";
 import {
   INTEGRATION_SCOPES,
+  MANUAL_TOKEN_ONLY_SCOPES,
   TOKEN_PREFIX,
   bearerFrom,
   evaluateToken,
@@ -172,6 +177,7 @@ test.describe("scopes", () => {
         "notes:write",
         "pocket_money:read",
         "pocket_money:write",
+        "pocket_money:manage",
         "shopping:write",
         "tasks:write",
         "timers:write",
@@ -299,5 +305,47 @@ test.describe("requireIntegrationAuth with a list of scopes", () => {
     expect(!without.ok && without.response.status).toBe(401);
     const empty = await requireIntegrationAuth(authReq(), [], async () => row({ scopes: ["home:control"] }), NOW);
     expect(empty.ok).toBe(false);
+  });
+});
+
+/**
+ * `pocket_money:manage` books and reverses money with no parent confirming
+ * each entry: a token made by hand in Settings may carry it, an assistant
+ * never — not offered at consent, and dropped from an OAuth-issued token's
+ * scopes even if its row somehow lists it.
+ */
+test.describe("pocket_money:manage is for hand-made tokens only", () => {
+  const authReq = () =>
+    ({ headers: new Headers({ authorization: "Bearer kbi_example" }) }) as unknown as Parameters<
+      typeof requireIntegrationAuth
+    >[0];
+
+  test("a hand-made token with it gets in", async () => {
+    const result = await requireIntegrationAuth(authReq(), "pocket_money:manage",
+      async () => row({ scopes: ["pocket_money:manage"], oauth_client_id: null }), NOW);
+    expect(result.ok).toBe(true);
+  });
+
+  test("an assistant's token with it on the row is refused, and does not see it in its scopes", async () => {
+    const refused = await requireIntegrationAuth(authReq(), "pocket_money:manage",
+      async () => row({ scopes: ["pocket_money:manage", "pocket_money:write"], oauth_client_id: "https://claude.ai/meta" }), NOW);
+    expect(refused.ok).toBe(false);
+    expect(!refused.ok && refused.response.status).toBe(401);
+    const other = await requireIntegrationAuth(authReq(), "pocket_money:write",
+      async () => row({ scopes: ["pocket_money:manage", "pocket_money:write"], oauth_client_id: "https://claude.ai/meta" }), NOW);
+    expect(other.ok && other.context.scopes).toEqual(["pocket_money:write"]);
+  });
+
+  test("no assistant is ever offered a hand-made-only scope, and pocket_money:write alone is not enough", async () => {
+    for (const scope of MANUAL_TOKEN_ONLY_SCOPES) expect(MCP_SCOPES as readonly string[]).not.toContain(scope);
+    expect(MANUAL_TOKEN_ONLY_SCOPES).toContain("pocket_money:manage");
+    const write = await requireIntegrationAuth(authReq(), "pocket_money:manage",
+      async () => row({ scopes: ["pocket_money:write"], oauth_client_id: null }), NOW);
+    expect(write.ok).toBe(false);
+  });
+
+  test("the routes that book directly require it", () => {
+    const route = (p: string) => codeOnly(readFileSync(join(__dirname, "..", "src", "app", "api", "integration", "v1", ...p.split("/"), "route.ts"), "utf8"));
+    expect(route("pocket-money/ledger-sync")).toMatch(/withIntegrationAuth\(request, "pocket_money:manage"/);
   });
 });

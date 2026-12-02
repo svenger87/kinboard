@@ -8,8 +8,8 @@ import { generateIntegrationToken } from "../src/lib/integration-auth";
  * PUT /api/integration/v1/lists/shopping over HTTP, against a stack: the
  * token in the database authenticates (or does not), the push reconciles
  * real rows in shopping_items, a repeat is a no-op, and another family's
- * list is never touched. The rules themselves are faked-store territory
- * (integration-shopping-sync.spec.ts); this is the wiring proof, in
+ * list is never touched. The rules themselves are the SQL function's
+ * (integration-sync-db.spec.ts); this is the wiring proof, in
  * families of its own.
  *
  * One framework behaviour is pinned as-is: a token without the scope
@@ -72,7 +72,7 @@ async function withFamily(page: Page, label: string, body: (familyId: string) =>
   }
 }
 
-test("the shopping push reconciles over HTTP, and only for its own family", async ({ page, request }) => {
+test("the shopping push reconciles over HTTP, only its own items, and only for its own family", async ({ page, request }) => {
   test.setTimeout(120_000);
   await withFamily(page, "shopsync", async (familyId) => {
     const token = seedToken(familyId, ["shopping:write"]);
@@ -88,32 +88,32 @@ test("the shopping push reconciles over HTTP, and only for its own family", asyn
       expect((await put(request, readOnly, push([item("sync milk")]))).status()).toBe(401);
       expect(board(familyId)).toBe("");
 
-      // Rows already on the list are taken over, not duplicated: the tick
-      // lands on the apple row, and the pear row is renamed in place to
-      // the bread the push names at its position.
+      // Items already on the board are someone else's: a push adds its own
+      // beside them and never renames, ticks or removes them.
       seedItem(familyId, "sync pear", false, "2026-11-02T00:00:00Z");
       seedItem(familyId, "sync apple", false, "2026-11-01T00:00:00Z");
       const first = await put(request, token, push([item("sync apple", true), item("sync bread")]));
       expect(first.status()).toBe(200);
-      expect(await first.json()).toMatchObject({ inserted: 0, deleted: 0, total: 2 });
-      expect(board(familyId)).toBe("sync apple|true\nsync bread|false");
+      expect(await first.json()).toMatchObject({ inserted: 2, adopted: 0, deleted: 0, total: 2, source: "integration" });
+      expect(board(familyId).split("\n").sort()).toEqual(["sync apple|false", "sync apple|true", "sync bread|false", "sync pear|false"]);
 
-      // The same push again is a no-op — counts and timestamps alike.
+      // The same push again changes nothing — counts and timestamps alike.
       const stamps = psql(
         `SELECT id || '|' || created_at FROM shopping_items WHERE family_id = ${sqlLit(familyId)} ORDER BY id`,
       );
       const again = await put(request, token, push([item("sync apple", true), item("sync bread")]));
-      expect(await again.json()).toMatchObject({ adopted: 0, inserted: 0, updated: 0, deleted: 0 });
+      expect(await again.json()).toMatchObject({ adopted: 0, inserted: 0, updated: 0, deleted: 0, unchanged: 2 });
       expect(psql(
         `SELECT id || '|' || created_at FROM shopping_items WHERE family_id = ${sqlLit(familyId)} ORDER BY id`,
       )).toBe(stamps);
 
-      // An insert, then a removal.
-      const grown = await put(request, token, push([item("sync apple", true), item("sync bread"), item("sync coffee")]));
-      expect(await grown.json()).toMatchObject({ inserted: 1, deleted: 0, total: 3 });
-      const shrunk = await put(request, token, push([item("sync apple", true)]));
-      expect(await shrunk.json()).toMatchObject({ inserted: 0, deleted: 2, total: 1 });
-      expect(board(familyId)).toBe("sync apple|true");
+      // A dry run writes nothing; an empty push removes only its own two.
+      const dry = await put(request, token, { items: [], dry_run: true });
+      expect(await dry.json()).toMatchObject({ dry_run: true, deleted: 2 });
+      expect(board(familyId).split("\n")).toHaveLength(4);
+      const emptied = await put(request, token, push([]));
+      expect(await emptied.json()).toMatchObject({ deleted: 2, owned: 0 });
+      expect(board(familyId).split("\n").sort()).toEqual(["sync apple|false", "sync pear|false"]);
 
       // The other family's list never moved.
       expect(board(otherFamily)).toBe("sync foreign|false");
