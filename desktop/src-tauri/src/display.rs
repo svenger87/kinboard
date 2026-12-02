@@ -252,6 +252,9 @@ pub(crate) fn tick(app: &AppHandle) {
         };
         (on, why, s.applied, idle)
     });
+    // A site left open in the sheet goes, on a wall screen and in a window.
+    let page_idle = with(|s| s.last_activity.elapsed());
+    crate::links::close_sheet_when_idle(app, page_idle, system_idle);
     if !kiosk {
         // A wall screen left in a window goes back once nobody uses it.
         if shell::return_when_idle(app, idle) {

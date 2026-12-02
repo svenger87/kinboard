@@ -128,6 +128,9 @@ pub(crate) struct DesktopHello {
     version: &'static str,
     capabilities: [&'static str; 8],
     kiosk_supported: bool,
+    /// `sheet` or `blocked`: what a link to another site does on this
+    /// screen (links.rs), so a page can say so instead of a dead tap.
+    other_sites: &'static str,
 }
 
 #[tauri::command]
@@ -140,6 +143,7 @@ pub(crate) async fn desktop_hello(
         version: crate::version(),
         capabilities: ["mode", "zoom", "reload", "display", "layout", "exit", "presence", "notify"],
         kiosk_supported: crate::shell::kiosk_supported(),
+        other_sites: crate::links::other_sites(webview.app_handle()),
     })
 }
 
