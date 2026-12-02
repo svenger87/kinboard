@@ -2478,7 +2478,29 @@
       "redirectCopy": "Kopieren",
       "redirectCopied": "Kopiert",
       "redirectFixed": "Festgelegt durch GOOGLE_REDIRECT_URI in webapp/docker/.env. Dort entfernen, um die Adresse zu nutzen, unter der dieser Bildschirm geöffnet ist.",
-      "redirectUnsupported": "Google akzeptiert nur https-Adressen mit einem Domainnamen oder localhost und wird diese Adresse ablehnen. Verbinden muss man nur einmal: Tiedenwerk in einem Browser auf dem Server selbst unter http://localhost mit demselben Port öffnen, diese Adresse eintragen und dort verbinden, oder eine https-Adresse nutzen. Danach synchronisiert jeder Bildschirm der Familie."
+      "redirectUnsupported": "Google akzeptiert nur https-Adressen mit einem Domainnamen oder localhost und wird diese Adresse ablehnen. Verbinden muss man nur einmal: Tiedenwerk in einem Browser auf dem Server selbst unter http://localhost mit demselben Port öffnen, diese Adresse eintragen und dort verbinden, oder eine https-Adresse nutzen. Danach synchronisiert jeder Bildschirm der Familie.",
+      "contacts": {
+        "title": "Geburtstage aus Google Kontakte",
+        "description": "Übernimmt die Geburtstage eines Kontakt-Labels in eure Geburtstagsliste.",
+        "needsScope": "Eure Google-Verbindung stammt aus der Zeit, bevor Tiedenwerk Kontakte lesen konnte. Verbindet einmal neu und erlaubt den Lesezugriff auf eure Kontakte – eure Kalender bleiben, wie sie sind.",
+        "connectForContacts": "Für Kontakte neu verbinden",
+        "labelHeading": "Label",
+        "labelPlaceholder": "Label wählen",
+        "noLabels": "Keine Labels gefunden",
+        "labelOption": "{name} ({count})",
+        "rules": "Liest nur aus Google und schreibt nie hinein. Einen Geburtstag, den ihr hier ändert oder löscht, lässt der Abgleich so, wie ihr ihn hinterlassen habt.",
+        "lastSync": "Zuletzt abgeglichen: {time}",
+        "counts": "{birthdays, plural, one {# Geburtstag} other {# Geburtstage}} im Label",
+        "syncNow": "Jetzt abgleichen",
+        "syncedToast": "{added, plural, =0 {Geburtstage sind aktuell} one {# Geburtstag hinzugefügt} other {# Geburtstage hinzugefügt}}{updated, plural, =0 {} one {, # aktualisiert} other {, # aktualisiert}}",
+        "saveFailed": "Das hat nicht geklappt. Bitte versucht es noch einmal.",
+        "errors": {
+          "needs_scope": "Google hat das Lesen der Kontakte nicht erlaubt. Verbindet für Kontakte neu.",
+          "needs_reauth": "Google möchte, dass die Verbindung neu hergestellt wird, bevor Kontakte gelesen werden können.",
+          "group_missing": "Dieses Label gibt es in Google Kontakte nicht mehr. Wählt ein anderes.",
+          "failed": "Der letzte Abgleich hat nicht geklappt. Er versucht es innerhalb der nächsten Stunde erneut."
+        }
+      }
     },
     "vehicles": {
       "title": "Fahrzeuge",
@@ -3977,6 +3999,7 @@
       "stonks_watchlist": "Watchlist, Beobachtungsliste, Aktien, entfernen, Spitzname",
       "pocket-money_currency": "Währung, Euro, Dollar, Pfund, Geld",
       "google_auto-sync": "automatische Synchronisierung, Intervall, Google synchronisieren, wie oft",
+      "google_google-contacts": "Geburtstage, Kontakte, Google Kontakte, Kontakt-Label, Adressbuch, Geburtstage importieren",
       "google_calendars": "Kalender, Google-Kalender, welche Kalender, aktivieren, Farben",
       "google_person-mapping": "Personenzuordnung, Person zuordnen, wer, Familienmitglied, Regeln",
       "creatures": "Kreatur, Kreaturen, Drache, Haustier, Avatar, Belohnung, Belohnungen, Punkte, Aufgabenpunkte, Laden, wachsen",

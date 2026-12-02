@@ -45,6 +45,9 @@ const job = (name: string, schedule: string, route: string = name): ScheduledJob
 
 export const JOBS: readonly ScheduledJob[] = [
   job("google-sync", "@every 15m"),
+  // #625: birthdays from a Google Contacts label. They change rarely, and
+  // Settings has "Sync now" for the moment after a contact was added.
+  job("google-contacts", "@every 1h"),
   job("todo-reminders", "0 0 8 * * *"),
   // The Heute-Motor: rules that care about minutes cross their threshold once,
   // so five minutes is precise enough and early enough for the school run.

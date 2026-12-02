@@ -59,6 +59,7 @@ BEGIN
   INSERT INTO family_photos (family_id, storage_path, thumbnail_path, mime_type, byte_size, width, height, taken_at)
     VALUES (fam, fam || '/mig-fill-photo.jpg', NULL, 'image/jpeg', 1234, 640, 480, now() - interval '30 days');
   INSERT INTO kept_images (family_id, local_url, source_url) VALUES (fam, '/storage/v1/object/public/recipe-images/' || fam || '/kept.jpg', 'https://example.invalid/kept.jpg') ON CONFLICT DO NOTHING;
+  INSERT INTO birthday_contact_tombstones (family_id, contact_source) VALUES (fam, 'people/c0') ON CONFLICT DO NOTHING;
   INSERT INTO recipe_tag_assignments (recipe_id, tag_id) SELECT rec, tag WHERE rec IS NOT NULL AND tag IS NOT NULL ON CONFLICT DO NOTHING;
 
   -- Integrations, OAuth and the assistant: hashes and ciphertext are dummies.

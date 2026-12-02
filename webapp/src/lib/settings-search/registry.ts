@@ -363,6 +363,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   ]),
   ...sectionsOf(google, [
     { anchor: "auto-sync", labelKey: "settings.google.autoSyncTitle" },
+    { anchor: "google-contacts", labelKey: "settings.google.contacts.title", descriptionKey: "settings.google.contacts.description" },
     { anchor: "calendars", labelKey: "settings.google.calendarsLabel" },
     { anchor: "person-mapping", labelKey: "settings.google.mappingHeading" },
   ]),

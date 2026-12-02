@@ -129,6 +129,9 @@ export async function GET(request: NextRequest) {
       token_type: tokens.token_type || "Bearer",
       email: userEmail,
       connected_at: new Date().toISOString(),
+      // What Google granted, as it says: the contacts sync (#625) reads
+      // "contacts.readonly" here before it calls the People API at all.
+      scopes: typeof tokens.scope === "string" ? tokens.scope.split(/\s+/).filter(Boolean) : [],
     });
 
     // Split tokens into the secrets table; everything else stays in settings.

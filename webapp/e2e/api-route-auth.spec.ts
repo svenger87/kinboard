@@ -208,6 +208,9 @@ test("a route that still takes family_id checks it against the session", () => {
     // `familyId`, which is auth.session.familyId; the body carries birthdays
     // only (contacts-import.spec.ts holds it to that).
     "birthdays/import/route.ts",
+    // Birthdays from Google Contacts (#625): `familyId` is auth.session.familyId;
+    // the requests carry the switch and the label only.
+    "google/contacts/route.ts",
     // Layouts (webapp/src/lib/layouts): the regex matches the `family_id`
     // column each query is scoped by and the local `familyId`, both from
     // auth.session.familyId; the requests carry layout and device ids only.

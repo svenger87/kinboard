@@ -2478,7 +2478,29 @@
       "redirectCopy": "Copier",
       "redirectCopied": "Copié",
       "redirectFixed": "Défini par GOOGLE_REDIRECT_URI dans webapp/docker/.env. Supprimez-le pour utiliser l’adresse sur laquelle cet écran est ouvert.",
-      "redirectUnsupported": "Google n’accepte que les adresses https avec un nom de domaine, ou localhost : il refusera celle-ci. La connexion ne se fait qu’une fois : ouvrez Tiedenwerk dans un navigateur sur le serveur lui-même à http://localhost avec le même port, enregistrez cette adresse et connectez-vous là, ou utilisez une adresse https. Ensuite, chaque écran de la famille se synchronise."
+      "redirectUnsupported": "Google n’accepte que les adresses https avec un nom de domaine, ou localhost : il refusera celle-ci. La connexion ne se fait qu’une fois : ouvrez Tiedenwerk dans un navigateur sur le serveur lui-même à http://localhost avec le même port, enregistrez cette adresse et connectez-vous là, ou utilisez une adresse https. Ensuite, chaque écran de la famille se synchronise.",
+      "contacts": {
+        "title": "Anniversaires depuis Google Contacts",
+        "description": "Reprend dans votre liste les anniversaires d'un libellé de contacts.",
+        "needsScope": "Votre connexion Google date d'avant que Tiedenwerk sache lire les contacts. Reconnectez-vous une fois et autorisez la lecture seule de vos contacts ; vos agendas restent tels quels.",
+        "connectForContacts": "Reconnecter pour les contacts",
+        "labelHeading": "Libellé",
+        "labelPlaceholder": "Choisir un libellé",
+        "noLabels": "Aucun libellé trouvé",
+        "labelOption": "{name} ({count})",
+        "rules": "Lit seulement depuis Google, n'y écrit jamais. Un anniversaire que vous modifiez ou supprimez ici reste tel que vous l'avez laissé.",
+        "lastSync": "Dernière synchronisation : {time}",
+        "counts": "{birthdays, plural, one {# anniversaire} other {# anniversaires}} dans le libellé",
+        "syncNow": "Synchroniser maintenant",
+        "syncedToast": "{added, plural, =0 {Les anniversaires sont à jour} one {# anniversaire ajouté} other {# anniversaires ajoutés}}{updated, plural, =0 {} one {, # mis à jour} other {, # mis à jour}}",
+        "saveFailed": "Cela n'a pas fonctionné. Veuillez réessayer.",
+        "errors": {
+          "needs_scope": "Google n'a pas autorisé la lecture des contacts. Reconnectez-vous pour les contacts.",
+          "needs_reauth": "Google demande de refaire la connexion avant de pouvoir lire les contacts.",
+          "group_missing": "Ce libellé n'existe plus dans Google Contacts. Choisissez-en un autre.",
+          "failed": "La dernière synchronisation a échoué. Elle réessaiera dans l'heure."
+        }
+      }
     },
     "vehicles": {
       "title": "Véhicules",
@@ -3977,6 +3999,7 @@
       "stonks_watchlist": "liste de suivi, actions, supprimer, surnom",
       "pocket-money_currency": "devise, monnaie, euro, dollar, livre, argent",
       "google_auto-sync": "synchronisation automatique, intervalle, synchroniser Google, fréquence",
+      "google_google-contacts": "anniversaires, contacts, Google Contacts, libellé, carnet d'adresses, importer des anniversaires",
       "google_calendars": "calendriers, agendas Google, quels calendriers, activer, couleurs",
       "google_person-mapping": "attribution des personnes, attribuer, qui, membre de la famille, règles",
       "creatures": "créature, créatures, dragon, animal, avatar, récompense, récompenses, points, points de tâches, boutique, grandir",

@@ -49,6 +49,9 @@ const DEDICATED_ROUTE_KEYS: Record<string, string> = {
   // How many points each stage needs: behind the PIN, and saving it keeps every
   // creature at the stage it has (lib/creatures/growth.ts).
   [SETTINGS_KEYS.growthPoints]: "/api/creatures/growth",
+  // #625: the label is checked there, and the sync's own state is the sync's.
+  [SETTINGS_KEYS.googleContacts]: "/api/google/contacts",
+  [SETTINGS_KEYS.googleContactsState]: "/api/google/contacts",
   // The install keys a family sets in Settings (RFC-023 §4.4): stored only in
   // integration_secrets, never as a settings row, and changed behind the PIN.
   ...Object.fromEntries(API_KEY_NAMES.map((name) => [name, "/api/settings/keys"])),

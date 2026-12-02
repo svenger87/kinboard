@@ -50,6 +50,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
 import { GoogleClientCard } from "@/components/settings/install-key-cards";
 import { GoogleRedirectHint } from "@/components/settings/google-redirect-hint";
+import { GoogleContactsCard } from "@/components/settings/google-contacts-card";
 import { toast } from "sonner";
 import {
   PersonMappingRule,
@@ -432,6 +433,18 @@ export default function GoogleSettingsPage() {
                   )}
                 </Card>
               </motion.div>
+
+              {/* Birthdays from Google Contacts (#625) */}
+              {family?.id && !googleStatus?.needs_reauth && (
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.28 }}
+                  className="mb-6"
+                >
+                  <GoogleContactsCard familyId={family.id} formatTime={formatLastSync} />
+                </motion.div>
+              )}
 
               {/* Calendars List */}
               <motion.div id="calendars" data-setting="calendars"

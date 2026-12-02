@@ -110,8 +110,8 @@ test.describe("the job module matches the legacy ofelia labels", () => {
       `${found.join("\n")}\n\nThe labels the job module expects (docker/docker-compose.yml, webapp service):\n${expectedLabels(JOBS)}`,
     ).toEqual([]);
     // Not vacuous: the files really were read.
-    expect(labels.length).toBe(18);
-    expect(JOBS.length).toBe(18);
+    expect(labels.length).toBe(19);
+    expect(JOBS.length).toBe(19);
   });
 
   test("no other service carries ofelia jobs", () => {

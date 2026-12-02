@@ -28,7 +28,7 @@ You need a project with the Google Calendar API enabled. The free tier is plenty
 
 1. Open https://console.cloud.google.com/projectcreate
 2. Create a project named `tiedenwerk` (or whatever).
-3. Enable the **Google Calendar API**: APIs & Services → Library → search "Google Calendar API" → Enable.
+3. Enable the **Google Calendar API**: APIs & Services → Library → search "Google Calendar API" → Enable. For [birthdays from Google Contacts](Birthdays#keeping-them-in-step-with-google-contacts), enable the **People API** the same way.
 4. Create OAuth credentials: APIs & Services → Credentials → Create Credentials → **OAuth client ID** → Application type **Web application**.
 5. **Authorized redirect URI:** open Tiedenwerk → **Settings → Google Calendar**. The card *Redirect URI for Google Cloud* shows the exact address this install will send; copy it and paste it here unchanged. It is the address you opened Tiedenwerk on plus `/api/google/callback`, e.g. `https://tiedenwerk.example.com/api/google/callback`.
    - Google accepts only **https with a domain name**, or **`http://localhost`**. A LAN address such as `http://192.168.1.20:3001` or `http://server.local:3001` is refused in Cloud Console. You only have to connect **once**, so either open Tiedenwerk on the server itself at `http://localhost:3001` (or through an SSH tunnel: `ssh -L 3001:localhost:3001 you@server`, then `http://localhost:3001` on your own computer), register that address and connect there, or use your https address. After that every screen syncs, whatever address it uses.
@@ -82,6 +82,10 @@ Rules are evaluated in priority order; first match wins. Higher-priority rules o
 ## Auto-sync
 
 Enable the **Automatic synchronization** toggle to have the cron container poll Google every 15 minutes. Configured in `webapp/docker/ofelia.ini`. When auto-sync errors (token expired, network blip, etc.), the badge on the Settings page surfaces it.
+
+## Birthdays from Google Contacts
+
+The same connection can keep the birthdays of one Google Contacts label in the family's birthday list: **Settings → Google → Birthdays from Google Contacts**. It's off until you turn it on, and the permission to read contacts (read only, `contacts.readonly`) is asked for only then, so a family that just wants its calendars never shares its contacts. A connection made before this feature has only the calendar permission: the card offers **Connect again for contacts**, which goes through Google's consent screen once more; the calendars and their settings stay as they are. The Cloud project needs the **People API** enabled (step 1). The sync runs every hour. What it does with edits and deletions is on the [Birthdays](Birthdays#keeping-them-in-step-with-google-contacts) page.
 
 ## Disconnecting
 
