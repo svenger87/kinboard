@@ -71,6 +71,7 @@ INSERT INTO assistant_action_requests (family_id, client_name, expires_at, kind)
 INSERT INTO layouts (family_id, name, width, height) VALUES (:'fam', :m, 1080, 1920);
 INSERT INTO family_photos (family_id, storage_path, mime_type, byte_size) VALUES (:'fam', 'rls-matrix/' || :'fam', 'image/png', 1);
 INSERT INTO kept_images (family_id, local_url, source_url) VALUES (:'fam', '/rls-matrix/' || :'fam', 'https://images.invalid/' || :'fam');
+INSERT INTO birthday_contact_tombstones (family_id, contact_source) VALUES (:'fam', 'people/rls-matrix');
 INSERT INTO bring_removals (family_id, bring_item_id) VALUES (:'fam', 'rls-matrix');
 INSERT INTO integration_secrets (family_id, key) VALUES (:'fam', 'rls-matrix');
 INSERT INTO oauth_credentials (family_id, provider, encrypted_refresh_token) VALUES (:'fam', 'rls-matrix', 'x');

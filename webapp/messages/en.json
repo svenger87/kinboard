@@ -3999,6 +3999,7 @@
       "stonks_watchlist": "watchlist, stocks, shares, remove, nickname",
       "pocket-money_currency": "currency, euro, dollar, pound, money",
       "google_auto-sync": "automatic sync, sync interval, Google sync, how often",
+      "google_google-contacts": "birthdays, contacts, Google Contacts, contact label, address book, import birthdays",
       "google_calendars": "calendars, Google calendars, which calendars, enable, colours",
       "google_person-mapping": "person mapping, assign person, who, family member, rules",
       "creatures": "creature, creatures, dragon, pet, avatar, rewards, points, task points, shop, grows",
