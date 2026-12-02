@@ -52,7 +52,8 @@ test("the family check writes a differing row back into the store", () => {
 
 test("the heartbeat replaces a differing device row instead of merging into it", () => {
   const src = hookSource("useUpdateDeviceLastSeen");
-  expect(src).toMatch(/\.select\("\*"\)/);
+  // Every column the browser may read (src/lib/device-columns.ts).
+  expect(src).toMatch(/\.select\(DEVICE_SELECT\)/);
   expect(
     src,
     "the heartbeat must compare by value and write the whole fresh row",
