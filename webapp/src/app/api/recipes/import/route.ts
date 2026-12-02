@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateExternalUrl } from "@/lib/validate-external-url";
-import { safeFetch, BlockedAddressError } from "@/lib/safe-fetch";
+import { safeFetch, isBlockedAddressError } from "@/lib/safe-fetch";
 import { extractRecipeFromHtml, parseRecipeYield, type SchemaOrgRecipe } from "@/lib/recipe-json-ld";
 import { browserCompatibleUserAgent } from "@/lib/user-agent";
 import { requireSession } from "@/lib/require-session";
@@ -329,7 +329,8 @@ export async function POST(request: NextRequest) {
         signal: AbortSignal.timeout(12_000),
       });
     } catch (err) {
-      if (err instanceof BlockedAddressError) {
+      // Also a refusal at connection time, which arrives wrapped.
+      if (isBlockedAddressError(err)) {
         return NextResponse.json(
           { error: "That address is not reachable on the public internet." },
           { status: 400 }
@@ -391,9 +392,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(parsedRecipe);
   } catch (error) {
     console.error("Error importing recipe:", error);
-    return NextResponse.json(
-      { error: "Failed to import recipe", details: String(error) },
-      { status: 500 }
-    );
+    if (isBlockedAddressError(error)) {
+      return NextResponse.json(
+        { error: "That address is not reachable on the public internet." },
+        { status: 400 }
+      );
+    }
+    // The cause stays in the server log; the reply says only that it failed.
+    return NextResponse.json({ error: "Failed to import recipe" }, { status: 500 });
   }
 }

@@ -67,10 +67,9 @@ export function useNews() {
     // family's articles from cache.
     queryKey: ["news", sourcesParam, familyId],
     queryFn: async (): Promise<NewsItem[]> => {
-      const response = await fetch(
-        `/api/news?sources=${encodeURIComponent(sourcesParam)}` +
-          (familyId ? `&family_id=${encodeURIComponent(familyId)}` : ""),
-      );
+      // No family_id: the server resolves custom feeds for the session's
+      // family. familyId stays in the key only to keep caches apart.
+      const response = await fetch(`/api/news?sources=${encodeURIComponent(sourcesParam)}`);
       if (!response.ok) {
         throw new Error("Failed to fetch news");
       }

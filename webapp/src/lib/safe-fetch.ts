@@ -38,6 +38,21 @@ export class BlockedAddressError extends Error {
   }
 }
 
+/**
+ * True when `err` is, or was caused by, a refused address. A refusal at
+ * connection time (the lookup hook below) reaches the caller wrapped by
+ * undici as `TypeError: fetch failed` with the refusal on `cause`, so an
+ * `instanceof` on the outer error alone misses it.
+ */
+export function isBlockedAddressError(err: unknown): boolean {
+  let current: unknown = err;
+  for (let depth = 0; current && depth < 6; depth++) {
+    if (current instanceof BlockedAddressError) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 const MAX_REDIRECTS = 5;
 
 // Check the address at connection time as well as before each hop. Without
@@ -126,6 +141,9 @@ export async function safeFetch(input: string, options: SafeFetchOptions = {}): 
     } catch {
       return response;
     }
+
+    // Not returned, so nobody else will read it: release the connection.
+    await response.body?.cancel().catch(() => {});
 
     const checked = validateExternalUrl(next.href);
     if (!checked.ok) throw new BlockedAddressError(next.hostname || location);

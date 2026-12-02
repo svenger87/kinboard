@@ -2,7 +2,8 @@ import { test, expect } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { isPrivateOrLoopbackHostname, validateExternalUrl } from "../src/lib/validate-external-url";
-import { safeFetch, BlockedAddressError } from "../src/lib/safe-fetch";
+import { Agent } from "undici";
+import { safeFetch, BlockedAddressError, isBlockedAddressError } from "../src/lib/safe-fetch";
 
 /**
  * The address check behind every fetch of a URL somebody typed.
@@ -41,6 +42,9 @@ const BLOCKED: Array<[string, string]> = [
   ["localhost", "localhost"],
   ["app.localhost", "*.localhost"],
   ["localhost.", "localhost with the root dot"],
+  ["localhost..", "localhost with two trailing dots"],
+  ["app.localhost...", "*.localhost with trailing dots"],
+  ["127.0.0.1..", "loopback with trailing dots"],
   // IPv6, plain
   ["::1", "IPv6 loopback"],
   ["[::1]", "IPv6 loopback, bracketed as URL.hostname gives it"],
@@ -136,6 +140,40 @@ test.describe("validateExternalUrl reads the address, not the spelling", () => {
     for (const input of ["https://example.com/feed", "http://93.184.216.34/", "https://[2606:4700::1111]/"]) {
       expect(validateExternalUrl(input).ok, input).toBe(true);
     }
+  });
+});
+
+test.describe("a refusal at connection time is still recognised as one", () => {
+  // The connection-time check (DNS answer changed after the first check)
+  // throws inside undici's lookup hook, and undici reports it as
+  // `TypeError: fetch failed` with the refusal on `cause`. The routes must
+  // still answer with the private-network message, so they look down the
+  // chain. This reproduces undici's wrapping with a lookup hook that refuses
+  // everything; no DNS or network is involved.
+  test("undici wraps the refusal, and isBlockedAddressError finds it", async () => {
+    const refusing = new Agent({
+      connect: {
+        lookup(hostname, _options, callback) {
+          callback(new BlockedAddressError(hostname), undefined as never, undefined as never);
+        },
+      },
+    });
+    let caught: unknown;
+    try {
+      await fetch("http://rebinding.example.invalid/", { dispatcher: refusing } as RequestInit & { dispatcher: Agent });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeDefined();
+    expect(caught).not.toBeInstanceOf(BlockedAddressError);
+    expect(isBlockedAddressError(caught)).toBe(true);
+    await refusing.close();
+  });
+
+  test("other errors are not mistaken for a refusal", () => {
+    expect(isBlockedAddressError(new TypeError("fetch failed", { cause: new Error("ECONNREFUSED") }))).toBe(false);
+    expect(isBlockedAddressError(undefined)).toBe(false);
+    expect(isBlockedAddressError("text")).toBe(false);
   });
 });
 

@@ -1,26 +1,32 @@
 /**
- * Validate a user-supplied URL before the server fetches it.
+ * Decide whether a URL, or an address, may be fetched on someone's behalf.
  *
- * Used by routes that take an arbitrary URL from the request body and
- * proxy it (e.g. /api/recipes/import for recipe scraping). The goal is
- * to block the obvious SSRF vectors: non-http(s) schemes (`file://`,
- * `javascript:`, `data:`), and literal private/loopback/link-local IPs
- * in the host portion (e.g. `http://10.0.0.1/admin`,
- * `http://[::1]/`).
+ * Two entry points:
  *
- * Residual risk this DOES NOT cover:
- *   - DNS rebinding: an attacker registers `evil.com` that resolves to
- *     127.0.0.1. To block that we'd need to DNS-resolve before fetch +
- *     re-check the resolved IP against the same blocklist. Worth doing
- *     in a follow-up; non-blocking for the SSRF that CodeQL flagged
- *     (which is about literal user input, not DNS-bound resolution).
- *   - Time-of-check-to-time-of-use: between validation and the actual
- *     fetch, DNS could change. Same DNS-resolve fix above mitigates.
+ *  - `validateExternalUrl(input)` — the shape check for a URL from outside:
+ *    http(s) only, and a host that is not a local or private address.
+ *  - `isPrivateOrLoopbackHostname(host)` — the address check itself, for a
+ *    hostname or for an address DNS returned.
  *
- * Routes that fetch a URL from per-family settings (HA, Immich, Bring)
- * are NOT in scope — those URLs come from the family's admin-configured
- * settings table, not request input. Their trust boundary is the
- * device-cookie + family-scope auth, not URL validation.
+ * The address check parses rather than pattern-matches. IPv4 notations are
+ * canonicalised the way the URL parser does it (`127.1`, `0x7f.1`,
+ * `2130706433` are all 127.0.0.1); IPv6 is expanded, and every IPv6 form
+ * that carries an IPv4 address (mapped, translated, compatible, NAT64,
+ * 6to4) is judged by the IPv4 rules. Loopback, private, shared (CGNAT),
+ * link-local, multicast, reserved and documentation ranges are refused in
+ * both families, as are `localhost` and `*.localhost`.
+ *
+ * On its own this reads only what the URL says. A hostname can resolve to a
+ * private address, and a public server can redirect to one, so a route that
+ * fetches a URL from a request uses `lib/safe-fetch.ts`: it runs this same
+ * check on an IP-literal host before connecting, on every address the
+ * hostname resolves to, again at connection time on the address actually
+ * used (so a DNS answer that changes between check and connect is caught),
+ * and on every redirect hop.
+ *
+ * URLs that come from a family's own settings (Home Assistant, Immich,
+ * CalDAV) are a different case: a LAN address is the point there, and the
+ * boundary is the session and family scope, not this check.
  */
 import { BlockList, isIP } from "node:net";
 
@@ -128,7 +134,7 @@ function isPrivateIpv6(address: string): boolean {
 export function isPrivateOrLoopbackHostname(hostname: string): boolean {
   let host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
   host = host.replace(/%.*$/, ""); // IPv6 zone id
-  host = host.replace(/\.$/, ""); // fully qualified: "localhost."
+  host = host.replace(/\.+$/, ""); // fully qualified: "localhost.", "localhost.."
 
   if (host === "" || host === "localhost" || host.endsWith(".localhost")) return true;
 

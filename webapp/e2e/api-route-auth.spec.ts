@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { handlersWhere, views, type Region, type Views } from "./helpers/route-source";
 
 /**
  * Every API route that reaches past Row-Level Security must check the session.
@@ -138,8 +139,34 @@ function behindCronSecret(source: string): boolean {
   return source.includes("`Bearer ${CRON_SECRET}`");
 }
 
-function guarded(source: string): boolean {
-  return AUTH_BOUNDARIES.some((needle) => source.includes(needle)) || behindCronSecret(source);
+/**
+ * Guarded means every exported handler calls a boundary — in its own body or
+ * through a function in the same file it calls. Comments and strings don't
+ * count: a route that only *mentions* requireSession, or guards its GET and
+ * not its POST, is not guarded (e2e/helpers/route-source.ts).
+ */
+const GUARD_CALL = new RegExp(`(?:^|[^\\w$.])(?:${AUTH_BOUNDARIES.join("|")})\\s*\\(`);
+
+function regionGuarded(v: Views, r: Region): boolean {
+  return GUARD_CALL.test(v.code.slice(r.start, r.end)) || behindCronSecret(v.noComments.slice(r.start, r.end));
+}
+
+/**
+ * Single handlers that are reachable without a session while the rest of
+ * their file is not. Keyed `route#METHOD`, so the exemption cannot spread to
+ * a handler added beside it later. Same rule as PUBLIC_BY_DESIGN: a decision
+ * with its argument written down.
+ */
+const PUBLIC_HANDLERS: Record<string, string> = {
+  // The subscribe link calendar apps poll. They keep no cookie; the link's
+  // own 24-byte token, compared in constant time, is the credential. The
+  // POST beside it, which rotates that token, is behind requireSession.
+  "calendar/feed/route.ts#GET": "calendar subscription; authenticates by the family's random feed token",
+};
+
+function guarded(source: string, rel = ""): boolean {
+  const handlers = handlersWhere(source, regionGuarded);
+  return handlers.length > 0 && handlers.every((h) => h.ok || `${rel}#${h.method}` in PUBLIC_HANDLERS);
 }
 
 function routeFiles(root: string): string[] {
@@ -174,7 +201,7 @@ test("every privileged API route requires a session", () => {
 
     const source = readFileSync(file, "utf8");
     if (!PRIVILEGED.some((needle) => source.includes(needle))) continue;
-    if (!guarded(source)) unguarded.push(rel);
+    if (!guarded(source, rel)) unguarded.push(rel);
   }
 
   expect(unguarded).toEqual([]);
@@ -389,6 +416,25 @@ test("every cron route presents CRON_SECRET", () => {
   expect(unguarded).toEqual([]);
 });
 
+test("each single-handler exemption names a handler that exists and needs it", () => {
+  // Stale or unnecessary entries read as decisions while protecting nothing.
+  const wrong: string[] = [];
+  for (const key of Object.keys(PUBLIC_HANDLERS)) {
+    const [rel, method] = key.split("#");
+    let source: string;
+    try {
+      source = readFileSync(join(ROOT, rel), "utf8");
+    } catch {
+      wrong.push(`${key}: no such route`);
+      continue;
+    }
+    const handler = handlersWhere(source, regionGuarded).find((h) => h.method === method);
+    if (!handler) wrong.push(`${key}: no such handler`);
+    else if (handler.ok) wrong.push(`${key}: already guarded`);
+  }
+  expect(wrong).toEqual([]);
+});
+
 test("the public allowlist names routes that exist", () => {
   // An allowlist entry for a route that has been renamed or deleted is worse
   // than useless: it reads as a considered decision while protecting nothing,
@@ -410,7 +456,7 @@ test("the allowlist is the only thing keeping those routes out of the scan", () 
     .filter((rel) => !rel.startsWith(CRON_PREFIX))
     .filter((rel) => {
       const source = readFileSync(join(ROOT, rel), "utf8");
-      return PRIVILEGED.some((needle) => source.includes(needle)) && !guarded(source);
+      return PRIVILEGED.some((needle) => source.includes(needle)) && !guarded(source, rel);
     });
 
   expect(flagged.sort()).toEqual(Object.keys(PUBLIC_BY_DESIGN).sort());
@@ -445,15 +491,28 @@ const PUBLIC_FIXED_HOST_FETCH: Record<string, string> = {
   "weather/tile/[layer]/[z]/[x]/[y]/route.ts": "tile.openweathermap.org only; layer is mapped, z/x/y are range-checked integers",
 };
 
-/** `fetch(` as a call of its own (or on globalThis), not `handler.fetch(`. */
-const FETCH_CALL = /(?:^|[^.\w$]|globalThis\.)fetch\s*\(/g;
+/** `fetch(` as a call of its own or on a global object, not `handler.fetch(`. */
+const FETCH_CALL = /(?:^|[^.\w$]|(?:globalThis|global|window|self)\.)fetch\s*\(/g;
 /** A first argument that is a plain string, not built from anything. */
 const CONSTANT_ARG = /^\s*(?:"[^"\n]*"|'[^'\n]*'|`[^`$]*`)\s*[,)]/;
+/**
+ * Everything else that opens a connection: safeFetch itself, undici, and
+ * Node's own clients — by namespace call or by import.
+ */
+const OTHER_OUTBOUND = [
+  /(?:^|[^\w$.])safeFetch\b/,
+  /\b(?:https?)\s*\.\s*(?:get|request)\s*\(/,
+  /\b(?:net|tls)\s*\.\s*(?:connect|createConnection)\s*\(/,
+];
+const OUTBOUND_MODULE = /(?:from\s*|require\s*\(\s*|import\s*\(\s*)["'](?:node:)?(?:undici|http|https|net|tls|dgram)["']/;
 
 function fetchesOutbound(source: string): boolean {
-  if (/\bsafeFetch\b/.test(source)) return true;
-  for (const m of source.matchAll(FETCH_CALL)) {
-    const rest = source.slice(m.index! + m[0].length);
+  const v = views(source);
+  // Module names live in strings, so look for them where strings are kept.
+  if (OUTBOUND_MODULE.test(v.noComments)) return true;
+  if (OTHER_OUTBOUND.some((re) => re.test(v.code))) return true;
+  for (const m of v.code.matchAll(FETCH_CALL)) {
+    const rest = v.noComments.slice(m.index! + m[0].length);
     if (!CONSTANT_ARG.test(rest)) return true;
   }
   return false;
@@ -464,7 +523,7 @@ function unguardedOutbound(): string[] {
     .map((f) => f.slice(ROOT.length + 1))
     .filter((rel) => {
       const source = readFileSync(join(ROOT, rel), "utf8");
-      return fetchesOutbound(source) && !guarded(source);
+      return fetchesOutbound(source) && !guarded(source, rel);
     });
 }
 
@@ -484,7 +543,7 @@ test("no allowlisted fixed-host route uses safeFetch", () => {
   // safeFetch exists for URLs that come from outside. A route using it is, by
   // its own admission, not fetching a fixed host, so it cannot be on that list.
   const misfiled = Object.keys(PUBLIC_FIXED_HOST_FETCH).filter((rel) =>
-    /\bsafeFetch\b/.test(readFileSync(join(ROOT, rel), "utf8")),
+    /(?:^|[^\w$.])safeFetch\b/.test(views(readFileSync(join(ROOT, rel), "utf8")).code),
   );
   expect(misfiled).toEqual([]);
 });
@@ -500,6 +559,60 @@ test("the outbound scan tells a built URL from a constant one", () => {
   expect(fetchesOutbound("await fetch(`https://api.example.com/v1`, {})")).toBe(false);
   expect(fetchesOutbound("return handler.fetch(request, opts)")).toBe(false);
   expect(fetchesOutbound("const prefetch = (x) => x;")).toBe(false);
+  expect(fetchesOutbound("await global.fetch(u)")).toBe(true);
+  expect(fetchesOutbound("await window.fetch(u)")).toBe(true);
+  expect(fetchesOutbound("await self.fetch(u)")).toBe(true);
+  expect(fetchesOutbound('import { request } from "undici";')).toBe(true);
+  expect(fetchesOutbound('import https from "node:https";')).toBe(true);
+  expect(fetchesOutbound("http.get(target, cb)")).toBe(true);
+  expect(fetchesOutbound("https.request(opts)")).toBe(true);
+  expect(fetchesOutbound("net.connect(port, host)")).toBe(true);
+  // Words in comments and strings are not code.
+  expect(fetchesOutbound("// this route used to call safeFetch(url)")).toBe(false);
+  expect(fetchesOutbound("/* fetch(url) */ const a = 1;")).toBe(false);
+  expect(fetchesOutbound('const hint = "call fetch(url) yourself";')).toBe(false);
+});
+
+test("guarded means every handler calls a boundary, not that the file mentions one", () => {
+  const ok = `
+    export async function GET(request) {
+      const auth = await requireSession(request);
+      if (!auth.ok) return auth.response;
+      return Response.json(1);
+    }`;
+  const viaHelper = `
+    async function authorise(request) { return requireSession(request); }
+    export async function POST(request) {
+      const auth = await authorise(request);
+      return Response.json(auth);
+    }`;
+  const mentionOnly = `
+    // Deliberately not behind requireSession: see below.
+    export async function GET(request) { return Response.json(1); }`;
+  const stringOnly = `
+    export async function GET() { return Response.json({ note: "requireSession(request)" }); }`;
+  const oneOfTwo = `
+    export async function GET(request) {
+      const auth = await requireSession(request);
+      if (!auth.ok) return auth.response;
+      return Response.json(1);
+    }
+    export async function POST(request) {
+      const { u } = await request.json();
+      return fetch(u);
+    }`;
+  const aliased = `
+    async function handle(request) {
+      const auth = await requireSession(request);
+      return Response.json(auth);
+    }
+    export { handle as GET, handle as POST };`;
+  expect(guarded(ok)).toBe(true);
+  expect(guarded(viaHelper)).toBe(true);
+  expect(guarded(aliased)).toBe(true);
+  expect(guarded(mentionOnly)).toBe(false);
+  expect(guarded(stringOnly)).toBe(false);
+  expect(guarded(oneOfTwo)).toBe(false);
 });
 
 test("every Integration API handler answers only through withIntegrationAuth", () => {
