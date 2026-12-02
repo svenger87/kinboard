@@ -15,8 +15,19 @@ test("the header names the app, its version and how to reach it", () => {
   expect(appUserAgent(undefined, "1.17.0")).toBe("Tiedenwerk/1.17.0 (+https://tiedenwerk.com)");
   expect(appUserAgent("ICS sync", "1.17.0")).toBe("Tiedenwerk/1.17.0 ICS sync (+https://tiedenwerk.com)");
   expect(browserCompatibleUserAgent("reader mode", "1.17.0")).toBe(
-    "Mozilla/5.0 (compatible; Tiedenwerk/1.17.0 reader mode; +https://tiedenwerk.com) AppleWebKit/537.36",
+    "Mozilla/5.0 (compatible; Tiedenwerk/1.17.0 reader mode) AppleWebKit/537.36",
   );
+});
+
+test("the browser-compatible header carries no link, and feeds use it (#661)", () => {
+  // A CDN bot filter held CBC's feed open until the timeout for any request
+  // whose User-Agent carried our link; without it the feed answered at once.
+  expect(browserCompatibleUserAgent("news", "1.51.0")).not.toMatch(/https?:|\+/);
+  for (const route of ["src/app/api/news/route.ts", "src/app/api/news/discover/route.ts"]) {
+    const source = readFileSync(join(process.cwd(), route), "utf8");
+    expect(source, route).toContain("browserCompatibleUserAgent(");
+    expect(source, route).not.toContain("appUserAgent(");
+  }
 });
 
 test("no caller writes its own User-Agent with the app's name in it", () => {

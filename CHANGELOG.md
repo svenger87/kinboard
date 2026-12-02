@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **News feeds behind some CDNs load again.** Checking or reading a feed such as CBC's (served through Akamai) ended in "The site took too long to respond", although the feed answered at once from the same machine: the CDN's bot filter held requests open whose User-Agent carried the app's link. Feeds, reader mode and recipe import now send the app's name and version without it; the services whose usage policies ask for a way to reach us keep it. A failed feed check now also logs its cause, so it shows up in the container's log (#661).
+
 ### Security
 
 - **Recipe import, feed lookup and the news page need a signed-in device, and outgoing fetches refuse more kinds of local addresses.** Importing a recipe from a link, testing a news feed under Settings → News and loading the news now answer only a device that has joined the family; on the board nothing changes. When Tiedenwerk fetches an address someone typed, it now recognises local and private network addresses in every way they can be written, and refuses them as before.

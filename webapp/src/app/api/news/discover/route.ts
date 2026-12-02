@@ -261,6 +261,9 @@ export async function POST(request: NextRequest) {
               "That address points into a private network. News feeds need to be reachable on the public internet.",
           }
         : { ok: false, error: describe(errorDetail(err)) };
+    // The reply only says what a person can act on; the log keeps the cause
+    // (#661: "took too long" left the operator nothing to go on).
+    console.warn(`[news] feed check for ${validated.url.host} failed: ${errorDetail(err)}`);
   }
 
   return NextResponse.json(result);

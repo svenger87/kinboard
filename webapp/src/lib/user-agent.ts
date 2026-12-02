@@ -21,10 +21,16 @@ export function appUserAgent(purpose?: string, version: string = BUILD_VERSION):
 }
 
 /**
- * For web pages rather than APIs: many sites serve a client without a
- * Mozilla token a bot wall or a stripped page, so the same identification
- * goes inside a browser-compatible shell.
+ * For web pages and feeds rather than APIs: many sites serve a client without
+ * a Mozilla token a bot wall or a stripped page, so the app's name and version
+ * go inside a browser-compatible shell.
+ *
+ * Without the contact link. Some CDNs' bot filters hold a request whose
+ * User-Agent carries a link they don't recognise open until it times out:
+ * CBC's feeds behind Akamai answered in 0.1 s without it and never with it
+ * (#661). The services whose usage policies ask for a way to reach us are
+ * APIs, and they get appUserAgent, which keeps it.
  */
 export function browserCompatibleUserAgent(purpose: string, version: string = BUILD_VERSION): string {
-  return `Mozilla/5.0 (compatible; ${USER_AGENT_PRODUCT}/${version} ${purpose}; +${USER_AGENT_CONTACT}) AppleWebKit/537.36`;
+  return `Mozilla/5.0 (compatible; ${USER_AGENT_PRODUCT}/${version} ${purpose}) AppleWebKit/537.36`;
 }
