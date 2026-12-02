@@ -13,9 +13,6 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - **News feeds behind some CDNs load again.** Checking or reading a feed such as CBC's (served through Akamai) ended in "The site took too long to respond", although the feed answered at once from the same machine: the CDN's bot filter held requests open whose User-Agent carried the app's link. Feeds, reader mode and recipe import now send the app's name and version without it; the services whose usage policies ask for a way to reach us keep it. A failed feed check now also logs its cause, so it shows up in the container's log (#661).
-
-### Fixed
-
 - **Changing photos on the screensaver no longer flickers.** A photo joined the crossfade as soon as its bytes had arrived, before the picture was decoded: on a wall panel the fade could run ahead of the picture and show the black background through it. And a photo whose source reports no dimensions — iCloud is one — was first drawn cropped to fill the screen and snapped to its letterboxed fit once it loaded, so a portrait photo flashed full-bleed as it arrived and again as the outgoing layer of the next change. Photos are now decoded before they are shown, and the shape measured at that decode is remembered, so every photo starts the crossfade whole and already in its final fit.
 
 ### Security
