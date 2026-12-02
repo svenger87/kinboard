@@ -173,7 +173,7 @@ fn main() {
         // reads device events, and with it registered Windows stopped calling
         // the wall screen's keyboard hook (keyhook.rs).
         .device_event_filter(tauri::DeviceEventFilter::Always)
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if app.get_window(shell::MAIN).is_some() {
                 // Also out of the notification area or a minimised window.
                 notify::bring_back(app);
@@ -181,6 +181,8 @@ fn main() {
                 let _ = window.show();
                 let _ = window.set_focus();
             }
+            // A clicked Windows toast's page (notify.rs).
+            notify::from_launch(app, &args, true);
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
@@ -205,6 +207,9 @@ fn main() {
             radar::start(app.handle());
             watchdog::start(app.handle());
             notify::start(app.handle());
+            // Started by a clicked Windows toast: its page, once the
+            // dashboard has loaded (notify.rs).
+            notify::from_launch(app.handle(), std::env::args_os().map(|a| a.to_string_lossy().into_owned()), false);
             monitor::start(app.handle());
             shell::setup_window(app.handle())?;
             Ok(())

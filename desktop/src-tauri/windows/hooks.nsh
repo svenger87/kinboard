@@ -65,7 +65,18 @@
   WriteRegDWORD HKCU "${TW_KEY}" "Enabled" 1
 !macroend
 
+; The tiedenwerk: link a notification carries (notify.rs): a click after the
+; app has quit starts it with the notification's page. Written by every
+; install and update, so an existing install gets it with its next update and
+; it always names the current executable. The app reads only a same-server
+; path out of the link.
+!define TW_LINK "Software\Classes\tiedenwerk"
+
 !macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr HKCU "${TW_LINK}" "" "URL:Tiedenwerk"
+  WriteRegStr HKCU "${TW_LINK}" "URL Protocol" ""
+  WriteRegStr HKCU "${TW_LINK}\DefaultIcon" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\",0"
+  WriteRegStr HKCU "${TW_LINK}\shell\open\command" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
   ${If} $UpdateMode <> 1
     StrCpy $7 0
     ClearErrors
@@ -97,6 +108,7 @@
 
 !macro NSIS_HOOK_PREUNINSTALL
   ${If} $UpdateMode <> 1
+    DeleteRegKey HKCU "${TW_LINK}"
     ; "Start with the computer" (autostart.rs, the auto-launch crate): the
     ; template removes the Run value; Task Manager's approval beside it is ours.
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${PRODUCTNAME}"

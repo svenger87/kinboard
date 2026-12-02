@@ -19,6 +19,16 @@
 //! macOS (UNUserNotificationCenter). A click brings the window back and opens
 //! the notification's page.
 //!
+//! A notification clicked after the app has quit starts it and opens its page
+//! as well. macOS hands the click to the app as it starts (the page travels in
+//! the request's identifier). On Windows an app that isn't running has no
+//! click handler, so a toast of the installed app is a
+//! `tiedenwerk://open/?t=<ticket>` link (protocol activation; the installer
+//! registers the scheme): Windows starts the app with that link, or hands it
+//! to the running one through a second start. The page itself stays in the
+//! app, under that single-use ticket, and opens once the dashboard has loaded.
+//! A crafted link opens nothing.
+//!
 //! macOS shows nothing until the user allowed it. The app asks when someone
 //! switches notifications on here (and at start, for a device that had them
 //! on already), and tells Settings what macOS answered: `granted`, `denied`
@@ -36,6 +46,7 @@ use crate::{lock, server, shell};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tokio::sync::Notify;
@@ -65,6 +76,11 @@ pub(crate) struct NotifyState {
     enabled: AtomicBool,
     wake: Notify,
     waiting_for_click: AtomicUsize,
+    /// The page a click that started the app asked for, until the dashboard
+    /// has loaded.
+    pending: Mutex<Option<String>>,
+    /// Held while the toasts' tickets are read and written.
+    links: Mutex<()>,
 }
 
 fn state(app: &AppHandle) -> tauri::State<'_, NotifyState> {
@@ -446,6 +462,205 @@ pub(crate) fn path_from_request_id(id: &str) -> Option<String> {
     id.split_once(' ').map(|(_, path)| safe_path(Some(path)))
 }
 
+// ------------------------------------------------- a click that starts the app
+//
+// Any web page or document can hand Windows a `tiedenwerk:` link, so the
+// link carries no page at all: only a single-use ticket the app made when it
+// showed the toast. The app keeps `ticket → page` itself (in memory and in a
+// small file, so it survives a restart), opens the page for a ticket it finds
+// and forgets it; anything else in a link is ignored.
+
+/// The scheme a Windows toast's click starts the app with.
+pub(crate) const SCHEME: &str = "tiedenwerk";
+/// The toasts' tickets and their pages (`Links`).
+const LINKS_FILE: &str = "notification-links.json";
+/// How long a toast's click still opens its page, and how many are kept
+/// (the oldest go first).
+const LINK_DAYS: u64 = 7;
+const LINK_MAX: usize = 50;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub(crate) struct Links {
+    entries: Vec<Link>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+struct Link {
+    ticket: String,
+    path: String,
+    /// Seconds since 1970 when the toast was shown.
+    shown: u64,
+}
+
+impl Links {
+    fn fresh(shown: u64, now: u64) -> bool {
+        now.saturating_sub(shown) <= LINK_DAYS * 24 * 3600 && shown <= now + 3600
+    }
+
+    /// Remembers a toast's page, dropping expired entries and the oldest
+    /// beyond `LINK_MAX`.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn add(&mut self, ticket: &str, path: &str, now: u64) {
+        self.entries.retain(|l| Self::fresh(l.shown, now));
+        self.entries.push(Link { ticket: ticket.to_owned(), path: path.to_owned(), shown: now });
+        let extra = self.entries.len().saturating_sub(LINK_MAX);
+        self.entries.drain(..extra);
+    }
+
+    /// The page for a ticket, once: a used, unknown or expired ticket gives
+    /// nothing. The page is checked again (`link_target`).
+    pub(crate) fn take(&mut self, ticket: &str, now: u64) -> Option<String> {
+        let at = self.entries.iter().position(|l| l.ticket == ticket)?;
+        let link = self.entries.remove(at);
+        self.entries.retain(|l| Self::fresh(l.shown, now));
+        if !Self::fresh(link.shown, now) {
+            return None;
+        }
+        link_target(&link.path)
+    }
+}
+
+/// A page a click may open: one of the server's own (`safe_path`), and never
+/// its API or sign-in routes, which act on a plain load.
+pub(crate) fn link_target(path: &str) -> Option<String> {
+    let path = safe_path(Some(path));
+    let lower = path.to_ascii_lowercase();
+    let blocked = ["/api", "/oauth", "/auth"].iter().any(|p| {
+        lower.strip_prefix(p).is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#']))
+    });
+    (!blocked).then_some(path)
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+fn load_links(app: &AppHandle) -> Links {
+    server::read(app, LINKS_FILE)
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+fn save_links(app: &AppHandle, links: &Links) {
+    if let Ok(raw) = serde_json::to_string(links) {
+        let _ = server::write(app, LINKS_FILE, &raw);
+    }
+}
+
+/// A new ticket for a toast that opens `path`; its link is `launch_link`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn remember(app: &AppHandle, path: &str) -> String {
+    let ticket = uuid::Uuid::new_v4().simple().to_string();
+    let s = state(app);
+    let _guard = s.links.lock().unwrap_or_else(|e| e.into_inner());
+    let mut links = load_links(app);
+    links.add(&ticket, path, now_secs());
+    save_links(app, &links);
+    ticket
+}
+
+/// The link a toast carries: its ticket, nothing else.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn launch_link(ticket: &str) -> String {
+    format!("{SCHEME}://open/?t={ticket}")
+}
+
+/// The ticket in a start's arguments: the first `tiedenwerk:` argument, if it
+/// is `tiedenwerk://open/?t=<32 hex digits>`. Anything else in the link (a
+/// path, say), or on the command line, is ignored. `Err` with the reason when
+/// there was such an argument but it doesn't qualify.
+pub(crate) fn ticket_from_args<S: AsRef<str>>(args: impl IntoIterator<Item = S>) -> Option<Result<String, &'static str>> {
+    let arg = args.into_iter().find(|a| {
+        a.as_ref().get(..=SCHEME.len()).is_some_and(|p| p.eq_ignore_ascii_case(&format!("{SCHEME}:")))
+    })?;
+    let Ok(link) = url::Url::parse(arg.as_ref()) else { return Some(Err("unreadable")) };
+    if link.scheme() != SCHEME || link.host_str() != Some("open") {
+        return Some(Err("not-open"));
+    }
+    let ticket = link.query_pairs().find(|(k, _)| k == "t").map(|(_, v)| v.into_owned());
+    Some(match ticket {
+        Some(n) if n.len() == 32 && n.bytes().all(|b| b.is_ascii_hexdigit()) => Ok(n.to_ascii_lowercase()),
+        _ => Err("no-ticket"),
+    })
+}
+
+/// The app started with a toast's link (`setup`), or a second start brought
+/// one (`single_instance`). A known ticket's page opens now with the dashboard
+/// up, else once it has loaded.
+pub(crate) fn from_launch<S: AsRef<str>>(app: &AppHandle, args: impl IntoIterator<Item = S>, running: bool) {
+    let ticket = match ticket_from_args(args) {
+        None => return,
+        Some(Err(why)) => {
+            shell::trace("launch-link-ignored", json!({ "reason": why }));
+            return;
+        }
+        Some(Ok(ticket)) => ticket,
+    };
+    let path = {
+        let s = state(app);
+        let _guard = s.links.lock().unwrap_or_else(|e| e.into_inner());
+        let mut links = load_links(app);
+        let path = links.take(&ticket, now_secs());
+        save_links(app, &links);
+        path
+    };
+    let Some(path) = path else {
+        shell::trace("launch-link-ignored", json!({ "reason": "unknown-ticket" }));
+        return;
+    };
+    shell::trace("notification-launch", json!({ "path": path, "running": running }));
+    if running && app.get_webview(shell::PAGE).is_some() {
+        open(app, path);
+    } else {
+        *state(app).pending.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
+    }
+}
+
+/// The dashboard has loaded (shell.rs): the page a start asked for, if any.
+pub(crate) fn open_pending(app: &AppHandle) {
+    let path = state(app).pending.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(path) = path {
+        open(app, path);
+    }
+}
+
+/// Characters that would end an XML attribute or element.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn xml_escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// A toast whose click starts (or reaches) the app with `link`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn toast_xml(title: &str, body: &str, link: &str) -> String {
+    let body = if body.is_empty() { String::new() } else { format!("<text>{}</text>", xml_escape(body)) };
+    format!(
+        "<toast launch=\"{}\" activationType=\"protocol\"><visual><binding template=\"ToastGeneric\"><text>{}</text>{body}</binding></visual></toast>",
+        xml_escape(link),
+        xml_escape(title),
+    )
+}
+
+/// Whether the registered `tiedenwerk:` command starts this executable (a
+/// second install elsewhere, or none, and a click would not reach this app).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn command_starts(command: &str, exe: &str) -> bool {
+    !exe.is_empty() && command.to_lowercase().contains(&exe.to_lowercase())
+}
+
 /// Counts a notification waiting for its click while `f` runs.
 #[allow(dead_code)]
 fn waiting<T>(app: &AppHandle, f: impl FnOnce() -> T) -> T {
@@ -480,7 +695,58 @@ mod native {
         }
     }
 
+    /// The registered `tiedenwerk:` command (the installer's), if any.
+    fn protocol_command() -> Option<String> {
+        use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+        let key: Vec<u16> = format!("Software\\Classes\\{}\\shell\\open\\command\0", super::SCHEME)
+            .encode_utf16()
+            .collect();
+        let mut data = vec![0u16; 2048];
+        let mut size = (data.len() * 2) as u32;
+        // SAFETY: a nul-terminated key name, the default value (null), and a
+        // buffer whose size in bytes is passed along.
+        let status = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                std::ptr::null(),
+                RRF_RT_REG_SZ,
+                std::ptr::null_mut(),
+                data.as_mut_ptr().cast(),
+                &mut size,
+            )
+        };
+        if status != 0 {
+            return None;
+        }
+        let len = (size as usize / 2).min(data.len());
+        Some(String::from_utf16_lossy(&data[..len]).trim_end_matches('\0').to_owned())
+    }
+
+    /// Whether a click can start this app with its page: an installed build
+    /// whose `tiedenwerk:` link the installer registered for this executable.
+    fn link_reaches_this_app() -> bool {
+        let exe = std::env::current_exe().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+        protocol_command().is_some_and(|command| super::command_starts(&command, &exe))
+    }
+
+    /// A toast whose click starts the app (or reaches the running one through
+    /// a second start, main.rs) with `tiedenwerk://open/?path=…`.
+    fn show_with_link(id: &str, title: &str, body: &str, ticket: &str) -> windows::core::Result<()> {
+        use windows::core::HSTRING;
+        use windows::Data::Xml::Dom::XmlDocument;
+        use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+        let xml = XmlDocument::new()?;
+        xml.LoadXml(&HSTRING::from(super::toast_xml(title, body, &super::launch_link(ticket))))?;
+        let toast = ToastNotification::CreateToastNotification(&xml)?;
+        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(id))?.Show(&toast)
+    }
+
     pub(super) fn show(app: &AppHandle, title: &str, body: &str, path: String, click: bool) -> Result<(), String> {
+        let from_target = app_id(app) == Toast::POWERSHELL_APP_ID;
+        let with_link = click && !from_target && link_reaches_this_app();
+        // The page stays in the app; the toast carries only a ticket for it.
+        let ticket = if with_link { super::remember(app, &path) } else { String::new() };
         let (id, title, body, app) = (app_id(app), title.to_owned(), body.to_owned(), app.clone());
         // Its own thread: WinRT is set up per thread, and a slow
         // notification service must not hold the inbox loop.
@@ -488,11 +754,17 @@ mod native {
         std::thread::Builder::new()
             .name("toast".into())
             .spawn(move || {
+                if with_link {
+                    // Works whether the app still runs or not: Windows opens
+                    // the link, which starts the app with the page.
+                    let _ = sender.send(show_with_link(&id, &title, &body, &ticket).map_err(|e| e.to_string()));
+                    return;
+                }
                 let mut toast = Toast::new(&id).title(&title).text1(&body);
                 if click {
-                    // In-process: a click while the toast is up, or in the
-                    // Action Centre while the app runs. A click after the app
-                    // ended starts it from the shortcut instead.
+                    // In-process (a build without the installer's link): a
+                    // click while the app runs. After it ended, a click
+                    // starts it from the shortcut, on Home.
                     toast = toast.on_activated(move |_| {
                         super::open(&app, path.clone());
                         Ok(())
@@ -900,6 +1172,118 @@ mod tests {
         assert_eq!(path_from_request_id(&request_id("6f1c", None)), None);
         // What comes back from the system is checked again.
         assert_eq!(path_from_request_id("x https://evil.example/").as_deref(), Some("/"));
+    }
+
+    const DAY: u64 = 24 * 3600;
+
+    fn ticket_of(link: &str) -> String {
+        ticket_from_args(["C:\\Tiedenwerk\\tiedenwerk-desktop.exe", link]).unwrap().unwrap()
+    }
+
+    #[test]
+    fn a_toasts_link_carries_only_its_ticket() {
+        let ticket = "0123456789abcdef0123456789ABCDEF";
+        let link = launch_link(ticket);
+        assert_eq!(link, "tiedenwerk://open/?t=0123456789abcdef0123456789ABCDEF");
+        assert_eq!(ticket_of(&link), ticket.to_ascii_lowercase());
+        let mut links = Links::default();
+        links.add("0123456789abcdef0123456789abcdef", "/cameras?live=door%201", 1000);
+        assert_eq!(links.take(&ticket_of(&link), 1000).as_deref(), Some("/cameras?live=door%201"));
+    }
+
+    #[test]
+    fn a_ticket_opens_its_page_once_and_an_unknown_one_nothing() {
+        let mut links = Links::default();
+        links.add("a", "/todos", 1000);
+        assert_eq!(links.take("b", 1001), None);
+        assert_eq!(links.take("a", 1001).as_deref(), Some("/todos"));
+        assert_eq!(links.take("a", 1002), None, "used twice");
+    }
+
+    #[test]
+    fn a_ticket_older_than_seven_days_opens_nothing() {
+        let mut links = Links::default();
+        links.add("old", "/todos", 1000);
+        links.add("new", "/meals", 1000 + 6 * DAY);
+        assert_eq!(links.take("old", 1000 + 7 * DAY + 1), None);
+        assert_eq!(links.take("new", 1000 + 7 * DAY + 1).as_deref(), Some("/meals"));
+    }
+
+    #[test]
+    fn at_most_fifty_tickets_are_kept() {
+        let mut links = Links::default();
+        for i in 0..60 {
+            links.add(&format!("n{i}"), "/x", 1000 + i);
+        }
+        assert_eq!(links.entries.len(), LINK_MAX);
+        assert_eq!(links.take("n9", 2000), None);
+        assert_eq!(links.take("n10", 2000).as_deref(), Some("/x"));
+    }
+
+    #[test]
+    fn a_link_with_a_path_instead_of_a_ticket_opens_nothing() {
+        for (link, why) in [
+            ("tiedenwerk://open/?path=/todos", "no-ticket"),
+            ("tiedenwerk://open/?path=/api/families&n=", "no-ticket"),
+            ("tiedenwerk://open/?t=/todos", "no-ticket"),
+            ("tiedenwerk://open/?t=0123456789abcdef0123456789abcdeg", "no-ticket"),
+            ("tiedenwerk://open/", "no-ticket"),
+            ("tiedenwerk://connect/?t=0123456789abcdef0123456789abcdef", "not-open"),
+            ("tiedenwerk:open?t=0123456789abcdef0123456789abcdef", "not-open"),
+        ] {
+            assert_eq!(ticket_from_args([link]), Some(Err(why)), "{link}");
+        }
+        // Not a link of ours at all: nothing to say.
+        for args in [
+            vec!["https://evil.example/?t=0123456789abcdef0123456789abcdef"],
+            vec!["--path=/todos", "/todos"],
+            vec!["tiedenwerkx://open/?t=0123456789abcdef0123456789abcdef"],
+            vec!["tiedenwerk\u{e4}://open/", "ti\u{e4}"],
+            vec![],
+        ] {
+            assert_eq!(ticket_from_args(args.clone()), None, "{args:?}");
+        }
+    }
+
+    #[test]
+    fn a_stored_page_is_checked_again_and_never_the_api() {
+        for (path, page) in [
+            ("/todos", Some("/todos")),
+            ("/settings/creatures#inbox", Some("/settings/creatures#inbox")),
+            ("/apiary", Some("/apiary")),
+            ("/authors?x=1", Some("/authors?x=1")),
+            ("https://evil.example/", Some("/")),
+            ("//evil.example/x", Some("/")),
+            ("/api/families", None),
+            ("/API/families", None),
+            ("/api", None),
+            ("/api?x=1", None),
+            ("/oauth/authorize?client_id=x", None),
+            ("/auth/callback", None),
+        ] {
+            assert_eq!(link_target(path).as_deref(), page, "{path}");
+            let mut links = Links::default();
+            links.add("n", path, 1000);
+            assert_eq!(links.take("n", 1000).as_deref(), page, "{path}");
+        }
+    }
+
+    #[test]
+    fn the_toast_xml_escapes_everything_it_carries() {
+        let xml = toast_xml("Milk & <eggs>", "\"quoted\" 'too'", "tiedenwerk://open/?t=1&x=\"2\"");
+        assert!(xml.starts_with("<toast launch=\"tiedenwerk://open/?t=1&amp;x=&quot;2&quot;\" activationType=\"protocol\">"), "{xml}");
+        assert!(xml.contains("<text>Milk &amp; &lt;eggs&gt;</text>"), "{xml}");
+        assert!(xml.contains("<text>&quot;quoted&quot; &apos;too&apos;</text>"), "{xml}");
+        assert!(!toast_xml("Only a title", "", "tiedenwerk://open/?t=0").contains("<text></text>"));
+    }
+
+    #[test]
+    fn the_link_is_used_only_where_it_starts_this_app() {
+        let exe = r"C:\Users\a\AppData\Local\Tiedenwerk\tiedenwerk-desktop.exe";
+        assert!(command_starts(r#""C:\Users\a\AppData\Local\Tiedenwerk\Tiedenwerk-Desktop.exe" "%1""#, exe));
+        assert!(!command_starts(r#""D:\Other\tiedenwerk-desktop.exe" "%1""#, exe));
+        assert!(!command_starts("", exe));
+        assert!(!command_starts(r#""x" "%1""#, ""));
     }
 
     #[test]
