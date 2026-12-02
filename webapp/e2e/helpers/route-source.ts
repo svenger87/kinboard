@@ -245,7 +245,7 @@ function calls(code: string, region: Region, names: Set<string>): boolean {
   const body = code.slice(region.start, region.end);
   for (const name of names) {
     if (name === region.name) continue;
-    if (new RegExp(`(?:^|[^\\w$.])${name.replace(/\$/g, "\\$")}\\s*\\(`).test(body)) return true;
+    if (new RegExp(`(?:^|[^\\w$.])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\(`).test(body)) return true;
   }
   return false;
 }

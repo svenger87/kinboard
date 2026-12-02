@@ -334,9 +334,10 @@ test("the live fetch is safeFetch with the running version in the User-Agent and
   }) as typeof fetch;
   try {
     const signal = AbortSignal.timeout(10_000);
-    // TEST-NET-3: a public literal, so safeFetch lets it through to the
-    // stubbed fetch, and looking up a literal sends no DNS query.
-    await liveSchoolSyncFetch("https://203.0.113.1/SchoolHolidays", { headers: { Accept: "application/json" }, signal });
+    // A public literal (example.com's address), so safeFetch lets it through
+    // to the stubbed fetch, and looking up a literal sends no DNS query. The
+    // documentation ranges (TEST-NET) are refused as not public.
+    await liveSchoolSyncFetch("https://93.184.215.14/SchoolHolidays", { headers: { Accept: "application/json" }, signal });
     // A private address is refused before fetch is called: safeFetch, not fetch.
     await expect(liveSchoolSyncFetch("http://10.0.0.1/SchoolHolidays", { headers: {}, signal })).rejects.toThrow(/not a public address/);
   } finally {

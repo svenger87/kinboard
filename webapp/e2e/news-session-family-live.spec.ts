@@ -77,7 +77,7 @@ test.beforeAll(async () => {
   db = createAdminClient();
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
-    if (!url.startsWith(FEED_HOST)) return realFetch(input, init);
+    if (new URL(url).origin !== FEED_HOST) return realFetch(input, init);
     const tag = new URL(url).pathname.replace(/^\/|\.xml$/g, "");
     return new Response(
       `<rss version="2.0"><channel><title>${tag}</title>` +
