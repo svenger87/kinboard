@@ -199,6 +199,10 @@ services:
       ofelia.job-exec.google-sync.schedule: "@every 15m"
       ofelia.job-exec.google-sync.command: "/usr/local/bin/google-sync"
       ofelia.job-exec.google-sync.no-overlap: "true"
+      # #625: birthdays from a Google Contacts label, for families that turned it on.
+      ofelia.job-exec.google-contacts.schedule: "@every 1h"
+      ofelia.job-exec.google-contacts.command: "/usr/local/bin/google-contacts"
+      ofelia.job-exec.google-contacts.no-overlap: "true"
       ofelia.job-exec.todo-reminders.schedule: "0 0 8 * * *"
       ofelia.job-exec.todo-reminders.command: "/usr/local/bin/todo-reminders"
       ofelia.job-exec.todo-reminders.no-overlap: "true"

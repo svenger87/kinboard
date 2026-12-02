@@ -115,6 +115,7 @@ test.describe("internal scheduler", () => {
     expect(count("sync-bring")).toBe(720);
     expect(count("evaluate-attention")).toBe(288);
     expect(count("google-sync")).toBe(96);
+    expect(count("google-contacts")).toBe(24);
     expect(count("sync-ics")).toBe(48);
     expect(count("sync-caldav")).toBe(48);
     expect(count("pocket-money-commit-interest")).toBe(24); // 01:00 … 24:00 (the start instant is not included)

@@ -183,6 +183,32 @@ export type Database = {
           },
         ]
       }
+      birthday_contact_tombstones: {
+        Row: {
+          contact_source: string
+          created_at: string
+          family_id: string
+        }
+        Insert: {
+          contact_source: string
+          created_at?: string
+          family_id: string
+        }
+        Update: {
+          contact_source?: string
+          created_at?: string
+          family_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "birthday_contact_tombstones_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       birthday_gift_ideas: {
         Row: {
           birthday_id: string
@@ -230,6 +256,8 @@ export type Database = {
       }
       birthdays: {
         Row: {
+          contact_source: string | null
+          contact_sync: Json | null
           created_at: string | null
           date: string
           deleted_at: string | null
@@ -242,6 +270,8 @@ export type Database = {
           year_known: boolean
         }
         Insert: {
+          contact_source?: string | null
+          contact_sync?: Json | null
           created_at?: string | null
           date: string
           deleted_at?: string | null
@@ -254,6 +284,8 @@ export type Database = {
           year_known?: boolean
         }
         Update: {
+          contact_source?: string | null
+          contact_sync?: Json | null
           created_at?: string | null
           date?: string
           deleted_at?: string | null

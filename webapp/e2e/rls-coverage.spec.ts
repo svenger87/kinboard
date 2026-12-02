@@ -91,8 +91,11 @@ test("every family-scoped table is under row-level security", () => {
   // - kept_images: RLS on with no policy, and REVOKE ALL from PUBLIC, anon and
   //   authenticated in migrations/093_kept_images.sql: only the service role
   //   reaches it. recipe-image-keep.spec.ts pins those statements.
+  // - birthday_contact_tombstones: the same, in migrations/103_birthday_contact_source.sql;
+  //   birthday-contact-source-db.spec.ts checks the browser roles get nothing.
   const coveredElsewhere = new Set([
     "kept_images",
+    "birthday_contact_tombstones",
     "context_rules", "attention_items",
     "integration_tokens", "integration_clients",
     "integration_idempotency", "domain_events",

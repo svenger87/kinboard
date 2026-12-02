@@ -181,6 +181,8 @@ export interface GoogleConnection {
   token_type: string;
   email?: string;
   connected_at: string;
+  /** The scopes Google granted, from the token response (the contacts sync checks for contacts.readonly, #625). */
+  scopes?: string[];
 }
 
 /**

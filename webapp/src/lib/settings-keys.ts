@@ -54,6 +54,10 @@ export const SETTINGS_KEYS = {
   settingsPin: "settings_pin",
   homeAssistant: "home_assistant",
   googleCalendar: "google_calendar",
+  // #625: the Google Contacts birthday sync. The family's choice, and how the
+  // last run went (written by the sync only). Both through /api/google/contacts.
+  googleContacts: "google_contacts",
+  googleContactsState: "google_contacts_state",
   immich: "immich",
   dlna: "dlna",
   icloud: "icloud",

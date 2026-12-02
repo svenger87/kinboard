@@ -80,7 +80,7 @@ const INSTANCE_WIDE = new Set(["instance_settings"]);
  * the database under test, so a grant lost or gained there fails this spec
  * instead of redefining what it expects.
  */
-const SERVER_ONLY = new Set(["bring_removals", "device_sessions", "instance_settings", "integration_secrets", "kept_images"]);
+const SERVER_ONLY = new Set(["birthday_contact_tombstones", "bring_removals", "device_sessions", "instance_settings", "integration_secrets", "kept_images"]);
 
 /** The table the filterless-write checks empty if the database lets them. */
 const FILTERLESS_TABLE = "todos";

@@ -33,6 +33,16 @@ Imported birthdays go on the family's list, with the usual one-week reminder, no
 
 **Photos.** A vCard from an iPhone, Android or Apple Contacts usually has the photo inside the file, and it comes along. A Google Contacts export only links to its photos: Tiedenwerk downloads each linked photo once and keeps it on your server, so no screen ever loads it from Google. If a link can't be downloaded (whether Google's links work without signing in isn't something we could check), that birthday is simply imported without a photo; the import never fails because of a photo. Google's generated letter pictures (a letter on a coloured square, for contacts without a photo) are recognised and left out. Kept photos are scaled down and stored with the other uploaded pictures (`birthday-images`), so they're part of the uploaded-files backup.
 
+## Keeping them in step with Google Contacts
+
+Rather than exporting a file now and then, a family that uses Google Contacts can have the birthdays of one **label** kept in its list. It's in **Settings → Google**, under *Birthdays from Google Contacts*, once Google is connected (see [Google Calendar](Google-Calendar)).
+
+- **Its own switch, on the same Google connection.** Nothing about contacts is read until the family turns it on, and the permission to read contacts is asked for only then. A connection made before this existed doesn't have that permission: the card says so and offers **Connect again for contacts**, which asks Google for just that, read only. The calendars stay as they are.
+- **Pick a label** (for example *Family*, or Google's *Starred*). Every contact in it that has a birthday is added, with its photo if it has a real one (Google's generated letter pictures are left out). Photos are downloaded once and kept on your server, like the imported ones.
+- **One way, and your changes win.** Tiedenwerk only reads from Google, never writes to it. A later change in Google (a new name, a corrected date, a new photo) is followed. A birthday you **edit** here is from then on yours and the sync leaves it alone; one you **delete** here stays deleted, also after the recycle bin is emptied. A contact that leaves the label, or loses its birthday in Google, leaves the birthday here as it is: the sync never deletes anything.
+- **Already on the list?** A birthday with the same name and day (typed in, or imported from a file before) is taken over by the sync rather than added a second time.
+- It runs every hour, and right away when you turn it on or tap **Sync now**.
+
 Birthdays without a linked person stay separate from the family-member list. Useful for:
 
 - Grandparents who aren't on the dashboard but you want to remember
@@ -77,6 +87,7 @@ You can also add a Google Calendar entry the day before any birthday and it'll s
 ## Persistence
 
 - Stored in `public.birthdays`. A birthday without a year is stored in the year 2400 with `year_known = false` (migration `102_birthday_year_known.sql`), so even code that only compares the year with today's reads it as "no year"
+- A birthday kept in step with Google Contacts carries the contact's `contact_source` (People API resourceName) and `contact_sync` (what the sync last wrote; empty once you edited it here), migration `103_birthday_contact_source.sql`. Contacts whose birthday was deleted here are listed in the `google_contacts_state` setting so they don't come back
 - One row per birthday (not aggregated by person)
 - Real-time published — adding on a phone updates the ring on the kitchen wall in ~1 s
 - Deleting a birthday shows an "Undo" toast that restores it exactly as it was

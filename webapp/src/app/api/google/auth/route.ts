@@ -3,6 +3,7 @@ import { google } from "googleapis";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { googleRedirectUri } from "@/lib/google-redirect";
 import { resolveGoogleClient } from "@/lib/api-keys";
+import { CONTACTS_SCOPE } from "@/lib/google-contacts";
 
 
 const SCOPES = [
@@ -59,9 +60,17 @@ export async function GET(request: NextRequest) {
   // Create state with family_id for callback
   const state = Buffer.from(JSON.stringify({ family_id: familyId })).toString("base64");
 
+  // Birthdays from Google Contacts (#625) need one scope more. It is asked
+  // for only when the family turns that on (Settings sends ?contacts=1), so
+  // a family that only wants its calendars is never asked to share its
+  // contacts. include_granted_scopes keeps what was granted before: a later
+  // reconnect for the calendar alone keeps the contacts permission.
+  const scope = searchParams.get("contacts") === "1" ? [...SCOPES, CONTACTS_SCOPE] : SCOPES;
+
   const authUrl = oauth2Client.generateAuthUrl({
     access_type: "offline",
-    scope: SCOPES,
+    scope,
+    include_granted_scopes: true,
     state,
     prompt: "consent", // Force consent to get refresh token
   });

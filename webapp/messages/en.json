@@ -2478,7 +2478,29 @@
       "redirectCopy": "Copy",
       "redirectCopied": "Copied",
       "redirectFixed": "Set by GOOGLE_REDIRECT_URI in webapp/docker/.env. Remove it there to use the address this screen is opened on.",
-      "redirectUnsupported": "Google only accepts https addresses with a domain name, or localhost, so it will refuse this one. Connecting is needed only once: open Tiedenwerk in a browser on the server itself at http://localhost with the same port, register that address and connect there, or use an https address. After that, every screen in the family syncs."
+      "redirectUnsupported": "Google only accepts https addresses with a domain name, or localhost, so it will refuse this one. Connecting is needed only once: open Tiedenwerk in a browser on the server itself at http://localhost with the same port, register that address and connect there, or use an https address. After that, every screen in the family syncs.",
+      "contacts": {
+        "title": "Birthdays from Google Contacts",
+        "description": "Keeps the birthdays of one contact label in your birthday list.",
+        "needsScope": "Your Google connection was made before Tiedenwerk could read contacts. Connect once more and allow read-only access to your contacts; your calendars stay as they are.",
+        "connectForContacts": "Connect again for contacts",
+        "labelHeading": "Label",
+        "labelPlaceholder": "Pick a label",
+        "noLabels": "No labels found",
+        "labelOption": "{name} ({count})",
+        "rules": "Only reads from Google, never writes to it. A birthday you change or delete here stays the way you left it.",
+        "lastSync": "Last synced: {time}",
+        "counts": "{birthdays, plural, one {# birthday} other {# birthdays}} in the label",
+        "syncNow": "Sync now",
+        "syncedToast": "{added, plural, =0 {Birthdays are up to date} one {# birthday added} other {# birthdays added}}{updated, plural, =0 {} one {, # updated} other {, # updated}}",
+        "saveFailed": "That didn't work. Please try again.",
+        "errors": {
+          "needs_scope": "Google hasn't allowed reading contacts. Connect again for contacts.",
+          "needs_reauth": "Google wants the connection made again before contacts can be read.",
+          "group_missing": "That label no longer exists in Google Contacts. Pick another one.",
+          "failed": "The last sync didn't work. It will try again within the hour."
+        }
+      }
     },
     "vehicles": {
       "title": "Vehicles",

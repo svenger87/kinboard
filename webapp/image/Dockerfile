@@ -103,6 +103,11 @@ RUN echo '#!/bin/sh' > /usr/local/bin/google-sync && \
     echo 'exec /app/cron-call.sh google-sync' >> /usr/local/bin/google-sync && \
     chmod +x /usr/local/bin/google-sync
 
+# Birthdays from a Google Contacts label (#625)
+RUN echo '#!/bin/sh' > /usr/local/bin/google-contacts && \
+    echo 'exec /app/cron-call.sh google-contacts' >> /usr/local/bin/google-contacts && \
+    chmod +x /usr/local/bin/google-contacts
+
 # Add todo reminders cron script
 RUN echo '#!/bin/sh' > /usr/local/bin/todo-reminders && \
     echo 'exec /app/cron-call.sh todo-reminders' >> /usr/local/bin/todo-reminders && \

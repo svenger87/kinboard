@@ -2478,7 +2478,29 @@
       "redirectCopy": "复制",
       "redirectCopied": "已复制",
       "redirectFixed": "由 webapp/docker/.env 中的 GOOGLE_REDIRECT_URI 设置。删除它即可使用当前屏幕所打开的地址。",
-      "redirectUnsupported": "Google 只接受带域名的 https 地址或 localhost，因此会拒绝此地址。只需连接一次：在服务器本机的浏览器中以 http://localhost 和相同端口打开 Tiedenwerk，注册该地址并在那里连接，或使用 https 地址。之后，家庭中的每个屏幕都会同步。"
+      "redirectUnsupported": "Google 只接受带域名的 https 地址或 localhost，因此会拒绝此地址。只需连接一次：在服务器本机的浏览器中以 http://localhost 和相同端口打开 Tiedenwerk，注册该地址并在那里连接，或使用 https 地址。之后，家庭中的每个屏幕都会同步。",
+      "contacts": {
+        "title": "来自 Google 通讯录的生日",
+        "description": "将某个联系人标签中的生日保存到你的生日列表。",
+        "needsScope": "你的 Google 连接是在 Tiedenwerk 能读取通讯录之前建立的。请再连接一次，并允许只读访问你的通讯录；你的日历保持不变。",
+        "connectForContacts": "为通讯录重新连接",
+        "labelHeading": "标签",
+        "labelPlaceholder": "选择标签",
+        "noLabels": "未找到标签",
+        "labelOption": "{name}（{count}）",
+        "rules": "只从 Google 读取，从不写入。你在这里修改或删除的生日会保持你留下的样子。",
+        "lastSync": "上次同步：{time}",
+        "counts": "标签中有 {birthdays} 个生日",
+        "syncNow": "立即同步",
+        "syncedToast": "{added, plural, =0 {生日已是最新} other {已添加 # 个生日}}{updated, plural, =0 {} other {，已更新 # 个}}",
+        "saveFailed": "操作未成功，请重试。",
+        "errors": {
+          "needs_scope": "Google 未允许读取通讯录。请为通讯录重新连接。",
+          "needs_reauth": "Google 要求重新建立连接后才能读取通讯录。",
+          "group_missing": "该标签在 Google 通讯录中已不存在。请选择其他标签。",
+          "failed": "上次同步未成功，将在一小时内重试。"
+        }
+      }
     },
     "vehicles": {
       "title": "车辆",
