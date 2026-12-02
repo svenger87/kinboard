@@ -28,6 +28,7 @@ import type {
   Note,
 } from "@/types/database";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
+import { DEVICE_SELECT } from "@/lib/device-columns";
 
 // ===================
 // HELPERS
@@ -181,7 +182,7 @@ export function useRegisterDevice() {
           name,
           user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
         })
-        .select()
+        .select(DEVICE_SELECT)
         .single();
 
       if (error) throw error;
@@ -392,7 +393,7 @@ export function useDevices() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("devices")
-        .select("*")
+        .select(DEVICE_SELECT)
         .eq("family_id", requireFamilyId(family))
         .order("created_at");
 
@@ -418,7 +419,7 @@ export function useUpdateDevice() {
         .from("devices")
         .update(updates)
         .eq("id", id)
-        .select()
+        .select(DEVICE_SELECT)
         .single();
 
       if (error) throw error;
@@ -467,8 +468,9 @@ export function useDeleteDevice() {
  * stayed off, potentially for months.
  *
  * The read costs nothing extra — the round trip was already happening — and
- * it covers every column, so a rename made from another screen lands here
- * too rather than needing its own mechanism.
+ * it covers every column the browser may read (DEVICE_SELECT), so a rename
+ * made from another screen lands here too rather than needing its own
+ * mechanism.
  */
 export function useUpdateDeviceLastSeen() {
   const supabase = createClient();
@@ -483,7 +485,7 @@ export function useUpdateDeviceLastSeen() {
         .from("devices")
         .update({ last_seen: new Date().toISOString() })
         .eq("id", device.id)
-        .select("*")
+        .select(DEVICE_SELECT)
         .maybeSingle();
 
       // If device doesn't exist (was deleted), clear it from local storage
@@ -500,12 +502,13 @@ export function useUpdateDeviceLastSeen() {
       // persists to — is not rewritten every sixty seconds for a timestamp
       // this device wrote itself.
       //
-      // The row is the whole of it (`select("*")`), so it replaces the stored
-      // copy rather than being merged into it: that is what repairs a device
-      // that was stored partially — `/api/session/resume` handed out
-      // `{ id, name }` until #271, and lost `is_kiosk` that way. The compare
-      // goes by value, because `fingerprint_history` is an array and differed
-      // by reference on every beat, which rewrote the cookie every minute.
+      // The row is all of what the browser may read (DEVICE_SELECT), so it
+      // replaces the stored copy rather than being merged into it: that is
+      // what repairs a device that was stored partially — `/api/session/resume`
+      // handed out `{ id, name }` until #271, and lost `is_kiosk` that way —
+      // and what drops the identifiers a copy stored before 106 still holds.
+      // The compare goes by value: json columns differ by reference on every
+      // beat, which would rewrite the cookie every minute.
       const current = useFamilyStore.getState().device;
       if (!current || current.id !== row.id) return;
       if (storedRowIsStale(current, row, ["last_seen"])) setDevice(row);

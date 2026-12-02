@@ -259,13 +259,23 @@ test.describe("Belongs to is a parent's setting", () => {
     const grant = sql.indexOf("GRANT\n    INSERT");
     expect(grant).toBeGreaterThan(-1);
     expect(grant).toBeGreaterThan(sql.indexOf("REVOKE INSERT, UPDATE ON TABLE"));
-    // Nothing that sorts after it grants the column back: it sorted last when
-    // it was written; the shop's migration (RFC-017 §5), after it, names no
-    // privilege on devices.
+    // Nothing that sorts after it grants the column back. Only
+    // 106_device_identifier_columns.sql names a privilege on devices since
+    // (it narrows the browser's reads and writes), and none of its writes
+    // names person_id.
     const all = readdirSync(join(join(ROOT, "docker"), "migrations")).map((f) => `migrations/${f}`).filter((f) => /^migrations\/\d{3}_.*\.sql$/.test(f)).sort();
     const later = all.slice(all.indexOf("migrations/077_device_owner.sql") + 1);
+    const NARROWS = "migrations/106_device_identifier_columns.sql";
+    expect(later).toContain(NARROWS);
     for (const f of later) {
-      expect(codeOnly(read(`docker/${f}`), { sql: true }), f).not.toMatch(/(GRANT|REVOKE)[^;]*ON (TABLE )?(public\.)?devices\b/i);
+      const code = codeOnly(read(`docker/${f}`), { sql: true });
+      if (f === NARROWS) {
+        const writes = code.split(";").filter((st) => /\bGRANT\b/i.test(st) && /\b(INSERT|UPDATE|ALL)\b/i.test(st) && /\bdevices\b/.test(st));
+        expect(writes.length, f).toBeGreaterThan(0);
+        for (const st of writes) expect(st, f).not.toMatch(/\bperson_id\b/);
+        continue;
+      }
+      expect(code, f).not.toMatch(/(GRANT|REVOKE)[^;]*ON (TABLE )?(public\.)?devices\b/i);
     }
   });
 });

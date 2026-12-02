@@ -1022,7 +1022,6 @@ Live WebRTC camera streams use UDP, which a tunnel doesn't carry, so they only p
 - **Internal subnet `10.200.0.0/24`**: collides with some VPNs. Override via `NETWORK_SUBNET` in `.env`.
 - **`init.sql` runs once on first DB init**, never again. Subsequent schema changes ship as `webapp/docker/migrations/NNN_topic.sql` files; the webapp container applies the ones it hasn't applied yet on every start and records them in `tiedenwerk.schema_migrations`.
 - **`webapp/docker/kong.yml` is unused since 1.15.** It stays in the repo so that `git pull --ff-only` keeps working on installs whose copy holds real keys. Leave it alone; nothing reads it.
-- **Browser shows 400 on `/rest/v1/devices?...&hardware_id=eq...`**: the migration that adds `devices.hardware_id` and `devices.fingerprint` didn't run. Run `cd webapp/docker && ./start.sh migrate` to apply all pending migrations + reload PostgREST's schema cache. (Normally the webapp does this on start; check `docker logs tiedenwerk-webapp` for `[migrate]` lines if it didn't.)
 
 ## Related
 

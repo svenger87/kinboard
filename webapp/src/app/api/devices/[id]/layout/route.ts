@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { DEVICE_SELECT } from "@/lib/device-columns";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
@@ -64,7 +65,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     .update({ layout_id: layoutId })
     .eq("id", id)
     .eq("family_id", familyId)
-    .select("*")
+    .select(DEVICE_SELECT)
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return notFound();

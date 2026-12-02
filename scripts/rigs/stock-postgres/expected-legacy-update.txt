@@ -15,3 +15,19 @@
 # (birthday-contact-source-db.spec.ts).
 > ^relacl\|r\|public\.birthday_contact_tombstones\|service_role\|(DELETE|INSERT|REFERENCES|SELECT|TRIGGER|TRUNCATE|UPDATE)\|f$
 > ^rls\|public\.birthday_contact_tombstones\|t\|f$
+
+# 106_device_identifier_columns.sql: a device's identifiers, a push
+# subscription's endpoint and keys and the family's OAuth tokens are the
+# server's alone. devices: the table-level SELECT, REFERENCES and TRIGGER
+# (and anon's DELETE) go; authenticated reads every column but hardware_id,
+# fingerprint and fingerprint_history by name, and writes 077's columns
+# without those three; anon keeps nothing. push_subscriptions: authenticated
+# reads every column but endpoint, p256dh_key and auth_key, writes nothing;
+# anon nothing. oauth_credentials: nothing for either
+# (device-identifier-columns.spec.ts).
+< ^relacl\|r\|public\.devices\|(anon\|(SELECT|DELETE|REFERENCES|TRIGGER)|authenticated\|(SELECT|REFERENCES|TRIGGER))\|f$
+< ^colacl\|public\.devices\.[a-z_]+\|anon\|(INSERT|UPDATE)\|f$
+< ^colacl\|public\.devices\.(hardware_id|fingerprint|fingerprint_history)\|authenticated\|(INSERT|UPDATE)\|f$
+> ^colacl\|public\.devices\.(id|family_id|name|user_agent|is_kiosk|has_presence_sensor|last_seen|created_at|person_id|screen|layout_id|display_policy)\|authenticated\|SELECT\|f$
+< ^relacl\|r\|public\.(push_subscriptions|oauth_credentials)\|(anon|authenticated)\|(SELECT|INSERT|UPDATE|DELETE|REFERENCES|TRIGGER)\|f$
+> ^colacl\|public\.push_subscriptions\.(id|device_id|family_id|user_agent|is_active|created_at|updated_at|vapid_key_fingerprint|vapid_key_retired_at)\|authenticated\|SELECT\|f$

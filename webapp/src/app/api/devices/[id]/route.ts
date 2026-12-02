@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { DEVICE_SELECT } from "@/lib/device-columns";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
@@ -62,7 +63,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .update({ person_id: parsed.personId })
     .eq("id", id)
     .eq("family_id", familyId)
-    .select("*")
+    .select(DEVICE_SELECT)
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: "not found" }, { status: 404 });

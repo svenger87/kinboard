@@ -1,9 +1,11 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { createSession } from "@/lib/session";
 import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
 import { hitLimit, clientIp } from "@/lib/rate-limit";
+import { toClientDevice } from "@/lib/device-columns";
 
 /**
  * Sign a recognised device back in, without making anyone find the join code.
@@ -67,7 +69,9 @@ export async function POST(request: NextRequest) {
     // useReturnToDashboard.
     //
     // A resumed session must be indistinguishable from a fresh join, and
-    // /api/session/join returns both rows whole.
+    // /api/session/join returns both rows whole -- the device as the browser
+    // may see it (toClientDevice, below). `*` here because the check needs
+    // hardware_id, which never leaves the server.
     .select("*, families(*)")
     .eq("id", deviceId)
     .maybeSingle();
@@ -86,16 +90,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "not recognised" }, { status: 404 });
   }
 
-  // The device as the store should hold it: every column the table has, minus
-  // the embedded family, which is returned separately. Spread rather than
-  // named fields so a column added to `devices` later reaches the client
-  // without anyone remembering to add it here — forgetting exactly that is
-  // what dropped `is_kiosk`.
+  // The device as the store should hold it: every column the browser may
+  // read (lib/device-columns.ts), not fields named here — naming them here is
+  // what dropped `is_kiosk` — and never its identifiers.
   const { families: _embeddedFamily, ...deviceRow } = row;
 
   // The claim has to hold up. A device id on its own is not enough — they are
   // uuids, but they travel in responses, and this endpoint hands out sessions.
-  if (!row.hardware_id || row.hardware_id !== hardwareId) {
+  // hardware_id is the secret half: no browser role may read the column
+  // (migrations/106_device_identifier_columns.sql) and no response carries
+  // it. Compared in constant time, over digests so the lengths match.
+  if (!row.hardware_id || !sameSecret(row.hardware_id, hardwareId)) {
     return NextResponse.json({ error: "not recognised" }, { status: 403 });
   }
 
@@ -127,7 +132,7 @@ export async function POST(request: NextRequest) {
   const response = NextResponse.json(
     {
       family: row.families,
-      device: deviceRow,
+      device: toClientDevice(deviceRow),
       token: familyToken?.token ?? null,
       expiresAt: familyToken?.expiresAt ?? null,
     },
@@ -137,4 +142,9 @@ export async function POST(request: NextRequest) {
   setSessionCookie(request, response.cookies, sessionToken);
 
   return response;
+}
+
+function sameSecret(a: string, b: string): boolean {
+  const digest = (v: string) => createHash("sha256").update(v, "utf8").digest();
+  return timingSafeEqual(digest(a), digest(b));
 }
