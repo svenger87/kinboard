@@ -103,6 +103,52 @@ export function formatEventTime(
 
 
 /**
+ * Decode the image behind a blob URL before it is shown, and report its shape.
+ *
+ * Having the bytes is not the same as being able to paint them. A photo layer
+ * whose <img> mounts over an undecoded source paints nothing until the decoder
+ * catches up, and on an ARM panel decoding a wall-sized JPEG takes long enough
+ * for the crossfade to run ahead of the picture — the outgoing photo fades
+ * over a blank — and for the layer to measure the photo late and change its
+ * fit mid-fade. Decoding here, at load time, means the layer that later mounts
+ * with this URL paints the finished picture from its first frame, and the
+ * shape is already known when it does. Null when the image cannot be decoded
+ * at all, which the callers treat like a failed fetch.
+ */
+async function decodeBlobImage(
+  blobUrl: string,
+): Promise<{ width: number; height: number } | null> {
+  const img = new Image();
+  img.src = blobUrl;
+  const waitForLoad = () =>
+    new Promise<void>((resolve, reject) => {
+      if (img.complete && img.naturalWidth > 0) {
+        resolve();
+        return;
+      }
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error("image failed to load"));
+    });
+  try {
+    if (typeof img.decode === "function") {
+      await img.decode();
+    } else {
+      await waitForLoad();
+    }
+  } catch {
+    // decode() can refuse an image the loader still accepts; only a failure
+    // of both means the picture is unusable.
+    try {
+      await waitForLoad();
+    } catch {
+      return null;
+    }
+  }
+  if (img.naturalWidth <= 0 || img.naturalHeight <= 0) return null;
+  return { width: img.naturalWidth, height: img.naturalHeight };
+}
+
+/**
  * Everything the screensaver shows that is data rather than presentation: the
  * clock and date, the line before the next event, the weather, the upcoming
  * events (holidays among them), birthdays, news, the energy and Tesla values,
@@ -268,12 +314,19 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
   }, [currentPhotoIndex, sourcePhotos]);
 
   // Dimensions where the source reports them (the uploaded library does; the
-  // other four do not). null means "let the browser measure it on load".
+  // other four do not). A silent source gets its answer from the loader
+  // instead: every photo is decoded before it is shown (see loadImageAsBlob),
+  // and its measured shape is remembered here, so a photo layer knows its fit
+  // from its first frame — including when it is remounted as the outgoing
+  // layer of the next crossfade — rather than measuring on load and changing
+  // its mind mid-fade. null means "nobody knows yet; measure on load".
+  const measuredAspects = useRef<Map<number, number>>(new Map());
   const aspectAt = useCallback(
     (index: number): number | null => {
-      if (index < 0 || !sourcePhotos) return null;
-      const photo = sourcePhotos[index];
-      return photo ? aspectOf(photo.width, photo.height) : null;
+      if (index < 0) return null;
+      const photo = sourcePhotos?.[index];
+      const reported = photo ? aspectOf(photo.width, photo.height) : null;
+      return reported ?? measuredAspects.current.get(index) ?? null;
     },
     [sourcePhotos],
   );
@@ -310,17 +363,34 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
   const [currentBlobUrl, setCurrentBlobUrl] = useState<string | null>(null);
   const [previousBlobUrl, setPreviousBlobUrl] = useState<string | null>(null);
 
-  // Load image as blob and create object URL
-  const loadImageAsBlob = useCallback(async (url: string): Promise<string | null> => {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) return null;
-      const blob = await response.blob();
-      return URL.createObjectURL(blob);
-    } catch {
-      return null;
-    }
-  }, []);
+  // Load image as blob, decode it, and hand out the object URL to show.
+  //
+  // The decode is part of loading, not an extra step: the URL is only handed
+  // out once the picture behind it can be painted whole, and its shape is
+  // remembered (see measuredAspects) so the layer that shows it starts with
+  // the right fit. A photo that cannot be decoded is a failed load, and its
+  // object URL is revoked rather than leaked.
+  const loadImageAsBlob = useCallback(
+    async (url: string, index: number): Promise<string | null> => {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) return null;
+        const blob = await response.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const decoded = await decodeBlobImage(blobUrl);
+        if (!decoded) {
+          URL.revokeObjectURL(blobUrl);
+          return null;
+        }
+        const aspect = aspectOf(decoded.width, decoded.height);
+        if (aspect !== null) measuredAspects.current.set(index, aspect);
+        return blobUrl;
+      } catch {
+        return null;
+      }
+    },
+    [],
+  );
 
   // Cleanup old blob URLs to free memory
   const cleanupOldBlobs = useCallback((keepIndices: number[]) => {
@@ -331,7 +401,10 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
         toDelete.push(index);
       }
     });
-    toDelete.forEach(index => blobCache.current.delete(index));
+    toDelete.forEach(index => {
+      blobCache.current.delete(index);
+      measuredAspects.current.delete(index);
+    });
   }, []);
 
   // Initialize: load first random photo
@@ -343,7 +416,7 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
     const initIndex = photoOrder.current[0];
 
     (async () => {
-      const blobUrl = await loadImageAsBlob(photoUrls[initIndex]);
+      const blobUrl = await loadImageAsBlob(photoUrls[initIndex], initIndex);
       if (blobUrl) {
         blobCache.current.set(initIndex, blobUrl);
         // Set index and blob URL together — no gap, no flicker
@@ -371,10 +444,12 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
       const nextIndex = photoOrder.current[photoOrderCursor.current];
       photoOrderCursor.current += 1;
 
-      // Ensure the next image blob is ready before switching
+      // Ensure the next image is ready before switching — fetched and
+      // decoded, which loadImageAsBlob guarantees, so the incoming layer
+      // paints the finished picture from the crossfade's first frame
       let nextBlobUrl = blobCache.current.get(nextIndex) ?? null;
       if (!nextBlobUrl) {
-        nextBlobUrl = await loadImageAsBlob(photoUrls[nextIndex]);
+        nextBlobUrl = await loadImageAsBlob(photoUrls[nextIndex], nextIndex);
         if (nextBlobUrl) {
           blobCache.current.set(nextIndex, nextBlobUrl);
         }
@@ -410,7 +485,7 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
       if (order.length === 0) return;
       const candidateIndex = order[photoOrderCursor.current % order.length];
       if (!blobCache.current.has(candidateIndex)) {
-        const blobUrl = await loadImageAsBlob(photoUrls[candidateIndex]);
+        const blobUrl = await loadImageAsBlob(photoUrls[candidateIndex], candidateIndex);
         if (blobUrl) {
           blobCache.current.set(candidateIndex, blobUrl);
         }
