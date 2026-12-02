@@ -28,6 +28,17 @@
 #   INSTANCE_ADMIN_FAMILY_ID
 #                      the family that sees this install's update notices,
 #                      when there is more than one family
+#   TIEDENWERK_ALLOW_NEW_FAMILIES
+#                      true: more families may be created once one exists
+#                      (a public demo, several households on one server)
+#   TIEDENWERK_TRUSTED_PROXIES
+#                      the reverse proxies whose forwarded addresses count:
+#                      `private` (the default), `cloudflare`, addresses or
+#                      CIDRs; `private,cloudflare` behind Cloudflare's orange
+#                      cloud; `none` trusts none
+#   TIEDENWERK_ALLOW_INSECURE_WAN
+#                      true: accept sign-ins over plain http from the
+#                      internet (not recommended)
 #   COMPOSE_PROFILES   autoupdate: automatic updates (the `updater` service
 #                      at the end of this file). Off unless set
 #   TIEDENWERK_UPDATER_IMAGE
@@ -265,6 +276,9 @@ services:
       PUID: ${PUID:-}
       PGID: ${PGID:-}
       INSTANCE_ADMIN_FAMILY_ID: ${INSTANCE_ADMIN_FAMILY_ID:-}
+      TIEDENWERK_ALLOW_NEW_FAMILIES: ${TIEDENWERK_ALLOW_NEW_FAMILIES:-${KINBOARD_ALLOW_NEW_FAMILIES:-}}
+      TIEDENWERK_TRUSTED_PROXIES: ${TIEDENWERK_TRUSTED_PROXIES:-${KINBOARD_TRUSTED_PROXIES:-}}
+      TIEDENWERK_ALLOW_INSECURE_WAN: ${TIEDENWERK_ALLOW_INSECURE_WAN:-${KINBOARD_ALLOW_INSECURE_WAN:-}}
     volumes:
       - ${TIEDENWERK_STORAGE_DIR:-${KINBOARD_STORAGE_DIR:-tiedenwerk-storage}}:/var/lib/storage
       - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro

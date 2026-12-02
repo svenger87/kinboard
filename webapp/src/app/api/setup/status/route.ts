@@ -1,28 +1,40 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
+import { countFamilies } from "@/lib/family-gate";
+import { isInsecureWan, transportVerdict } from "@/lib/transport-guard";
+import { setupStatusBody } from "@/lib/setup-status";
+
+export const dynamic = "force-dynamic";
 
 /**
- * Returns whether any families exist in the database. Used by the join
- * page to detect a fresh install and steer the user to "Create family"
- * mode instead of asking for a join code that doesn't exist yet.
+ * What the join page needs to know before it offers anything. Public by
+ * design; it says nothing about any family.
  *
- * Public endpoint by design — leaks only a single boolean.
+ *  - hasFamilies: false on a fresh install, so the page goes straight to
+ *    "Create family" instead of asking for a code that doesn't exist yet.
+ *  - newFamiliesAllowed: whether "Create family" and "Restore from backup"
+ *    would be accepted (lib/family-gate.ts). False once a family exists,
+ *    unless TIEDENWERK_ALLOW_NEW_FAMILIES=true, so the page can say "ask them
+ *    for the join code" instead of failing; null when the count failed.
+ *  - insecureWan: this very request came over plain http from a public
+ *    address; signInRefused: and sign-ins are refused because of it
+ *    (lib/transport-guard.ts). Only about the caller's own connection.
+ *
+ * The body is lib/setup-status.ts's.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
+  let count: number | null = null;
   try {
-    const supabase = createAdminClient();
-    const { count, error } = await supabase
-      .from("families")
-      .select("id", { count: "exact", head: true });
-
-    if (error) {
-      console.error("setup/status: failed to count families:", error);
-      return NextResponse.json({ hasFamilies: true }, { status: 200 });
-    }
-
-    return NextResponse.json({ hasFamilies: (count ?? 0) > 0 });
+    count = await countFamilies(createAdminClient());
   } catch (err) {
     console.error("setup/status: unexpected error:", err);
-    return NextResponse.json({ hasFamilies: true }, { status: 200 });
   }
+  if (count === null) console.error("setup/status: failed to count families");
+  // The proxy's own verdict (lib/transport-guard.ts), so the banner and the
+  // refusal can't disagree; worked out here only if the proxy left none.
+  const insecureWan = transportVerdict(request.headers) ?? isInsecureWan(request.headers);
+  return NextResponse.json(
+    setupStatusBody(count, insecureWan),
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

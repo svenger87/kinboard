@@ -4,9 +4,12 @@ import {
   authorizationServerMetadata, protectedResourceMetadata, protectedResourceMetadataUrl, wwwAuthenticate,
 } from "../src/lib/oauth/metadata";
 import { MCP_SCOPES } from "../src/lib/oauth/config";
+import { PEER_HEADER, peerStamp } from "../src/lib/client-ip";
 import { INTEGRATION_SCOPES } from "../src/lib/integration-auth";
 
-const h = (o: Record<string, string>) => new Headers(o);
+// As the server sees a request from a proxy on the docker network: trusted,
+// so its forwarded headers count (lib/client-ip.ts).
+const h = (o: Record<string, string>) => new Headers({ ...o, [PEER_HEADER]: peerStamp("172.18.0.2", false) });
 
 test.describe("public origin", () => {
   test("prefers the forwarded scheme and host a reverse proxy sets", () => {

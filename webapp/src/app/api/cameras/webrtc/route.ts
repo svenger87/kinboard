@@ -2,45 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getMergedSetting } from "@/lib/integration-secrets";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { requireSession } from "@/lib/require-session";
+import { clientAddress, isPublicAddress } from "@/lib/client-ip";
 import { webrtcUrl, withRtspCredentials } from "@/lib/go2rtc";
 import type { CameraSettings, CameraConfig } from "@/types/home-assistant";
-
-// Check if IP is a private/LAN address
-function isPrivateIP(ip: string): boolean {
-  // Remove IPv6 prefix if present
-  const cleanIp = ip.replace(/^::ffff:/, "");
-
-  // Check for private IPv4 ranges
-  const privateRanges = [
-    /^10\./,                      // 10.0.0.0/8
-    /^172\.(1[6-9]|2[0-9]|3[0-1])\./, // 172.16.0.0/12
-    /^192\.168\./,                // 192.168.0.0/16
-    /^127\./,                     // localhost
-    /^::1$/,                      // IPv6 localhost
-    /^fd[0-9a-f]{2}:/i,          // IPv6 private
-    /^fe80:/i,                    // IPv6 link-local
-  ];
-
-  return privateRanges.some(range => range.test(cleanIp));
-}
-
-// Get client IP from request headers
-function getClientIP(request: NextRequest): string {
-  // Check various headers set by reverse proxies
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    // x-forwarded-for can contain multiple IPs, first one is the client
-    return forwarded.split(",")[0].trim();
-  }
-
-  const realIp = request.headers.get("x-real-ip");
-  if (realIp) {
-    return realIp;
-  }
-
-  // Fallback - this might be the proxy IP
-  return request.headers.get("x-client-ip") || "unknown";
-}
 
 // Map streams to their WAN-optimized variants
 const WAN_STREAM_MAP: Record<string, string> = {
@@ -102,8 +66,11 @@ export async function POST(request: NextRequest) {
   }
 
   // Detect client location and use appropriate stream
-  const clientIP = getClientIP(request);
-  const isLAN = isPrivateIP(clientIP);
+  // The client's address the way every other route reads it: forwarded
+  // headers only from a trusted proxy (lib/client-ip.ts). Unknown counts as
+  // WAN, as it always did.
+  const clientIP = clientAddress(request.headers) ?? "unknown";
+  const isLAN = clientIP !== "unknown" && !isPublicAddress(clientIP);
 
   // Switch to WAN-optimized stream if client is on WAN. Named streams only —
   // a camera_id resolves to one URL and there is no second one to swap to.

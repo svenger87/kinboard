@@ -72,6 +72,11 @@ test.beforeAll(() => {
     join(dir, "lib", "schedule", "start.js"),
     'import { execFile } from "node:child_process";\nexport function startInternalScheduler() { return execFile; }\n',
   );
+  // The peer stamp (lib/peer-stamp.ts) patches node:http, which edge has no more than child_process.
+  writeFileSync(
+    join(dir, "lib", "peer-stamp.js"),
+    'import http from "node:http";\nexport function installPeerStamp() { return http; }\n',
+  );
 });
 
 test.afterAll(() => {
@@ -82,10 +87,12 @@ test("the edge build of instrumentation.ts leaves the scheduler out", async () =
   const { errors, modules } = await compile(dir, "edge");
   expect(errors).toEqual([]);
   expect(modules.filter((m) => m.includes("schedule/start"))).toEqual([]);
+  expect(modules.filter((m) => m.includes("peer-stamp"))).toEqual([]);
 });
 
 test("the node build of instrumentation.ts still loads the scheduler", async () => {
   const { errors, modules } = await compile(dir, "nodejs");
   expect(errors).toEqual([]);
   expect(modules.some((m) => m.includes("schedule/start"))).toBe(true);
+  expect(modules.some((m) => m.includes("peer-stamp"))).toBe(true);
 });

@@ -14,6 +14,8 @@
  *    the new cookie.
  */
 
+import { resolveRequest } from "./client-ip";
+
 export const SESSION_COOKIE = "tiedenwerk_session";
 
 /** Names the session cookie had before. Until 2.0. */
@@ -39,9 +41,15 @@ export function sessionCookieOptions(secure: boolean) {
   };
 }
 
-/** Secure whenever the request arrived over TLS. Behind Traefik that is the forwarded proto. */
+/**
+ * Secure whenever the request arrived over TLS: the connection's own, or the
+ * scheme a trusted proxy forwarded (lib/client-ip.ts). A forwarded scheme
+ * from anyone else is ignored. When the connection is unknown (no peer
+ * stamp), Next's own idea of the scheme.
+ */
 export function requestIsSecure(request: { headers: Headers; nextUrl: { protocol: string } }): boolean {
-  return request.headers.get("x-forwarded-proto") === "https" || request.nextUrl.protocol === "https:";
+  const { proto } = resolveRequest(request.headers);
+  return proto === null ? request.nextUrl.protocol === "https:" : proto === "https";
 }
 
 type CookieReader = { get(name: string): { value: string } | undefined };

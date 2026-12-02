@@ -516,6 +516,7 @@ services:
     environment:
       # The specs create and join many families from one address, as CI's do.
       SESSION_RATE_LIMIT_PER_MINUTE: "1000"
+      TIEDENWERK_ALLOW_NEW_FAMILIES: "true"
 YML
   STACK_IMAGE="$RIG_IMAGE"
   STACK_UP=1
@@ -689,6 +690,7 @@ services:
   webapp:
     environment:
       SESSION_RATE_LIMIT_PER_MINUTE: "1000"
+      TIEDENWERK_ALLOW_NEW_FAMILIES: "true"
 YML
   if ! docker image inspect "$FROM_IMAGE" >/dev/null 2>&1; then deadline 900 "docker pull $FROM_IMAGE" docker pull -q "$FROM_IMAGE" >/dev/null && PULLED+=("$FROM_IMAGE"); fi
   STACK_IMAGE="$FROM_IMAGE"; STACK_UP=1

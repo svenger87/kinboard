@@ -78,6 +78,9 @@ In a git install, all driven from `webapp/docker/.env`. The shipped `.env.exampl
 | `NETWORK_SUBNET` | `10.200.0.0/24` | Internal Docker network subnet (change if it collides) |
 | `TZ` | `UTC` | Timezone passed to go2rtc |
 | `DOMAIN` | `tiedenwerk.example.com` | Public domain — only consumed by the Traefik overlay |
+| `TIEDENWERK_ALLOW_NEW_FAMILIES` | empty | `true` lets more families be created (or restored from a backup) once the server has one. For a public demo or several households on one server. See [Security](Security-and-Threat-Model#one-family-per-server) |
+| `TIEDENWERK_TRUSTED_PROXIES` | `private` | The reverse proxies whose forwarded address and scheme Tiedenwerk believes: `private`, `cloudflare`, addresses or ranges, comma-separated (it replaces the default: `private,cloudflare` behind Cloudflare's orange cloud); `none` for no proxy. See [Security](Security-and-Threat-Model#how-tiedenwerk-knows-where-a-request-comes-from) |
+| `TIEDENWERK_ALLOW_INSECURE_WAN` | empty | `true` accepts sign-ins and access tokens over plain http from the internet. Not recommended. See [Security](Security-and-Threat-Model#use-https) |
 
 The desktop app finds the server on the home network through an mDNS
 announcement from the webapp container (`TIEDENWERK_ANNOUNCE*`, see

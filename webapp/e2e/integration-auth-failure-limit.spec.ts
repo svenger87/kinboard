@@ -6,6 +6,8 @@ import { hashIntegrationToken } from "../src/lib/integration-auth";
 import type { StoredToken } from "../src/lib/integration-store";
 import * as rateLimit from "../src/lib/rate-limit";
 import { markInProcessRequest } from "../src/lib/auth-failure-limit";
+import { PEER_HEADER, peerStamp } from "../src/lib/client-ip";
+import { randomBytes, randomInt } from "node:crypto";
 
 /**
  * Failed bearer-token sign-ins are limited per address.
@@ -36,14 +38,17 @@ const row = (over: Partial<StoredToken> = {}): StoredToken => ({
   expires_at: null, revoked_at: null, last_used_at: new Date().toISOString(), oauth_client_id: null, resource: null, ...over,
 });
 
-// A real address (the limit skips anything else), unique per call.
-const octet = () => Math.floor(Math.random() * 254) + 1;
+// A real address (the limit skips anything else), unique per call. It reaches
+// the route as the connection's own address (the peer stamp the server writes,
+// lib/peer-stamp.ts); a bare X-Forwarded-For is only believed from a proxy.
+const octet = () => randomInt(254) + 1;
+const peer = (address: string) => ({ [PEER_HEADER]: peerStamp(address, false) });
 const ip = () => `10.${octet()}.${octet()}.${octet()}`;
-const bogus = () => `kbi_${Math.random().toString(36).slice(2)}${"x".repeat(30)}`;
+const bogus = () => `kbi_${randomBytes(8).toString("hex")}${"x".repeat(30)}`;
 
 function integrationRequest(token: string, address: string) {
   return new NextRequest(`${ORIGIN}/api/integration/v1/family`, {
-    headers: { authorization: `Bearer ${token}`, "x-forwarded-for": address },
+    headers: { authorization: `Bearer ${token}`, ...peer(address) },
   });
 }
 
@@ -104,7 +109,7 @@ test.describe("MCP endpoint", () => {
   const mcpRequest = (token: string | null, address: string) =>
     new Request(`${ORIGIN}/api/mcp`, {
       method: "POST",
-      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "x-forwarded-for": address },
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...peer(address) },
     });
   const mcpAuth = (r: Request, lookup: (hash: string) => Promise<StoredToken | null>) =>
     authenticateMcpRequest(r, ORIGIN, lookup, new Date(), async () => {}, async () => true);
@@ -174,7 +179,7 @@ test.describe("without a real client address the limit fails open", () => {
 test.describe("a token known to be valid is never refused by the failure limit", () => {
   test("a forged address flooded with unknown tokens does not lock out the client really there", async () => {
     const deps = makeDeps();
-    const homeAssistant = `192.168.1.${10 + Math.floor(Math.random() * 200)}`;
+    const homeAssistant = `192.168.1.${10 + randomInt(200)}`;
     // Home Assistant polls; its token is seen.
     expect((await withIntegrationAuth(integrationRequest(GOOD, homeAssistant), "family:read", ok, deps)).status).toBe(200);
     // Someone sends unknown tokens claiming that address.
@@ -187,7 +192,7 @@ test.describe("a token known to be valid is never refused by the failure limit",
   });
 
   test("revoking that token still takes effect at once", async () => {
-    const address = `192.168.2.${10 + Math.floor(Math.random() * 200)}`;
+    const address = `192.168.2.${10 + randomInt(200)}`;
     let revoked = false;
     let lookups = 0;
     const lookup = async (hash: string) => {
@@ -204,9 +209,9 @@ test.describe("a token known to be valid is never refused by the failure limit",
 
   test("the MCP endpoint, too", async () => {
     const deps = makeDeps();
-    const address = `192.168.3.${10 + Math.floor(Math.random() * 200)}`;
+    const address = `192.168.3.${10 + randomInt(200)}`;
     const r = (token: string) =>
-      new Request(`${ORIGIN}/api/mcp`, { method: "POST", headers: { authorization: `Bearer ${token}`, "x-forwarded-for": address } });
+      new Request(`${ORIGIN}/api/mcp`, { method: "POST", headers: { authorization: `Bearer ${token}`, ...peer(address) } });
     const call = (token: string) => authenticateMcpRequest(r(token), ORIGIN, deps.lookup, new Date(), async () => {}, async () => true);
     expect((await call(GOOD)).ok).toBe(true);
     for (let i = 0; i < LIMIT + 5; i++) await call(bogus());
@@ -237,8 +242,10 @@ test("knownClientIp accepts addresses and nothing else", () => {
   const knownClientIp = (rateLimit as { knownClientIp?: (r: unknown) => string | null }).knownClientIp;
   expect(typeof knownClientIp, "exported").toBe("function");
   const req = (xff?: string) => new NextRequest(`${ORIGIN}/`, { headers: xff ? { "x-forwarded-for": xff } : {} });
-  expect(knownClientIp!(req("203.0.113.9, 10.0.0.1"))).toBe("203.0.113.9");
-  expect(knownClientIp!(req("2001:db8::1"))).toBe("2001:db8::1");
+  // Through a proxy on the home network: its X-Forwarded-For is believed.
+  const viaProxy = (xff: string) => new NextRequest(`${ORIGIN}/`, { headers: { "x-forwarded-for": xff, ...peer("10.0.0.2") } });
+  expect(knownClientIp!(viaProxy("203.0.113.9, 10.0.0.1"))).toBe("203.0.113.9");
+  expect(knownClientIp!(viaProxy("2001:db8::1"))).toBe("2001:db8::1");
   expect(knownClientIp!(req())).toBeNull();
   expect(knownClientIp!(req("unknown"))).toBeNull();
   expect(knownClientIp!(req("<script>"))).toBeNull();

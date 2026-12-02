@@ -350,6 +350,18 @@ services:
       # public-demo visitors can load the seeded household. Self-hosters
       # leave it unset. (KINBOARD_DEMO_FAMILY_CODE: the old name, until 2.0.)
       TIEDENWERK_DEMO_FAMILY_CODE: ${TIEDENWERK_DEMO_FAMILY_CODE:-${KINBOARD_DEMO_FAMILY_CODE:-}}
+      # Exposing the server to the internet (wiki: Security and threat model).
+      # "true" lets more families be created once one exists (a public demo,
+      # several households on one server); by default only the first one.
+      TIEDENWERK_ALLOW_NEW_FAMILIES: ${TIEDENWERK_ALLOW_NEW_FAMILIES:-}
+      # The reverse proxies whose X-Forwarded-For/-Proto count: "private"
+      # (loopback and the private ranges, the default), "cloudflare",
+      # addresses or CIDRs, comma-separated; it replaces the default, so
+      # "private,cloudflare" behind Cloudflare's orange cloud. "none": none.
+      TIEDENWERK_TRUSTED_PROXIES: ${TIEDENWERK_TRUSTED_PROXIES:-}
+      # "true" accepts sign-ins and access tokens over plain http from the
+      # internet. Leave it unset; put an https proxy in front instead.
+      TIEDENWERK_ALLOW_INSECURE_WAN: ${TIEDENWERK_ALLOW_INSECURE_WAN:-}
       # Tells the app this container was started from a compose file that
       # names the new image. Without it, Settings shows a one-time note on
       # how to switch the image name (src/lib/image-name.ts).

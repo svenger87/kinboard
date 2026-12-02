@@ -343,7 +343,10 @@
     "createError": "Failed to create family.",
     "restoreButton": "Restore from backup",
     "restoreFailed": "Restore failed. The reason is below. A Tiedenwerk backup is the .json file from Settings → Data & safety.",
-    "restoreWarnings": "Restored with {count} skipped items"
+    "restoreWarnings": "Restored with {count} skipped items",
+    "newFamiliesClosed": "This server already has a family. Ask them for the join code.",
+    "insecureTransportTitle": "This connection isn't secure",
+    "insecureTransportBody": "You opened Tiedenwerk over plain http from outside the home network, so signing in is turned off here. Use its https address, or open it from your home network."
   },
   "holidays": {
     "federalHoliday": "{name} (federal)",
@@ -3907,7 +3910,11 @@
       "installSummary": "Address, push contact, where the data is",
       "needsAttention": "Needs attention"
     },
-    "desktopKioskNeedsCage": "This computer can't be a wall screen here: on Linux, wall screens run under Cage. Tiedenwerk stays a window. The kiosk guide shows how to set it up."
+    "desktopKioskNeedsCage": "This computer can't be a wall screen here: on Linux, wall screens run under Cage. Tiedenwerk stays a window. The kiosk guide shows how to set it up.",
+    "insecureTransport": {
+      "title": "Opened over plain http from the internet",
+      "body": "This page came over an unencrypted connection from outside your home network. Anyone along the way can read what is sent, so sign-ins and access tokens are refused from here. Put the server behind an https reverse proxy, or use it from your home network."
+    }
   },
   "settingsSearch": {
     "placeholder": "Search settings",

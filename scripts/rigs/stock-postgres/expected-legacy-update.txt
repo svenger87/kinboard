@@ -6,16 +6,6 @@
 # once FROM_IMAGE carries the migration, the rig says so and the line goes.
 
 # (101_desktop_notifications.sql's, 103_birthday_contact_source.sql's,
-# 104_device_notifications.sql's and 106_device_identifier_columns.sql's lines
-# went once ghcr.io/…/tiedenwerk:main carried them.)
-
-# 107_integration_sync.sql (#648, #651): the full-state syncs' pairings and
-# audit, server-only tables like kept_images (RLS on, a family policy,
-# nothing for anon or authenticated, the service role's default privileges),
-# and five functions only the service role may execute: the booking with a
-# date, the reversal, the hand-booked test both share, and the two pushes (integration-sync-db.spec.ts).
-> ^policy\|public\.(ledger_sync_mirror|shopping_sync_items|integration_sync_runs)\|(ledger_sync_mirror|shopping_sync_items|integration_sync_runs)_family_scope\|PERMISSIVE\|public\|ALL\|\(family_id = current_family_id\(\)\)\|\(family_id = current_family_id\(\)\)$
-> ^relacl\|r\|public\.(ledger_sync_mirror|shopping_sync_items|integration_sync_runs)\|service_role\|(DELETE|INSERT|REFERENCES|SELECT|TRIGGER|TRUNCATE|UPDATE)\|f$
-> ^rls\|public\.(ledger_sync_mirror|shopping_sync_items|integration_sync_runs)\|t\|f$
-> ^procacl\|public\.(book_pocket_money_dated|ledger_sync_apply|reverse_pocket_money_transaction|shopping_sync_apply)\(p_family_id uuid, [^|]*\)\|service_role\|EXECUTE\|f\|f$
-> ^procacl\|public\.pocket_money_hand_booked\(p_txn pocket_money_transactions\)\|service_role\|EXECUTE\|f\|f$
+# 104_device_notifications.sql's, 106_device_identifier_columns.sql's and
+# 107_integration_sync.sql's lines went once ghcr.io/…/tiedenwerk:main
+# carried them.)

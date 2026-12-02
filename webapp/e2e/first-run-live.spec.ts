@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { hasServiceKey } from "./helpers/service-key";
+import { allowNewFamilies, lanPeer } from "./helpers/test-peer";
 import { NextRequest } from "next/server";
 import { createAdminClient } from "../src/lib/db/server";
 import { SESSION_COOKIE } from "../src/lib/session";
@@ -36,6 +37,8 @@ import { UPDATE_OPERATOR_KEY } from "../src/lib/update-status";
 const HAS_STACK =
   hasServiceKey() && !!(process.env.POSTGREST_URL || process.env.SUPABASE_URL);
 test.skip(!HAS_STACK, "needs KINBOARD_SERVICE_ROLE_KEY and POSTGREST_URL for a running stack");
+// These make families of their own on a database that has one already.
+allowNewFamilies();
 test.describe.configure({ mode: "serial" });
 
 const STAMP = Date.now();
@@ -59,7 +62,7 @@ function req(path: string, init: { method?: string; body?: unknown; cookie?: str
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     headers: {
       "content-type": "application/json",
-      "x-forwarded-for": `10.97.${Math.floor(Math.random() * 250)}.1`,
+      ...lanPeer("10.97"),
       ...(init.cookie ? { cookie: `${SESSION_COOKIE}=${init.cookie}` } : {}),
     },
   });

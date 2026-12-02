@@ -185,6 +185,26 @@ jobs:
           echo "✗ stack did not become ready in 7.5 min"
           exit 1
 
+      # The peer stamp in the built server (lib/peer-stamp.ts): the runner
+      # reaches the webapp through Docker, a trusted proxy, so its forwarded
+      # address counts. A public one over plain http is refused at sign-in;
+      # the same over https is not; health answers either way.
+      - name: Plain http from a public address is refused, https and health are not
+        run: |
+          set -u
+          join() { curl -s -m 10 -o /tmp/join.json -w '%{http_code}' -X POST http://localhost:3001/api/session/join \
+            -H 'content-type: application/json' -H 'x-forwarded-for: 203.0.113.9' "$@" \
+            -d '{"joinCode":"ZZZZZZ","hardwareId":"ci-wan-check"}'; }
+          code="$(join)"; body="$(cat /tmp/join.json)"
+          echo "http: $code $body"
+          [ "$code" = 403 ] && grep -q '"insecure_transport"' /tmp/join.json || { echo "::error::expected 403 insecure_transport"; exit 1; }
+          code="$(join -H 'x-forwarded-proto: https')"; body="$(cat /tmp/join.json)"
+          echo "https: $code $body"
+          if grep -q '"insecure_transport"' /tmp/join.json; then echo "::error::https was refused as insecure"; exit 1; fi
+          code="$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H 'x-forwarded-for: 203.0.113.9' http://localhost:3001/api/health)"
+          echo "health: $code"
+          [ "$code" = 200 ] || { echo "::error::health answered $code"; exit 1; }
+
       # A readiness timeout with no logs is unactionable — it tells you that
       # something didn't come up, not what. Capture the state before teardown.
       - name: Diagnose a stack that never came up

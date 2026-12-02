@@ -343,7 +343,10 @@
     "createError": "创建家庭失败。",
     "restoreButton": "从备份恢复",
     "restoreFailed": "恢复失败。原因见下文。Tiedenwerk 备份是 设置 → 数据与安全 中的 .json 文件。",
-    "restoreWarnings": "已恢复，跳过了 {count} 个条目"
+    "restoreWarnings": "已恢复，跳过了 {count} 个条目",
+    "newFamiliesClosed": "此服务器上已有一个家庭。请向他们索取加入码。",
+    "insecureTransportTitle": "此连接不安全",
+    "insecureTransportBody": "你是从家庭网络之外通过未加密的 http 打开 Tiedenwerk 的，因此这里无法登录。请使用它的 https 地址，或在家庭网络中打开。"
   },
   "holidays": {
     "federalHoliday": "{name}（联邦假日）",
@@ -3907,7 +3910,11 @@
       "installSummary": "地址、推送联系人、数据位置",
       "needsAttention": "需要处理"
     },
-    "desktopKioskNeedsCage": "这台电脑在这里不能作为墙面屏幕：在 Linux 上，墙面屏幕需在 Cage 中运行。Tiedenwerk 将保持窗口模式。请参阅信息亭指南进行设置。"
+    "desktopKioskNeedsCage": "这台电脑在这里不能作为墙面屏幕：在 Linux 上，墙面屏幕需在 Cage 中运行。Tiedenwerk 将保持窗口模式。请参阅信息亭指南进行设置。",
+    "insecureTransport": {
+      "title": "从互联网通过未加密的 http 打开",
+      "body": "此页面是通过来自家庭网络之外的未加密连接传来的。发送的内容在途中可能被他人读取，因此来自这里的登录和访问令牌会被拒绝。请将服务器放在 https 反向代理之后，或在家庭网络中使用。"
+    }
   },
   "settingsSearch": {
     "placeholder": "搜索设置",

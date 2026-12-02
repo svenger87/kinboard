@@ -72,8 +72,10 @@ What the exempted paths expose without a login:
   connection it produced.
 
 These per-address limits read the client address from `X-Forwarded-For`
-(or `X-Real-IP`), so the proxy should set it. Without it, every caller shares
-one bucket.
+(or `X-Real-IP`) when the proxy is a trusted one, so the proxy should set it.
+Without it, every caller shares one bucket. Which proxies are trusted, and
+why an assistant can only connect over https from the internet:
+[Security → Exposing Tiedenwerk to the internet](Security-and-Threat-Model#exposing-tiedenwerk-to-the-internet).
 
 ## Reverse proxy
 
@@ -93,7 +95,7 @@ one bucket.
 
 Tiedenwerk advertises itself under **the address each request arrived on**,
 not a fixed setting. It reads `X-Forwarded-Host` (or `Host`) and
-`X-Forwarded-Proto`. That way an install reachable at a LAN address and at a
+`X-Forwarded-Proto`, the forwarded ones only from a trusted proxy. That way an install reachable at a LAN address and at a
 public name gives each caller the name that caller used, and the issuer in
 the metadata matches the address the user pasted.
 

@@ -60,6 +60,9 @@ const DROP_REQUEST = new Set([
   "accept-encoding",
   "cookie",
   "apikey",
+  // The server's own request markers (lib/client-ip.ts, lib/transport-guard.ts).
+  "x-tiedenwerk-peer",
+  "x-tiedenwerk-transport",
 ]);
 
 // fetch() has already decoded the body, so the upstream's encoding and length

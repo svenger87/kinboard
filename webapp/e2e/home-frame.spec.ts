@@ -164,7 +164,13 @@ async function newFamily(browser: Browser, width: number, height: number, label:
     await new Promise((r) => setTimeout(r, 15_000));
     res = await ctx.request.post(`${BASE}/api/session/create`, { data: { familyName: name, hardwareId: name, deviceName: name } });
   }
-  expect(res.ok(), `session/create ${res.status()}`).toBe(true);
+  // A server that already has a family refuses another one unless it runs
+  // with TIEDENWERK_ALLOW_NEW_FAMILIES=true (src/lib/family-gate.ts); CI's
+  // stack sets it, a dev server needs it in its environment.
+  const hint = res.status() === 403 && (await res.text()).includes("new_families_disabled")
+    ? " (start the server under test with TIEDENWERK_ALLOW_NEW_FAMILIES=true)"
+    : "";
+  expect(res.ok(), `session/create ${res.status()}${hint}`).toBe(true);
   const created = await res.json();
   return { ctx, name, family: created.family, device: created.device };
 }

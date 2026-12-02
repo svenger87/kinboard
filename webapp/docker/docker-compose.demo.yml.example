@@ -34,6 +34,8 @@ services:
   # widget renders without a live OpenWeatherMap API key.
   webapp:
     environment:
+      # Every visitor may create a family of their own next to the demo one.
+      TIEDENWERK_ALLOW_NEW_FAMILIES: "true"
       OPENWEATHERMAP_API_KEY: demo-not-real
       OPENWEATHERMAP_BASE_URL: http://mock-weather:8125
 

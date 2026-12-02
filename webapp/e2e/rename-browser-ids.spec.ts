@@ -15,6 +15,7 @@ import {
 } from "../src/lib/family-store-cookie";
 import { LEGACY_SESSION_COOKIES, SESSION_COOKIE, sessionTokenFrom, setSessionCookie } from "../src/lib/session-cookie";
 import { proxy } from "../src/proxy";
+import { PEER_HEADER, peerStamp } from "../src/lib/client-ip";
 import { useFamilyStore } from "../src/stores/family-store";
 
 /**
@@ -278,7 +279,8 @@ test.describe("the session cookie: the old name still signs in, and is re-issued
   });
 
   test("behind TLS the re-issued cookie is Secure, like the one the routes set", async () => {
-    const res = await proxy(req("/", "kinboard_session=T", { "x-forwarded-proto": "https" }));
+    // From a proxy on the docker network, so its forwarded scheme counts (lib/client-ip.ts).
+    const res = await proxy(req("/", "kinboard_session=T", { "x-forwarded-proto": "https", [PEER_HEADER]: peerStamp("172.18.0.2", false) }));
     expect(setCookies(res).find((c) => c.startsWith("tiedenwerk_session="))).toMatch(/Secure/);
   });
 

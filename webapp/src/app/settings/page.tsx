@@ -54,6 +54,7 @@ import { ScheduledBackupNotice, ScheduledBackupSection } from "@/components/sett
 import { useScheduledBackup } from "@/hooks/use-scheduled-backup";
 import { ComposeHoldNotice, ComposeRevisionNotice } from "@/components/settings/compose-revision-notice";
 import { InstanceCard } from "@/components/settings/instance-card";
+import { InsecureTransportNotice } from "@/components/settings/insecure-transport-notice";
 import { PinDigits, saveSettingsPin, type PinDigitsHandle } from "@/components/settings/pin-digits";
 import { showsRollbackNotice, showsUpdatedLine } from "@/lib/update-status";
 import { usePWA } from "@/hooks/use-pwa";
@@ -1015,6 +1016,8 @@ export default function SettingsPage() {
         {/* Everything that needs someone, above the categories and never
             inside one, so closing a category can't hide it. */}
         <div data-testid="settings-notices">
+          {/* This page came over plain http from the internet (lib/transport-guard.ts). */}
+          <InsecureTransportNotice />
           {/* An automatic update that did not start and was rolled back (RFC-023 §4.11.4). */}
           <UpdateStatusNotice status={updateStatus} />
           <UpdatePullNotice failure={updatePull} />
