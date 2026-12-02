@@ -701,10 +701,16 @@ notifications on and the device not a wall screen:
   The first time, a notification says so.
 - **macOS:** the window hides and the app stays in the Dock, as Mac apps do;
   a click on the Dock icon brings it back, Cmd+Q quits.
-- **Linux:** closing quits, as before. A tray needs libayatana-appindicator,
-  which a desktop may not have (and which Tauri loads with a panic when it is
-  missing); GNOME doesn't show tray icons without an extension. Notifications
-  arrive while the window is open or minimised.
+- **Linux:** the window hides and the app stays in the panel's tray, with
+  the same menu, where the desktop has one: the app first loads
+  libayatana-appindicator (or libappindicator) itself, under the names and in
+  the order Tauri's loader uses (that loader panics when none loads), and asks
+  the session bus whether `org.kde.StatusNotifierWatcher` has an owner (a
+  panel that shows such icons; GNOME has one only with an AppIndicator
+  extension). The library is checked once, the panel at every close (it may
+  start after the app). Without either, closing quits as before, and Settings
+  says the window has to stay open or minimised for notifications.
+  `desktop/dev/test-tray.sh` runs the three cases headless.
 
 With notifications off, closing quits everywhere, as before. A second start
 brings the hidden window back. The watchdog (§7.5) does not watch a hidden

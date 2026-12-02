@@ -1729,7 +1729,7 @@
       "desktopWallScreen": "Cet ordinateur est un écran mural et affiche tout en direct : les notifications y restent désactivées sauf si vous les activez.",
       "desktopBackgroundTray": "Fermer la fenêtre laisse Tiedenwerk tourner dans la zone de notification, pour que les notifications arrivent. Quittez-le depuis son icône.",
       "desktopBackgroundDock": "Fermer la fenêtre laisse Tiedenwerk tourner dans le Dock, pour que les notifications arrivent. Quittez-le avec Cmd+Q.",
-      "desktopBackgroundNone": "Les notifications arrivent tant que Tiedenwerk est ouvert, même réduit. Fermer la fenêtre le quitte.",
+      "desktopBackgroundNone": "Sur ce bureau, Tiedenwerk ne peut pas continuer à tourner en arrière-plan : gardez sa fenêtre ouverte ou réduite, les notifications n'arrivent qu'à cette condition. Fermer la fenêtre le quitte.",
       "desktopTrayOpen": "Ouvrir Tiedenwerk",
       "desktopTrayQuit": "Quitter",
       "desktopBackgroundToast": "Tiedenwerk continue de tourner ici pour que vos notifications arrivent.",

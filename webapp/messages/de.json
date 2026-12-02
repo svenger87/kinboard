@@ -1729,7 +1729,7 @@
       "desktopWallScreen": "Dieser Computer ist ein Wandbildschirm und zeigt alles live, deshalb sind Benachrichtigungen hier aus, solange du sie nicht einschaltest.",
       "desktopBackgroundTray": "Wenn du das Fenster schließt, läuft Tiedenwerk im Infobereich weiter, damit Benachrichtigungen ankommen. Beenden kannst du es über sein Symbol dort.",
       "desktopBackgroundDock": "Wenn du das Fenster schließt, läuft Tiedenwerk im Dock weiter, damit Benachrichtigungen ankommen. Beenden mit Cmd+Q.",
-      "desktopBackgroundNone": "Benachrichtigungen kommen, solange Tiedenwerk offen ist, auch minimiert. Schließen des Fensters beendet es.",
+      "desktopBackgroundNone": "Auf diesem Desktop kann Tiedenwerk nicht im Hintergrund weiterlaufen. Lass das Fenster deshalb offen oder minimiert: nur dann kommen Benachrichtigungen. Schließen des Fensters beendet es.",
       "desktopTrayOpen": "Tiedenwerk öffnen",
       "desktopTrayQuit": "Beenden",
       "desktopBackgroundToast": "Tiedenwerk läuft hier weiter, damit deine Benachrichtigungen ankommen.",
