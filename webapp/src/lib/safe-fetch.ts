@@ -65,7 +65,11 @@ const publicAgent = new Agent({
 async function assertPublicAddress(url: URL): Promise<void> {
   const host = url.hostname.replace(/^\[|\]$/g, "");
 
-  // Literal IPs and `localhost` never reach the resolver.
+  // Literal IPs and `localhost`. This is the only check a literal meets:
+  // Node's net.connect skips the `lookup` hook for an IP address, so the
+  // connection-time check below never sees one. isPrivateOrLoopbackHostname
+  // parses the address, so every spelling of it (hex-mapped IPv6, NAT64,
+  // `127.1`) gets the same answer.
   if (isPrivateOrLoopbackHostname(host)) throw new BlockedAddressError(host);
 
   let addresses: Array<{ address: string }>;

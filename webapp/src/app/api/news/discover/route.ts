@@ -4,6 +4,7 @@ import { validateExternalUrl } from "@/lib/validate-external-url";
 import { safeFetch, BlockedAddressError } from "@/lib/safe-fetch";
 import { parseFeed } from "@/lib/rss-parser";
 import { browserCompatibleUserAgent } from "@/lib/user-agent";
+import { requireSession } from "@/lib/require-session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -165,6 +166,12 @@ async function probeWellKnown(pageUrl: URL): Promise<string | null> {
 }
 
 export async function POST(request: NextRequest) {
+  // A signed-in device only: the URL comes from the request body, and
+  // without a session the server would fetch it for anyone who can reach it
+  // (e2e/api-route-auth.spec.ts holds every such route to this).
+  const auth = await requireSession(request);
+  if (!auth.ok) return auth.response;
+
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;

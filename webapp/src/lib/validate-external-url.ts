@@ -22,65 +22,137 @@
  * settings table, not request input. Their trust boundary is the
  * device-cookie + family-scope auth, not URL validation.
  */
+import { BlockList, isIP } from "node:net";
+
 export type ValidateExternalUrlResult =
   | { ok: true; url: URL }
   | { ok: false; reason: string };
 
-const IPV4_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-const IPV6_LOOPBACK_RE = /^(::1|0:0:0:0:0:0:0:1)$/i;
-const IPV6_LINK_LOCAL_RE = /^fe80:/i;
-const IPV6_UNIQUE_LOCAL_RE = /^f[cd][0-9a-f]{2}:/i; // fc00::/7
+/**
+ * IPv4 space that is not the public internet. One list, applied to plain
+ * IPv4 addresses and to every IPv4 address found inside an IPv6 one.
+ */
+const PRIVATE_V4 = new BlockList();
+for (const [network, prefix] of [
+  ["0.0.0.0", 8], //        "this network"
+  ["10.0.0.0", 8], //       RFC 1918
+  ["100.64.0.0", 10], //    carrier-grade NAT (also Tailscale's range)
+  ["127.0.0.0", 8], //      loopback
+  ["169.254.0.0", 16], //   link-local; cloud metadata services live here
+  ["172.16.0.0", 12], //    RFC 1918
+  ["192.0.0.0", 24], //     IETF protocol assignments
+  ["192.0.2.0", 24], //     documentation
+  ["192.88.99.0", 24], //   6to4 relay anycast (deprecated)
+  ["192.168.0.0", 16], //   RFC 1918
+  ["198.18.0.0", 15], //    benchmarking
+  ["198.51.100.0", 24], //  documentation
+  ["203.0.113.0", 24], //   documentation
+  ["224.0.0.0", 4], //      multicast
+  ["240.0.0.0", 4], //      reserved, and 255.255.255.255
+] as const) {
+  PRIVATE_V4.addSubnet(network, prefix, "ipv4");
+}
 
-function isPrivateIpv4(parts: number[]): boolean {
-  // Octet-by-octet checks against the standard private/loopback/
-  // link-local ranges. Keeps the comparisons in plain JS Number
-  // arithmetic (32-bit IPs fit comfortably in 53-bit safe integers
-  // without needing BigInt).
-  const [a, b] = parts;
-  // 10.0.0.0/8 — RFC 1918 private
-  if (a === 10) return true;
-  // 172.16.0.0/12 — RFC 1918 private
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  // 192.168.0.0/16 — RFC 1918 private
-  if (a === 192 && b === 168) return true;
-  // 127.0.0.0/8 — loopback
-  if (a === 127) return true;
-  // 169.254.0.0/16 — link-local (cloud metadata services live here)
-  if (a === 169 && b === 254) return true;
-  // 0.0.0.0/8 — "this network"
-  if (a === 0) return true;
+function isPrivateIpv4(address: string): boolean {
+  return PRIVATE_V4.check(address, "ipv4");
+}
+
+function v4FromWords(high: number, low: number): string {
+  return `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`;
+}
+
+/**
+ * Expand an IPv6 address (already accepted by `net.isIP`) to its eight
+ * 16-bit words, including a dotted IPv4 tail (`::ffff:1.2.3.4`).
+ */
+function ipv6Words(address: string): number[] {
+  let text = address;
+  const tail: number[] = [];
+  const dotted = text.match(/^(.*:)(\d+\.\d+\.\d+\.\d+)$/);
+  if (dotted) {
+    const [a, b, c, d] = dotted[2].split(".").map(Number);
+    tail.push((a << 8) | b, (c << 8) | d);
+    text = dotted[1].endsWith("::") ? dotted[1] : dotted[1].slice(0, -1);
+  }
+  const [head, rest] = text.includes("::") ? text.split("::") : [text, undefined];
+  const parse = (part: string | undefined) =>
+    part ? part.split(":").map((word) => parseInt(word, 16)) : [];
+  const left = parse(head);
+  const right = [...parse(rest), ...tail];
+  const fill = rest === undefined ? [] : new Array(8 - left.length - right.length).fill(0);
+  return [...left, ...fill, ...right];
+}
+
+function isPrivateIpv6(address: string): boolean {
+  const w = ipv6Words(address);
+  if (w.length !== 8 || w.some((x) => !Number.isInteger(x))) return true; // unparseable: refuse
+
+  const zeros = (n: number) => w.slice(0, n).every((x) => x === 0);
+  const embedded = () => isPrivateIpv4(v4FromWords(w[6], w[7]));
+
+  // IPv6 forms that carry an IPv4 address: the IPv4 rules decide.
+  if (zeros(5) && w[5] === 0xffff) return embedded(); //                       ::ffff:a.b.c.d (mapped)
+  if (zeros(4) && w[4] === 0xffff && w[5] === 0) return embedded(); //          ::ffff:0:a.b.c.d (SIIT)
+  if (zeros(6)) return embedded(); //                       ::a.b.c.d (compatible); also :: and ::1
+  if (w[0] === 0x64 && w[1] === 0xff9b && w.slice(2, 6).every((x) => x === 0)) {
+    return embedded(); //                                                       64:ff9b::/96 (NAT64)
+  }
+  if (w[0] === 0x2002) return isPrivateIpv4(v4FromWords(w[1], w[2])); //       2002::/16 (6to4)
+
+  const first = w[0];
+  if (first < 0x0100) return true; //                    ::/8 otherwise: reserved
+  if (w[0] === 0x64 && w[1] === 0xff9b && w[2] === 1) return true; //          64:ff9b:1::/48, local NAT64
+  if (first === 0x0100 && w[1] === 0 && w[2] === 0 && w[3] === 0) return true; // 100::/64, discard
+  if (first === 0x2001 && w[1] === 0) return true; //                            2001::/32, Teredo
+  if (first === 0x2001 && w[1] === 0x0db8) return true; //                       2001:db8::/32, documentation
+  if ((first & 0xfe00) === 0xfc00) return true; //                               fc00::/7, unique local
+  if ((first & 0xffc0) === 0xfe80) return true; //                               fe80::/10, link-local
+  if ((first & 0xffc0) === 0xfec0) return true; //                               fec0::/10, site-local
+  if ((first & 0xff00) === 0xff00) return true; //                               ff00::/8, multicast
   return false;
 }
 
 /**
  * Exported so callers that resolve DNS themselves can run the same test
  * against the *resolved* addresses — see `lib/safe-fetch.ts`. The check
- * accepts hostnames and bare IPs alike.
+ * accepts hostnames and bare IPs alike, in any spelling: a URL's hostname,
+ * a bracketed IPv6 literal, or what the resolver returned (which may carry
+ * a zone, `fe80::1%eth0`).
+ *
+ * It reads the address, not the text. IPv6 has several ways to carry an IPv4
+ * address (mapped, translated, compatible, NAT64, 6to4), and `new URL` writes
+ * them in hex, so a text match on `::ffff:127.0.0.1` misses the form a URL
+ * actually hands over. Everything is parsed and any embedded IPv4 address is
+ * judged by the IPv4 rules.
  */
 export function isPrivateOrLoopbackHostname(hostname: string): boolean {
-  // Strip surrounding brackets from IPv6 literals.
-  const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  let host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  host = host.replace(/%.*$/, ""); // IPv6 zone id
+  host = host.replace(/\.$/, ""); // fully qualified: "localhost."
 
-  if (host === "localhost" || host.endsWith(".localhost")) return true;
+  if (host === "" || host === "localhost" || host.endsWith(".localhost")) return true;
 
-  // IPv4-mapped IPv6 (`::ffff:127.0.0.1`) — the form Node's DNS resolver
-  // hands back on dual-stack hosts. Without this the IPv4 rules below
-  // never see it and loopback passes as public.
-  const mapped = host.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/i);
-  if (mapped) return isPrivateOrLoopbackHostname(mapped[1]);
-
-  const m = host.match(IPV4_RE);
-  if (m) {
-    const parts = [m[1], m[2], m[3], m[4]].map((p) => parseInt(p, 10));
-    if (parts.some((p) => isNaN(p) || p < 0 || p > 255)) return false;
-    return isPrivateIpv4(parts);
+  // A bare name or number that isn't a canonical address yet (`2130706433`,
+  // `0x7f.1`, `127.1`): let the URL parser canonicalise it the same way the
+  // fetch will. URL hostnames already arrive canonical, so this only matters
+  // for callers passing raw text.
+  if (!isIP(host) && !host.includes(":")) {
+    try {
+      host = new URL(`http://${host}/`).hostname;
+    } catch {
+      return true; // not a hostname anything could connect to
+    }
   }
 
-  if (IPV6_LOOPBACK_RE.test(host)) return true;
-  if (IPV6_LINK_LOCAL_RE.test(host)) return true;
-  if (IPV6_UNIQUE_LOCAL_RE.test(host)) return true;
-
-  return false;
+  switch (isIP(host)) {
+    case 4:
+      return isPrivateIpv4(host);
+    case 6:
+      return isPrivateIpv6(host);
+    default:
+      // Contains a colon but isn't an address: refuse rather than guess.
+      return host.includes(":");
+  }
 }
 
 export function validateExternalUrl(input: string): ValidateExternalUrlResult {

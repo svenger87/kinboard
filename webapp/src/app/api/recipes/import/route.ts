@@ -3,6 +3,7 @@ import { validateExternalUrl } from "@/lib/validate-external-url";
 import { safeFetch, BlockedAddressError } from "@/lib/safe-fetch";
 import { extractRecipeFromHtml, parseRecipeYield, type SchemaOrgRecipe } from "@/lib/recipe-json-ld";
 import { browserCompatibleUserAgent } from "@/lib/user-agent";
+import { requireSession } from "@/lib/require-session";
 
 // Parsed recipe result
 interface ParsedRecipe {
@@ -278,6 +279,12 @@ async function readCapped(response: Response, limit: number): Promise<string> {
 }
 
 export async function POST(request: NextRequest) {
+  // A signed-in device only. This route fetches whatever URL it is given, so
+  // without a session it would fetch on behalf of anyone who can reach the
+  // server (e2e/api-route-auth.spec.ts holds every such route to this).
+  const auth = await requireSession(request);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json();
     const { url } = body;

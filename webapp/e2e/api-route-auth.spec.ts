@@ -416,6 +416,92 @@ test("the allowlist is the only thing keeping those routes out of the scan", () 
   expect(flagged.sort()).toEqual(Object.keys(PUBLIC_BY_DESIGN).sort());
 });
 
+/**
+ * The second kind of route that needs a session: one that makes the server
+ * fetch something.
+ *
+ * The scan above looks for routes reaching the database, and it was right
+ * about every one it found. It never looked at /api/recipes/import or
+ * /api/news/discover, which touch no table at all — they take a URL from the
+ * request body and fetch it. Without a session, that is a fetch proxy anyone
+ * who can reach the server may use, from inside whatever network the server
+ * sits in. The address check in lib/safe-fetch narrows what it can reach; it
+ * is not a reason to answer strangers.
+ *
+ * So: a route that uses `safeFetch` (whose whole purpose is fetching a URL
+ * from outside), or calls `fetch(` with anything but a constant string, is
+ * an outbound route, and must be behind one of the boundaries above or be
+ * listed here with the reason it may answer anyone.
+ */
+const PUBLIC_FIXED_HOST_FETCH: Record<string, string> = {
+  // Each of these builds its URL from a compiled-in host; the request decides
+  // at most a path segment or a query value on that host, never where the
+  // request goes. They serve the join screen, the demo or a signed-out board.
+  "bring/catalog/route.ts": "web.getbring.com only; the request picks the catalogue's locale",
+  "changelog/route.ts": "api.github.com, the project's own releases; nothing from the request",
+  "version-check/route.ts": "api.github.com, the project's own latest release; nothing from the request",
+  "cities/route.ts": "OpenWeather geocoding only; the request supplies the search text",
+  "recipes/search/route.ts": "chefkoch.de only; the request supplies the search text and paging",
+  "weather/tile/[layer]/[z]/[x]/[y]/route.ts": "tile.openweathermap.org only; layer is mapped, z/x/y are range-checked integers",
+};
+
+/** `fetch(` as a call of its own (or on globalThis), not `handler.fetch(`. */
+const FETCH_CALL = /(?:^|[^.\w$]|globalThis\.)fetch\s*\(/g;
+/** A first argument that is a plain string, not built from anything. */
+const CONSTANT_ARG = /^\s*(?:"[^"\n]*"|'[^'\n]*'|`[^`$]*`)\s*[,)]/;
+
+function fetchesOutbound(source: string): boolean {
+  if (/\bsafeFetch\b/.test(source)) return true;
+  for (const m of source.matchAll(FETCH_CALL)) {
+    const rest = source.slice(m.index! + m[0].length);
+    if (!CONSTANT_ARG.test(rest)) return true;
+  }
+  return false;
+}
+
+function unguardedOutbound(): string[] {
+  return routeFiles(ROOT)
+    .map((f) => f.slice(ROOT.length + 1))
+    .filter((rel) => {
+      const source = readFileSync(join(ROOT, rel), "utf8");
+      return fetchesOutbound(source) && !guarded(source);
+    });
+}
+
+test("every API route that fetches a non-constant URL requires a session", () => {
+  const unguarded = unguardedOutbound().filter((rel) => !(rel in PUBLIC_FIXED_HOST_FETCH));
+  expect(unguarded).toEqual([]);
+});
+
+test("the fixed-host allowlist is exactly what the outbound scan finds", () => {
+  // Same reasoning as the allowlist check above: an entry for a route that no
+  // longer fetches, or no longer exists, reads as a decision while deciding
+  // nothing. And the scan must find them, or it has gone vacuous.
+  expect(unguardedOutbound().sort()).toEqual(Object.keys(PUBLIC_FIXED_HOST_FETCH).sort());
+});
+
+test("no allowlisted fixed-host route uses safeFetch", () => {
+  // safeFetch exists for URLs that come from outside. A route using it is, by
+  // its own admission, not fetching a fixed host, so it cannot be on that list.
+  const misfiled = Object.keys(PUBLIC_FIXED_HOST_FETCH).filter((rel) =>
+    /\bsafeFetch\b/.test(readFileSync(join(ROOT, rel), "utf8")),
+  );
+  expect(misfiled).toEqual([]);
+});
+
+test("the outbound scan tells a built URL from a constant one", () => {
+  // The scan is a regex over source; pin what it does so it cannot drift
+  // into flagging nothing.
+  expect(fetchesOutbound('await fetch(url, { method: "GET" })')).toBe(true);
+  expect(fetchesOutbound("await fetch(`https://x.example/${id}`)")).toBe(true);
+  expect(fetchesOutbound("await globalThis.fetch(target)")).toBe(true);
+  expect(fetchesOutbound('import { safeFetch } from "@/lib/safe-fetch";')).toBe(true);
+  expect(fetchesOutbound('await fetch("https://api.example.com/v1")')).toBe(false);
+  expect(fetchesOutbound("await fetch(`https://api.example.com/v1`, {})")).toBe(false);
+  expect(fetchesOutbound("return handler.fetch(request, opts)")).toBe(false);
+  expect(fetchesOutbound("const prefetch = (x) => x;")).toBe(false);
+});
+
 test("every Integration API handler answers only through withIntegrationAuth", () => {
   // The scan above reaches an Integration API route only when the route file
   // itself names a privileged helper; most read through a lib and name none.
