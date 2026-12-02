@@ -39,6 +39,7 @@ export const INTEGRATION_SCOPES = [
   "vehicles:read",
   "timers:write",
   "birthdays:write",
+  "pocket_money:read",
   "pocket_money:write",
 ] as const;
 

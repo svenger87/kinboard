@@ -1864,7 +1864,7 @@ paths:
         child gets none. `goals` are the active saving goals, the primary one
         first; `saved` is the balance counted towards a goal, capped at its
         target, as on the family summary. Names are the family's own text.
-      x-required-scope: family:read
+      x-required-scope: [family:read, pocket_money:read]
       responses:
         "200":
           description: The children's accounts
@@ -3085,6 +3085,7 @@ components:
         - vehicles:read
         - timers:write
         - birthdays:write
+        - pocket_money:read
         - pocket_money:write
 
     ListId:

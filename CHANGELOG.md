@@ -32,6 +32,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Security
 
 - **Devices in a family can no longer read each other's device identifiers.** A device's hardware identifier and browser fingerprints, a push subscription's address and keys, and the family's Google tokens are now readable and writable only by the server; screens read the rest of a device as before. Signing in, signing back in, notifications and the Google sync are unchanged. One migration (`106_device_identifier_columns.sql`) that changes only privileges. An older image on this database can't load or change the devices under Settings → Devices.
+- **A read-only pocket-money scope for the Integration API.** Tokens can now carry `pocket_money:read`, and `GET /api/integration/v1/pocket-money` accepts it alongside `family:read` — a client that only needs the children's balances and goals no longer needs the whole family's read access. Existing tokens are unchanged: `family:read` keeps working exactly as before.
 
 ## [1.50.0] - 2026-12-01
 

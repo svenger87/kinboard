@@ -170,6 +170,7 @@ test.describe("scopes", () => {
         "meals:write",
         "notes:read",
         "notes:write",
+        "pocket_money:read",
         "pocket_money:write",
         "shopping:write",
         "tasks:write",
@@ -181,6 +182,7 @@ test.describe("scopes", () => {
 
   test("rejects anything not on the list, including near-misses", () => {
     expect(isIntegrationScope("family:read")).toBe(true);
+    expect(isIntegrationScope("pocket_money:read")).toBe(true);
     expect(isIntegrationScope("family:write")).toBe(false);
     expect(isIntegrationScope("shopping:read")).toBe(false);
     expect(isIntegrationScope("*")).toBe(false);
