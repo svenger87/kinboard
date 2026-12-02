@@ -98,6 +98,8 @@ test.describe("the answer", () => {
     expect(String(mass.body.error)).toContain("nothing was changed");
     const funds = await reconcileLedgerPocketMoney(input(body([entry()])), deps({ ok: false, error: "insufficient_funds", account_id: ACCOUNT }));
     expect(funds).toMatchObject({ status: 409, body: { reason: "insufficient_funds" } });
+    const adopted = await reconcileLedgerPocketMoney(input(body([entry()])), deps({ ok: false, error: "adopted_amount", account_id: ACCOUNT, entry_id: 1 }));
+    expect(adopted).toMatchObject({ status: 409, body: { reason: "adopted_amount", entry_id: 1 } });
   });
 
   test("a body refused in TypeScript never reaches the database", async () => {

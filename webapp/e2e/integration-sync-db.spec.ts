@@ -141,13 +141,53 @@ test.describe("ledger_sync_apply", () => {
       SELECT book_pocket_money_dated('${FAM}', '${ACCT}', 500, 'adjustment', 'old other type', ('2026-11-02'::date + time '12:00') AT TIME ZONE '${TZ}') ->> 'ok';
       ${sync([entry(1, 300, "2026-11-02", false, "ledger note"), entry(2, 400), entry(3, 500)])}
       ${state}
-      ${sync([entry(1, 350, "2026-11-02", false, "ledger note")], { allow: true })}
+      ${sync([entry(1, 300, "2026-11-02", false, "new note")], { allow: true })}
       ${state}`);
     expect(json(out[3])).toMatchObject({ ok: true, adopted: 1, inserted: 2 });
     // The adopted row kept its own note: adoption rewrites nothing.
     expect(out[4]).toBe("state|2100|1600|adjustment:500:old other type,manual_deposit:300:old same day,manual_deposit:400:,manual_deposit:400:old other day,manual_deposit:500:");
-    // An edit of the adopted entry rebooks it as its own type; the rows it never owned stay.
-    expect(out[6]).toBe("state|1250|750|adjustment:500:old other type,manual_deposit:350:ledger note,manual_deposit:400:old other day");
+    // A note edit follows on the adopted row; the sync's own two are reversed; the rows it never owned stay.
+    expect(out[6]).toBe("state|1200|700|adjustment:500:old other type,manual_deposit:300:new note,manual_deposit:400:old other day");
+  });
+
+  test("rows a parent could not book by hand are never adopted, and an adopted row is never reversed", () => {
+    const today = `(now() AT TIME ZONE '${TZ}')::date`;
+    const todayEntries = (ids: [number, number, boolean][]) =>
+      `jsonb_build_array(jsonb_build_object('account_id', '${ACCT}', 'entries', jsonb_build_array(${ids
+        .map(([id, cents, auto]) => `jsonb_build_object('entry_id', ${id}, 'amount_cents', ${cents}, 'note', null, 'entry_date', ${today}, 'auto', ${auto})`)
+        .join(", ")})))`;
+    const push = (ids: [number, number, boolean][], allow = false) =>
+      `SELECT ledger_sync_apply('${FAM}', '${TZ}', ${ids.length ? todayEntries(ids) : `jsonb_build_array(jsonb_build_object('account_id', '${ACCT}', 'entries', '[]'::jsonb))`}, false, ${allow});`;
+    const out = rolledBack(`
+      ${book(5000, "manual_deposit", "hand")}
+      ${book(500, "allowance", "weekly")}
+      INSERT INTO pocket_money_goals (id, account_id, name, target_amount_cents) VALUES ('0f0f0f0f-0000-4000-8000-00000000d107', '${ACCT}', 'Bike', 1000);
+      SELECT book_pocket_money('${FAM}', '${ACCT}', -300, 'withdrawal', 'for the bike', '0f0f0f0f-0000-4000-8000-00000000d107') ->> 'ok';
+      INSERT INTO pocket_money_withdrawal_requests (account_id, amount_cents, reason) VALUES ('${ACCT}', 200, 'Kino');
+      SELECT decide_pocket_money_withdrawal('${FAM}', (SELECT id FROM pocket_money_withdrawal_requests WHERE account_id = '${ACCT}'), 'approved') ->> 'ok';
+      ${book(-150, "withdrawal", "by hand")}
+      ${push([[1, 500, true], [2, -300, false], [3, -200, false], [4, -150, false]])}
+      ${state}
+      ${push([], true)}
+      ${state}`);
+    // Allowance, the goal's withdrawal and the approved request are booked
+    // anew, not taken over; only the hand withdrawal is adopted.
+    expect(json(out[5])).toMatchObject({ ok: true, adopted: 1, inserted: 3 });
+    // Emptying the ledger reverses the three it booked and only unpairs the
+    // adopted one: every row that was there before stays.
+    expect(json(out[7])).toMatchObject({ ok: true, deleted: 3, released: 1 });
+    expect(out[8]).toBe("state|4850|5500|allowance:500:weekly,manual_deposit:5000:hand,withdrawal:-300:for the bike,withdrawal:-200:Kino,withdrawal:-150:by hand");
+  });
+
+  test("an adopted entry's amount is not changed by a push: refused, nothing changed", () => {
+    const out = rolledBack(`
+      SELECT book_pocket_money_dated('${FAM}', '${ACCT}', 300, 'manual_deposit', 'old', ('2026-11-02'::date + time '12:00') AT TIME ZONE '${TZ}') ->> 'ok';
+      ${sync([entry(1, 300)])}
+      ${sync([entry(1, 350)])}
+      ${state}`);
+    expect(json(out[1])).toMatchObject({ ok: true, adopted: 1 });
+    expect(json(out[2])).toMatchObject({ ok: false, error: "adopted_amount", account_id: ACCT, entry_id: 1 });
+    expect(out[3]).toBe("state|300|300|manual_deposit:300:old");
   });
 
   test("two identical candidates for one entry: neither is adopted, and the entry is named as ambiguous", () => {

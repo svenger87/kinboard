@@ -8,11 +8,14 @@
  * (docker/migrations/107_integration_sync.sql), so it runs in one
  * transaction per push under a per-family lock:
  *
- *   - Only rows the sync booked itself, or adopted on a strict match
- *     (amount, type and day all equal, as many entries as rows of that
- *     key), are ever changed or removed. A booking made on a screen, the
- *     allowance and interest the server books, a redeemed request: never.
- *     The pairings are `ledger_sync_mirror`.
+ *   - Only rows the sync booked itself are ever reversed or rebooked. It
+ *     may adopt an existing row on a strict match (amount, type and day all
+ *     equal, as many entries as rows of that key), and only one a parent
+ *     could have booked by hand; an adopted row's note and day follow the
+ *     ledger, its amount never does (409), and when the ledger drops the
+ *     entry the row is released, not reversed. The allowance and interest
+ *     the server books, a goal's or an approved request's withdrawal: never
+ *     adopted, never touched. The pairings are `ledger_sync_mirror`.
  *   - Every balance change is `book_pocket_money()` or
  *     `reverse_pocket_money_transaction()`: deltas under the account's row
  *     lock, never below zero, so the allowance cron running alongside keeps
@@ -231,6 +234,10 @@ export async function reconcileLedgerPocketMoney(
       return fail(409, "conflict",
         `The push would take account ${String(answer.account_id)} below zero (money booked here has already been spent); nothing was changed`,
         { reason: "insufficient_funds", account_id: answer.account_id, dry_run: answer.dry_run });
+    case "adopted_amount":
+      return fail(409, "conflict",
+        `Entry ${String(answer.entry_id)} took over a booking made in Tiedenwerk, and a push never changes such a booking's amount; change it there. Nothing was changed`,
+        { reason: "adopted_amount", account_id: answer.account_id, entry_id: answer.entry_id, dry_run: answer.dry_run });
     default:
       throw new Error(`ledger_sync_apply answered ${JSON.stringify(answer).slice(0, 200)}`);
   }

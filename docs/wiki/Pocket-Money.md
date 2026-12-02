@@ -157,10 +157,14 @@ The full request and answer are in `webapp/openapi/integration-v1.yaml`.
   each booking, never below zero (a push that would take it below zero is
   refused whole), and an allowance paid at the same moment keeps its part.
 - **Adopting.** On the first push, an entry whose amount, type and day
-  exactly match a row already on the account takes that row over instead
-  of booking it twice, as long as the match is unambiguous; the row keeps
-  its type and note. Entries that could match more than one row are booked
-  and listed as `ambiguous` in the answer.
+  exactly match a deposit or withdrawal a parent booked by hand takes that
+  row over instead of booking it twice, as long as the match is
+  unambiguous. The allowance, interest and approved withdrawals are never
+  taken over. An adopted row keeps its type and amount for good: the
+  ledger can change its note and day, a changed amount is refused (change
+  it in Tiedenwerk), and when the ledger drops the entry the row stays and
+  is simply no longer the sync's. Entries that could match more than one
+  row are booked and listed as `ambiguous` in the answer.
 - **Dates.** Each entry is dated noon of its `entry_date` in the family's
   time zone (Settings → Language), between 2000-01-01 and today.
 - **Trying it first.** Send `"dry_run": true` to see what a push would do

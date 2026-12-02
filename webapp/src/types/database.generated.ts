@@ -3838,6 +3838,12 @@ export type Database = {
         }
         Returns: Json
       }
+      pocket_money_hand_booked: {
+        Args: {
+          p_txn: Database["public"]["Tables"]["pocket_money_transactions"]["Row"]
+        }
+        Returns: boolean
+      }
       point_account_totals: {
         Args: {
           p_family_id: string

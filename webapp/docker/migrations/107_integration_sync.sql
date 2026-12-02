@@ -36,7 +36,11 @@
 --                           (so the next push can tell an edit from a
 --                           no-op). `adopted` marks a row that existed
 --                           before the sync and was taken over on a strict
---                           match; its type is never changed.
+--                           match — only a row a parent could have booked by
+--                           hand (pocket_money_hand_booked()). A push may
+--                           change its note and day, never its type or
+--                           amount, and never reverses it: an entry the
+--                           ledger drops only releases it.
 --   shopping_sync_items     which shopping_items row an outside list's item
 --                           is, per caller-chosen `source`, and the item as
 --                           last pushed: a tick made on the board survives
@@ -156,6 +160,29 @@ BEGIN
   END IF;
 END $$;
 
+-- ── what a parent could have booked by hand ─────────────────────────────────
+--
+-- A deposit or a withdrawal that is not a goal's and not an approved
+-- withdrawal request's (decide_pocket_money_withdrawal() books in the same
+-- transaction it marks the request, so both carry the same now()). The one
+-- definition both the reversal (manual_only) and the ledger sync's adoption
+-- use, so the two can't drift: interest, the allowance, adjustments and
+-- redemptions are never reversed by hand and never adopted by a sync.
+CREATE OR REPLACE FUNCTION public.pocket_money_hand_booked(p_txn public.pocket_money_transactions)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+  SELECT p_txn.type IN ('manual_deposit', 'withdrawal')
+     AND p_txn.related_goal_id IS NULL
+     AND NOT EXISTS (SELECT 1 FROM public.pocket_money_withdrawal_requests r
+                      WHERE r.account_id = p_txn.account_id AND r.status = 'approved'
+                        AND r.parent_decided_at = p_txn.created_at
+                        AND r.amount_cents = -p_txn.amount_cents);
+$$;
+
 -- ── one transaction, reversed ───────────────────────────────────────────────
 --
 -- Answers jsonb:
@@ -195,14 +222,7 @@ BEGIN
   END IF;
 
   IF p_manual_only THEN
-    IF v_txn.type NOT IN ('manual_deposit', 'withdrawal')
-       OR v_txn.related_goal_id IS NOT NULL
-       -- decide_pocket_money_withdrawal() books in the same transaction it
-       -- marks the request, so both carry the same now().
-       OR EXISTS (SELECT 1 FROM public.pocket_money_withdrawal_requests r
-                   WHERE r.account_id = v_txn.account_id AND r.status = 'approved'
-                     AND r.parent_decided_at = v_txn.created_at
-                     AND r.amount_cents = -v_txn.amount_cents) THEN
+    IF NOT public.pocket_money_hand_booked(v_txn) THEN
       RETURN jsonb_build_object('ok', false, 'error', 'not_reversible');
     END IF;
     IF EXISTS (SELECT 1 FROM public.ledger_sync_mirror m WHERE m.transaction_id = v_txn.id) THEN
@@ -263,9 +283,14 @@ $$;
 -- an entry is dated noon of its day there.
 --
 -- Answers jsonb:
---   { ok: true, dry_run, adopted, inserted, updated, deleted, unchanged,
---     ambiguous: [{account_id, entry_ids}], accounts: [{account_id,
---     balance_cents, adopted, inserted, updated, deleted, owned}] }
+--   { ok: true, dry_run, adopted, inserted, updated, deleted, released,
+--     unchanged, ambiguous: [{account_id, entry_ids}], accounts: [{account_id,
+--     balance_cents, adopted, inserted, updated, deleted, released, owned}] }
+--   (deleted: rows the sync booked, reversed; released: adopted rows left
+--   as they are and no longer paired)
+--   { ok: false, error: 'adopted_amount', account_id, entry_id }
+--                                           an adopted row's amount would
+--                                           change; nothing changed
 --   { ok: false, error: 'unknown_account', account_id }
 --   { ok: false, error: 'mass_delete', accounts: [{account_id, reason,
 --     removing, owned}] }                     nothing changed
@@ -306,8 +331,9 @@ DECLARE
   v_amb JSONB;
   v_ambiguous JSONB := '[]'::jsonb;
   v_summaries JSONB := '[]'::jsonb;
-  n_adopted INTEGER; n_inserted INTEGER; n_updated INTEGER; n_deleted INTEGER; n_unchanged INTEGER;
+  n_adopted INTEGER; n_inserted INTEGER; n_updated INTEGER; n_deleted INTEGER; n_unchanged INTEGER; n_released INTEGER;
   t_adopted INTEGER := 0; t_inserted INTEGER := 0; t_updated INTEGER := 0; t_deleted INTEGER := 0; t_unchanged INTEGER := 0;
+  t_released INTEGER := 0;
   v_balance INTEGER;
 BEGIN
   PERFORM now() AT TIME ZONE p_time_zone;  -- an unknown zone raises here
@@ -357,7 +383,7 @@ BEGIN
       v_account_id := (v_account->>'account_id')::UUID;
       v_entries := v_account->'entries';
       v_ops := '[]'::jsonb;
-      n_adopted := 0; n_inserted := 0; n_updated := 0; n_deleted := 0; n_unchanged := 0;
+      n_adopted := 0; n_inserted := 0; n_updated := 0; n_deleted := 0; n_unchanged := 0; n_released := 0;
 
       -- Adoption, strictly: an entry no row is paired with takes over a row
       -- no sync owns only when amount, type and day all match, and only
@@ -386,6 +412,7 @@ BEGIN
           FROM public.pocket_money_transactions tx
          WHERE tx.account_id = v_account_id
            AND NOT EXISTS (SELECT 1 FROM public.ledger_sync_mirror mm WHERE mm.transaction_id = tx.id)
+           AND public.pocket_money_hand_booked(tx)
            AND (tx.amount_cents, tx.type, (tx.created_at AT TIME ZONE p_time_zone)::DATE)
                IN (SELECT amount_cents, type, day FROM pending)
       )
@@ -428,14 +455,15 @@ BEGIN
             UPDATE public.ledger_sync_mirror
                SET amount_cents = e.amount_cents, note = e.note, entry_date = e.entry_date, auto = e.auto, updated_at = now()
              WHERE family_id = p_family_id AND account_id = v_account_id AND ledger_entry_id = e.entry_id;
+          ELSIF m.adopted THEN
+            -- An adopted row was booked by someone, not by the sync: its
+            -- money is never moved by a push. Change it on the board.
+            v_result := jsonb_build_object('ok', false, 'error', 'adopted_amount', 'account_id', v_account_id,
+                                           'entry_id', e.entry_id, 'dry_run', p_dry_run);
+            RAISE EXCEPTION 'ledger sync refused' USING ERRCODE = 'TWREF';
           ELSE
             -- A new amount is a new booking: the old one reversed, the new
             -- one booked, each through the functions that move balances.
-            IF m.adopted AND NOT ((t.type IN ('allowance', 'manual_deposit', 'interest') AND e.amount_cents > 0)
-                                  OR (t.type = 'withdrawal' AND e.amount_cents < 0)
-                                  OR t.type = 'adjustment') THEN
-              v_book_type := v_type;
-            END IF;
             v_ops := v_ops
               || jsonb_build_object('op', 'reverse', 'tx', t.id, 'delta', -t.amount_cents)
               || jsonb_build_object('op', 'book', 'entry_id', e.entry_id, 'amount', e.amount_cents, 'type', v_book_type,
@@ -463,9 +491,17 @@ BEGIN
                 WHERE mm.family_id = p_family_id AND mm.account_id = v_account_id
                   AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_entries) x
                                    WHERE (x.value->>'entry_id')::BIGINT = mm.ledger_entry_id) LOOP
-        SELECT * INTO t FROM public.pocket_money_transactions WHERE id = m.transaction_id;
-        v_ops := v_ops || jsonb_build_object('op', 'reverse', 'tx', t.id, 'delta', -t.amount_cents);
-        n_deleted := n_deleted + 1;
+        IF m.adopted THEN
+          -- Only rows the sync booked are ever reversed; an adopted row
+          -- stays as it was booked, and is simply no longer the sync's.
+          DELETE FROM public.ledger_sync_mirror
+           WHERE family_id = p_family_id AND account_id = v_account_id AND ledger_entry_id = m.ledger_entry_id;
+          n_released := n_released + 1;
+        ELSE
+          SELECT * INTO t FROM public.pocket_money_transactions WHERE id = m.transaction_id;
+          v_ops := v_ops || jsonb_build_object('op', 'reverse', 'tx', t.id, 'delta', -t.amount_cents);
+          n_deleted := n_deleted + 1;
+        END IF;
       END LOOP;
 
       -- Money in before money out, so a push that ends at or above zero
@@ -500,14 +536,16 @@ BEGIN
       SELECT count(*) INTO v_owned FROM public.ledger_sync_mirror WHERE family_id = p_family_id AND account_id = v_account_id;
       v_summaries := v_summaries || jsonb_build_object(
         'account_id', v_account_id, 'balance_cents', v_balance, 'owned', v_owned,
-        'adopted', n_adopted, 'inserted', n_inserted, 'updated', n_updated, 'deleted', n_deleted, 'unchanged', n_unchanged);
+        'adopted', n_adopted, 'inserted', n_inserted, 'updated', n_updated, 'deleted', n_deleted, 'unchanged', n_unchanged,
+        'released', n_released);
       t_adopted := t_adopted + n_adopted; t_inserted := t_inserted + n_inserted; t_updated := t_updated + n_updated;
-      t_deleted := t_deleted + n_deleted; t_unchanged := t_unchanged + n_unchanged;
+      t_deleted := t_deleted + n_deleted; t_unchanged := t_unchanged + n_unchanged; t_released := t_released + n_released;
     END LOOP;
 
     v_result := jsonb_build_object(
       'ok', true, 'dry_run', p_dry_run,
       'adopted', t_adopted, 'inserted', t_inserted, 'updated', t_updated, 'deleted', t_deleted, 'unchanged', t_unchanged,
+      'released', t_released,
       'ambiguous', v_ambiguous, 'accounts', v_summaries);
 
     IF p_dry_run THEN
@@ -519,7 +557,7 @@ BEGIN
       RETURN v_result;
   END;
 
-  IF t_adopted + t_inserted + t_updated + t_deleted > 0 THEN
+  IF t_adopted + t_inserted + t_updated + t_deleted + t_released > 0 THEN
     INSERT INTO public.integration_sync_runs (family_id, kind, token_id, token_name, counts)
     VALUES (p_family_id, 'ledger', p_token_id, p_token_name,
             v_result - 'ok' - 'dry_run' - 'accounts' - 'ambiguous');
@@ -672,6 +710,7 @@ DECLARE
   f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
+    'public.pocket_money_hand_booked(public.pocket_money_transactions)',
     'public.reverse_pocket_money_transaction(UUID, UUID, BOOLEAN)',
     'public.book_pocket_money_dated(UUID, UUID, INTEGER, TEXT, TEXT, TIMESTAMPTZ)',
     'public.ledger_sync_apply(UUID, TEXT, JSONB, BOOLEAN, BOOLEAN, UUID, TEXT)',
@@ -686,6 +725,7 @@ BEGIN
     END IF;
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    GRANT EXECUTE ON FUNCTION public.pocket_money_hand_booked(public.pocket_money_transactions) TO service_role;
     GRANT EXECUTE ON FUNCTION public.reverse_pocket_money_transaction(UUID, UUID, BOOLEAN) TO service_role;
     GRANT EXECUTE ON FUNCTION public.book_pocket_money_dated(UUID, UUID, INTEGER, TEXT, TEXT, TIMESTAMPTZ) TO service_role;
     GRANT EXECUTE ON FUNCTION public.ledger_sync_apply(UUID, TEXT, JSONB, BOOLEAN, BOOLEAN, UUID, TEXT) TO service_role;

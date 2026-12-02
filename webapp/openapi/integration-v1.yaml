@@ -2001,10 +2001,14 @@ paths:
         An entry keeps its identity through `entry_id`, the ledger's own id:
         an edit there changes the same entry here, a delete there reverses
         it here. A row already on the account is adopted only on a strict
-        match — the same amount, type and day, and as many such entries as
-        such rows; adoption rewrites nothing about the row, and an adopted
-        row keeps its type. Entries that could have matched more than one
-        row are booked and named in `ambiguous`. `entry_date` (from
+        match — the same amount, type and day, as many such entries as such
+        rows, and only a deposit or withdrawal a parent booked by hand (never
+        the allowance, interest, an adjustment, a goal's or an approved
+        request's withdrawal). Adoption rewrites nothing about the row; later
+        its note and day follow the ledger, but its amount never changes
+        (`409 reason: adopted_amount`) and a delete in the ledger only
+        releases it (`released`), never reverses it. Entries that could have
+        matched more than one row are booked and named in `ambiguous`. `entry_date` (from
         2000-01-01 to the family's today) lands at noon of that day in the
         family's time zone; `auto` entries become `allowance`, others
         `manual_deposit` or `withdrawal` by their sign. Amounts are
@@ -2063,13 +2067,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [dry_run, adopted, inserted, updated, deleted, unchanged, ambiguous, accounts, balances]
+                required: [dry_run, adopted, inserted, updated, deleted, released, unchanged, ambiguous, accounts, balances]
                 properties:
                   dry_run: { type: boolean }
                   adopted: { type: integer }
                   inserted: { type: integer }
                   updated: { type: integer }
-                  deleted: { type: integer }
+                  deleted: { type: integer, description: Entries the sync had booked, reversed. }
+                  released: { type: integer, description: Adopted rows the ledger dropped, left as they are and no longer the sync's. }
                   unchanged: { type: integer }
                   ambiguous:
                     type: array
@@ -2090,6 +2095,7 @@ paths:
                         inserted: { type: integer }
                         updated: { type: integer }
                         deleted: { type: integer }
+                        released: { type: integer }
                         unchanged: { type: integer }
                   balances:
                     type: object
@@ -2098,7 +2104,7 @@ paths:
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "409":
-          description: "Refused, nothing changed: `reason: mass_delete` (with `accounts`: `reason` no_entries or too_many_removals, `removing`, `owned`) or `reason: insufficient_funds` (`account_id`)."
+          description: "Refused, nothing changed: `reason: mass_delete` (with `accounts`: `reason` no_entries or too_many_removals, `removing`, `owned`) or `reason: insufficient_funds` (`account_id`), or `reason: adopted_amount` (`account_id`, `entry_id`)."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
