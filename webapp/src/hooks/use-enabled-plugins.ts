@@ -32,7 +32,7 @@ export function isPluginEnabled(
   pluginId: string,
   defaultEnabled = true,
 ): boolean {
-  if (!map) return true;
+  if (!map) return defaultEnabled;
   return map[pluginId] ?? defaultEnabled;
 }
 
@@ -45,12 +45,13 @@ export function isPluginEnabled(
  * Returns false when explicitly set to false, or when the id is
  * missing and the manifest ships the plugin disabled (opt-in).
  *
- * While the underlying useSetting query is loading, returns true so
- * UI doesn't flash plugin items in/out on a fresh page load (mirrors
- * the loading-state policy in useVisibleNavItems).
+ * While the underlying useSetting query is loading, returns the
+ * manifest's default, so nothing flashes on a fresh page load: a
+ * default-on plugin stays shown (as before), and an opt-in plugin such
+ * as Games stays hidden instead of appearing for a moment and vanishing.
  */
 export function useIsPluginEnabled(pluginId: string, defaultEnabled = true): boolean {
   const { data: enabledPlugins, isPending } = useEnabledPlugins();
-  if (isPending) return true;
+  if (isPending) return defaultEnabled;
   return isPluginEnabled(enabledPlugins, pluginId, defaultEnabled);
 }

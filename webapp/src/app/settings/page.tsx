@@ -177,14 +177,14 @@ export default function SettingsPage() {
   const pinIsSet = !!pinStatus?.set;
   const [pinSaving, setPinSaving] = useState(false);
   // The menu's visibility rule, shared with the search: a plugin switched
-  // off hides its page in both. Same policy as useIsPluginEnabled — enabled
-  // while loading; after that the saved choice wins, and until one exists
-  // the plugin manifest's default decides (an opt-in plugin's page stays
-  // hidden until the family switches the plugin on).
+  // off hides its page in both. Same policy as useIsPluginEnabled: the saved
+  // choice wins, and until one exists (or while it loads) the plugin
+  // manifest's default decides, so an opt-in plugin's page neither flashes
+  // in while loading nor shows until the family switches the plugin on.
   const { data: enabledPlugins, isPending: pluginsPending } = useEnabledPlugins();
   const pluginEnabled = useCallback(
     (id: string) =>
-      pluginsPending || isPluginEnabled(enabledPlugins, id, getPlugin(id)?.defaultEnabled ?? true),
+      isPluginEnabled(pluginsPending ? null : enabledPlugins, id, getPlugin(id)?.defaultEnabled ?? true),
     [pluginsPending, enabledPlugins],
   );
   const menuVisibility = useMemo(() => ({ pluginEnabled }), [pluginEnabled]);
