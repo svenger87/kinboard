@@ -135,8 +135,8 @@ test.describe("the kinboard schema becomes tiedenwerk", () => {
     spawnSync("docker", ["rm", "-f", NAME], { stdio: "ignore" });
     execFileSync("docker", ["run", "-d", "--rm", "--name", NAME, "-e", "POSTGRES_PASSWORD=spec", "postgres:15-alpine"], { stdio: "ignore" });
     for (let i = 0; i < 60; i++) {
-      if (spawnSync("docker", ["exec", NAME, "pg_isready", "-U", "postgres"], { stdio: "ignore" }).status === 0
-        && spawnSync("docker", ["exec", NAME, "psql", "-U", "postgres", "-c", "SELECT 1"], { stdio: "ignore" }).status === 0) return;
+      if (spawnSync("docker", ["exec", NAME, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"], { stdio: "ignore" }).status === 0
+        && spawnSync("docker", ["exec", NAME, "psql", "-h", "127.0.0.1", "-U", "postgres", "-c", "SELECT 1"], { stdio: "ignore" }).status === 0) return;
       execFileSync("sleep", ["0.5"]);
     }
     throw new Error("postgres did not come up");

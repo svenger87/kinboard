@@ -104,7 +104,7 @@ test.describe("kinboard.push_key_check on PostgreSQL", () => {
       // The image restarts once after its init scripts; wait for the final server.
       const logs = spawnSync("docker", ["logs", NAME], { encoding: "utf8" });
       const ready = (logs.stdout + logs.stderr).split("database system is ready to accept connections").length - 1;
-      if (ready >= 2 && spawnSync("docker", ["exec", NAME, "pg_isready", "-U", "postgres"]).status === 0) return;
+      if (ready >= 2 && spawnSync("docker", ["exec", NAME, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]).status === 0) return;
       execFileSync("sleep", ["0.5"]);
     }
     throw new Error("PostgreSQL did not start");
