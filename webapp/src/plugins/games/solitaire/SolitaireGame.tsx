@@ -135,15 +135,21 @@ function initSolitaire(root: HTMLElement) {
     if (card.faceUp) {
       const rank = RANK_LABELS[card.rank - 1];
       const glyph = SUIT_GLYPHS[card.suit];
-      const tl = document.createElement("span");
-      tl.className = "corner tl";
-      tl.innerHTML = `<b>${rank}</b><i>${glyph}</i>`;
+      const corner = (cls: string) => {
+        const span = document.createElement("span");
+        span.className = cls;
+        const b = document.createElement("b");
+        b.textContent = rank;
+        const i = document.createElement("i");
+        i.textContent = glyph;
+        span.append(b, i);
+        return span;
+      };
+      const tl = corner("corner tl");
       const pip = document.createElement("span");
       pip.className = "pip";
       pip.textContent = glyph;
-      const br = document.createElement("span");
-      br.className = "corner br";
-      br.innerHTML = `<b>${rank}</b><i>${glyph}</i>`;
+      const br = corner("corner br");
       d.append(tl, pip, br);
     }
     return d;

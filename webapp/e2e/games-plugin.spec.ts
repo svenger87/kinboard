@@ -175,3 +175,18 @@ test.describe("games plugin", () => {
     }
   });
 });
+
+test("no game writes markup from strings", () => {
+  // Pieces, cards and boards are built element by element; a photo's
+  // address or any other value is only ever an attribute or text, never
+  // parsed as HTML. Clearing a container with innerHTML = "" is fine.
+  const dir = join(SRC, "plugins", "games");
+  for (const id of EXPECTED_GAMES) {
+    const name = `${id[0].toUpperCase()}${id.slice(1)}Game.tsx`;
+    const source = read(join(dir, id, name));
+    const writes = [...source.matchAll(/\.(innerHTML|outerHTML)\s*=\s*([^;]+);/g)].filter((m) => m[2].trim() !== '""');
+    expect(writes.map((m) => m[0]), `${name} writes markup`).toEqual([]);
+    expect(source, `${name} inserts markup`).not.toContain("insertAdjacentHTML");
+    expect(source, `${name} uses dangerouslySetInnerHTML`).not.toContain("dangerouslySetInnerHTML");
+  }
+});

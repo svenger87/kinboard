@@ -152,6 +152,9 @@ function initJigsaw(
 
   const TARGETS: Record<string, number> = { easy: 12, normal: 24, hard: 48 };
   const M = 27; // viewBox margin around a 100-unit cell, for the knobs
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  // Clip-path ids are document-wide; a prefix per mounted game keeps two apart.
+  const clipPrefix = `kb-jig-${Math.random().toString(36).slice(2, 8)}-`;
 
   /* Grid shape for a photo: near-square pieces, about `target` of them. */
   function gridFor(w: number, h: number, target: number) {
@@ -285,6 +288,26 @@ function initJigsaw(
     }
   }
 
+  function svgEl<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
+    return node;
+  }
+
+  function pieceSvg(id: number, r: number, c: number, d: string): SVGSVGElement {
+    const svg = svgEl("svg", { viewBox: `${-M} ${-M} ${100 + 2 * M} ${100 + 2 * M}`, preserveAspectRatio: "none" });
+    const clip = svgEl("clipPath", { id: `${clipPrefix}${id}` });
+    clip.appendChild(svgEl("path", { d }));
+    const defs = svgEl("defs", {});
+    defs.appendChild(clip);
+    const g = svgEl("g", { "clip-path": `url(#${clipPrefix}${id})` });
+    g.appendChild(svgEl("image", {
+      href: photo.src, x: -c * 100, y: -r * 100, width: cols * 100, height: rows * 100, preserveAspectRatio: "none",
+    }));
+    svg.append(defs, g, svgEl("path", { d, fill: "none", stroke: "rgba(60,40,20,.28)", "stroke-width": 1.6 }));
+    return svg;
+  }
+
   function buildPieces() {
     stage.querySelectorAll(".piece").forEach(elm => elm.remove());
     pieces = [];
@@ -294,12 +317,9 @@ function initJigsaw(
         const d = piecePath(r, c, cols, rows, edges);
         const elm = document.createElement("div");
         elm.className = "piece";
-        elm.innerHTML =
-          `<svg viewBox="${-M} ${-M} ${100 + 2 * M} ${100 + 2 * M}" preserveAspectRatio="none">` +
-          `<defs><clipPath id="cp${id}"><path d="${d}"/></clipPath></defs>` +
-          `<g clip-path="url(#cp${id})"><image href="${photo.src}" x="${-c * 100}" y="${-r * 100}" ` +
-          `width="${cols * 100}" height="${rows * 100}" preserveAspectRatio="none"/></g>` +
-          `<path d="${d}" fill="none" stroke="rgba(60,40,20,.28)" stroke-width="1.6"/></svg>`;
+        // Built element by element: the photo's address comes from the
+        // family's library, so it is only ever an attribute value, never markup.
+        elm.appendChild(pieceSvg(id, r, c, d));
         const p: Piece = { id, r, c, el: elm, snapped: false, fx: 0, fy: 0, rot: 0 };
         elm.addEventListener("pointerdown", e => startDrag(e, p));
         stage.appendChild(elm);
