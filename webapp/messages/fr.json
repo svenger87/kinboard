@@ -6273,7 +6273,11 @@
   },
   "videos": {
     "title": "Vidéos",
-    "intro": "Touchez un service pour l'ouvrir en plein écran. Le bouton retour de votre navigateur vous ramène à Kinboard.",
+    "introDesktop": "Touchez un service pour l'ouvrir. Le ✕ en haut vous ramène au tableau.",
+    "introTab": "Touchez un service pour l'ouvrir dans un nouvel onglet. Fermez cet onglet pour revenir au tableau.",
+    "introSameWindow": "Touchez un service pour l'ouvrir. « OK » ou ✕ en haut vous ramène au tableau.",
+    "blockedKiosk": "Cet écran n'a aucun moyen de revenir d'un autre site, les services ne s'ouvrent donc pas ici. Utilisez l'application de bureau Tiedenwerk sur cet écran, ou ouvrez Vidéos sur un téléphone ou un ordinateur.",
+    "blockedStrict": "Cet écran n'ouvre pas les autres sites : « Liens stricts » est activé dans le menu de l'application de bureau. Désactivez-le pour ouvrir un service ici.",
     "empty": "Aucun service vidéo n'est encore activé pour cette famille.",
     "settingsLink": "Réglages Vidéos"
   },

@@ -6273,7 +6273,11 @@
   },
   "videos": {
     "title": "Videos",
-    "intro": "Tippe auf einen Dienst, um ihn im Vollbild zu öffnen. Die Zurück-Schaltfläche deines Browsers bringt dich zu Kinboard zurück.",
+    "introDesktop": "Tippe auf einen Dienst, um ihn zu öffnen. Das ✕ oben bringt dich zurück zum Board.",
+    "introTab": "Tippe auf einen Dienst, um ihn in einem neuen Tab zu öffnen. Schließe den Tab, um zum Board zurückzukehren.",
+    "introSameWindow": "Tippe auf einen Dienst, um ihn zu öffnen. „Fertig“ oder ✕ oben bringt dich zurück zum Board.",
+    "blockedKiosk": "Dieser Bildschirm hat keinen Weg zurück von einer anderen Website, deshalb öffnen sich Dienste hier nicht. Nutze auf diesem Bildschirm die Tiedenwerk-Desktop-App oder öffne Videos auf einem Handy oder Computer.",
+    "blockedStrict": "Dieser Bildschirm öffnet keine anderen Websites: „Strenge Links“ ist im Menü der Desktop-App eingeschaltet. Schalte es dort aus, um hier einen Dienst zu öffnen.",
     "empty": "Für diese Familie sind noch keine Videodienste eingeschaltet.",
     "settingsLink": "Videos-Einstellungen"
   },

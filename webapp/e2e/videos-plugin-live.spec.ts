@@ -63,5 +63,9 @@ test("videos ship off, and the saved switch turns them on", async ({ page }) => 
         `tile for ${name}`,
       ).toBeVisible({ timeout: 30_000 });
     }
+    // In a browser tab a service opens in a new tab, so the board stays put.
+    const netflix = page.locator("main a").filter({ hasText: "Netflix" }).first();
+    await expect(netflix).toHaveAttribute("target", "_blank");
+    await expect(netflix).toHaveAttribute("rel", "noopener noreferrer");
   });
 });

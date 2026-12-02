@@ -6273,7 +6273,11 @@
   },
   "videos": {
     "title": "Videos",
-    "intro": "Tap a service to open it full-screen. Your browser's back button brings you back to Kinboard.",
+    "introDesktop": "Tap a service to open it. The ✕ at the top brings you back to the board.",
+    "introTab": "Tap a service to open it in a new tab. Close that tab to come back to the board.",
+    "introSameWindow": "Tap a service to open it. Done or ✕ at the top brings you back to the board.",
+    "blockedKiosk": "This screen has no way back from another site, so services don't open here. Use the Tiedenwerk desktop app on this screen, or open Videos on a phone or computer.",
+    "blockedStrict": "This screen doesn't open other sites: “Strict links” is on in the desktop app's menu. Switch it off there to open a service here.",
     "empty": "No video services are switched on for this family yet.",
     "settingsLink": "Videos settings"
   },

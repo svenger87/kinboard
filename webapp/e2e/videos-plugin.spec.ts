@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { VIDEO_SERVICE_CATALOG, videoServices, catalogService } from "../src/lib/videos";
+import { VIDEO_SERVICE_CATALOG, videoServices, catalogService, videoLaunchMode } from "../src/lib/videos";
 
 /**
  * The Videos plugin, as data: a launcher page of streaming-service
@@ -109,11 +109,45 @@ test.describe("videos plugin", () => {
     }
   });
 
+  test("every screen gets a way back, or no link at all", () => {
+    const env = { desktopApp: false, installed: false, fullscreen: false };
+    // A browser tab: a new tab, so the board stays in its own.
+    expect(videoLaunchMode(env)).toBe("tab");
+    // An installed web app: the same window, whose Done / ✕ leads back;
+    // a new tab would leave the app for Safari or Chrome.
+    expect(videoLaunchMode({ ...env, installed: true })).toBe("same-window");
+    expect(videoLaunchMode({ ...env, installed: true, fullscreen: true })).toBe("same-window");
+    // A kiosk browser without controls: nothing would bring the board back.
+    expect(videoLaunchMode({ ...env, fullscreen: true })).toBe("blocked-kiosk");
+    // The desktop app: its sheet and ✕, in every mode, unless it blocks
+    // other sites; an app too old to say opens the sheet.
+    expect(videoLaunchMode({ ...env, desktopApp: true, fullscreen: true })).toBe("desktop");
+    expect(videoLaunchMode({ ...env, desktopApp: true, desktopOtherSites: "sheet" })).toBe("desktop");
+    expect(videoLaunchMode({ ...env, desktopApp: true, desktopOtherSites: "blocked" })).toBe("blocked-strict");
+  });
+
+  test("the page links a tile only where it leads somewhere with a way back", () => {
+    const page = read(join(SRC, "app", "videos", "page.tsx"));
+    // Exactly one place renders a link to a service, and it opens a new tab
+    // only in a browser tab.
+    expect(page.match(/href=\{url\}/g) ?? []).toHaveLength(1);
+    expect(page).not.toMatch(/href=\{service\.url\}/);
+    expect(page).toContain('const newTab = mode === "tab";');
+    expect(page).toContain('target={newTab ? "_blank" : undefined}');
+    expect(page).toContain('rel={newTab ? "noopener noreferrer" : undefined}');
+    // Unknown and blocked screens get the tile without a link.
+    expect(page).toMatch(/mode === null \|\| mode === "blocked-kiosk" \|\| mode === "blocked-strict"/);
+  });
+
   test("every label the plugin shows exists in every language", () => {
     const paths = [
       "nav.videos",
       "videos.title",
-      "videos.intro",
+      "videos.introDesktop",
+      "videos.introTab",
+      "videos.introSameWindow",
+      "videos.blockedKiosk",
+      "videos.blockedStrict",
       "videos.empty",
       "videos.settingsLink",
       "settings.itemVideosLabel",

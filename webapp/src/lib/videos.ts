@@ -5,8 +5,9 @@
  * Videos) so it can be trimmed to the services the family actually has
  * and extended with its own, without a rebuild.
  *
- * A tap on a service navigates the whole display to it: the streaming
- * sites refuse to be framed, so there is no frame here — the browser's back button is the way back to Kinboard.
+ * The streaming sites refuse to be framed, so a tap leaves the board for
+ * the service; how it leaves depends on the screen, so that there is
+ * always a way back (see videoLaunchMode below).
  */
 export interface VideoService {
   name: string;
@@ -76,4 +77,41 @@ export function catalogService(url: string): VideoService | undefined {
   const href = httpHref(url);
   if (!href) return undefined;
   return VIDEO_SERVICE_CATALOG.find((s) => httpHref(s.url) === href);
+}
+
+/**
+ * How a tile opens a service on this screen, chosen so that whoever opened
+ * it always has a way back to the board — never stranded on a streaming
+ * site, never dropped into another app.
+ *
+ * - `desktop`: the Tiedenwerk desktop app shows other sites in its sheet,
+ *   under a bar with a large ✕ that brings the board back.
+ * - `tab`: a browser tab. The service opens in a new tab and the board stays
+ *   in its own; closing the service's tab is the way back.
+ * - `same-window`: an installed web app. Out of its scope the system shows the
+ *   site in its own view with Done / ✕ back to the app; a new tab instead
+ *   would leave the app for Safari or Chrome.
+ * - `blocked-kiosk`: a browser in kiosk or full-screen mode with no controls
+ *   at all. Nothing could bring the board back, so the tiles stay off.
+ * - `blocked-strict`: the desktop app in kiosk mode with other sites blocked;
+ *   a tap would do nothing, so the page says why instead.
+ */
+export type VideoLaunchMode = "desktop" | "tab" | "same-window" | "blocked-kiosk" | "blocked-strict";
+
+export interface VideoLaunchEnvironment {
+  /** The desktop app's bridge is present. */
+  desktopApp: boolean;
+  /** What the desktop app does with other sites; absent in apps before 1.52. */
+  desktopOtherSites?: "sheet" | "blocked";
+  /** `display-mode: standalone` or `minimal-ui`, or iOS `navigator.standalone`. */
+  installed: boolean;
+  /** `display-mode: fullscreen`: a kiosk browser, or one switched to full screen. */
+  fullscreen: boolean;
+}
+
+export function videoLaunchMode(env: VideoLaunchEnvironment): VideoLaunchMode {
+  if (env.desktopApp) return env.desktopOtherSites === "blocked" ? "blocked-strict" : "desktop";
+  if (env.installed) return "same-window";
+  if (env.fullscreen) return "blocked-kiosk";
+  return "tab";
 }
