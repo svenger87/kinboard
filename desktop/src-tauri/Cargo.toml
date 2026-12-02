@@ -32,8 +32,11 @@ uuid = { version = "1", features = ["v4"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 # The version already in the tree; the watchdog's parent-death signal.
 libc = "0.2"
-# The same version wry uses, for the file-chooser hook (files.rs).
+# The same version wry uses, for the file-chooser hook (files.rs) and the
+# sheet's playing state (links.rs).
 webkit2gtk = "=3.0.0"
+# The version webkit2gtk uses, for the sheet's input events (links.rs).
+gtk = "=0.19.0"
 # System notifications over D-Bus (notify.rs), the backend
 # tauri-plugin-notification wraps; zbus is already in the tree.
 notify-rust = { version = "=4.18.2", default-features = false, features = ["z"] }
@@ -61,5 +64,7 @@ tauri-winrt-notification = "=0.8.1"
 # (activationType="protocol", which tauri-winrt-notification can't set); the
 # version tauri-winrt-notification already uses.
 windows = { version = "=0.62.2", features = ["Data_Xml_Dom", "UI_Notifications"] }
+# The version wry uses, for whether the sheet is playing sound (links.rs).
+webview2-com = "=0.39.1"
 # The version Tauri already uses; the execution state (awake.rs).
 windows-sys = { version = "0.61", features = ["Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }

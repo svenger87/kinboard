@@ -17,6 +17,16 @@ pub(crate) fn strict(app: &AppHandle) -> bool {
     server::read(app, server::STRICT_LINKS_FILE).as_deref() == Some("on")
 }
 
+/// What a link to another site does on this screen, for the webapp: the
+/// sheet, or nothing at all (a wall screen with strict links, `open_sheet_now`).
+pub(crate) fn other_sites(app: &AppHandle) -> &'static str {
+    if shell::is_kiosk(app) && strict(app) {
+        "blocked"
+    } else {
+        "sheet"
+    }
+}
+
 pub(crate) fn set_strict(app: &AppHandle, on: bool) {
     if on {
         let _ = server::write(app, server::STRICT_LINKS_FILE, "on");
@@ -136,6 +146,126 @@ pub(crate) fn page_left_server(app: &AppHandle, page: &Webview, url: Url) {
     }
 }
 
+/// How long the sheet may sit untouched, with nothing playing in it, before
+/// the board comes back: a streaming service left on its menu, or a page
+/// nobody closed, would otherwise stay on a wall screen indefinitely.
+pub(crate) const SHEET_RETURN_IDLE: Duration = Duration::from_secs(10 * 60);
+
+/// The last input the app saw inside the sheet (its opening counts). Windows
+/// measures all input itself; WebKitGTK reports the sheet's own events here
+/// (`watch_input`), which the dashboard's activity reports never include.
+static SHEET_INPUT: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn sheet_input() {
+    *SHEET_INPUT.lock().unwrap() = Some(Instant::now());
+}
+
+/// Whether an idle sheet goes: only when both are known, how long nobody
+/// has touched it and that nothing is playing in it. Where either can't be
+/// told (macOS), the sheet stays until its ✕.
+fn sheet_should_close(untouched: Option<Duration>, playing: Option<bool>) -> bool {
+    matches!((untouched, playing), (Some(idle), Some(false)) if idle >= SHEET_RETURN_IDLE)
+}
+
+/// How long nobody has touched the sheet, as far as this platform can tell.
+#[cfg_attr(not(windows), allow(unused_variables))]
+fn sheet_untouched(system_idle: Option<Duration>) -> Option<Duration> {
+    let since_input = SHEET_INPUT.lock().unwrap().map(|at| at.elapsed())?;
+    #[cfg(windows)]
+    {
+        // The system's own last input covers taps in the sheet as well.
+        system_idle.map(|system| system.min(since_input))
+    }
+    #[cfg(target_os = "linux")]
+    {
+        Some(since_input)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        None
+    }
+}
+
+/// Called with the display tick: closes a sheet nobody has touched for
+/// `SHEET_RETURN_IDLE` while nothing plays in it, bringing the board back.
+/// `page_idle` is the dashboard's own activity, which a tap on the board
+/// itself (the sheet's bar, say) refreshes.
+pub(crate) fn close_sheet_when_idle(app: &AppHandle, page_idle: Duration, system_idle: Option<Duration>) -> bool {
+    let Some(sheet) = app.get_webview(shell::SHEET) else {
+        return false;
+    };
+    let untouched = sheet_untouched(system_idle).map(|idle| idle.min(page_idle));
+    // Asking the webview costs a round trip to the event loop: only once
+    // the time is up.
+    if !untouched.is_some_and(|idle| idle >= SHEET_RETURN_IDLE) {
+        return false;
+    }
+    if !sheet_should_close(untouched, playing(&sheet)) {
+        return false;
+    }
+    shell::trace("sheet-idle", json!({}));
+    close_sheet(app);
+    true
+}
+
+/// Whether the sheet's page is playing sound; None when that can't be told.
+#[cfg(windows)]
+fn playing(sheet: &Webview) -> Option<bool> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_8;
+    use windows::core::{Interface, BOOL};
+    let (tx, rx) = std::sync::mpsc::channel();
+    sheet
+        .with_webview(move |platform| {
+            let answer = unsafe {
+                platform
+                    .controller()
+                    .CoreWebView2()
+                    .ok()
+                    .and_then(|core| core.cast::<ICoreWebView2_8>().ok())
+                    .and_then(|core| {
+                        let mut value = BOOL::default();
+                        core.IsDocumentPlayingAudio(&mut value).ok().map(|_| value.as_bool())
+                    })
+            };
+            let _ = tx.send(answer);
+        })
+        .ok()?;
+    rx.recv_timeout(Duration::from_secs(2)).ok().flatten()
+}
+
+#[cfg(target_os = "linux")]
+fn playing(sheet: &Webview) -> Option<bool> {
+    use webkit2gtk::WebViewExt;
+    let (tx, rx) = std::sync::mpsc::channel();
+    sheet
+        .with_webview(move |platform| {
+            let _ = tx.send(platform.inner().is_playing_audio());
+        })
+        .ok()?;
+    rx.recv_timeout(Duration::from_secs(2)).ok()
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn playing(_sheet: &Webview) -> Option<bool> {
+    None
+}
+
+/// WebKitGTK: every event the sheet's widget receives (a tap, a key, the
+/// pointer moving) is use of the sheet.
+#[cfg(target_os = "linux")]
+fn watch_input(sheet: &Webview) {
+    use gtk::prelude::WidgetExt;
+    let _ = sheet.with_webview(|platform| {
+        platform.inner().connect_event(|_, _| {
+            sheet_input();
+            gtk::glib::Propagation::Proceed
+        });
+    });
+}
+
+#[cfg(not(target_os = "linux"))]
+fn watch_input(_sheet: &Webview) {}
+
 /// Opens a site in the sheet. Called from synchronous commands and from the
 /// webview's own navigation callbacks, which run on the event loop. Building a
 /// webview waits for the event loop to answer, so on Windows doing it there
@@ -200,6 +330,8 @@ fn open_sheet_now(app: &AppHandle, url: Url) {
         }
     };
     crate::wall::native(app, &sheet);
+    sheet_input();
+    watch_input(&sheet);
     shell::trace("sheet", json!({ "url": url.as_str() }));
     shell::set_overlay(app, shell::Overlay::Sheet { host });
 }
@@ -240,6 +372,20 @@ pub(crate) fn sheet_in_browser(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_idle_sheet_closes_only_when_untouched_and_silent() {
+        let long = SHEET_RETURN_IDLE;
+        let short = SHEET_RETURN_IDLE - Duration::from_secs(1);
+        assert!(sheet_should_close(Some(long), Some(false)));
+        // Something playing: a film keeps the sheet however long nobody touches it.
+        assert!(!sheet_should_close(Some(long * 20), Some(true)));
+        // Touched recently.
+        assert!(!sheet_should_close(Some(short), Some(false)));
+        // Either one unknown (macOS): the sheet stays until its X.
+        assert!(!sheet_should_close(None, Some(false)));
+        assert!(!sheet_should_close(Some(long), None));
+    }
 
     #[test]
     fn mailto_keeps_only_message_fields() {
