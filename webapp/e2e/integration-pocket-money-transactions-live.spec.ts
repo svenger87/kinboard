@@ -5,10 +5,12 @@ import { dbContainer } from "./whole-database";
 import { generateIntegrationToken } from "../src/lib/integration-auth";
 
 /**
- * Pocket-money transactions over HTTP, against a stack: a token with
- * `pocket_money:write` books an entry directly — backdated, with its
+ * Pocket-money transactions over HTTP, against a stack: a hand-made token
+ * with `pocket_money:manage` books an entry directly — backdated, with its
  * note — reads it back, and removes it again with the money restored,
- * while read scopes only read and another family's token sees nothing.
+ * while read scopes only read, `pocket_money:write` (the assistant's
+ * asking scope) cannot book directly, an assistant's token never gets
+ * `manage`, and another family's token sees nothing.
  * The shaping and the refusals are unit territory
  * (integration-pocket-money-transactions.spec.ts); this is the wiring
  * proof, in families of its own.
@@ -43,10 +45,10 @@ function seedChild(familyId: string, name: string): { personId: string; accountI
 }
 
 /** A hand-created integration token, as Settings would mint it; returns the plaintext. */
-function seedToken(familyId: string, scopes: string[]): string {
+function seedToken(familyId: string, scopes: string[], oauthClient?: string): string {
   const { token, hash } = generateIntegrationToken();
   psql(
-    `INSERT INTO integration_tokens (family_id, name, token_hash, scopes) VALUES (${sqlLit(familyId)}, 'e2e pocket-money transactions', ${sqlLit(hash)}, ARRAY[${scopes.map(sqlLit).join(",")}])`,
+    `INSERT INTO integration_tokens (family_id, name, token_hash, scopes, oauth_client_id) VALUES (${sqlLit(familyId)}, 'e2e pocket-money transactions', ${sqlLit(hash)}, ARRAY[${scopes.map(sqlLit).join(",")}], ${oauthClient ? sqlLit(oauthClient) : "NULL"})`,
   );
   return token;
 }
@@ -87,10 +89,12 @@ test("a backdated entry round-trips: book it, read it back, remove it", async ({
   test.setTimeout(120_000);
   await withFamily(page, "pmtx", async (familyId) => {
     const { personId } = seedChild(familyId, "Tx Kid");
-    const rw = seedToken(familyId, ["pocket_money:read", "pocket_money:write"]);
+    const rw = seedToken(familyId, ["pocket_money:read", "pocket_money:manage"]);
     const readOnly = seedToken(familyId, ["pocket_money:read"]);
     const familyRead = seedToken(familyId, ["family:read"]);
     const unrelated = seedToken(familyId, ["notes:read"]);
+    const asking = seedToken(familyId, ["pocket_money:read", "pocket_money:write"]);
+    const assistant = seedToken(familyId, ["pocket_money:read", "pocket_money:manage"], "e2e-assistant-client");
 
     // Reading without a token, or with an unrelated scope: the same 401.
     expect((await request.get(TX)).status()).toBe(401);
@@ -102,6 +106,22 @@ test("a backdated entry round-trips: book it, read it back, remove it", async ({
       data: { person_id: personId, amount: 1, type: "deposit" },
     });
     expect(refused.status()).toBe(401);
+    // Neither can the assistant's asking scope, nor an assistant token that
+    // somehow carries manage: it is stripped when the token is read.
+    for (const token of [asking, assistant]) {
+      const res = await request.post(TX, {
+        headers: { authorization: `Bearer ${token}`, "idempotency-key": "e2e-pmtx-refused" },
+        data: { person_id: personId, amount: 1, type: "deposit" },
+      });
+      expect(res.status()).toBe(401);
+    }
+
+    // A date after the family's today is refused, and nothing is booked.
+    const future = await request.post(TX, {
+      headers: { authorization: `Bearer ${rw}`, "idempotency-key": "e2e-pmtx-future" },
+      data: { person_id: personId, amount: 1, type: "deposit", entry_date: "2099-01-01" },
+    });
+    expect(future.status()).toBe(400);
 
     // A create without an Idempotency-Key is a 400 before anything runs.
     const keyless = await request.post(TX, {
@@ -173,6 +193,14 @@ test("a backdated entry round-trips: book it, read it back, remove it", async ({
     expect(await listTx(request, rw)).toHaveLength(0);
     expect(await balanceOf(request, rw, personId)).toBe(0);
 
+    // The allowance the server books is not a hand booking: it stays.
+    psql(`SELECT book_pocket_money(${sqlLit(familyId)}, (SELECT id FROM pocket_money_accounts WHERE person_id = ${sqlLit(personId)}), 300, 'allowance', 'weekly')`);
+    const allowance = (await listTx(request, rw)).find((e) => e.type === "allowance");
+    const kept = await request.delete(`${TX}/${allowance?.id}`, { headers: { authorization: `Bearer ${rw}` } });
+    expect(kept.status()).toBe(409);
+    expect((await kept.json()).reason).toBe("not_reversible");
+    expect(await balanceOf(request, rw, personId)).toBe(3);
+
     // A second delete of the same entry is a 404, and the read scope cannot delete at all.
     expect((await request.delete(`${TX}/${tx.id}`, { headers: { authorization: `Bearer ${rw}` } })).status()).toBe(404);
     expect((await request.delete(`${TX}/${tx.id}`, { headers: { authorization: `Bearer ${readOnly}` } })).status()).toBe(401);
@@ -183,7 +211,7 @@ test("another family's token neither sees nor removes the entry", async ({ page,
   test.setTimeout(120_000);
   await withFamily(page, "pmtx-a", async (familyA) => {
     const { personId } = seedChild(familyA, "A Kid");
-    const tokenA = seedToken(familyA, ["pocket_money:read", "pocket_money:write"]);
+    const tokenA = seedToken(familyA, ["pocket_money:read", "pocket_money:manage"]);
     const created = await request.post(TX, {
       headers: { authorization: `Bearer ${tokenA}`, "idempotency-key": "e2e-pmtx-cross-1" },
       data: { person_id: personId, amount: 7, type: "deposit", note: "a only" },
@@ -193,7 +221,7 @@ test("another family's token neither sees nor removes the entry", async ({ page,
 
     await withFamily(page, "pmtx-b", async (familyB) => {
       seedChild(familyB, "B Kid");
-      const tokenB = seedToken(familyB, ["pocket_money:read", "pocket_money:write"]);
+      const tokenB = seedToken(familyB, ["pocket_money:read", "pocket_money:manage"]);
 
       // B's list is its own: empty, and A's entry is not in it.
       const entriesB = await listTx(request, tokenB);

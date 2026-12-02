@@ -109,7 +109,8 @@ test.describe("edits and deletes (ruling 10)", () => {
       }
     }
     // tasks+shopping (lists PATCH/DELETE), notes PATCH/DELETE, calendar PATCH/DELETE, meals DELETE,
-    // timers DELETE, birthdays PATCH/DELETE, countdowns DELETE, recipes PATCH.
-    expect(handlers).toBe(12);
+    // timers DELETE, birthdays PATCH/DELETE, countdowns DELETE, recipes PATCH,
+    // pocket-money transactions DELETE.
+    expect(handlers).toBe(13);
   });
 });

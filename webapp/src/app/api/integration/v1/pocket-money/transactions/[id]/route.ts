@@ -11,9 +11,12 @@ export const dynamic = "force-dynamic";
 /**
  * DELETE /api/integration/v1/pocket-money/transactions/{id}
  *
- * Removes one entry and gives its money back — the balance (and lifetime
- * savings, by what the entry added to them) moves by exactly the entry's
- * amount. `pocket_money:write`, as for booking one. An id that is not a
+ * Reverses one entry a parent could have booked by hand (a deposit or a
+ * withdrawal, not a goal's or an approved request's; never interest, the
+ * allowance or an adjustment, and not one a ledger sync owns): the row
+ * goes and the balance (and lifetime savings, by what the entry added)
+ * moves back by exactly its amount, in one SQL call, never below zero.
+ * `pocket_money:manage`, as for booking one directly. An id that is not a
  * transaction of the token's family is a 404: existence never leaks across
  * families. lib/integration-pocket-money-transactions.ts has the reversal.
  */
@@ -22,7 +25,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  return withIntegrationAuth(request, "pocket_money:write", async (context) => {
+  return withIntegrationAuth(request, "pocket_money:manage", async (context) => {
     const limited = destructiveLimitResponse(context);
     if (limited) return limited;
     try {

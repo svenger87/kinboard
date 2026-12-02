@@ -8,15 +8,16 @@ import {
   type PocketMoneyTransactionDeps,
   type TransactionListQuery,
 } from "../src/lib/integration-pocket-money-transactions";
-import type { BookingInput, BookingResult } from "../src/lib/pocket-money/booking";
+import type { DatedBooking, Reversal } from "../src/lib/integration-pocket-money-transactions";
 import type { ChildLookup } from "../src/lib/pocket-money/children";
 
 /**
  * Direct pocket-money entries through the Integration API: the parse, the
- * date an entry lands on, the booking refusals and the delete reversal run
- * against an in-memory store that counts what it was asked, so "nothing
- * was written" is a count of zero writes, not an absence of errors. The
- * wire behaviour — auth, the real tables, the real booking — is in
+ * date an entry lands on, the booking refusals and how a reversal's answer
+ * becomes HTTP, against an in-memory store that counts what it was asked,
+ * so "nothing was written" is a count of zero writes. The money itself —
+ * the balance, lifetime savings, what may be reversed — is SQL's, tested on
+ * a real database in integration-sync-db.spec.ts; the wire behaviour is in
  * integration-pocket-money-transactions-live.spec.ts.
  */
 
@@ -92,18 +93,20 @@ interface FakeTx {
   amountCents: number; type: string; note: string | null; createdAt: string;
 }
 
+type BookCall = Parameters<PocketMoneyTransactionDeps["bookDated"]>[0];
+
 class FakeStore implements PocketMoneyTransactionDeps {
   timeZone = "Europe/Berlin";
+  todayKey = "2026-12-02";
   children = new Map<string, ChildLookup>();
   accountList: { accountId: string; personId: string }[] = [];
-  totals = new Map<string, { balanceCents: number; lifetimeSavedCents: number }>();
+  balances = new Map<string, number>();
   txs = new Map<string, FakeTx>();
-  bookCalls: BookingInput[] = [];
-  retimeCalls: { txId: string; createdAt: string }[] = [];
-  deleteCalls: string[] = [];
-  setTotalsCalls: { accountId: string; balanceCents: number; lifetimeSavedCents: number }[] = [];
+  bookCalls: BookCall[] = [];
+  reverseCalls: string[] = [];
   lastQuery: TransactionListQuery | null = null;
-  bookResult: BookingResult | null = null;
+  bookResult: DatedBooking | null = null;
+  reverseResult: Reversal = { ok: true, balanceCents: 1500, transaction: {} };
   private seq = 0;
 
   addChild(personId: string, accountId: string, balanceCents: number) {
@@ -112,13 +115,14 @@ class FakeStore implements PocketMoneyTransactionDeps {
       account: { id: accountId, currency: "USD", balanceCents },
     });
     this.accountList.push({ accountId, personId });
-    this.totals.set(accountId, { balanceCents, lifetimeSavedCents: 0 });
+    this.balances.set(accountId, balanceCents);
   }
 
-  seedTx(row: FakeTx, balanceCents: number, lifetimeSavedCents: number) {
+  seedTx(row: FakeTx) {
     this.txs.set(row.id, row);
-    this.totals.set(row.accountId, { balanceCents, lifetimeSavedCents });
   }
+
+  today = () => this.todayKey;
 
   async lookupChild(_familyId: string, personId: string): Promise<ChildLookup> {
     return this.children.get(personId) ?? { status: "no_person" };
@@ -142,49 +146,24 @@ class FakeStore implements PocketMoneyTransactionDeps {
       hasMore: all.length > query.offset + query.limit,
     };
   }
-  async book(input: BookingInput): Promise<BookingResult> {
+  async bookDated(input: BookCall): Promise<DatedBooking> {
     this.bookCalls.push(input);
     if (this.bookResult) return this.bookResult;
-    const totals = this.totals.get(input.accountId);
-    if (!totals) return { ok: false, error: "not_found" };
-    if (totals.balanceCents + input.amountCents < 0) return { ok: false, error: "insufficient_funds" };
-    totals.balanceCents += input.amountCents;
-    if (input.amountCents > 0 && input.type !== "adjustment") totals.lifetimeSavedCents += input.amountCents;
+    const balance = (this.balances.get(input.accountId) ?? 0) + input.amountCents;
+    this.balances.set(input.accountId, balance);
     const id = `dddddddd-dddd-4ddd-8ddd-${String(++this.seq).padStart(12, "0")}`;
-    const createdAt = new Date().toISOString();
-    this.txs.set(id, {
-      id, accountId: input.accountId,
-      personId: [...this.children.entries()].find(([, c]) => c.status === "ok" && c.account.id === input.accountId)?.[0] ?? "",
-      amountCents: input.amountCents, type: input.type, note: input.note ?? null, createdAt,
-    });
     return {
       ok: true,
       transaction: {
         id, account_id: input.accountId, amount_cents: input.amountCents,
-        type: input.type, note: input.note ?? null, created_at: createdAt,
+        type: input.type, note: input.note, created_at: input.createdAt ?? new Date().toISOString(),
       },
-      balanceCents: totals.balanceCents,
+      balanceCents: balance,
     };
   }
-  async retimeTransaction(txId: string, createdAt: string): Promise<void> {
-    this.retimeCalls.push({ txId, createdAt });
-    const tx = this.txs.get(txId);
-    if (tx) tx.createdAt = createdAt;
-  }
-  async findTransaction(_familyId: string, txId: string) {
-    const row = this.txs.get(txId);
-    if (!row) return null;
-    const totals = this.totals.get(row.accountId);
-    if (!totals) return null;
-    return { row, balanceCents: totals.balanceCents, lifetimeSavedCents: totals.lifetimeSavedCents };
-  }
-  async deleteTransaction(txId: string): Promise<void> {
-    this.deleteCalls.push(txId);
-    this.txs.delete(txId);
-  }
-  async setAccountTotals(accountId: string, balanceCents: number, lifetimeSavedCents: number): Promise<void> {
-    this.setTotalsCalls.push({ accountId, balanceCents, lifetimeSavedCents });
-    this.totals.set(accountId, { balanceCents, lifetimeSavedCents });
+  async reverse(_familyId: string, txId: string): Promise<Reversal> {
+    this.reverseCalls.push(txId);
+    return this.reverseResult;
   }
 }
 
@@ -204,11 +183,9 @@ test.describe("listPocketMoneyTransactions", () => {
     const store = storeWithEmma();
     store.seedTx(
       { id: "t1", accountId: EMMA_ACCOUNT, personId: EMMA, amountCents: 500, type: "manual_deposit", note: "mowing", createdAt: "2026-01-15T23:30:00.000Z" },
-      2000, 0,
     );
     store.seedTx(
       { id: "t2", accountId: EMMA_ACCOUNT, personId: EMMA, amountCents: -300, type: "withdrawal", note: null, createdAt: "2026-01-10T12:00:00.000Z" },
-      2000, 0,
     );
     const result = await listPocketMoneyTransactions({ familyId: FAMILY }, store);
     expect(result.status).toBe(200);
@@ -264,9 +241,8 @@ test.describe("createPocketMoneyTransaction", () => {
     const result = await createPocketMoneyTransaction({ familyId: FAMILY, body: deposit({ note: "mowing" }) }, store);
     expect(result.status).toBe(201);
     expect(store.bookCalls).toEqual([{
-      familyId: FAMILY, accountId: EMMA_ACCOUNT, amountCents: 500, type: "manual_deposit", note: "mowing",
+      familyId: FAMILY, accountId: EMMA_ACCOUNT, amountCents: 500, type: "manual_deposit", note: "mowing", createdAt: null,
     }]);
-    expect(store.retimeCalls).toEqual([]);
     const body = result.body as { transaction: { amount: number; type: string; entry_date: string }; balance: number };
     expect(body.transaction.amount).toBe(5);
     expect(body.transaction.type).toBe("manual_deposit");
@@ -280,7 +256,8 @@ test.describe("createPocketMoneyTransaction", () => {
       store,
     );
     expect(result.status).toBe(201);
-    expect(store.retimeCalls).toEqual([{ txId: expect.any(String), createdAt: "2026-11-01T11:00:00.000Z" }]);
+    // One call: booked on its day, not booked now and moved after.
+    expect(store.bookCalls.map((c) => c.createdAt)).toEqual(["2026-11-01T11:00:00.000Z"]);
     const body = result.body as { transaction: { entry_date: string; created_at: string } };
     expect(body.transaction.entry_date).toBe("2026-11-01");
     expect(body.transaction.created_at).toBe("2026-11-01T11:00:00.000Z");
@@ -288,13 +265,32 @@ test.describe("createPocketMoneyTransaction", () => {
 
   test("an entry dated today keeps the instant it was booked at", async () => {
     const store = storeWithEmma();
-    const todayBerlin = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date());
     const result = await createPocketMoneyTransaction(
-      { familyId: FAMILY, body: deposit({ entry_date: todayBerlin }) },
+      { familyId: FAMILY, body: deposit({ entry_date: store.todayKey }) },
       store,
     );
     expect(result.status).toBe(201);
-    expect(store.retimeCalls).toEqual([]);
+    expect(store.bookCalls.map((c) => c.createdAt)).toEqual([null]);
+  });
+
+  test("entry_date runs from 2000-01-01 to the family's today, and nothing is booked outside it", async () => {
+    const store = storeWithEmma();
+    for (const day of ["2026-12-03", "2030-01-01", "1999-12-31"]) {
+      const result = await createPocketMoneyTransaction({ familyId: FAMILY, body: deposit({ entry_date: day }) }, store);
+      expect(result.status, day).toBe(400);
+      expect(String(result.body.error)).toContain("between 2000-01-01 and today (2026-12-02)");
+    }
+    expect(store.bookCalls).toEqual([]);
+    expect((await createPocketMoneyTransaction({ familyId: FAMILY, body: deposit({ entry_date: "2000-01-01" }) }, store)).status).toBe(201);
+  });
+
+  test("the idempotency key is kept from the moment the booking is sent, not before", async () => {
+    const store = storeWithEmma();
+    let marked = 0;
+    await createPocketMoneyTransaction({ familyId: FAMILY, body: deposit({ person_id: ADULT }) }, store, () => { marked += 1; });
+    expect(marked).toBe(0);
+    await createPocketMoneyTransaction({ familyId: FAMILY, body: deposit() }, store, () => { marked += 1; });
+    expect(marked).toBe(1);
   });
 
   test("a withdrawal signs negative, and one beyond the balance is refused before anything is booked", async () => {
@@ -348,48 +344,37 @@ test.describe("createPocketMoneyTransaction", () => {
 test.describe("deletePocketMoneyTransaction", () => {
   const txId = "eeeeeeee-eeee-4eee-8eee-000000000001";
 
-  test("removing a deposit gives its money and its lifetime savings back", async () => {
+  test("a reversed entry answers 200 with the balance after it", async () => {
     const store = storeWithEmma();
-    store.seedTx(
-      { id: txId, accountId: EMMA_ACCOUNT, personId: EMMA, amountCents: 500, type: "manual_deposit", note: null, createdAt: "2026-01-10T12:00:00.000Z" },
-      2000, 1500,
-    );
     const result = await deletePocketMoneyTransaction({ familyId: FAMILY, txId }, store);
     expect(result).toEqual({ status: 200, body: { ok: true, id: txId, balance: 15 } });
-    expect(store.deleteCalls).toEqual([txId]);
-    expect(store.setTotalsCalls).toEqual([{ accountId: EMMA_ACCOUNT, balanceCents: 1500, lifetimeSavedCents: 1000 }]);
+    expect(store.reverseCalls).toEqual([txId]);
   });
 
-  test("removing a withdrawal restores the balance and leaves lifetime savings alone", async () => {
-    const store = storeWithEmma();
-    store.seedTx(
-      { id: txId, accountId: EMMA_ACCOUNT, personId: EMMA, amountCents: -300, type: "withdrawal", note: null, createdAt: "2026-01-10T12:00:00.000Z" },
-      1700, 1500,
-    );
-    const result = await deletePocketMoneyTransaction({ familyId: FAMILY, txId }, store);
-    expect(result.status).toBe(200);
-    expect(store.setTotalsCalls).toEqual([{ accountId: EMMA_ACCOUNT, balanceCents: 2000, lifetimeSavedCents: 1500 }]);
-  });
-
-  test("removing an adjustment moves the balance but never lifetime savings", async () => {
-    const store = storeWithEmma();
-    store.seedTx(
-      { id: txId, accountId: EMMA_ACCOUNT, personId: EMMA, amountCents: 200, type: "adjustment", note: null, createdAt: "2026-01-10T12:00:00.000Z" },
-      2000, 1500,
-    );
-    const result = await deletePocketMoneyTransaction({ familyId: FAMILY, txId }, store);
-    expect(result.status).toBe(200);
-    expect(store.setTotalsCalls).toEqual([{ accountId: EMMA_ACCOUNT, balanceCents: 1800, lifetimeSavedCents: 1500 }]);
-  });
-
-  test("an id that is not this family's transaction is a 404 and deletes nothing", async () => {
-    const store = storeWithEmma();
-    for (const id of [FOREIGN_TX, "not-a-uuid"]) {
-      const result = await deletePocketMoneyTransaction({ familyId: FAMILY, txId: id }, store);
-      expect(result.status, id).toBe(404);
-      expect(result.body.code).toBe("not_found");
+  test("each refusal says why, and that nothing was changed", async () => {
+    const cases: [Reversal, number, string][] = [
+      [{ ok: false, error: "not_reversible" }, 409, "not_reversible"],
+      [{ ok: false, error: "ledger_sync" }, 409, "ledger_sync"],
+      [{ ok: false, error: "insufficient_funds" }, 409, "insufficient_funds"],
+    ];
+    for (const [answer, status, reason] of cases) {
+      const store = storeWithEmma();
+      store.reverseResult = answer;
+      const result = await deletePocketMoneyTransaction({ familyId: FAMILY, txId }, store);
+      expect(result.status, reason).toBe(status);
+      expect(result.body.reason).toBe(reason);
+      expect(String(result.body.error)).toContain("Nothing was changed");
     }
-    expect(store.deleteCalls).toEqual([]);
-    expect(store.setTotalsCalls).toEqual([]);
+  });
+
+  test("an id that is not this family's transaction is a 404", async () => {
+    const store = storeWithEmma();
+    store.reverseResult = { ok: false, error: "not_found" };
+    expect((await deletePocketMoneyTransaction({ familyId: FAMILY, txId: FOREIGN_TX }, store)).status).toBe(404);
+    const before = store.reverseCalls.length;
+    const malformed = await deletePocketMoneyTransaction({ familyId: FAMILY, txId: "not-a-uuid" }, store);
+    expect(malformed.status).toBe(404);
+    expect(malformed.body.code).toBe("not_found");
+    expect(store.reverseCalls.length).toBe(before);
   });
 });

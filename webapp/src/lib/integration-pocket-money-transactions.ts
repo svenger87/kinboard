@@ -1,47 +1,43 @@
 /**
  * Pocket-money entries through the Integration API: reading the children's
- * transactions, booking one directly, and removing one — the trusted-token
- * counterpart to the booking requests in lib/integration-pocket-money.ts.
+ * transactions, booking one directly, and reversing one — the hand-made
+ * token's counterpart to the booking requests in
+ * lib/integration-pocket-money.ts.
  *
- * The two write paths exist because they serve different callers. A booking
- * *request* (POST /pocket-money/bookings, RFC-012 §3) is how an assistant
- * that the family does not fully control asks: nothing is booked until a
- * family member allows it with the settings PIN. An integration token is
- * the opposite arrangement — the family minted it, named it, scoped it and
- * can revoke it in Settings — so a token holding `pocket_money:write` books
- * at once, the way the family's own apps (the Allowance Ledger) need to:
- * with the entry's own date, not the date the sync happened to run.
+ * The two write paths serve different callers. A booking *request* (POST
+ * /pocket-money/bookings, `pocket_money:write`) is how an assistant asks:
+ * nothing is booked until a family member allows it with the settings PIN.
+ * Booking and reversing directly need `pocket_money:manage`, which only a
+ * token the family made by hand in Settings → Integrations can carry (never
+ * an assistant's, lib/integration-auth.ts): an app of the family's own that
+ * keeps a ledger, with each entry on its own date.
  *
  * An entry's date is its `entry_date` on the wire and `created_at` in the
- * table — the transactions table has no second date column, and the board
- * reads the timeline from `created_at`. A dated entry is stamped at noon on
- * its date in the family's time zone (the ledger sync's precedent, with the
- * family's zone in place of a hardcoded one): noon belongs to its day
- * however the reader's clock is set, and is never inside a DST gap or fold.
- * Reading derives `entry_date` back from `created_at` in the same zone, so
- * a date written is the date read.
+ * table — the table has no second date column, and the board reads the
+ * timeline from `created_at`. A dated entry is stamped at noon on its date
+ * in the family's time zone: noon belongs to its day however the reader's
+ * clock is set, and is never inside a DST gap. Reading derives `entry_date`
+ * back from `created_at` in the same zone. Dates run from 2000-01-01 to the
+ * family's today.
  *
- * Booking goes through `book_pocket_money()` — the one call every balance
- * change in the product goes through, which moves the balance and inserts
- * the row together or not at all. It stamps `created_at` itself and takes
- * no date, so a backdated entry is booked first and then moved onto its day
- * with a plain update of the row just created. Removing an entry has no
- * booking counterpart: the row is deleted and the account's totals are set
- * back by exactly what the row contributed — the balance by its amount, and
- * `lifetime_saved_cents` by the same rule the booking applies when money
- * comes in (a positive amount that is not an `adjustment`) — the
- * read-then-set the ledger sync already uses when it asserts a balance.
+ * Booking is `book_pocket_money_dated()` and reversing
+ * `reverse_pocket_money_transaction()` (migrations/107_integration_sync.sql):
+ * each one call, one transaction, moving the balance by a delta under the
+ * account's row lock and never below zero. A reversal is refused for
+ * anything a parent could not have booked by hand — interest, allowance,
+ * an adjustment, a withdrawal for a goal or an approved request — and for
+ * an entry a ledger sync owns.
  *
  * The functions take their I/O as dependencies so every refusal — and
  * "nothing was written" — is tested against fakes
  * (e2e/integration-pocket-money-transactions.spec.ts); the live ones are
- * below them.
+ * below them, and integration-sync-db.spec.ts tests the SQL.
  */
 
 import { createAdminClient } from "@/lib/db/server";
 import { UUID, stripInvisible } from "@/lib/home/action-requests";
-import { amountToCents, type BookingInput, type BookingResult, type TransactionType } from "@/lib/pocket-money/booking";
-import { liveBookPocketMoney, lookupChild, type ChildLookup } from "@/lib/pocket-money/children";
+import { amountToCents, type TransactionType } from "@/lib/pocket-money/booking";
+import { lookupChild, type ChildLookup } from "@/lib/pocket-money/children";
 import { familyDateKey, familyTimeZone } from "@/lib/family-time";
 import { zonedWallTimeToUtc } from "@/lib/integration-event-input";
 
@@ -51,9 +47,11 @@ const db = () => createAdminClient() as any;
 
 /** A transaction note is a household scribble, not a document — the ledger sync's cap. */
 export const TRANSACTION_NOTE_MAX = 1000;
-/** $999,999.99 — a sanity bound, the ledger sync's; the 500 cap is a property
+/** 999,999.99 — a sanity bound, the ledger sync's; the 500 cap is a property
  *  of the human-confirmation flow, not of money itself. */
 export const TRANSACTION_MAX_AMOUNT_CENTS = 99_999_999;
+/** No entry before this, and none after the family's today. */
+export const EARLIEST_ENTRY_DATE = "2000-01-01";
 
 export interface PocketMoneyTransactionView {
   id: string;
@@ -132,16 +130,27 @@ export interface PocketMoneyTransactionDeps {
   familyAccounts: (familyId: string) => Promise<{ accountId: string; personId: string }[]>;
   /** One page of the family's transactions, newest first, and whether more follow. */
   listTransactions: (query: TransactionListQuery) => Promise<{ rows: TransactionRow[]; hasMore: boolean }>;
-  /** `book_pocket_money()`: the balance and the row, together, or neither. */
-  book: (input: BookingInput) => Promise<BookingResult>;
-  /** Move a just-booked row onto its entry date (the booking stamps "now" itself). */
-  retimeTransaction: (txId: string, createdAt: string) => Promise<void>;
-  /** A transaction of the family, with its account's totals, or null. */
-  findTransaction: (familyId: string, txId: string) => Promise<{ row: TransactionRow; balanceCents: number; lifetimeSavedCents: number } | null>;
-  deleteTransaction: (txId: string) => Promise<void>;
-  /** The account's totals, set absolutely — how a delete gives the money back. */
-  setAccountTotals: (accountId: string, balanceCents: number, lifetimeSavedCents: number) => Promise<void>;
+  /**
+   * `book_pocket_money_dated()`: the balance and the row, on its date,
+   * together or neither. `createdAt` null books it now.
+   */
+  bookDated: (input: {
+    familyId: string; accountId: string; amountCents: number; type: TransactionType;
+    note: string | null; createdAt: string | null;
+  }) => Promise<DatedBooking>;
+  /** `reverse_pocket_money_transaction(…, manual_only => true)`. */
+  reverse: (familyId: string, txId: string) => Promise<Reversal>;
+  /** The family's today, `YYYY-MM-DD`, in its zone. */
+  today?: (timeZone: string) => string;
 }
+
+export type DatedBooking =
+  | { ok: true; transaction: Record<string, unknown>; balanceCents: number }
+  | { ok: false; error: "insufficient_funds" | "not_found" };
+
+export type Reversal =
+  | { ok: true; balanceCents: number; transaction: Record<string, unknown> }
+  | { ok: false; error: "not_found" | "not_reversible" | "ledger_sync" | "insufficient_funds" };
 
 export interface TransactionResult {
   status: number;
@@ -271,10 +280,20 @@ export function parseTransactionBody(body: unknown):
 export async function createPocketMoneyTransaction(
   input: { familyId: string; body: unknown },
   deps: PocketMoneyTransactionDeps,
+  /** Called just before the booking is sent: from then on a throw keeps the idempotency key. */
+  markExecuting: () => void = () => {},
 ): Promise<TransactionResult> {
   const parsed = parseTransactionBody(input.body);
   if (!parsed.ok) return fail(400, "invalid_request", parsed.error);
   const { personId, amountCents, type, note, entryDate } = parsed.value;
+
+  const timeZone = await deps.familyTimeZone(input.familyId);
+  const today = (deps.today ?? ((tz: string) => familyDateKey(new Date(), tz)))(timeZone);
+  if (entryDate !== null) {
+    if (entryDate < EARLIEST_ENTRY_DATE || entryDate > today) {
+      return fail(400, "invalid_request", `entry_date must be between ${EARLIEST_ENTRY_DATE} and today (${today})`);
+    }
+  }
 
   const child = await deps.lookupChild(input.familyId, personId);
   if (child.status === "no_person") {
@@ -294,21 +313,24 @@ export async function createPocketMoneyTransaction(
 
   const signed = type === "deposit" ? amountCents : -amountCents;
   const nativeType: TransactionType = type === "deposit" ? "manual_deposit" : "withdrawal";
-  const booked = await deps.book({
+  markExecuting();
+  const booked = await deps.bookDated({
     familyId: input.familyId,
     accountId: child.account.id,
     amountCents: signed,
     type: nativeType,
     note,
+    // On its own day: noon of that day in the family's zone. Without a
+    // date, or dated today, the entry keeps the real instant.
+    createdAt: entryDate !== null && entryDate !== today
+      ? entryDateCreatedAt(entryDate, timeZone)
+      : null,
   });
   if (!booked.ok) {
     if (booked.error === "insufficient_funds") {
       return fail(400, "invalid_request", "That is more than this child has; nothing was booked", { reason: "insufficient_funds" });
     }
-    if (booked.error === "not_found") {
-      return fail(404, "not_found", "This child has no pocket money account", { reason: "no_account" });
-    }
-    throw new Error(`Failed to book the entry: ${booked.message}`);
+    return fail(404, "not_found", "This child has no pocket money account", { reason: "no_account" });
   }
 
   const stored = booked.transaction;
@@ -321,27 +343,21 @@ export async function createPocketMoneyTransaction(
     note: typeof stored.note === "string" ? stored.note : note,
     createdAt: String(stored.created_at),
   };
-  const timeZone = await deps.familyTimeZone(input.familyId);
-  // On its own day: a date other than the day the booking just stamped is
-  // moved to that day's noon. An entry dated today keeps the real instant.
-  if (entryDate !== null && entryDate !== familyDateKey(new Date(row.createdAt), timeZone)) {
-    row.createdAt = entryDateCreatedAt(entryDate, timeZone);
-    await deps.retimeTransaction(row.id, row.createdAt);
-  }
   return {
     status: 201,
     body: { transaction: viewOf(row, timeZone), balance: booked.balanceCents / 100 },
   };
 }
 
-// ── removing one ─────────────────────────────────────────────────────────────
+// ── reversing one ────────────────────────────────────────────────────────────
 
 /**
- * Remove one entry and give its money back: the balance moves by exactly
- * the entry's amount, and lifetime savings by what the entry added to them
- * when it was booked — nothing else about the account changes. An id that
- * is not a transaction of this family is a 404, as everywhere in this API:
- * existence never leaks across families.
+ * Reverse one entry: the row goes, and the balance (and lifetime savings,
+ * by what the booking added) moves back by exactly its amount, in one SQL
+ * call, never below zero. Only entries a parent could have booked by hand:
+ * a deposit or a withdrawal that is not a goal's or an approved request's.
+ * An id that is not a transaction of this family is a 404, as everywhere in
+ * this API: existence never leaks across families.
  */
 export async function deletePocketMoneyTransaction(
   input: { familyId: string; txId: string },
@@ -350,16 +366,26 @@ export async function deletePocketMoneyTransaction(
   if (!UUID.test(input.txId)) {
     return fail(404, "not_found", "No such transaction in this family");
   }
-  const found = await deps.findTransaction(input.familyId, input.txId);
-  if (!found) {
-    return fail(404, "not_found", "No such transaction in this family");
+  const reversed = await deps.reverse(input.familyId, input.txId);
+  if (reversed.ok) {
+    return { status: 200, body: { ok: true, id: input.txId, balance: reversed.balanceCents / 100 } };
   }
-  await deps.deleteTransaction(input.txId);
-  const balanceCents = found.balanceCents - found.row.amountCents;
-  const earned = found.row.amountCents > 0 && found.row.type !== "adjustment" ? found.row.amountCents : 0;
-  const lifetimeSavedCents = Math.max(0, found.lifetimeSavedCents - earned);
-  await deps.setAccountTotals(found.row.accountId, balanceCents, lifetimeSavedCents);
-  return { status: 200, body: { ok: true, id: input.txId, balance: balanceCents / 100 } };
+  switch (reversed.error) {
+    case "not_found":
+      return fail(404, "not_found", "No such transaction in this family");
+    case "not_reversible":
+      return fail(409, "conflict",
+        "Only a deposit or withdrawal booked by hand can be removed; interest, the allowance, adjustments and approved requests stay. Nothing was changed",
+        { reason: "not_reversible" });
+    case "ledger_sync":
+      return fail(409, "conflict",
+        "This entry belongs to a ledger kept in step by ledger-sync; remove it there. Nothing was changed",
+        { reason: "ledger_sync" });
+    case "insufficient_funds":
+      return fail(409, "conflict",
+        "The money from this entry has already been spent; removing it would take the balance below zero. Nothing was changed",
+        { reason: "insufficient_funds" });
+  }
 }
 
 // ── the live store ───────────────────────────────────────────────────────────
@@ -415,56 +441,35 @@ export const livePocketMoneyTransactionDeps: PocketMoneyTransactionDeps = {
       })),
     };
   },
-  book: (input) => liveBookPocketMoney(input),
-  async retimeTransaction(txId, createdAt) {
-    must(
-      await db().from("pocket_money_transactions")
-        .update({ created_at: createdAt })
-        .eq("id", txId)
-        .select("id"),
-      "date a transaction",
-    );
+  async bookDated(input) {
+    const { data, error } = await db().rpc("book_pocket_money_dated", {
+      p_family_id: input.familyId,
+      p_account_id: input.accountId,
+      p_amount_cents: input.amountCents,
+      p_type: input.type,
+      p_note: input.note,
+      p_created_at: input.createdAt,
+    });
+    if (error) throw new Error(`Failed to book the entry: ${error.message}`);
+    const answer = (data ?? {}) as { ok?: unknown; error?: unknown; transaction?: unknown; balance_cents?: unknown };
+    if (answer.ok === true && typeof answer.balance_cents === "number" && answer.transaction && typeof answer.transaction === "object") {
+      return { ok: true, transaction: answer.transaction as Record<string, unknown>, balanceCents: answer.balance_cents };
+    }
+    if (answer.error === "insufficient_funds" || answer.error === "not_found") return { ok: false, error: answer.error };
+    throw new Error("unexpected answer from book_pocket_money_dated");
   },
-  async findTransaction(familyId, txId) {
-    const tx = must(
-      await db().from("pocket_money_transactions")
-        .select("id, account_id, amount_cents, type, note, created_at")
-        .eq("id", txId)
-        .maybeSingle(),
-      "read the transaction",
-    ) as StoredRow | null;
-    if (!tx) return null;
-    const account = must(
-      await db().from("pocket_money_accounts")
-        .select("id, person_id, balance_cents, lifetime_saved_cents")
-        .eq("id", tx.account_id)
-        .eq("family_id", familyId)
-        .maybeSingle(),
-      "read the transaction's account",
-    ) as { id: string; person_id: string; balance_cents: number | null; lifetime_saved_cents: number | null } | null;
-    if (!account) return null;
-    return {
-      row: {
-        id: tx.id, accountId: tx.account_id, personId: account.person_id,
-        amountCents: tx.amount_cents, type: tx.type, note: tx.note, createdAt: tx.created_at,
-      },
-      balanceCents: account.balance_cents ?? 0,
-      lifetimeSavedCents: account.lifetime_saved_cents ?? 0,
-    };
-  },
-  async deleteTransaction(txId) {
-    must(
-      await db().from("pocket_money_transactions").delete().eq("id", txId).select("id"),
-      "delete a transaction",
-    );
-  },
-  async setAccountTotals(accountId, balanceCents, lifetimeSavedCents) {
-    must(
-      await db().from("pocket_money_accounts")
-        .update({ balance_cents: balanceCents, lifetime_saved_cents: lifetimeSavedCents })
-        .eq("id", accountId)
-        .select("id"),
-      "set the account's totals",
-    );
+  async reverse(familyId, txId) {
+    const { data, error } = await db().rpc("reverse_pocket_money_transaction", {
+      p_family_id: familyId, p_transaction_id: txId, p_manual_only: true,
+    });
+    if (error) throw new Error(`Failed to reverse the entry: ${error.message}`);
+    const answer = (data ?? {}) as { ok?: unknown; error?: unknown; transaction?: unknown; balance_cents?: unknown };
+    if (answer.ok === true && typeof answer.balance_cents === "number") {
+      return { ok: true, balanceCents: answer.balance_cents, transaction: (answer.transaction ?? {}) as Record<string, unknown> };
+    }
+    if (answer.error === "not_found" || answer.error === "not_reversible" || answer.error === "ledger_sync" || answer.error === "insufficient_funds") {
+      return { ok: false, error: answer.error };
+    }
+    throw new Error("unexpected answer from reverse_pocket_money_transaction");
   },
 };
