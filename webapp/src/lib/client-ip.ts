@@ -56,9 +56,9 @@ export function peerNonce(): string {
 /**
  * The value the server puts in PEER_HEADER for a connection from `address`.
  * `forwardedProtoSent` records whether the request arrived with an
- * X-Forwarded-Proto of its own: Next fills one in (`http`) before the proxy
- * and the routes see the request, so afterwards "the proxy sent none" can't
- * be told from the headers. Left out (as specs that build requests by hand
+ * X-Forwarded-Proto of its own: Next fills a missing one in (`http`), for the
+ * routes under `next start` and already for the proxy under `next dev`, so
+ * afterwards "the proxy sent none" can't be told from the headers. Left out (as specs that build requests by hand
  * do), the headers' own X-Forwarded-Proto answers.
  */
 export function peerStamp(address: string | undefined, tls: boolean, forwardedProtoSent?: boolean): string {
@@ -193,6 +193,15 @@ const CLOUDFLARE_V6: Array<[string, number]> = [
   ["2400:cb00::", 32], ["2606:4700::", 32], ["2803:f800::", 32], ["2405:b500::", 32],
   ["2405:8100::", 32], ["2a06:98c0::", 29], ["2c0f:f248::", 32],
 ];
+// Cloudflare's WARP / Zero Trust (Cloudflare One Client) egress, where any
+// user's own requests leave from, is not part of these ranges: "Cloudflare
+// does not publish Cloudflare One Client egress IP ranges" and they "are not
+// listed at" cloudflare.com/ips
+// (https://developers.cloudflare.com/cloudflare-one/traffic-policies/egress-policies/,
+// checked 2026-12-02). Nothing to leave out here, then. Workers' outgoing
+// requests do come from these ranges, which is why trusting `cloudflare` is
+// only safe behind a firewall that admits Cloudflare alone, and a Tunnel or
+// Authenticated Origin Pulls are better (wiki: Security-and-Threat-Model).
 const CLOUDFLARE = blockList(CLOUDFLARE_V4, CLOUDFLARE_V6);
 
 interface Trust {
@@ -256,7 +265,7 @@ export interface ResolvedRequest {
   peer: string | null;
   /** Whether the peer is a trusted proxy, i.e. whether forwarded headers count. */
   peerTrusted: boolean;
-  /** The client's address; null when unknown. Always an address: when a trusted proxy forwarded nothing usable, the proxy itself. */
+  /** The client's address; null when unknown. Always an address: when a trusted proxy forwarded nothing usable, the nearest trusted hop or the proxy itself. */
   client: string | null;
   /** How the client reached us; null when unknown. */
   proto: "https" | "http" | null;
@@ -264,12 +273,14 @@ export interface ResolvedRequest {
   forwardedHost: string | null;
   /** Whether the request itself carried an X-Forwarded-Proto (not one Next filled in). */
   forwardedProtoSent: boolean;
+  /** The peer is a Cloudflare edge (with `cloudflare` trusted): proto is the connection's own. */
+  cloudflareEdge: boolean;
 }
 
 export function resolveRequest(headers: HeaderReader, env: EnvLike = process.env): ResolvedRequest {
   const stamp = readPeer(headers);
   if (!stamp || !stamp.address) {
-    return { peer: null, peerTrusted: false, client: null, proto: null, forwardedHost: null, forwardedProtoSent: false };
+    return { peer: null, peerTrusted: false, client: null, proto: null, forwardedHost: null, forwardedProtoSent: false, cloudflareEdge: false };
   }
   const trust = trustedProxies(env["TIEDENWERK_TRUSTED_PROXIES"]);
   const trusted = trust.list;
@@ -277,48 +288,65 @@ export function resolveRequest(headers: HeaderReader, env: EnvLike = process.env
   const ownProto = stamp.tls ? "https" : "http";
   const forwardedProtoSent = stamp.forwardedProtoSent ?? Boolean(headers.get("x-forwarded-proto"));
   if (!inList(trusted, peer)) {
-    return { peer, peerTrusted: false, client: peer, proto: ownProto, forwardedHost: null, forwardedProtoSent };
+    return { peer, peerTrusted: false, client: peer, proto: ownProto, forwardedHost: null, forwardedProtoSent, cloudflareEdge: false };
   }
 
   let client: string | null = null;
-  if (trust.cloudflare && inList(CLOUDFLARE, peer)) {
+  const cloudflareEdge = trust.cloudflare && inList(CLOUDFLARE, peer);
+  if (cloudflareEdge) {
     // Cloudflare's edge connected to us itself: it overwrites CF-Connecting-IP
     // with the address it saw.
     client = normaliseIp(headers.get("cf-connecting-ip") ?? "");
   }
   if (client === null) {
-    // Only real addresses: "unknown" or garbage from a proxy is skipped, never
-    // taken for a (public) client.
-    let entries = (headers.get("x-forwarded-for") ?? "")
-      .split(",")
-      .map((e) => normaliseIp(e))
-      .filter((e): e is string => e !== null);
-    // In a route handler, Next has filled in X-Forwarded-For with the peer
-    // when the proxy sent none; that is "none", so X-Real-IP still counts.
-    const xffIsNextsOwn = entries.length === 1 && entries[0] === peer;
-    if (xffIsNextsOwn) entries = [];
-    if (entries.length > 0) {
-      for (let i = entries.length - 1; i >= 0; i--) {
-        if (!inList(trusted, entries[i])) {
-          client = entries[i];
+    const raw = (headers.get("x-forwarded-for") ?? "").split(",").map((e) => e.trim()).filter(Boolean);
+    // In a route handler under `next start`, Next has filled in
+    // X-Forwarded-For with the peer when the request carried none; that
+    // counts as none, so X-Real-IP still does.
+    const xffIsNextsOwn = raw.length === 1 && normaliseIp(raw[0]) === peer;
+    if (raw.length > 0 && !xffIsNextsOwn) {
+      // From the right: trusted proxies are passed through, the first other
+      // address is the client. An entry that is no address at all ("unknown",
+      // garbage) ends the walk: whatever is left of it came through something
+      // that isn't a trusted proxy and is not believed. The client is then the
+      // last address walked through (a trusted proxy, so at home), or the peer.
+      let lastTrusted: string | null = null;
+      let ended = false;
+      for (let i = raw.length - 1; i >= 0; i--) {
+        const ip = normaliseIp(raw[i]);
+        if (ip === null) {
+          client = lastTrusted;
+          ended = true;
           break;
         }
+        if (!inList(trusted, ip)) {
+          client = ip;
+          ended = true;
+          break;
+        }
+        lastTrusted = ip;
       }
       // Every hop a trusted proxy: the client is the furthest one, on the LAN.
-      client ??= entries[0];
-    } else if (!headers.get("x-forwarded-for") || xffIsNextsOwn) {
+      if (!ended) client = lastTrusted;
+    } else {
       client = normaliseIp(headers.get("x-real-ip") ?? "") ?? normaliseIp(headers.get("cf-connecting-ip") ?? "");
     }
   }
 
-  const fwdProto = forwardedProtoSent ? firstValue(headers.get("x-forwarded-proto"))?.toLowerCase() : undefined;
+  // A Cloudflare edge reports the *visitor's* scheme in X-Forwarded-Proto in
+  // every SSL mode; in "Flexible" its own leg to this server is plain http
+  // across the internet. From an edge, the connection itself decides.
+  const fwdProto = forwardedProtoSent && !cloudflareEdge
+    ? firstValue(headers.get("x-forwarded-proto"))?.toLowerCase()
+    : undefined;
   return {
     peer,
     peerTrusted: true,
     client: client ?? peer,
     proto: fwdProto === "https" || fwdProto === "http" ? fwdProto : ownProto,
     forwardedHost: firstValue(headers.get("x-forwarded-host")),
-    forwardedProtoSent,
+    forwardedProtoSent: forwardedProtoSent && !cloudflareEdge,
+    cloudflareEdge,
   };
 }
 

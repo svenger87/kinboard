@@ -77,7 +77,9 @@ export function isInsecureWan(
   const r = resolveRequest(headers, env);
   if (r.client === null || r.proto === "https") return false;
   if (!isPublicAddress(r.client, interfaces)) return false;
-  if (r.peerTrusted && !r.forwardedProtoSent) {
+  // Not for a Cloudflare edge: its X-Forwarded-Proto is the visitor's, and
+  // its own connection is what counts (lib/client-ip.ts).
+  if (r.peerTrusted && !r.cloudflareEdge && !r.forwardedProtoSent) {
     const host = (r.forwardedHost ?? headers.get("host") ?? "").toLowerCase();
     if (host && siteSaysHttps(env["SITE_URL"], host)) return false;
   }
@@ -100,9 +102,9 @@ export function insecureTransportRefusal(
  * the banner and the proxy refusing a sign-in decide once, the same way. The
  * proxy writes it into this header, with this process's peer nonce so a
  * client can't write one, and /api/setup/status reads it back. (Next fills in
- * X-Forwarded-Proto/-Host/-For before the proxy runs, in the proxy as much as
- * in a route; whether the request itself carried X-Forwarded-Proto is kept
- * in the peer stamp, lib/client-ip.ts.)
+ * a missing X-Forwarded-Proto/-Host/-For: for the routes under `next start`,
+ * already for the proxy under `next dev`. Whether the request itself carried
+ * X-Forwarded-Proto is kept in the peer stamp, lib/client-ip.ts.)
  */
 export const TRANSPORT_HEADER = "x-tiedenwerk-transport";
 

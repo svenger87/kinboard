@@ -341,12 +341,35 @@ test.describe("TIEDENWERK_TRUSTED_PROXIES keywords", () => {
     });
   }
 
-  test("orange cloud in Full mode is let in, Flexible (plain http to the server) is not", async () => {
+  test("orange cloud straight to the app: the edge's own connection decides, not its X-Forwarded-Proto", async () => {
+    // Cloudflare sends the visitor's scheme (https) in X-Forwarded-Proto in
+    // every SSL mode. In Flexible the edge-to-server leg is plain http across
+    // the internet; only the connection itself shows that.
     const env = { ...NO_OVERRIDES, TIEDENWERK_TRUSTED_PROXIES: "private,cloudflare" };
-    const go = (proto: string) => withEnv(env, () => proxy(new NextRequest("http://kb.example.com/api/session/join", {
-      method: "POST", headers: headers(CF_EDGE, { "cf-connecting-ip": OTHER_WAN, "x-forwarded-proto": proto }) })));
-    expect((await go("https")).status).not.toBe(403);
-    expect((await go("http")).status).toBe(403);
+    const go = (tls: boolean, extraEnv: Record<string, string> = {}) => withEnv({ ...env, ...extraEnv }, () =>
+      proxy(new NextRequest("http://kb.example.com/api/session/join", {
+        method: "POST",
+        headers: headers(CF_EDGE, { "cf-connecting-ip": OTHER_WAN, "x-forwarded-proto": "https", host: "kb.example.com" }, tls),
+      })));
+    expect((await go(false)).status, "Flexible").toBe(403);
+    expect((await go(true)).status, "Full (strict), TLS to the server").not.toBe(403);
+    expect((await go(false, { TIEDENWERK_ALLOW_INSECURE_WAN: "true" })).status, "opted out").not.toBe(403);
+    expect((await go(false, { SITE_URL: "https://kb.example.com" })).status, "Flexible, SITE_URL https").toBe(403);
+  });
+
+  test("orange cloud to a local TLS proxy, or a Tunnel: the local proxy's X-Forwarded-Proto counts", async () => {
+    const env = { ...NO_OVERRIDES, TIEDENWERK_TRUSTED_PROXIES: "private,cloudflare" };
+    const res = await withEnv(env, () => proxy(new NextRequest("http://kb.example.com/api/session/join", {
+      method: "POST",
+      headers: headers(PROXY, { "x-forwarded-for": `${OTHER_WAN}, ${CF_EDGE}`, "x-forwarded-proto": "https" }),
+    })));
+    expect(res.status).not.toBe(403);
+    // A Tunnel: cloudflared on the docker network, the default list.
+    const tunnel = await withEnv(NO_OVERRIDES, () => proxy(new NextRequest("http://kb.example.com/api/session/join", {
+      method: "POST",
+      headers: headers(PROXY, { "x-forwarded-for": OTHER_WAN, "x-forwarded-proto": "https", "cf-connecting-ip": OTHER_WAN }),
+    })));
+    expect(tunnel.status).not.toBe(403);
   });
 });
 
@@ -379,8 +402,10 @@ test.describe("global IPv6 on the home network", () => {
 test.describe("malformed forwarded values from a trusted proxy", () => {
   const cases: Array<[string, Record<string, string>, string]> = [
     ["X-Forwarded-For: unknown falls back to the peer", { "x-forwarded-for": "unknown" }, PROXY],
-    ["garbage entries are skipped", { "x-forwarded-for": `${OTHER_WAN}, garbage` }, OTHER_WAN],
-    ["…on either side", { "x-forwarded-for": `unknown, ${OTHER_WAN}` }, OTHER_WAN],
+    ["junk ends the walk: nothing left of it is believed", { "x-forwarded-for": `${OTHER_WAN}, garbage` }, PROXY],
+    ["junk right of a trusted hop: the last address walked through", { "x-forwarded-for": `8.8.8.8, junk, 192.168.1.50` }, "192.168.1.50"],
+    ["junk past an untrusted address doesn't matter: that address is the client", { "x-forwarded-for": `unknown, ${OTHER_WAN}` }, OTHER_WAN],
+    ["junk left of trusted hops only", { "x-forwarded-for": `8.8.8.8, unknown, 10.0.0.7, 192.168.1.50` }, "10.0.0.7"],
     ["a garbage X-Real-IP falls back to the peer", { "x-real-ip": "not-an-ip" }, PROXY],
   ];
   for (const [name, extra, expected] of cases) {
@@ -472,9 +497,10 @@ test("PostgREST never sees the peer stamp or the verdict", () => {
 });
 
 test.describe("X-Forwarded-Proto that Next filled in is not the proxy's", () => {
-  // Next 16 adds `x-forwarded-proto: http` (and -host, -port, -for) before the
-  // proxy and the routes see a request that came without one. Whether the
-  // request itself carried it is in the peer stamp.
+  // Next 16 fills in a missing `x-forwarded-proto: http` (and -host, -port,
+  // -for): for the routes under `next start` (after the proxy), and already
+  // for the proxy under `next dev`. Whether the request itself carried it is
+  // in the peer stamp.
   const env = { ...NO_OVERRIDES, SITE_URL: "https://kb.example.com" };
   const asNextHandsItOn = (sentXfp: boolean) => new Headers({
     [PEER_HEADER]: peerStamp(PROXY, false, sentXfp),

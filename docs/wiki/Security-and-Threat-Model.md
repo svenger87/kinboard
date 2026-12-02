@@ -97,10 +97,12 @@ code or a token can be read by anyone along the way.
 - The fix is an https reverse proxy in front of Tiedenwerk: [HTTPS](HTTPS)
   has the ways. The proxy must send `X-Forwarded-Proto` (the ones listed
   there do).
-- **Cloudflare's "Flexible" SSL mode** talks to your server over plain http,
-  so sign-ins through it are refused. Use **Full (strict)** with a
-  certificate on your side (or a Cloudflare Tunnel, which needs no open port
-  at all).
+- **Behind Cloudflare's orange cloud**, the connection from Cloudflare to
+  your server must itself be https. In *Flexible* mode Cloudflare reaches
+  your server over plain http across the internet, so sign-ins are refused,
+  even though the browser shows https. What works: SSL mode **Full (strict)** to a
+  reverse proxy at home that has its own certificate, or a **Cloudflare
+  Tunnel** (no open port at all).
 - `TIEDENWERK_ALLOW_INSECURE_WAN=true` switches the refusal off. Only set it
   if you know the connection is protected some other way.
 
@@ -119,7 +121,7 @@ comma-separated list of:
 | Entry | Means |
 |---|---|
 | `private` | this machine, the Docker network and the home network (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `::1`, `fc00::/7`, `fe80::/10`). **The default.** Covers Traefik, Caddy, nginx, SWAG, Nginx Proxy Manager or `cloudflared` running next to Tiedenwerk |
-| `cloudflare` | Cloudflare's own servers, for a domain proxied through Cloudflare (the orange cloud). The visitor's address then comes from `CF-Connecting-IP` |
+| `cloudflare` | Cloudflare's own servers, for a domain proxied through Cloudflare (the orange cloud) that connect to Tiedenwerk directly. The visitor's address then comes from `CF-Connecting-IP`, and https is judged from Cloudflare's own connection to the server, not from what it forwards. See the warning below |
 | an address or range | such as `203.0.113.5` or `172.18.0.0/16` |
 | `none` | no proxy at all |
 
@@ -129,6 +131,19 @@ still have a proxy at home. Behind Cloudflare's orange cloud:
 ```
 TIEDENWERK_TRUSTED_PROXIES=private,cloudflare
 ```
+
+**Trusting `cloudflare` is only safe when your server accepts connections
+from Cloudflare and nobody else** (a firewall that only admits
+[Cloudflare's ranges](https://www.cloudflare.com/ips/) on that port).
+Otherwise anyone can reach it directly, and anyone with a Cloudflare
+account can send requests from those ranges with whatever address they
+like in `CF-Connecting-IP`. Better options:
+
+- a **Cloudflare Tunnel**: `cloudflared` runs next to Tiedenwerk, nothing
+  is opened on the router, and the `private` default already covers it
+  (no `cloudflare` needed);
+- **Authenticated Origin Pulls**, so your reverse proxy only accepts
+  Cloudflare's client certificate for your zone.
 
 A connection straight from the internet (a router port forward) is never
 trusted: its own address counts, whatever headers it sends.

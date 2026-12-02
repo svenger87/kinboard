@@ -38,8 +38,11 @@ export async function proxy(request: NextRequest) {
   // Sign-ins and access tokens over plain http from the internet are refused
   // (lib/transport-guard.ts). Here rather than in each route, so a new
   // integration or OAuth route is covered without remembering to. The
-  // verdict goes on to the routes too, worked out once, from the headers as
-  // they arrived (before Next fills in X-Forwarded-*).
+  // verdict goes on to the routes too, worked out once, here. (Under `next
+  // start` Next fills in a missing X-Forwarded-Proto/-Host/-For for the
+  // routes, after the proxy, in base-server.js; under `next dev` the proxy
+  // already sees them filled in by dev's internal hop. Either way the peer
+  // stamp records whether the request itself carried X-Forwarded-Proto.)
   const insecure = isInsecureWan(request.headers);
   request.headers.set(TRANSPORT_HEADER, transportVerdictValue(insecure));
   if (insecure && !insecureWanAllowed() && isGuardedPath(request.nextUrl.pathname)) {
