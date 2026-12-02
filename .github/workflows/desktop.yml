@@ -329,9 +329,14 @@ jobs:
       - name: Upload to the release
         if: env.PUBLISH == 'true' && github.repository == 'svenger87/tiedenwerk'
         run: |
-          # `gh release upload` can't see a draft (it looks the tag up), so
-          # find the release by listing, drafts included.
-          id=$(gh api "repos/$REPO/releases?per_page=100" --paginate \
+          # By tag first: the list below can lag behind a release made
+          # minutes earlier (v1.52.0-rc.1's was missing from it for over an
+          # hour while the tag lookup found it). The tag lookup can't see a
+          # draft, so a draft is still found by listing, drafts included.
+          id=$(gh api "repos/$REPO/releases/tags/$TAG" --jq .id 2>/dev/null || true)
+          # A 404 prints its error body to stdout; only a number is an id.
+          case "$id" in ''|*[!0-9]*) id= ;; esac
+          [ -n "$id" ] || id=$(gh api "repos/$REPO/releases?per_page=100" --paginate \
                  --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1)
           [ -n "$id" ] || { echo "::error::no release for $TAG (docker.yml's release job makes it)"; exit 1; }
           existing=$(gh api "repos/$REPO/releases/$id/assets?per_page=100" --paginate --jq '.[] | "\(.id) \(.name)"')
