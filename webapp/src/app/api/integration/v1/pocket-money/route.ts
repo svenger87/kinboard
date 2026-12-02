@@ -11,9 +11,13 @@ export const dynamic = "force-dynamic";
  * Every child's pocket-money account (people in the recycle bin left out):
  * balance, currency, lifetime savings, allowance and the active saving goals
  * with their progress — in currency units (lib/integration-pocket-money.ts).
+ *
+ * `family:read` or `pocket_money:read`: the dedicated scope lets a family
+ * hand a client the children's balances without the whole family's read
+ * access that `family:read` carries.
  */
 export async function GET(request: NextRequest) {
-  return withIntegrationAuth(request, "family:read", async (context) => {
+  return withIntegrationAuth(request, ["family:read", "pocket_money:read"], async (context) => {
     try {
       return NextResponse.json({ accounts: await listPocketMoney(context.familyId) });
     } catch (err) {
