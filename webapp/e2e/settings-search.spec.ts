@@ -185,6 +185,7 @@ test.describe("the settings menu comes from the registry", () => {
       "/settings/notifications", "/settings/language", "/settings/news", "/settings/plugins", "/settings/calendar",
       "/settings/bring", "/settings/photos", "/settings/homeassistant", "/settings/integrations", "/settings/vehicles",
       "/settings/energy", "/settings/cameras", "/settings/stonks", "/settings/pocket-money", "/settings/media-players",
+      "/settings/games",
     ];
     expect(Object.values(after).flat().sort()).toEqual([...before].sort());
   });
