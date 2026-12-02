@@ -7,7 +7,8 @@ import {
 } from "@/lib/caldav-client";
 import { caldavExternalId, CALDAV_ID_PREFIX } from "@/lib/caldav-serialize";
 import { getCaldavCredentials } from "@/lib/caldav-credentials";
-import { matchPersonForEvent, PersonMappingRule } from "@/lib/calendar-person-matcher";
+import { matchPersonForEvent, PersonMappingRule, type PersonNameCandidate } from "@/lib/calendar-person-matcher";
+import { familyMembers } from "@/lib/google-sync-person";
 import { icsSyncWindow } from "@/lib/ics-fetcher";
 import {
   DEFAULT_CALENDAR_SYNC_RANGE_DAYS,
@@ -57,6 +58,7 @@ export async function syncCaldavCalendar(
   calendar: CaldavCalendarRow,
   mappingRules: PersonMappingRule[],
   futureDays: CalendarSyncRangeDays = DEFAULT_CALENDAR_SYNC_RANGE_DAYS,
+  people: PersonNameCandidate[] = [],
 ): Promise<CaldavSyncResult> {
   const supabase = createAdminClient();
   const calendarId = calendar.id;
@@ -149,8 +151,8 @@ export async function syncCaldavCalendar(
     const externalId = caldavExternalId(ev.uid);
 
     let personId: string | null = calendar.person_id;
-    if (!personId && mappingRules.length > 0) {
-      personId = matchPersonForEvent(ev.title, mappingRules) ?? null;
+    if (!personId) {
+      personId = matchPersonForEvent(ev.title, mappingRules, people) ?? null;
     }
 
     const eventData = {
@@ -246,6 +248,15 @@ export async function getMappingRules(familyId: string): Promise<PersonMappingRu
   return data?.value?.mapping_rules ?? [];
 }
 
+/**
+ * The family's people, for the title name-matching fallback the matcher
+ * applies when no mapping rule matches (see getMappingRules above for
+ * why the two are loaded side by side).
+ */
+export async function getFamilyPeople(familyId: string): Promise<PersonNameCandidate[]> {
+  return familyMembers(createAdminClient(), familyId);
+}
+
 /** Sync every CalDAV calendar belonging to one family. */
 export async function syncFamilyCaldavCalendars(familyId: string) {
   const supabase = createAdminClient();
@@ -265,12 +276,13 @@ export async function syncFamilyCaldavCalendars(familyId: string) {
   }
 
   const mappingRules = await getMappingRules(familyId);
+  const people = await getFamilyPeople(familyId);
   const futureDays = await familyCalendarSyncFutureDays(familyId, supabase);
 
   return summarize(
     calendars as CaldavCalendarRow[],
     await Promise.allSettled(
-      (calendars as CaldavCalendarRow[]).map((cal) => syncCaldavCalendar(cal, mappingRules, futureDays)),
+      (calendars as CaldavCalendarRow[]).map((cal) => syncCaldavCalendar(cal, mappingRules, futureDays, people)),
     ),
   );
 }
@@ -297,9 +309,11 @@ export async function syncAllCaldavCalendars() {
   // One settings lookup per family, not per calendar — a family with six
   // Nextcloud calendars would otherwise re-read the same row six times.
   const rulesByFamily = new Map<string, PersonMappingRule[]>();
+  const peopleByFamily = new Map<string, PersonNameCandidate[]>();
   const futureDaysByFamily = new Map<string, CalendarSyncRangeDays>();
   for (const familyId of new Set(rows.map((c) => c.family_id))) {
     rulesByFamily.set(familyId, await getMappingRules(familyId));
+    peopleByFamily.set(familyId, await getFamilyPeople(familyId));
     futureDaysByFamily.set(familyId, await familyCalendarSyncFutureDays(familyId, supabase));
   }
 
@@ -311,6 +325,7 @@ export async function syncAllCaldavCalendars() {
           cal,
           rulesByFamily.get(cal.family_id) ?? [],
           futureDaysByFamily.get(cal.family_id),
+          peopleByFamily.get(cal.family_id) ?? [],
         ),
       ),
     ),

@@ -4,7 +4,7 @@ import { resolveGoogleClient } from "@/lib/api-keys";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import type { PersonMappingRule } from "@/lib/calendar-person-matcher";
-import { familyPersonIds, syncedEventPersonId } from "@/lib/google-sync-person";
+import { familyMembers, familyPersonIds, syncedEventPersonId } from "@/lib/google-sync-person";
 import { getMergedSetting, splitSecrets, upsertSecrets } from "@/lib/integration-secrets";
 import { reconcileGoogleCalendars } from "@/lib/google-calendar-reconcile";
 import { eventRowChanged, syncedColumns } from "@/lib/event-sync-write";
@@ -169,6 +169,7 @@ export async function POST(request: NextRequest) {
       .eq("family_id", family_id);
 
     const familyPeople = await familyPersonIds(supabase, family_id);
+    const familyMembersList = await familyMembers(supabase, family_id);
     const calendarPersonMap = new Map<string, CalendarInfo>();
     for (const cal of dbCalendars || []) {
       if (cal.google_calendar_id) {
@@ -311,13 +312,15 @@ export async function POST(request: NextRequest) {
 
           // The extended property (stored by Tiedenwerk) first, but only when
           // it names one of this family's people; then the calendar's
-          // default person, then the mapping rules (lib/google-sync-person.ts).
+          // default person, then the mapping rules, then a name written in
+          // the title (lib/google-sync-person.ts).
           const personId = syncedEventPersonId({
             fromGoogle: event.extendedProperties?.private?.person_id,
             familyPeople,
             calendarPersonId: localCalendar.person_id,
             title: event.summary,
             mappingRules,
+            people: familyMembersList,
           });
 
           const eventData = {

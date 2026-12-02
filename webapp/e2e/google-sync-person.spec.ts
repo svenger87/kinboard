@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { familyPersonIds, syncedEventPersonId } from "../src/lib/google-sync-person";
+import { familyMembers, familyPersonIds, syncedEventPersonId } from "../src/lib/google-sync-person";
 import type { PersonMappingRule } from "../src/lib/calendar-person-matcher";
 import type { TaskDb } from "../src/lib/integration-tasks";
 import { codeOnly } from "./source-helpers";
@@ -24,10 +24,10 @@ const RULES: PersonMappingRule[] = [{ id: "r1", person_id: DAD, match_type: "con
 
 function peopleDb() {
   const people = [
-    { id: MIA, family_id: OURS, deleted_at: null },
-    { id: DAD, family_id: OURS, deleted_at: null },
-    { id: BINNED, family_id: OURS, deleted_at: "2026-09-30T10:00:00Z" },
-    { id: OTHER_CHILD, family_id: THEIRS, deleted_at: null },
+    { id: MIA, family_id: OURS, deleted_at: null, name: "Mia" },
+    { id: DAD, family_id: OURS, deleted_at: null, name: "Dad" },
+    { id: BINNED, family_id: OURS, deleted_at: "2026-09-30T10:00:00Z", name: "Binned" },
+    { id: OTHER_CHILD, family_id: THEIRS, deleted_at: null, name: "Other" },
   ];
   return {
     from(table: string) {
@@ -52,6 +52,13 @@ test.describe("the family's people", () => {
   test("only this family's, and not the binned", async () => {
     expect([...await familyPersonIds(peopleDb(), OURS)].sort()).toEqual([MIA, DAD].sort());
   });
+
+  test("with their names, for the title fallback — same family, same bin rule", async () => {
+    expect(await familyMembers(peopleDb(), OURS)).toEqual([
+      { id: MIA, name: "Mia" },
+      { id: DAD, name: "Dad" },
+    ]);
+  });
 });
 
 test.describe("who a synced Google event is for", () => {
@@ -73,11 +80,28 @@ test.describe("who a synced Google event is for", () => {
     expect(syncedEventPersonId({ ...base, fromGoogle: OTHER_CHILD, familyPeople: people })).toBeUndefined();
   });
 
+  test("last of all, a name in the title — after the property, the calendar and the rules", () => {
+    const named = [
+      { id: MIA, name: "Mia" },
+      { id: DAD, name: "Dad" },
+    ];
+    // The name alone is enough when nothing earlier speaks.
+    expect(syncedEventPersonId({ ...base, fromGoogle: undefined, familyPeople: people, title: "Mia eye appointment", people: named })).toBe(MIA);
+    // Everything earlier still wins over it.
+    expect(syncedEventPersonId({ ...base, fromGoogle: DAD, familyPeople: people, title: "Mia eye appointment", people: named })).toBe(DAD);
+    expect(syncedEventPersonId({ ...base, fromGoogle: undefined, familyPeople: people, calendarPersonId: DAD, title: "Mia eye appointment", people: named })).toBe(DAD);
+    expect(syncedEventPersonId({ ...base, fromGoogle: undefined, familyPeople: people, title: "Mia football", mappingRules: RULES, people: named })).toBe(DAD);
+    // And without the people, a name in the title changes nothing.
+    expect(syncedEventPersonId({ ...base, fromGoogle: undefined, familyPeople: people, title: "Mia eye appointment" })).toBeUndefined();
+  });
+
   test("both sync routes use it, with the family's people loaded for the family being synced", () => {
     const read = (...p: string[]) => codeOnly(readFileSync(join(__dirname, "..", "src", "app", "api", ...p), "utf8"));
     for (const [file, family] of [[["google", "sync", "route.ts"], "family_id"], [["cron", "google-sync", "route.ts"], "familyId"]] as const) {
       const source = read(...file);
       expect(source, file.join("/")).toContain(`familyPersonIds(supabase, ${family})`);
+      expect(source, file.join("/")).toContain(`familyMembers(supabase, ${family})`);
+      expect(source, file.join("/")).toContain("people: familyMembersList");
       expect(source, file.join("/")).toContain("syncedEventPersonId({");
       expect(source, file.join("/")).not.toMatch(/let personId = event\.extendedProperties/);
     }

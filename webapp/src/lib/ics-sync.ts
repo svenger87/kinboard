@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/db/server";
 import { fetchIcsCalendar, ICS_WINDOW_FUTURE_DAYS } from "@/lib/ics-fetcher";
-import { matchPersonForEvent, PersonMappingRule } from "@/lib/calendar-person-matcher";
+import { matchPersonForEvent, PersonMappingRule, type PersonNameCandidate } from "@/lib/calendar-person-matcher";
+import { familyMembers } from "@/lib/google-sync-person";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 import { eventRowChanged, syncedColumns } from "@/lib/event-sync-write";
 
@@ -57,6 +58,7 @@ export async function syncIcsCalendar(
   calendarPersonId: string | null,
   mappingRules: PersonMappingRule[],
   futureDays: number = ICS_WINDOW_FUTURE_DAYS,
+  people: PersonNameCandidate[] = [],
 ): Promise<IcsSyncResult> {
   const supabase = createAdminClient();
 
@@ -106,8 +108,8 @@ export async function syncIcsCalendar(
     const googleEventId = `ics:${ev.uid}`;
 
     let personId: string | null = calendarPersonId;
-    if (!personId && mappingRules.length > 0) {
-      personId = matchPersonForEvent(ev.title, mappingRules) ?? null;
+    if (!personId) {
+      personId = matchPersonForEvent(ev.title, mappingRules, people) ?? null;
     }
 
     const eventData = {
@@ -232,6 +234,7 @@ export async function syncFamilyIcsCalendars(familyId: string) {
     .single();
 
   const mappingRules: PersonMappingRule[] = settingsRow?.value?.mapping_rules ?? [];
+  const people = await familyMembers(supabase, familyId);
   const futureDays = await familyCalendarSyncFutureDays(familyId, supabase);
 
   const results = await Promise.allSettled(
@@ -242,7 +245,7 @@ export async function syncFamilyIcsCalendars(familyId: string) {
         ics_etag: string | null;
         person_id: string | null;
       }) =>
-        syncIcsCalendar(cal.id, cal.ics_url, cal.ics_etag, cal.person_id, mappingRules, futureDays),
+        syncIcsCalendar(cal.id, cal.ics_url, cal.ics_etag, cal.person_id, mappingRules, futureDays, people),
     ),
   );
 

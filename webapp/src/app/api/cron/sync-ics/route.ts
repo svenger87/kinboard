@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { syncIcsCalendar, IcsSyncResult } from "@/lib/ics-sync";
-import type { PersonMappingRule } from "@/lib/calendar-person-matcher";
+import type { PersonMappingRule, PersonNameCandidate } from "@/lib/calendar-person-matcher";
+import { familyMembers } from "@/lib/google-sync-person";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 import type { CalendarSyncRangeDays } from "@/lib/calendar-sync-range";
 
@@ -63,6 +64,7 @@ export async function POST(request: NextRequest) {
   // lib/calendar-sync-range.ts). One lookup per family, not per calendar.
   const familyIds = [...new Set(icsCalendars.map((c: { family_id: string }) => c.family_id))] as string[];
   const mappingRulesByFamily = new Map<string, PersonMappingRule[]>();
+  const peopleByFamily = new Map<string, PersonNameCandidate[]>();
   const futureDaysByFamily = new Map<string, CalendarSyncRangeDays>();
 
   for (const familyId of familyIds) {
@@ -76,6 +78,7 @@ export async function POST(request: NextRequest) {
 
     const rules: PersonMappingRule[] = settingsRow?.value?.mapping_rules ?? [];
     mappingRulesByFamily.set(familyId, rules);
+    peopleByFamily.set(familyId, await familyMembers(supabase, familyId));
     futureDaysByFamily.set(familyId, await familyCalendarSyncFutureDays(familyId, supabase));
   }
 
@@ -95,6 +98,7 @@ export async function POST(request: NextRequest) {
           cal.person_id,
           mappingRulesByFamily.get(cal.family_id) ?? [],
           futureDaysByFamily.get(cal.family_id),
+          peopleByFamily.get(cal.family_id) ?? [],
         ),
     ),
   );

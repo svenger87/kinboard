@@ -332,6 +332,9 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     { anchor: "display", labelKey: "settings.calendarDisplay.title" },
     { anchor: "sync-range", labelKey: "settings.calendarSyncRange.title" },
   ]),
+  ...sectionsOf(ics, [
+    { anchor: "person-mapping", labelKey: "settings.ics.peopleHeading" },
+  ]),
   ...sectionsOf(bring, [
     { anchor: "active-list", labelKey: "settings.bring.activeListHeading" },
     { anchor: "sync-settings", labelKey: "settings.bring.settingsHeading" },

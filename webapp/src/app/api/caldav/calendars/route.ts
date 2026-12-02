@@ -6,7 +6,7 @@ import {
   getCaldavCredentials,
   saveCaldavCredentials,
 } from "@/lib/caldav-credentials";
-import { syncCaldavCalendar, getMappingRules } from "@/lib/caldav-sync";
+import { syncCaldavCalendar, getFamilyPeople, getMappingRules } from "@/lib/caldav-sync";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 
@@ -161,6 +161,7 @@ export async function POST(request: NextRequest) {
     },
     await getMappingRules(payload.family_id),
     await familyCalendarSyncFutureDays(payload.family_id, supabase),
+    await getFamilyPeople(payload.family_id),
   );
 
   return NextResponse.json({ ok: true, calendar, sync });
