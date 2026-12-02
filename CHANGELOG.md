@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.51.0] - 2026-12-02
+
 ### Added
 
 - **Keep a shopping list from another app on the board.** `PUT /api/integration/v1/lists/shopping` (`shopping:write`) takes an outside app's whole list, `{ items: [{ id?, name, checked }] }`, and keeps the items it added in step: it adds, renames, ticks and removes those, in its order, and never an item someone added on a screen, from Bring! or through another integration. Items are told apart by the app's own `id` (or by name), per `source`, never by position; a tick made on the board stays until the app changes that item. `dry_run` shows what a push would do; a push that would remove more than 20 of its items, or the whole of a list of more than five, is refused unless it says `allow_mass_delete`; `adopt` lets a first push take over same-named items nobody owns. A repeat push changes nothing.
@@ -1316,7 +1318,8 @@ Initial public release.
 
 ---
 
-[Unreleased]: https://github.com/svenger87/tiedenwerk/compare/v1.50.0...HEAD
+[Unreleased]: https://github.com/svenger87/tiedenwerk/compare/v1.51.0...HEAD
+[1.51.0]: https://github.com/svenger87/tiedenwerk/compare/v1.50.0...v1.51.0
 [1.50.0]: https://github.com/svenger87/tiedenwerk/releases/tag/v1.50.0
 [1.17.0]: https://github.com/svenger87/kinboard/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/svenger87/kinboard/compare/v1.15.0...v1.16.0
