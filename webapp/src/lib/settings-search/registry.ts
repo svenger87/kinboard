@@ -14,6 +14,7 @@ import {
   DoorOpen,
   LayoutDashboard,
   GraduationCap,
+  Gamepad2,
   History,
   Home,
   Info,
