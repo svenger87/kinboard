@@ -4,13 +4,18 @@ import { join } from "node:path";
 import {
   NOTE_BRUSH_SIZES,
   NOTE_COLORS,
+  NOTE_CROP_MIN_HEIGHT,
+  NOTE_CROP_MIN_WIDTH,
+  NOTE_CROP_PADDING,
   NOTE_PAPER_COLOR,
   NOTE_VIEW_HEIGHT,
   NOTE_VIEW_WIDTH,
+  noteContentBox,
   noteExportFilename,
   noteHasContent,
   parseFamilyNote,
   type FamilyNote,
+  type NoteStroke,
 } from "../src/lib/note";
 
 /**
@@ -18,8 +23,8 @@ import {
  *
  * The note is strokes in a settings row, rendered by one function
  * (drawNoteStrokes in lib/note.ts) on every surface that shows it —
- * the editor, the home card, the screensaver slide and the PNG
- * export. A regression in that arrangement (a second renderer, a
+ * the editor, the home card, the screensaver (in the trivia block's
+ * place) and the PNG export. A regression in that arrangement (a second renderer, a
  * stroke the parser drops, the plugin registered but not in the nav)
  * would not fail a render test, because every surface would still
  * draw *something*. So the bank of behaviour is pinned here: the
@@ -117,6 +122,53 @@ test.describe("the note's storage shape", () => {
   });
 });
 
+test.describe("the note's content crop", () => {
+  const stroke = (size: number, points: { x: number; y: number }[]): NoteStroke => ({
+    color: NOTE_COLORS[0],
+    size,
+    points,
+  });
+
+  test("an empty note has no crop box", () => {
+    expect(noteContentBox([])).toBeNull();
+    expect(noteContentBox([stroke(NOTE_BRUSH_SIZES[0], [])])).toBeNull();
+  });
+
+  test("a lone dot gets the padding and the minimum size, centred on the dot", () => {
+    // Ink is the point plus its brush radius (7 each way for the medium
+    // brush); padding grows that to 110x110, and the minimum size then
+    // grows it symmetrically to 640x400 around the same centre.
+    const box = noteContentBox([stroke(NOTE_BRUSH_SIZES[1], [{ x: 500, y: 500 }])]);
+    expect(box).toEqual({ x: 180, y: 300, width: NOTE_CROP_MIN_WIDTH, height: NOTE_CROP_MIN_HEIGHT });
+  });
+
+  test("the brush radius widens the box, not just the centre line", () => {
+    const thin = noteContentBox([stroke(6, [{ x: 300, y: 600 }, { x: 1300, y: 600 }])]);
+    const thick = noteContentBox([stroke(30, [{ x: 300, y: 600 }, { x: 1300, y: 600 }])]);
+    expect(thin).not.toBeNull();
+    expect(thick).not.toBeNull();
+    // 12 more units of radius on each end: 24 wider, starting 12 earlier.
+    expect(thick!.width).toBe(thin!.width + 24);
+    expect(thick!.x).toBe(thin!.x - 12);
+    // The padding is in both: the thin box spans the points plus radius plus pad.
+    expect(thin!.width).toBe(1000 + 6 + 2 * NOTE_CROP_PADDING);
+  });
+
+  test("the box is clamped to the sheet at the corners", () => {
+    const box = noteContentBox([stroke(30, [{ x: 4, y: 4 }])]);
+    expect(box).not.toBeNull();
+    expect(box!.x).toBe(0);
+    expect(box!.y).toBe(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(NOTE_VIEW_WIDTH);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(NOTE_VIEW_HEIGHT);
+  });
+
+  test("a note that fills the sheet crops to the whole sheet", () => {
+    const box = noteContentBox([stroke(6, [{ x: 0, y: 0 }, { x: 1920, y: 1200 }])]);
+    expect(box).toEqual({ x: 0, y: 0, width: NOTE_VIEW_WIDTH, height: NOTE_VIEW_HEIGHT });
+  });
+});
+
 test.describe("the note plugin's wiring", () => {
   test("the plugin keeps its identity and ships switched off", () => {
     const manifest = read(join(SRC, "plugins", "note", "index.ts"));
@@ -142,7 +194,7 @@ test.describe("the note plugin's wiring", () => {
     expect(lib).toContain("export function drawNoteStrokes");
     // The export renders through the same function, not a second painter.
     expect(lib).toContain("export function notePngBlob");
-    expect(lib).toMatch(/renderNoteCanvas[\s\S]*drawNoteStrokes\(ctx, strokes, width, height\)/);
+    expect(lib).toMatch(/renderNoteCanvas[\s\S]*drawNoteStrokes\(ctx, strokes, w, h, box\)/);
     const canvas = read(join(SRC, "components", "note-canvas.tsx"));
     expect(canvas).toContain("drawNoteStrokes");
     const notePage = read(join(SRC, "app", "note", "page.tsx"));
@@ -162,10 +214,17 @@ test.describe("the note plugin's wiring", () => {
     expect(card).toContain('useIsPluginEnabled("note", false)');
     expect(card).toContain("note.pinned");
     expect(card).toContain("SETTINGS_KEYS.familyNote");
+    // The card is capped at sticky-note size, not the full column width.
+    expect(card).toContain("46rem");
     const saver = read(join(SRC, "components", "screensaver.tsx"));
     expect(saver).toContain("SETTINGS_KEYS.familyNote");
     expect(saver).toContain("NoteView");
     expect(saver).toContain("NOTE_SLIDE_EVERY");
+    // In the screensaver the note stands in the trivia block's place —
+    // it never replaces a photo or covers the screen.
+    expect(saver).toContain('data-testid="screensaver-note"');
+    expect(saver).not.toContain("note-out-");
+    expect(saver).not.toContain("note-in-");
   });
 
   test("every string the note shows exists in all four languages", () => {

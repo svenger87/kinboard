@@ -15,6 +15,13 @@ import { NoteView } from "@/components/note-canvas";
  * it can be added to. Renders nothing at all unless the Note plugin
  * is on for the family and the note is pinned and has ink — a quiet
  * day costs no space, like the attention card above the grid.
+ *
+ * The card is deliberately small — a sticky note on the wall, not a
+ * second screen: at most 46rem wide (on the 1920 panel that is two
+ * of the widget grid's five columns and the gap between them), with
+ * the note cropped to its ink inside it, so card and ink together
+ * cover about a sixth of the home page and the widget grid stays on
+ * the first screenful.
  */
 export function PinnedNoteCard() {
   const t = useTranslations("note");
@@ -28,7 +35,7 @@ export function PinnedNoteCard() {
     <div className="relative z-[1] mx-auto mt-4 w-full max-w-[2200px]">
       <Link
         href="/note"
-        className="block overflow-hidden rounded-xl border border-border bg-card elev-sm transition-colors hover:bg-accent/30"
+        className="block w-[min(100%,46rem)] overflow-hidden rounded-xl border border-border bg-card elev-sm transition-colors hover:bg-accent/30"
         aria-label={t("cardTitle")}
       >
         <div className="flex items-center gap-2 px-4 pt-3 text-sm font-medium text-muted-foreground">
@@ -36,7 +43,7 @@ export function PinnedNoteCard() {
           {t("cardTitle")}
         </div>
         <div className="p-3">
-          <NoteView strokes={note.strokes} className="block aspect-[8/5] h-auto w-full rounded-lg" />
+          <NoteView strokes={note.strokes} className="block h-auto w-full rounded-lg" />
         </div>
       </Link>
     </div>

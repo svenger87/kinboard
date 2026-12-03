@@ -23,7 +23,7 @@ import {
   screensaverPanelTextColor,
 } from "@/types/screensaver";
 import { NewsArticleSheet } from "@/components/news-article-sheet";
-import { Cake, Calendar, Newspaper, X, ExternalLink, BookOpen, Clock } from "lucide-react";
+import { Cake, Calendar, Newspaper, X, ExternalLink, BookOpen, Clock, Pin } from "lucide-react";
 import { choosePhotoFit, aspectOf } from "@/lib/photo-fit";
 import { WeatherEffects } from "@/components/weather-effects";
 import { ScreensaverWeather } from "@/components/screensaver-weather";
@@ -39,7 +39,7 @@ import { NoteView } from "@/components/note-canvas";
 /** Auto-close news modal after this much inactivity (ms) */
 const MODAL_INACTIVITY_TIMEOUT = 5 * 60 * 1000;
 
-/** The pinned note takes every Nth slot of the photo rotation. */
+/** The pinned note takes the trivia block's place every Nth photo change. */
 const NOTE_SLIDE_EVERY = 5;
 
 /**
@@ -123,6 +123,7 @@ function ScreensaverPhotoLayer({
 
 export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) {
   const t = useTranslations("components.screensaver");
+  const tNote = useTranslations("note");
   const eventWhen = useEventWhen();
   const formatNewsTime = useNewsTime();
 
@@ -163,33 +164,26 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
     currentBlobUrl, previousBlobUrl, aspectAt, currentPhotoMetadata,
   } = data;
 
-  // The family's pinned handwritten note takes a turn in the rotation:
-  // every NOTE_SLIDE_EVERY-th photo slot is the note's for one interval
-  // (phase "in"), and on the next change it is the outgoing layer while
-  // the new photo fades in over it (phase "out") — the same two-layer
-  // crossfade the photos use, with the note rendered from its strokes
-  // (NoteView) instead of from a blob. The photo rotation itself is
-  // untouched: the hook keeps advancing underneath, and the note simply
-  // stands in for the current photo on its turns. At night the rotation
-  // stops and the dim-clock branch above renders instead, so the note
-  // never appears there.
+  // The family's pinned handwritten note takes a turn in the top-left
+  // column: every NOTE_SLIDE_EVERY-th photo change it stands in the
+  // trivia block's place for one interval — same column, same width,
+  // the note on its paper, cropped to its ink — and the trivia comes
+  // back on the next change. The photo rotation is not involved: the
+  // photos keep crossfading underneath as always, and the clock and
+  // the other panels are never covered. At night the rotation stops
+  // and the dim-clock branch above renders instead, so the note never
+  // appears there.
   const { data: savedNote } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
   const pinnedNote = useMemo(() => {
     const note = parseFamilyNote(savedNote);
     return noteHasContent(note) && note.pinned ? note : null;
   }, [savedNote]);
-  const [noteSlide, setNoteSlide] = useState<"off" | "in" | "out">("off");
+  const [noteTurn, setNoteTurn] = useState(false);
   const photoSlots = useRef(0);
   useEffect(() => {
     if (currentPhotoIndex < 0) return;
     photoSlots.current += 1;
-    if (!pinnedNote) {
-      setNoteSlide("off");
-      return;
-    }
-    setNoteSlide((prev) =>
-      prev === "in" ? "out" : photoSlots.current % NOTE_SLIDE_EVERY === 0 ? "in" : "off",
-    );
+    setNoteTurn(!!pinnedNote && photoSlots.current % NOTE_SLIDE_EVERY === 0);
   }, [currentPhotoIndex, pinnedNote]);
   // The screen's own shape, which decides whether a photo is cropped or
   // letterboxed. Tiedenwerk runs on portrait wall panels as well as landscape
@@ -522,8 +516,8 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
       >
         {/* Background Photo - Only render current and previous for performance */}
         <div className="absolute inset-0">
-          {/* Previous photo (fading out) — unless the note is the outgoing layer */}
-          {noteSlide !== "out" && previousBlobUrl && previousPhotoIndex !== currentPhotoIndex && (
+          {/* Previous photo (fading out) */}
+          {previousBlobUrl && previousPhotoIndex !== currentPhotoIndex && (
             <ScreensaverPhotoLayer
               key={`prev-${previousPhotoIndex}`}
               src={previousBlobUrl}
@@ -532,17 +526,8 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
               className="screensaver-photo screensaver-photo-out"
             />
           )}
-          {/* The pinned note, outgoing (fading out under the new photo) */}
-          {pinnedNote && noteSlide === "out" && (
-            <div
-              key={`note-out-${currentPhotoIndex}`}
-              className="screensaver-photo screensaver-photo-out absolute inset-0"
-            >
-              <NoteView strokes={pinnedNote.strokes} className="size-full object-contain" />
-            </div>
-          )}
-          {/* Current photo (fading in) — unless the note holds this slot */}
-          {noteSlide !== "in" && currentBlobUrl && (
+          {/* Current photo (fading in) */}
+          {currentBlobUrl && (
             <ScreensaverPhotoLayer
               key={`curr-${currentPhotoIndex}`}
               src={currentBlobUrl}
@@ -551,25 +536,8 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
               className="screensaver-photo screensaver-photo-in"
             />
           )}
-          {/* The pinned note, holding this slot (fading in over the previous photo) */}
-          {pinnedNote && noteSlide === "in" && (
-            <div
-              key={`note-in-${currentPhotoIndex}`}
-              className="screensaver-photo screensaver-photo-in absolute inset-0"
-            >
-              <NoteView strokes={pinnedNote.strokes} className="size-full object-contain" />
-            </div>
-          )}
-          {/* No photos at all: a pinned note is the background. */}
-          {photoUrls.length === 0 && pinnedNote && (
-            <div className="absolute inset-0">
-              <NoteView strokes={pinnedNote.strokes} className="size-full object-contain" />
-            </div>
-          )}
-
-          {/* Gradient overlay for readability — not over the note: the
-              paper is meant to be read as paper. */}
-          {currentBlobUrl && noteSlide !== "in" && (
+          {/* Gradient overlay for readability */}
+          {currentBlobUrl && (
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/40" />
           )}
         </div>
@@ -589,9 +557,11 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
         {showBuiltIn && (
           <>
         {/* Top left column: the news list, with the trivia underneath it
-            when both are on; either one also stands here alone. (Always
-            rendered for data-no-wake.) */}
-        {(hasNews || showTrivia) && (
+            when both are on; either one also stands here alone. On its
+            turns the pinned note stands here in the trivia's place, so
+            the column also renders for the note alone. (Always rendered
+            for data-no-wake.) */}
+        {(hasNews || showTrivia || noteTurn) && (
           <div
             className="absolute top-12 left-12 w-[min(25rem,55vw)] screensaver-slide-down"
             style={{ animationDelay: "0.8s", backgroundColor: "rgba(0,0,0,0.001)", ...newsStyle, ...burnInStyle }}
@@ -615,9 +585,17 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
             </div>
             </div>
             )}
-            {showTrivia && (
+            {showTrivia && !noteTurn && (
               <div ref={triviaBlockRef} className={hasNews ? "mt-5" : ""}>
                 <ScreensaverTrivia large={largeDetails} />
+              </div>
+            )}
+            {noteTurn && pinnedNote && (
+              <div className={hasNews ? "mt-5" : ""} data-testid="screensaver-note">
+                <SectionLabel icon={Pin} label={tNote("cardTitle")} scale={largeDetails ? "large" : "normal"} className="mb-3" />
+                <div className="overflow-hidden rounded-lg elev-md ring-1 ring-black/25">
+                  <NoteView strokes={pinnedNote.strokes} className="block h-auto w-full" />
+                </div>
               </div>
             )}
           </div>

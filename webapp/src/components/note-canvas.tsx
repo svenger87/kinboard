@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   NOTE_PAPER_COLOR,
   NOTE_VIEW_HEIGHT,
   NOTE_VIEW_WIDTH,
   drawNoteStrokes,
+  noteContentBox,
   type NoteStroke,
 } from "@/lib/note";
 
@@ -14,7 +15,7 @@ import {
  * are the same canvas painted by lib/note.ts's drawNoteStrokes — the
  * editor at whatever size its box gives it (scaled by the device pixel
  * ratio, so a stroke is as sharp on a retina tablet as on the wall
- * panel) and the viewer at the note's natural 1920×1200.
+ * panel) and the viewer cropped to the note's ink at its natural size.
  *
  * The editor is controlled: the page owns the strokes (it saves them
  * and exports them), the canvas owns the tools' effect and the stroke
@@ -172,8 +173,11 @@ export function NoteCanvas({
 
 /**
  * The note as the home card and the screensaver show it: the saved
- * strokes on their paper, at the note's natural resolution, scaled by
- * CSS to whatever box it is given.
+ * strokes on their paper, cropped to the ink (noteContentBox) so a
+ * note written in one corner is not mostly empty sheet, at the crop's
+ * own resolution; CSS scales it into whatever box it is given, and
+ * the canvas's intrinsic shape is the crop's. An empty note renders
+ * nothing at all.
  */
 export function NoteView({
   strokes,
@@ -183,16 +187,22 @@ export function NoteView({
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const box = useMemo(() => noteContentBox(strokes), [strokes]);
 
   useEffect(() => {
-    paintCanvas(canvasRef.current, strokes, null);
-  }, [strokes]);
+    const canvas = canvasRef.current;
+    if (!canvas || !box) return;
+    const ctx = canvas.getContext("2d");
+    if (ctx) drawNoteStrokes(ctx, strokes, canvas.width, canvas.height, box);
+  }, [strokes, box]);
+
+  if (!box) return null;
 
   return (
     <canvas
       ref={canvasRef}
-      width={NOTE_VIEW_WIDTH}
-      height={NOTE_VIEW_HEIGHT}
+      width={box.width}
+      height={box.height}
       className={className}
       aria-hidden="true"
     />

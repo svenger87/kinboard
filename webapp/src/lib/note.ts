@@ -135,6 +135,64 @@ export function noteHasContent(note: FamilyNote | null): note is FamilyNote {
   return !!note && note.strokes.length > 0;
 }
 
+/** A rectangle of the note's 1920×1200 space, in view-box units. */
+export interface NoteBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The whole sheet, for surfaces that draw the note uncropped. */
+export const FULL_NOTE_BOX: NoteBox = { x: 0, y: 0, width: NOTE_VIEW_WIDTH, height: NOTE_VIEW_HEIGHT };
+
+/** Breathing room the crop keeps around the ink, in view-box units. */
+export const NOTE_CROP_PADDING = 48;
+
+/**
+ * The smallest crop the displays will use, in view-box units: without a
+ * floor, a single dot would be scaled up to fill its whole slot.
+ */
+export const NOTE_CROP_MIN_WIDTH = 640;
+export const NOTE_CROP_MIN_HEIGHT = 400;
+
+/**
+ * The part of the sheet the note actually occupies: the strokes' points
+ * expanded by their brush radius (a stroke is as wide as its brush, not
+ * as thin as its centre line), plus padding, grown symmetrically to at
+ * least the minimum size and clamped to the sheet. Null when there are
+ * no points at all — an empty note has no crop and shows nowhere. The
+ * displays and the PNG export draw this box, not the whole sheet, so a
+ * note written in one corner is not mostly empty paper.
+ */
+export function noteContentBox(strokes: readonly NoteStroke[]): NoteBox | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const stroke of strokes) {
+    const r = stroke.size / 2;
+    for (const p of stroke.points) {
+      if (p.x - r < minX) minX = p.x - r;
+      if (p.x + r > maxX) maxX = p.x + r;
+      if (p.y - r < minY) minY = p.y - r;
+      if (p.y + r > maxY) maxY = p.y + r;
+    }
+  }
+  if (!Number.isFinite(minX)) return null;
+  minX = Math.max(0, minX - NOTE_CROP_PADDING);
+  minY = Math.max(0, minY - NOTE_CROP_PADDING);
+  maxX = Math.min(NOTE_VIEW_WIDTH, maxX + NOTE_CROP_PADDING);
+  maxY = Math.min(NOTE_VIEW_HEIGHT, maxY + NOTE_CROP_PADDING);
+  const width = Math.min(NOTE_VIEW_WIDTH, Math.max(maxX - minX, NOTE_CROP_MIN_WIDTH));
+  const height = Math.min(NOTE_VIEW_HEIGHT, Math.max(maxY - minY, NOTE_CROP_MIN_HEIGHT));
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const x = Math.min(Math.max(cx - width / 2, 0), NOTE_VIEW_WIDTH - width);
+  const y = Math.min(Math.max(cy - height / 2, 0), NOTE_VIEW_HEIGHT - height);
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
+}
+
 /**
  * One stroke as a smoothed path: consecutive points are joined through
  * their midpoints with quadratic curves, so a fast finger's polygon
@@ -171,43 +229,58 @@ function traceStroke(ctx: CanvasRenderingContext2D, stroke: NoteStroke, scale: n
  * read-only views (home card, screensaver) and the PNG export all
  * paint through here, so the note looks the same everywhere by
  * construction. Paints the paper over the whole target, then the
- * strokes scaled from the note's 1920×1200 space into it. The target
- * is expected to share the note's 8:5 shape; callers letterbox with
- * CSS (object-fit / aspect ratio) where their box does not.
+ * strokes scaled into it from the given box of the note's 1920×1200
+ * space — the whole sheet when no box is given (the editor), or the
+ * content crop from noteContentBox (every display and the export).
+ * The target is expected to share the box's shape; callers letterbox
+ * with CSS (object-fit / aspect ratio) where their box does not.
  */
 export function drawNoteStrokes(
   ctx: CanvasRenderingContext2D,
   strokes: readonly NoteStroke[],
   width: number,
   height: number,
+  box?: NoteBox,
 ): void {
-  const scale = width / NOTE_VIEW_WIDTH;
+  const src = box ?? FULL_NOTE_BOX;
+  const scale = width / src.width;
   ctx.fillStyle = NOTE_PAPER_COLOR;
   ctx.fillRect(0, 0, width, height);
+  ctx.save();
+  ctx.translate(-src.x * scale, -src.y * scale);
   for (const stroke of strokes) traceStroke(ctx, stroke, scale);
+  ctx.restore();
 }
 
-/** A detached canvas holding the note at the given pixel size. */
+/**
+ * A detached canvas holding the note. By default it is the content
+ * crop (noteContentBox) at its natural size; an explicit width/height
+ * renders that same crop at that size.
+ */
 export function renderNoteCanvas(
   strokes: readonly NoteStroke[],
-  width: number = NOTE_VIEW_WIDTH,
-  height: number = NOTE_VIEW_HEIGHT,
+  width: number = 0,
+  height: number = 0,
 ): HTMLCanvasElement {
+  const box = noteContentBox(strokes) ?? FULL_NOTE_BOX;
+  const w = width > 0 ? width : box.width;
+  const h = height > 0 ? height : box.height;
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext("2d");
-  if (ctx) drawNoteStrokes(ctx, strokes, width, height);
+  if (ctx) drawNoteStrokes(ctx, strokes, w, h, box);
   return canvas;
 }
 
 /**
- * The note as a PNG file's bytes, at the note's natural 1920×1200 —
- * the export the Note page's "Save as PNG" button downloads. Renders
- * through the same drawNoteStrokes as every on-screen surface.
+ * The note as a PNG file's bytes — the content crop at its natural
+ * size, not the whole mostly-empty sheet: the export the Note page's
+ * "Save as PNG" button downloads. Renders through the same
+ * drawNoteStrokes as every on-screen surface.
  */
 export function notePngBlob(strokes: readonly NoteStroke[]): Promise<Blob | null> {
-  const canvas = renderNoteCanvas(strokes, NOTE_VIEW_WIDTH, NOTE_VIEW_HEIGHT);
+  const canvas = renderNoteCanvas(strokes);
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }
 
