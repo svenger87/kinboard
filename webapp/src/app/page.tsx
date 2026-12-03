@@ -196,15 +196,21 @@ function BuiltInHome() {
         <div className="empty:hidden mb-4"><NotificationArrivalBanner /></div>
         <GettingStartedChecklist />
         <ShoppingInstallPrompt />
-        <HomeClockBlock layout={homeLayout} showSeconds={showSeconds} />
-
-        {/* The family's pinned handwritten note, above the widget grid:
-            it renders nothing at all unless the Note plugin is on and a
-            note is pinned, so it costs no space on a quiet day. Gated on
-            the pin rather than on a widget-visibility flag — the pin is
-            the family's "put this on the wall" switch, set on the Note
-            page itself. */}
-        <PinnedNoteCard />
+        {/* The family's pinned handwritten note: on the classic Home it
+            stands in the header, in the empty space to the left of the
+            clock, handed to the clock block as a prop; the compact Home
+            has no such space, so there it keeps a card of its own under
+            the clock block. It renders nothing at all unless the Note
+            plugin is on and a note is pinned, so it costs no space on a
+            quiet day. Gated on the pin rather than on a widget-visibility
+            flag — the pin is the family's "put this on the wall" switch,
+            set on the Note page itself. */}
+        <HomeClockBlock
+          layout={homeLayout}
+          showSeconds={showSeconds}
+          note={homeLayout === "compact" ? undefined : <PinnedNoteCard placement="header" />}
+        />
+        {homeLayout === "compact" && <PinnedNoteCard placement="card" />}
 
         {/* Widget grid — 2 columns on a portrait kiosk, up to 6 on a wide one.
             `max-w-7xl` capped this at 1280px regardless of panel size: on a

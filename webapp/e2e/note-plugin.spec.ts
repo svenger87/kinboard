@@ -216,6 +216,16 @@ test.describe("the note plugin's wiring", () => {
     expect(card).toContain("SETTINGS_KEYS.familyNote");
     // The card is capped at sticky-note size, not the full column width.
     expect(card).toContain("40rem");
+    // On the classic Home the note stands in the header, to the left of
+    // the clock: the page hands it to the clock block as a prop and the
+    // block positions it out of the flow. It no longer stands as a card
+    // above the widget grid; the compact Home keeps that card.
+    expect(home).toContain('<PinnedNoteCard placement="header"');
+    expect(home).toContain('<PinnedNoteCard placement="card"');
+    const clockBlock = read(join(SRC, "components", "widgets", "home-clock-block.tsx"));
+    expect(clockBlock).toContain("note?: ReactNode");
+    expect(clockBlock).toContain("absolute inset-y-0 left-0");
+    expect(card).toContain('placement?: "header" | "card"');
     const saver = read(join(SRC, "components", "screensaver.tsx"));
     expect(saver).toContain("SETTINGS_KEYS.familyNote");
     expect(saver).toContain("NoteView");

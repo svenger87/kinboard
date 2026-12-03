@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { ClockProvider, ClockTime } from "@/components/widgets/clock";
@@ -14,6 +15,8 @@ interface HomeClockBlockProps {
   layout: HomeLayout;
   /** The family's "show seconds" clock setting. */
   showSeconds: boolean;
+  /** The family's pinned note, stood to the left of the clock (classic Home only). */
+  note?: ReactNode;
 }
 
 /**
@@ -24,8 +27,15 @@ interface HomeClockBlockProps {
  * so a designed Home can place them one by one. This is the arrangement Home
  * has always had, kept to the pixel: the spacing between them lives here, not
  * in the widgets.
+ *
+ * The classic arrangement also takes the family's pinned note as a prop and
+ * stands it in the empty space to the left of the clock. The slot is
+ * absolutely positioned inside this section, so the clock keeps the exact
+ * centre it has always had, with the note or without it — and a day with no
+ * pinned note renders this block exactly as before. The compact arrangement
+ * has no such space beside its clock and never receives the note.
  */
-export function HomeClockBlock({ layout, showSeconds }: HomeClockBlockProps) {
+export function HomeClockBlock({ layout, showSeconds, note }: HomeClockBlockProps) {
   const t = useTranslations("dashboard");
   const compact = layout === "compact";
 
@@ -76,6 +86,15 @@ export function HomeClockBlock({ layout, showSeconds }: HomeClockBlockProps) {
           <TodayStrip />
         </div>
       </div>
+      {!compact && note ? (
+        // The pinned note's slot: out of the flow, on the left, centred
+        // against the clock column, so nothing above moves when a note
+        // is pinned or unpinned. The slot itself is click-through; only
+        // the card takes taps.
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-[2] flex w-[min(38%,46rem)] items-center">
+          {note}
+        </div>
+      ) : null}
     </section>
   );
 }
