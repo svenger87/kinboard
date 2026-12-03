@@ -48,7 +48,7 @@ The reference deployment is a wall-mounted touchscreen running the Tiedenwerk de
 - **[Wall-Screen](Wall-Screen)** — turning a PC into a wall screen: kiosk mode, the display at night and by day, the radar
 - **[Reference-Build](Reference-Build)** — full hardware BOM (touchscreen, mini PC, oak frame), vendor links, photos, assembly notes
 - **[Presence-Sensor](Presence-Sensor)** — optional LD2410 radar presence sensor for screen-on/off automation
-- Hand-built kiosks without the app, in a browser: **[Windows 11](Kiosk-Windows-11-Mele-4C)**, **[Linux](Kiosk-Linux-Guidance)**
+- Hand-built kiosks without the app, in a browser: **[Windows 11](Kiosk-Windows-11-Mele-4C)**, **[Linux](Kiosk-Linux-Guidance)**, **[Raspberry Pi](Wall-Screen#raspberry-pi-in-the-browser)**
 
 ## Ops
 

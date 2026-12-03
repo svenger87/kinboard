@@ -15,7 +15,8 @@ for:
 
 The hand-built setups ([Windows](Kiosk-Windows-11-Mele-4C),
 [Linux](Kiosk-Linux-Guidance)) still work, but the app replaces them; don't
-run both on one PC.
+run both on one PC. A Raspberry Pi, which the app doesn't run on, is a wall
+screen in the browser: see [Raspberry Pi](#raspberry-pi-in-the-browser).
 
 ## Making a PC a wall screen
 
@@ -64,6 +65,26 @@ echo '[ "$(tty)" = /dev/tty1 ] && exec cage -- tiedenwerk-desktop' | sudo tee -a
 needs version 0.2 or newer (Ubuntu 24.04 ships an older one that stops on
 rotation). Linux has no on-screen keyboard that appears by itself under
 Cage; use a keyboard for setting up.
+
+### Raspberry Pi, in the browser
+
+A Raspberry Pi is a supported wall screen, in a browser rather than the
+app: the desktop app has no build for Linux on ARM. Open your Tiedenwerk
+address in Chromium in kiosk mode (`chromium --kiosk <address>`), started
+when the Pi signs in by itself; the [Linux kiosk guidance](Kiosk-Linux-Guidance)
+has the autostart entries and launch flags for Chromium. It runs day to
+day on a Pi at 1920×1200.
+
+- Join with the family's code and switch on **kiosk mode** for the Pi under
+  **Settings → Devices**, as for any wall screen.
+- Under **Settings → Design** set **Animations** to *Reduced* or *Off* for
+  that device if the display stutters, and **Text size** to read it from
+  across the room. Both are stored per device, so the phones keep theirs.
+- What the app does by itself (display off at night and when nobody is
+  there, the radar, nightly updates) is up to the Pi here: the browser
+  updates with the system, and the display and the radar are covered in
+  [Linux kiosk guidance](Kiosk-Linux-Guidance#dpms--display-power) and
+  [Presence sensor](Presence-Sensor).
 
 ## The display: night and day
 

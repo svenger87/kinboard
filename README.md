@@ -281,7 +281,7 @@ Niche integrations (Tesla Fleet, Zendure SolarFlow batteries, etc.) ship as opt-
 
 Tiedenwerk is hardware-agnostic — any HDMI display + any small PC works. For people who want a known-good combination, [Reference build](https://github.com/svenger87/tiedenwerk/wiki/Reference-Build) documents one ~€700 setup with a 27" capacitive touchscreen + a Mele Quieter 4C mini-PC + a custom oak frame, with a complete BOM, wiring, and what didn't work.
 
-For software side of the kiosk install: [Windows 11 (Mele 4C)](https://github.com/svenger87/tiedenwerk/wiki/Kiosk-Windows-11-Mele-4C) walks through Edge `--kiosk` mode + the on-screen keyboard, and [Linux guidance](https://github.com/svenger87/tiedenwerk/wiki/Kiosk-Linux-Guidance) covers Cage / GNOME / X11 alternatives.
+For software side of the kiosk install: [Windows 11 (Mele 4C)](https://github.com/svenger87/tiedenwerk/wiki/Kiosk-Windows-11-Mele-4C) walks through Edge `--kiosk` mode + the on-screen keyboard, and [Linux guidance](https://github.com/svenger87/tiedenwerk/wiki/Kiosk-Linux-Guidance) covers Cage / GNOME / X11 alternatives. A Raspberry Pi works as a wall screen in Chromium's kiosk mode ([Wall screen → Raspberry Pi](https://github.com/svenger87/tiedenwerk/wiki/Wall-Screen#raspberry-pi-in-the-browser)).
 
 ---
 
