@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Implemented: shipped in 1.13.0 — step 1 #370 (rc.14), step 2 #371 (rc.15), the shop (step 3) #375 (rc.16), mood (step 4) #369 (rc.14); prices and stage thresholds per family #480 (1.16.0). Not done: step 5, dropping the old `pocket_money_accounts` columns |
+| **Status** | Implemented: shipped in 1.13.0 — step 1 #370 (rc.14), step 2 #371 (rc.15), the shop (step 3) #375 (rc.16), mood (step 4) #369 (rc.14); prices and stage thresholds per family #480 (1.16.0). Step 5 (dropping the old `pocket_money_accounts` columns) prepared: the app stops reading and writing them after 1.52.0-rc.2 (#686); the drop itself waits until that is the oldest release a rollback can land on, §7 |
 | **Depends on** | RFC-016 (drawn creatures), #353 (points mode, rewards), #361 (server-only writes) |
 | **Decisions taken** | 2026-10-06 by the maintainer, §2 |
 
@@ -123,6 +123,39 @@ and only owned items can be worn.
 4. **Mood** is already in progress and moves with the creature; it does not
    depend on where the data lives.
 5. A later release drops the old account columns.
+
+   **What it drops.** On `pocket_money_accounts`: `avatar_species`,
+   `avatar_style`, `avatar_look`, `best_tier`, `last_seen_tier`,
+   `reward_mode`, with their CHECKs and the `best_tier` trigger and its
+   function. On `point_redemptions`: `account_id` and the
+   `point_redemptions_fill_keys` trigger that keeps it in step. The
+   functions that exist only for them: `creatures_from_accounts()` and the
+   account-keyed wrappers `point_account_totals()` and
+   `request_point_redemption()`.
+
+   **Why not at once (checked 2026-12-03).** A rollback runs the previous
+   image on the new schema, so the drop has to wait until no image a
+   rollback can land on touches these columns. 1.51.0 and 1.52.0-rc.2 still
+   do, in the restore: the export is `select *`, so every backup carries
+   them, and their `/api/import` writes them back onto the account and calls
+   `creatures_from_accounts()` for a backup older than this RFC. On a
+   dropped schema that restore fails on the first account row, and their
+   demo seed fails the same way. Nothing else reads or writes them: no
+   screen, no API route, no assistant tool, not the Home Assistant
+   integration.
+
+   **The order.** First a release whose import takes the columns off the
+   account rows and derives an old backup's creatures itself, before
+   anything is written, and whose demo seed writes `creatures` (#686, the
+   first release after 1.52.0-rc.2). Then, once that release is the stable and the oldest image a
+   rollback can land on, a migration drops the list above, `IF EXISTS`
+   throughout, with `schema-expectations.json` and `database.generated.ts`
+   following, and the specs that seed creatures through the account or test
+   070/072/073 against these columns rewritten. Dry runs on 2026-12-03 of
+   that drop, twice each, on a copy of the dev database and on a copy of the
+   household's nightly dump: the columns and functions gone, every other
+   table's row count unchanged, every child's account already has its
+   creature.
 
 ## 8. Answered 2026-10-06
 

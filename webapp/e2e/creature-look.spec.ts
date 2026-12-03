@@ -209,11 +209,11 @@ test.describe("export and import", () => {
     expect(validateLook(stored).ok).toBe(false);
   });
 
-  test("the import normalises it on every account and creature row, and the export takes the whole rows", () => {
+  test("the import normalises it on every creature row (the account's old column is dropped), and the export takes the whole rows", () => {
     const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
     const imp = read("src/app/api/import/route.ts");
     const spec = imp.slice(imp.indexOf('spec("pocket_money_accounts"'), imp.indexOf('spec("pocket_money_goals"'));
-    expect(spec).toContain("row.avatar_look = restorableLook(row.avatar_look)");
+    expect(spec).toContain("normalize: dropOldAccountCreatureColumns");
     const creatures = imp.slice(imp.indexOf('spec("creatures"'), imp.indexOf('spec("settings"'));
     expect(creatures).toContain("row.look = restorableLook(row.look)");
     const exp = read("src/app/api/export/route.ts");

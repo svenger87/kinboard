@@ -10,7 +10,12 @@ import { generateJoinCode } from "@/lib/join-code";
 import { countFamilies, newFamilyRefusal } from "@/lib/family-gate";
 import { restorableAvatarStyle } from "@/lib/pocket-money/creatures/styles";
 import { restorableLook } from "@/lib/pocket-money/creatures/look";
-import { backupHasCreatures, personForOldRedemptions } from "@/lib/creatures/backup";
+import {
+  creaturesForOldBackup,
+  dropOldAccountCreatureColumns,
+  dropOldRedemptionAccount,
+  personForOldRedemptions,
+} from "@/lib/creatures/backup";
 
 // POST /api/import — restore a family from a Tiedenwerk backup file (or a Kinboard one)
 // (Milestone D Task 3; inverts GET /api/export).
@@ -156,16 +161,12 @@ const TABLE_SPECS: TableSpec[] = [
   spec("tickers"),
   spec("pocket_money_accounts", {
     requiredFks: ["person_id"],
-    // A look this release does not know -- a backup from a newer one, or a
-    // hand-edited file -- restores as classic instead of tripping the CHECK.
-    // A backup from before the column existed has none, and gets the default.
-    // The same for a child's own look: anything the editor would refuse --
-    // an unknown key, a colour outside the sets -- restores as {}, the
-    // creature's own look, so a cosmetic field never fails a restore.
-    normalize: (row) => {
-      if ("avatar_style" in row) row.avatar_style = restorableAvatarStyle(row.avatar_style);
-      if ("avatar_look" in row) row.avatar_look = restorableLook(row.avatar_look);
-    },
+    // The creature's old columns (species, style, look, stages, reward mode)
+    // are on every account of a backup made before RFC-017 §7 step 5. They
+    // are not written back: the creature is restored from `creatures`, or
+    // derived from these very columns for a backup older than RFC-017
+    // (creaturesForOldBackup, before anything is written).
+    normalize: dropOldAccountCreatureColumns,
   }),
   spec("pocket_money_goals", { hasFamilyId: false, requiredFks: ["account_id"] }),
   spec("pocket_money_transactions", {
@@ -188,20 +189,27 @@ const TABLE_SPECS: TableSpec[] = [
   spec("point_redemptions", {
     // Per child since RFC-017. A backup from before has only account_id; the
     // person is filled in from the backup's own accounts before this runs
-    // (personForOldRedemptions).
+    // (personForOldRedemptions). The account is not written back: nothing
+    // reads it, the database fills it from the child while the column lasts
+    // (point_redemptions_fill_keys), and RFC-017 §7 step 5 drops it.
     requiredFks: ["person_id"],
-    nullableFks: ["account_id", "reward_id"],
+    nullableFks: ["reward_id"],
     forceNullColumns: ["requested_by_device_id", "decided_by_device_id"],
+    normalize: dropOldRedemptionAccount,
   }),
   // The creature shop (RFC-017 §5): the person is remapped like the requests'.
   // A backup from before the shop has none, and nothing was bought.
   spec("point_purchases", { requiredFks: ["person_id"] }),
   // Keyed by the child: no id of its own, so person_id is remapped as an FK.
+  // A backup from before RFC-017 has none of its own; creaturesForOldBackup
+  // has derived them from its accounts by then.
   spec("creatures", {
     hasOwnId: false,
     requiredFks: ["person_id"],
-    // As on the account: a style or a look this release would refuse
-    // restores as classic or {}, never failing the restore.
+    // A style this release does not know -- a backup from a newer one, or a
+    // hand-edited file -- restores as classic instead of tripping the CHECK;
+    // a look the editor would refuse (an unknown key, a colour outside the
+    // sets) as {}, the creature's own. A cosmetic field never fails a restore.
     normalize: (row) => {
       row.style = restorableAvatarStyle(row.style);
       row.look = restorableLook(row.look);
@@ -339,6 +347,7 @@ export async function POST(request: NextRequest) {
   // Added before the id map below, so the row is remapped like any other.
   payload.data.settings = withHolidayRegion(payload.data.settings ?? [], () => crypto.randomUUID());
   personForOldRedemptions(payload.data);
+  creaturesForOldBackup(payload.data);
 
   const supabase = createAdminClient();
   const db = supabase as any;
@@ -546,19 +555,6 @@ export async function POST(request: NextRequest) {
           { status: 500 }
         );
       }
-    }
-  }
-
-  // A backup from before RFC-017 has no creatures: derive them from its
-  // accounts by the migration's own rule (creatures_from_accounts in
-  // migrations/074_pocket_money_creatures_out.sql), so a restored child
-  // has the creature they had. A backup that carries the key -- even empty,
-  // a family with none switched on -- is taken as it is.
-  if (!backupHasCreatures(payload.data)) {
-    const { error } = await db.rpc("creatures_from_accounts", { p_family_id: newFamilyId });
-    if (error) {
-      await rollback();
-      return NextResponse.json({ error: error.message, table: "creatures" }, { status: 500 });
     }
   }
 

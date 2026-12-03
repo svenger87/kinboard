@@ -1,10 +1,18 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { QueryClient } from "@tanstack/react-query";
 import { clampTier, moneyAvailable, parseCreaturePatch, pluginOn, startingStyle } from "../src/lib/creatures/rules";
 import { clampStageWrites, creatureStage, effectiveGrowsWith, justifiedTiers } from "../src/lib/creatures/stage";
-import { backupHasCreatures, personForOldRedemptions } from "../src/lib/creatures/backup";
+import {
+  backupHasCreatures,
+  creaturesForOldBackup,
+  dropOldAccountCreatureColumns,
+  dropOldRedemptionAccount,
+  OLD_ACCOUNT_CREATURE_COLUMNS,
+  personForOldRedemptions,
+} from "../src/lib/creatures/backup";
 import { pointTotals } from "../src/lib/pocket-money/points";
 import { reactToTaskChange, resetCreatureReactions, useCreatureReactions } from "../src/stores/creature-reactions";
 import { SETTINGS_ENTRIES } from "../src/lib/settings-search/registry";
@@ -253,9 +261,118 @@ test.describe("backups across the move", () => {
     expect(creatures).toContain('requiredFks: ["person_id"]');
     const redemptions = imp.slice(imp.indexOf('spec("point_redemptions"'), imp.indexOf('spec("creatures"'));
     expect(redemptions).toContain('requiredFks: ["person_id"]');
-    expect(redemptions).toContain('nullableFks: ["account_id", "reward_id"]');
+    expect(redemptions).toContain('nullableFks: ["reward_id"]');
+    expect(redemptions).toContain("normalize: dropOldRedemptionAccount");
     expect(imp).toContain("personForOldRedemptions(payload.data);");
-    expect(imp).toMatch(/if \(!backupHasCreatures\(payload\.data\)\) \{\s*const \{ error \} = await db\.rpc\("creatures_from_accounts", \{ p_family_id: newFamilyId \}\)/);
+    // Derived on the payload before the id map is built, so the derived rows
+    // are remapped like any other; never by the old database function.
+    expect(imp.indexOf("creaturesForOldBackup(payload.data);")).toBeGreaterThan(-1);
+    expect(imp.indexOf("creaturesForOldBackup(payload.data);")).toBeLessThan(imp.indexOf("const idMap = new Map"));
+    expect(imp).not.toContain("creatures_from_accounts");
+    const accounts = imp.slice(imp.indexOf('spec("pocket_money_accounts"'), imp.indexOf('spec("pocket_money_goals"'));
+    expect(accounts).toContain("normalize: dropOldAccountCreatureColumns");
+  });
+
+  test("an old backup's creatures come from its children's accounts, by the migration's rule", () => {
+    const data: Record<string, unknown[]> = {
+      people: [
+        { id: "kid1", is_child: true },
+        { id: "kid2", is_child: true },
+        { id: "kid3", is_child: true },
+        { id: "mum", is_child: false },
+      ],
+      pocket_money_accounts: [
+        { id: "a1", person_id: "kid1", avatar_species: "fox", avatar_style: "sticker", avatar_look: { name: "Funkel" }, best_tier: 6, last_seen_tier: 5, reward_mode: "points" },
+        // an account from before 070/072/073: none of the columns, classic dragon growing with money
+        { id: "a2", person_id: "kid2" },
+        // out-of-range stages are clamped as the CHECKs on `creatures` require; a look that is not an object is {}
+        { id: "a3", person_id: "kid3", avatar_species: null, best_tier: 12, last_seen_tier: 0, avatar_look: "x", reward_mode: "money" },
+        // a grown-up's account never had a creature on screen
+        { id: "a4", person_id: "mum", avatar_species: "cat" },
+        // an account whose person is not in the backup gets none
+        { id: "a5", person_id: "gone" },
+      ],
+      settings: [{ key: "enabled_plugins", value: { "pocket-money": true } }],
+    };
+    creaturesForOldBackup(data);
+    expect(data.creatures).toEqual([
+      { person_id: "kid1", species: "fox", style: "sticker", look: { name: "Funkel" }, best_tier: 6, last_seen_tier: 5, grows_with: "points", shop_enabled: true, enabled: true },
+      { person_id: "kid2", species: "dragon", style: "classic", look: {}, best_tier: 1, last_seen_tier: 1, grows_with: "money", shop_enabled: true, enabled: true },
+      { person_id: "kid3", species: "dragon", style: "classic", look: {}, best_tier: 8, last_seen_tier: 1, grows_with: "money", shop_enabled: true, enabled: true },
+    ]);
+
+    // pocket money switched off: the creatures are kept, switched off
+    const off: Record<string, unknown[]> = {
+      people: [{ id: "kid1", is_child: true }],
+      pocket_money_accounts: [{ id: "a1", person_id: "kid1" }],
+      settings: [{ key: "enabled_plugins", value: { "pocket-money": false } }],
+    };
+    creaturesForOldBackup(off);
+    expect(off.creatures).toEqual([expect.objectContaining({ person_id: "kid1", enabled: false })]);
+
+    // a backup that carries the key, even empty, is the family's own choice
+    const newer: Record<string, unknown[]> = { people: data.people, pocket_money_accounts: data.pocket_money_accounts, creatures: [] };
+    creaturesForOldBackup(newer);
+    expect(newer.creatures).toEqual([]);
+  });
+
+  test("the old creature columns are taken off a restored account, and nothing else", () => {
+    const row: Record<string, unknown> = {
+      id: "a1", family_id: "f", person_id: "p", balance_cents: 700, currency: "EUR",
+      avatar_species: "fox", avatar_style: "sticker", avatar_look: {}, best_tier: 6, last_seen_tier: 5, reward_mode: "points",
+    };
+    dropOldAccountCreatureColumns(row);
+    expect(row).toEqual({ id: "a1", family_id: "f", person_id: "p", balance_cents: 700, currency: "EUR" });
+    const request: Record<string, unknown> = { id: "r1", person_id: "p", account_id: "a1", cost_points: 10 };
+    dropOldRedemptionAccount(request);
+    expect(request).toEqual({ id: "r1", person_id: "p", cost_points: 10 });
+    // exactly the creature's columns the pocket-money migrations put on the account
+    for (const [file, re] of [
+      ["migrations/031_pocket_money.sql", /\b(avatar_species|last_seen_tier) (TEXT|INTEGER) NOT NULL/g],
+      ["migrations/032_pocket_money_best_tier.sql", /ADD COLUMN (best_tier) INTEGER/g],
+      ["migrations/070_point_rewards.sql", /ADD COLUMN IF NOT EXISTS (reward_mode)\b/g],
+      ["migrations/072_pocket_money_avatar_style.sql", /ADD COLUMN IF NOT EXISTS (avatar_style)\b/g],
+      ["migrations/073_pocket_money_avatar_style_look.sql", /ADD COLUMN IF NOT EXISTS (avatar_look)\b/g],
+    ] as const) {
+      const found = [...read(join("docker", file)).matchAll(re)].map((m) => m[1]);
+      expect(found.length, file).toBeGreaterThan(0);
+      for (const c of found) expect(OLD_ACCOUNT_CREATURE_COLUMNS as ReadonlyArray<string>, file).toContain(c);
+    }
+  });
+});
+
+test.describe("RFC-017 step 5: nothing in the app still uses the account's creature columns", () => {
+  // The columns, the wrappers and the backfill function stay in the schema
+  // until a release that no longer touches them is the oldest a rollback
+  // can land on (docs/rfc/017-creatures-and-rewards-core.md §7). Until then
+  // nothing here may start using them again, or the drop gets further away.
+  test("no route, library or seed reads or writes them", () => {
+    // src takes in the API routes and the MCP tools (src/lib/mcp).
+    const grep = spawnSync(
+      "git",
+      ["grep", "-nE", "avatar_species|avatar_style|avatar_look|reward_mode|creatures_from_accounts|point_account_totals|request_point_redemption\\b|point_redemptions_fill_keys",
+        "--", "src", "docker/seed-demo.sql"],
+      { cwd: ROOT, encoding: "utf8" },
+    );
+    expect(grep.status, grep.stderr).toBeLessThan(2); // 1 = no hits at all
+    const hits = grep.stdout.split("\n").filter(Boolean);
+    const allowed = [
+      // generated from the schema, which still has them
+      /^src\/types\/database\.generated\.ts:/,
+      /^src\/lib\/schema-expectations\.json:/,
+      // the import takes them off old backups' account rows and derives the creature from them
+      /^src\/lib\/creatures\/backup\.ts:/,
+      // a screen still on the bundle from before RFC-017 sends them; forwarded to `creatures`, never to the account
+      /^src\/app\/api\/pocket-money\/accounts\/\[id\]\/route\.ts:\d+:\s+(avatar_species|avatar_style|avatar_look|reward_mode): "/,
+    ];
+    const code = hits.filter((line) => {
+      const text = line.replace(/^[^:]+:\d+:/, "").trim();
+      // comments and error messages name the column for people, not the database
+      if (text.startsWith("*") || text.startsWith("//") || text.startsWith("/**") || text.startsWith("--")) return false;
+      if (/error: [`"]/.test(text) || /look\.error\.replace/.test(text)) return false;
+      return !allowed.some((re) => re.test(line));
+    });
+    expect(code).toEqual([]);
   });
 });
 
