@@ -9,15 +9,18 @@ import {
   NOTE_CROP_MIN_WIDTH,
   NOTE_CROP_PADDING,
   NOTE_PAPER_COLOR,
+  NOTE_SLIDE_EVERY,
   NOTE_PAPERS,
   NOTE_STYLES,
   NOTE_VIEW_HEIGHT,
   NOTE_VIEW_WIDTH,
+  isNoteTurn,
   noteContentBox,
   noteExportFilename,
   noteHasContent,
   notePaperColor,
   noteStyle,
+  noteViewFitStyle,
   parseFamilyNote,
   type FamilyNote,
   type NoteStroke,
@@ -237,6 +240,65 @@ test.describe("the note's content crop", () => {
   });
 });
 
+test.describe("the note's size on the wall", () => {
+  // The compact Home's card is as wide as the screen; a drawing scaled to
+  // that width with no height cap stood 1097px tall at 1920x1080 and
+  // pushed every widget below the fold. The fitted view derives its width
+  // from the cap instead, so it can never stand taller than the cap.
+  test("a wide crop is as wide as the cap allows, never wider than its box", () => {
+    expect(noteViewFitStyle({ width: 1600, height: 800 }, "18rem")).toEqual({
+      width: "calc(18rem * 2)",
+      maxWidth: "100%",
+      height: "auto",
+    });
+  });
+
+  test("a tall crop gets a narrow view, so its height stays at the cap", () => {
+    const style = noteViewFitStyle({ width: 640, height: 1200 }, "min(23rem, 36vh)");
+    expect(style.width).toBe("calc(min(23rem, 36vh) * 0.533)");
+    expect(style.maxWidth).toBe("100%");
+  });
+
+  test("a degenerate crop cannot divide by zero", () => {
+    expect(noteViewFitStyle({ width: 640, height: 0 }, "10rem").width).toBe("calc(10rem * 640)");
+  });
+});
+
+test.describe("the note's turn in the screensaver", () => {
+  // The turn used to be counted on photo changes, and the rotation
+  // never changes a photo with one photo or none: the note never came.
+  // It is counted on rotation-paced slots now, which pass with or
+  // without photos.
+  test("one slot in every NOTE_SLIDE_EVERY is the note's, the last of each round", () => {
+    const turns = Array.from({ length: 3 * NOTE_SLIDE_EVERY }, (_, i) => i).filter(isNoteTurn);
+    expect(turns).toEqual([NOTE_SLIDE_EVERY - 1, 2 * NOTE_SLIDE_EVERY - 1, 3 * NOTE_SLIDE_EVERY - 1]);
+  });
+
+  test("the screensaver opens on what it always showed", () => {
+    expect(isNoteTurn(0)).toBe(false);
+    expect(isNoteTurn(-1)).toBe(false);
+  });
+
+  test("the slots run on a timer of their own, not on photo changes", () => {
+    const saver = read(join(SRC, "components", "screensaver.tsx"));
+    const start = saver.indexOf("const [noteSlot, setNoteSlot]");
+    expect(start).toBeGreaterThan(-1);
+    const block = saver.slice(start, saver.indexOf("const noteTurn", start));
+    expect(block).toContain("setInterval");
+    expect(block).toContain("photoRotationInterval");
+    expect(block).not.toContain("currentPhotoIndex");
+    expect(saver).toContain("isNoteTurn(noteSlot)");
+  });
+
+  test("the note is measured like the trivia, so the news stops above the clock", () => {
+    const saver = read(join(SRC, "components", "screensaver.tsx"));
+    expect(saver).toMatch(/<div ref=\{triviaBlockRef\}[^>]*data-testid="screensaver-note"/);
+    // The news measurement re-runs when the note takes or gives back
+    // the turn, so it observes the block that is really there.
+    expect(saver).toMatch(/selectedNews, showTrivia, noteTurn\]\);/);
+  });
+});
+
 test.describe("the notes plugin's wiring", () => {
   test("the plugin is the unified Notes plugin and ships switched on", () => {
     const manifest = read(join(SRC, "plugins", "notes", "index.ts"));
@@ -305,20 +367,25 @@ test.describe("the notes plugin's wiring", () => {
     expect(home).toContain('<PinnedNoteCard placement="card"');
     const clockBlock = read(join(SRC, "components", "widgets", "home-clock-block.tsx"));
     expect(clockBlock).toContain("note?: ReactNode");
-    expect(clockBlock).toContain("absolute inset-y-0 left-0");
-    expect(clockBlock).toContain("min(38%,46rem)");
-    // While a note is pinned the clock column steps right by a fixed
-    // shift — the slot is as wide as the space the centred clock leaves,
-    // so without the step the card's edge lands on the clock's first
-    // digit. Unpinned days hand the block no note and nothing shifts.
-    expect(clockBlock).toContain("NOTE_CLOCK_SHIFT_PX = 110");
-    expect(clockBlock).toContain("x: clockShift");
-    expect(clockBlock).toContain("translateX(${clockShift}px)");
+    // Beside the clock on a landscape panel; under it, in the flow, in
+    // portrait, where the room beside the clock is narrower than a note.
+    expect(clockBlock).toContain("landscape:lg:absolute landscape:lg:inset-y-0 landscape:lg:left-0");
+    expect(clockBlock).toContain("landscape:lg:w-[min(38%,46rem)]");
+    // While a note is pinned beside it the clock column steps right by a
+    // fixed shift — the slot is as wide as the space the centred clock
+    // leaves, so without the step the card's edge lands on the clock's
+    // first digit. Portrait and unpinned days shift nothing.
+    expect(clockBlock).toContain('NOTE_CLOCK_SHIFT = "landscape:lg:[translate:110px_0]"');
+    expect(clockBlock).not.toContain("x: clockShift");
     expect(card).toContain('placement: "header" | "card"');
+    // The card sizes to its content under a height cap; it never
+    // stretches to its slot.
+    expect(card).toContain("NOTE_MAX_HEIGHT[placement]");
+    expect(card).not.toContain("h-full");
     const saver = read(join(SRC, "components", "screensaver.tsx"));
     expect(saver).toContain("pinnedWallNote");
     expect(saver).toContain("NoteView");
-    expect(saver).toContain("NOTE_SLIDE_EVERY");
+    expect(saver).toContain("isNoteTurn");
     // In the screensaver the note stands in the trivia block's place —
     // it never replaces a photo or covers the screen.
     expect(saver).toContain('data-testid="screensaver-note"');

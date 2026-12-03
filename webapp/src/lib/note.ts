@@ -467,6 +467,43 @@ function traceStroke(
 }
 
 /**
+ * The size of a read-only note view fitted into a box no taller than
+ * maxHeight (a CSS length): the width follows from the crop's shape,
+ * capped at the container's width, and the height follows the width.
+ * Deriving the width — rather than stretching the view to the full
+ * width and capping the height — keeps a wide surface (the compact
+ * Home's full-width card) from scaling a drawing to a metre tall, and
+ * lets a card that sizes to its content shrink with the drawing.
+ */
+export function noteViewFitStyle(
+  box: Pick<NoteBox, "width" | "height">,
+  maxHeight: string,
+): { width: string; maxWidth: string; height: string } {
+  const ratio = Math.round((box.width / Math.max(1, box.height)) * 1000) / 1000;
+  return { width: `calc(${maxHeight} * ${ratio})`, maxWidth: "100%", height: "auto" };
+}
+
+/**
+ * How many rotation slots the screensaver's pinned note waits between
+ * its turns: it stands in the trivia's place for one slot in every
+ * NOTE_SLIDE_EVERY.
+ */
+export const NOTE_SLIDE_EVERY = 5;
+
+/**
+ * Whether the screensaver's slot number `slot` (counted from 0 when the
+ * screensaver opens, one per photo-rotation interval) is the pinned
+ * note's turn. The slots are counted on a clock of their own, not on
+ * photo changes, so the note gets its turn with one photo or none —
+ * the photo rotation stops when there is nothing to rotate. The turn is
+ * the last slot of each round, so the screensaver opens on what it
+ * always showed and the note comes in the fifth interval.
+ */
+export function isNoteTurn(slot: number): boolean {
+  return slot >= 0 && slot % NOTE_SLIDE_EVERY === NOTE_SLIDE_EVERY - 1;
+}
+
+/**
  * The one renderer every surface uses — the editor's canvas, the
  * read-only views (home card, screensaver) and the PNG export all
  * paint through here, so the note looks the same everywhere by

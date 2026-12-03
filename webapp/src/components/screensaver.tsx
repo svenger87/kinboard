@@ -34,14 +34,11 @@ import { CreaturesOnIdle } from "@/components/creatures-on-home";
 import { useFitToWidth, useMediaQuery } from "@/hooks/use-fit-to-width";
 import { useSetting } from "@/hooks/use-supabase-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
-import { NOTE_PAPER_COLOR, drawnStrokesOf, isDrawnNote, notePaperColor, noteStyle, parseNoteDress, pinnedWallNote } from "@/lib/note";
+import { NOTE_PAPER_COLOR, drawnStrokesOf, isDrawnNote, isNoteTurn, notePaperColor, noteStyle, parseNoteDress, pinnedWallNote } from "@/lib/note";
 import { NoteView } from "@/components/note-canvas";
 
 /** Auto-close news modal after this much inactivity (ms) */
 const MODAL_INACTIVITY_TIMEOUT = 5 * 60 * 1000;
-
-/** The pinned note takes the trivia block's place every Nth photo change. */
-const NOTE_SLIDE_EVERY = 5;
 
 /**
  * Burn-in mitigation for the overlays.
@@ -128,7 +125,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   const eventWhen = useEventWhen();
   const formatNewsTime = useNewsTime();
 
-  const { settings: screensaverSettings } = useScreensaverSettings();
+  const { settings: screensaverSettings, photoRotationInterval } = useScreensaverSettings();
   const largeDetails = screensaverSettings.largeDetails ?? false;
   // One gap between the sections of the bottom stack (events, birthdays, the
   // clock), so the spacing is even: it was 16px between the lists and 24px
@@ -166,15 +163,18 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   } = data;
 
   // The family's pinned note takes a turn in the top-left
-  // column: every NOTE_SLIDE_EVERY-th photo change it stands in the
-  // trivia block's place for one interval — same column, same width,
-  // the note on its paper, cropped to its ink — and the trivia comes
-  // back on the next change. The photo rotation is not involved: the
-  // photos keep crossfading underneath as always, and the clock and
-  // the other panels are never covered. At night the rotation stops
-  // and the dim-clock branch above renders instead, so the note never
-  // appears there. The pick is the wall pick (pinnedWallNote) — the
-  // same one Home makes, so the two never show different notes.
+  // column: one photo-rotation interval in every NOTE_SLIDE_EVERY
+  // (isNoteTurn) it stands in the trivia block's place — same column,
+  // same width, measured like the trivia so the news above it stops
+  // short of the clock — the note on its paper, cropped to its ink, and
+  // the trivia comes back on the next interval. The intervals run on a
+  // timer of their own at the photo rotation's pace, not on photo
+  // changes: with one photo or none the rotation never changes a photo,
+  // and the note must still get its turn. The photos keep crossfading
+  // underneath as always, and the clock and the other panels are never
+  // covered. At night the dim-clock branch below renders instead, so the
+  // note never appears there. The pick is the wall pick (pinnedWallNote)
+  // — the same one Home makes, so the two never show different notes.
   const { data: savedNote } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
   const { data: wallNotes } = useNotes();
   const notesEnabled = useIsPluginEnabled("notes", true);
@@ -195,13 +195,15 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   const dress = parseNoteDress(savedNote);
   const pinnedNoteSticky = pinnedNote ? noteStyle(dress) === "sticky" : false;
   const pinnedNotePaper = pinnedNote ? notePaperColor(dress) : NOTE_PAPER_COLOR;
-  const [noteTurn, setNoteTurn] = useState(false);
-  const photoSlots = useRef(0);
+  const hasPinnedNote = pinnedNote !== null;
+  const [noteSlot, setNoteSlot] = useState(0);
   useEffect(() => {
-    if (currentPhotoIndex < 0) return;
-    photoSlots.current += 1;
-    setNoteTurn(!!pinnedNote && photoSlots.current % NOTE_SLIDE_EVERY === 0);
-  }, [currentPhotoIndex, pinnedNote]);
+    setNoteSlot(0);
+    if (!hasPinnedNote || nightNow) return;
+    const timer = setInterval(() => setNoteSlot((n) => n + 1), Math.max(5, photoRotationInterval) * 1000);
+    return () => clearInterval(timer);
+  }, [hasPinnedNote, nightNow, photoRotationInterval]);
+  const noteTurn = hasPinnedNote && isNoteTurn(noteSlot);
   // The screen's own shape, which decides whether a photo is cropped or
   // letterboxed. Tiedenwerk runs on portrait wall panels as well as landscape
   // ones, and a tablet gets rotated, so this is measured rather than assumed.
@@ -370,7 +372,9 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
       }
       // The trivia card hangs under the list in the same column: the
       // list stops above the clock and the events, so it must also
-      // leave the trivia's height (and its gap) below itself.
+      // leave the trivia's height (and its gap) below itself. On the
+      // pinned note's turn the note hangs there instead, under the
+      // same ref.
       const trivia = triviaBlockRef.current;
       if (trivia) {
         const th = trivia.getBoundingClientRect().height;
@@ -389,7 +393,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [news, screensaverSettings.showNews, soon, largeDetails, selectedNews, showTrivia]);
+  }, [news, screensaverSettings.showNews, soon, largeDetails, selectedNews, showTrivia, noteTurn]);
 
   /*
     How far up the events, birthdays and lessons may reach (#282). The block
@@ -608,26 +612,29 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
               </div>
             )}
             {noteTurn && pinnedNote && (
-              <div className={hasNews ? "mt-5" : ""} data-testid="screensaver-note">
+              <div ref={triviaBlockRef} className={hasNews ? "mt-5" : ""} data-testid="screensaver-note">
                 <SectionLabel icon={Pin} label={tNote("cardTitle")} scale={largeDetails ? "large" : "normal"} className="mb-3" />
                 <div
                   className={
-                    pinnedNoteSticky
-                      ? "-rotate-1 overflow-hidden rounded-md elev-md"
-                      : "overflow-hidden rounded-lg elev-md ring-1 ring-black/25"
+                    `${pinnedDrawn ? "w-fit max-w-full " : ""}${
+                      pinnedNoteSticky
+                        ? "-rotate-1 overflow-hidden rounded-md elev-md"
+                        : "overflow-hidden rounded-lg elev-md ring-1 ring-black/25"
+                    }`
                   }
                   style={pinnedNoteSticky ? { backgroundColor: pinnedNotePaper } : undefined}
                 >
                   {pinnedDrawn ? (
-                    <NoteView strokes={pinnedStrokes} paperColor={pinnedNotePaper} className="block h-auto w-full" />
+                    <NoteView strokes={pinnedStrokes} paperColor={pinnedNotePaper} maxHeight="min(16rem, 28vh)" className="mx-auto block" />
                   ) : (
-                    <p
-                      className={`p-4 text-xl leading-snug font-medium whitespace-pre-line line-clamp-[8] ${
-                        pinnedNoteSticky ? "text-stone-800" : "bg-black/45 text-white"
-                      }`}
-                    >
-                      {pinnedNote.content}
-                    </p>
+                    // The padding sits on a wrapper, so the clamp's
+                    // overflow is clipped at the text's own edge and a
+                    // ninth line never shows in the padding.
+                    <div className={`p-4 ${pinnedNoteSticky ? "text-stone-800" : "bg-black/45 text-white"}`}>
+                      <p className="text-xl leading-snug font-medium whitespace-pre-line line-clamp-[8]">
+                        {pinnedNote.content}
+                      </p>
+                    </div>
                   )}
                 </div>
               </div>

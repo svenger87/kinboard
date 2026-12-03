@@ -107,9 +107,12 @@ export function NoteEditor({ initialStrokes, paperColor, pinned, onSave, onToggl
         </span>
       </div>
 
-      {/* The tools: one wrap-friendly row of touch-sized controls. */}
+      {/* The tools: one wrap-friendly row of touch-sized controls. The
+          pens wrap too: eight touch-sized swatches are wider than a
+          phone, and a group that cannot wrap pushed the last pens and
+          Save off the right edge. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1.5" role="group" aria-label={t("penColour")}>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("penColour")}>
           {NOTE_COLORS.map((c) => (
             <button
               key={c}
@@ -186,7 +189,7 @@ export function NoteEditor({ initialStrokes, paperColor, pinned, onSave, onToggl
           {t("clear")}
         </Button>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"
             variant="outline"

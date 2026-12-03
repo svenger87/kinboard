@@ -33,12 +33,27 @@ import { NoteView } from "@/components/note-canvas";
  * of the card's link rather than nested inside it, because a button
  * inside a link is not a button. The card itself opens the Notes page.
  *
- * Two placements, one card: beside the clock in the Classic header
- * (placement="header" — the header slot sizes it) and a normal grid
- * card for the Compact layout, which has no room beside its clock.
+ * Two placements, one card: in the Classic header (placement="header"
+ * — beside the clock on a landscape panel, under it in portrait; the
+ * header slot bounds it) and under the clock block for the Compact
+ * layout, which has no room beside its clock. Either way the card sizes
+ * to its content — the drawing's ink crop, fitted under a height cap
+ * (NOTE_MAX_HEIGHT), or the clamped words — rather than stretching to
+ * its slot, so it never pushes the widgets down or leaves a sheet of
+ * empty paper under the ink.
  * Renders nothing when the Notes plugin is off, nothing is pinned, or
  * the pinned notes are all empty.
  */
+/**
+ * How tall a drawn note may stand: the header has the clock's height
+ * beside it; the compact card sits in the flow above the widgets, so it
+ * gets less, and less again on a short screen.
+ */
+const NOTE_MAX_HEIGHT = {
+  header: "min(23rem, 36vh)",
+  card: "min(18rem, 22vh)",
+} as const;
+
 export function PinnedNoteCard({ placement }: { placement: "header" | "card" }) {
   const t = useTranslations("note");
   const { data: notes } = useNotes();
@@ -62,28 +77,33 @@ export function PinnedNoteCard({ placement }: { placement: "header" | "card" }) 
     <NoteView
       strokes={strokes}
       paperColor={paper}
-      className={
-        placement === "header"
-          ? "block h-auto max-h-[23rem] w-full object-contain"
-          : "block h-auto w-full"
-      }
+      maxHeight={NOTE_MAX_HEIGHT[placement]}
+      className="mx-auto block"
     />
   ) : (
     <p
       className={`whitespace-pre-line leading-snug ${
-        placement === "header" ? "text-2xl" : "text-lg"
-      } font-medium line-clamp-[10] ${sticky ? "text-stone-800" : "text-foreground"}`}
+        placement === "header" ? "text-2xl line-clamp-[10]" : "max-w-3xl text-lg line-clamp-[6]"
+      } font-medium ${sticky ? "text-stone-800" : "text-foreground"}`}
     >
       {pick.content}
     </p>
   );
 
+  // The card sizes to its content, bounded by its slot. In the header
+  // the slot is click-through, so the card takes the taps back; in the
+  // compact layout it is centred over the grid with a gap below.
+  const frame =
+    placement === "header"
+      ? "pointer-events-auto max-w-full"
+      : "mx-auto mb-6 w-fit max-w-full";
+
   if (!sticky) {
     return (
-      <div className="group relative h-full">
+      <div className={`group relative ${frame}`}>
         <Link
           href="/notes"
-          className="block h-full rounded-xl border border-border bg-card p-4 elev-sm transition-shadow hover:elev-md"
+          className="block rounded-xl border border-border bg-card p-4 elev-sm transition-shadow hover:elev-md"
         >
           <span className="mb-2 flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
             <Pin className="size-3.5" aria-hidden="true" />
@@ -106,10 +126,10 @@ export function PinnedNoteCard({ placement }: { placement: "header" | "card" }) 
   }
 
   return (
-    <div className="group relative h-full -rotate-1">
+    <div className={`group relative -rotate-1 ${frame}`}>
       <Link
         href="/notes"
-        className="block h-full rounded-md p-4 elev-lg transition-shadow hover:elev-xl"
+        className="block rounded-md p-4 elev-lg transition-shadow hover:elev-xl"
         style={{ backgroundColor: paper }}
       >
         {content}

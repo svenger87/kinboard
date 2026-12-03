@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import {
   NOTE_PAPER_COLOR,
+  noteViewFitStyle,
   NOTE_VIEW_HEIGHT,
   NOTE_VIEW_WIDTH,
   drawNoteStrokes,
@@ -191,16 +192,25 @@ export function NoteCanvas({
  * own resolution; CSS scales it into whatever box it is given, and
  * the canvas's intrinsic shape is the crop's. An empty note renders
  * nothing at all.
+ *
+ * With maxHeight the view is fitted, contain-style, into its box: as
+ * wide as its container allows, but never taller than maxHeight — the
+ * width is derived from the crop's shape, so a wide box cannot blow a
+ * drawing up past the height its surface has room for, and a card
+ * that sizes to its content shrinks with it.
  */
 export function NoteView({
   strokes,
   className,
   paperColor = NOTE_PAPER_COLOR,
+  maxHeight,
 }: {
   strokes: readonly NoteStroke[];
   className?: string;
   /** The family's paper, so a view shows the note as it was written. */
   paperColor?: string;
+  /** A CSS length the view's height never exceeds (it keeps its shape). */
+  maxHeight?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const box = useMemo(() => noteContentBox(strokes), [strokes]);
@@ -220,6 +230,7 @@ export function NoteView({
       width={box.width}
       height={box.height}
       className={className}
+      style={maxHeight ? noteViewFitStyle(box, maxHeight) : undefined}
       aria-hidden="true"
     />
   );
