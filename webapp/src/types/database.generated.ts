@@ -1039,6 +1039,7 @@ export type Database = {
       family_photos: {
         Row: {
           byte_size: number
+          content_sha256: string | null
           created_at: string
           family_id: string
           height: number | null
@@ -1053,6 +1054,7 @@ export type Database = {
         }
         Insert: {
           byte_size: number
+          content_sha256?: string | null
           created_at?: string
           family_id: string
           height?: number | null
@@ -1067,6 +1069,7 @@ export type Database = {
         }
         Update: {
           byte_size?: number
+          content_sha256?: string | null
           created_at?: string
           family_id?: string
           height?: number | null

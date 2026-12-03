@@ -1,8 +1,15 @@
 "use client";
 
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFamilyStore } from "@/stores/family-store";
-import { checkPhotoUpload, type PhotoUploadCheck } from "@/lib/photo-upload-rules";
+import { sha256Hex } from "@/lib/sha256";
+import {
+  PhotoUploadQueue,
+  countQueue,
+  isRejectReason,
+  type UploadOutcome,
+} from "@/lib/photo-upload-queue";
 
 /**
  * The uploaded photo library. RFC-009.
@@ -43,41 +50,85 @@ export function useFamilyPhotos(enabled = true) {
   });
 }
 
-export class PhotoRejected extends Error {
-  constructor(readonly check: Exclude<PhotoUploadCheck, { ok: true }>) {
-    super(check.reason);
-    this.name = "PhotoRejected";
-  }
+/**
+ * One upload through /api/photos/upload, as the folder drop's queue wants it
+ * (lib/photo-upload-queue.ts): done, duplicate or rejected, and a throw for
+ * anything worth retrying.
+ */
+export async function uploadFamilyPhoto(familyId: string, file: File, type: string): Promise<UploadOutcome> {
+  // An empty File.type (an .avif on older Windows) is filled from the
+  // extension (lib/photo-folder.ts); the route checks it and decodes the
+  // bytes either way.
+  const body = new FormData();
+  body.append("photo", type && type !== file.type ? new File([file], file.name, { type }) : file);
+  body.append("family_id", familyId);
+
+  const res = await fetch("/api/photos/upload", { method: "POST", body });
+  if (res.ok) return { kind: "done" };
+  const payload = (await res.json().catch(() => ({}))) as { error?: unknown };
+  if (res.status === 409 && payload.error === "duplicate") return { kind: "duplicate" };
+  if (res.status === 415 && isRejectReason(payload.error)) return { kind: "rejected", reason: payload.error };
+  throw new Error(typeof payload.error === "string" ? payload.error : `http_${res.status}`);
 }
 
-export function useUploadFamilyPhoto() {
+/** Whether the family's library already holds a photo with this hash. */
+export async function familyPhotoExists(familyId: string, hash: string): Promise<boolean> {
+  const res = await fetch("/api/photos/duplicates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ family_id: familyId, hashes: [hash] }),
+  });
+  if (!res.ok) throw new Error(`http_${res.status}`);
+  const { existing } = (await res.json()) as { existing?: string[] };
+  return Array.isArray(existing) && existing.includes(hash);
+}
+
+let sharedQueue: PhotoUploadQueue | null = null;
+
+/**
+ * The page's one upload queue. Module-level, so a run carries on when the
+ * person opens another settings page and is still there when they come back.
+ * Uploads go to whichever family this screen is in at the time.
+ */
+function getQueue(): PhotoUploadQueue {
+  if (!sharedQueue) {
+    const familyId = () => {
+      const id = useFamilyStore.getState().family?.id;
+      if (!id) throw new Error("no_family");
+      return id;
+    };
+    sharedQueue = new PhotoUploadQueue({
+      hash: async (file) => sha256Hex(await file.arrayBuffer()),
+      exists: (hash) => familyPhotoExists(familyId(), hash),
+      upload: (file, type) => uploadFamilyPhoto(familyId(), file, type),
+    });
+  }
+  return sharedQueue;
+}
+
+/**
+ * The folder drop's queue, for a component. The library list is refreshed
+ * as photos arrive — every tenth, and once more when the run ends — rather
+ * than after each one, which would re-sign the whole library 500 times for a
+ * folder of 500.
+ */
+export function usePhotoUploadQueue() {
+  const queue = getQueue();
+  const snapshot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
   const { family } = useFamilyStore();
   const queryClient = useQueryClient();
 
-  return useMutation({
-    mutationFn: async (file: File): Promise<FamilyPhoto> => {
-      if (!family?.id) throw new Error("No family");
-
-      // Checked here as well as in the route, against the same module, so a
-      // 30MB video does not get uploaded in full before being refused.
-      const check = checkPhotoUpload({ type: file.type, size: file.size });
-      if (!check.ok) throw new PhotoRejected(check);
-
-      const body = new FormData();
-      body.append("photo", file);
-      body.append("family_id", family.id);
-
-      const res = await fetch("/api/photos/upload", { method: "POST", body });
-      if (!res.ok) {
-        const payload = await res.json().catch(() => ({}));
-        throw new Error(payload.error ?? "upload_failed");
-      }
-      return (await res.json()).photo;
-    },
-    onSuccess: () => {
+  const done = countQueue(snapshot.items).done;
+  const lastRefresh = useRef(done);
+  useEffect(() => {
+    if (done === lastRefresh.current) return;
+    if (!snapshot.running || done - lastRefresh.current >= 10) {
+      lastRefresh.current = done;
       queryClient.invalidateQueries({ queryKey: ["family-photos", family?.id] });
-    },
-  });
+    }
+  }, [done, snapshot.running, queryClient, family?.id]);
+
+  return { queue, snapshot };
 }
 
 export function useDeleteFamilyPhoto() {

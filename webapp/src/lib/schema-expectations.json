@@ -241,6 +241,7 @@
   ],
   "family_photos": [
     "byte_size",
+    "content_sha256",
     "created_at",
     "family_id",
     "height",

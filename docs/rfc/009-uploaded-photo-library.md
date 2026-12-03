@@ -138,6 +138,33 @@ hooks, a Settings → Photos section, and §3.4 in full.
 failed file, duplicate detection. M1's route is the thing M2 calls repeatedly,
 so M2 is UI and orchestration rather than new plumbing.
 
+### M2 as built
+
+- **Ways in.** "Add a folder" (`<input webkitdirectory>`, offered only where
+  the browser has it) and dropping files or a folder on the card
+  (`webkitGetAsEntry`, falling back to the dropped files alone). Both need no
+  secure context. Files in the folder that aren't photos (`.DS_Store`,
+  Takeout's `.json`, videos, macOS `._` forks) are counted, not listed.
+- **One queue, one file at a time**, through the unchanged M1 route and its
+  limits. Every file ends as added, duplicate, rejected (HEIC, too large, a
+  format the library doesn't take, undecodable — no retry, it would give the
+  same answer) or failed (network, server — retried one by one or all at
+  once). A failure never stops the files after it. The queue lives outside
+  the page, so leaving Settings → Photos doesn't end a run.
+- **Duplicates by content hash** — SHA-256 of the uploaded bytes, before the
+  route rotates and re-encodes them. The route computes it and is the answer
+  that counts (`family_photos.content_sha256`, unique per family,
+  `migrations/109`); the browser hashes the same bytes first (Web Crypto, or a
+  plain implementation on a plain-http address, where Web Crypto is missing)
+  and asks `/api/photos/duplicates`, so dropping a folder again — the way to
+  carry on after a run that stopped — sends only the new photos. "Resume"
+  therefore needs no saved state: the library itself remembers.
+- **No backfill.** Photos from before M2 stored only the re-encoded image, so
+  the hash of what was uploaded can't be recovered; they keep a NULL hash and
+  aren't recognised as duplicates.
+- **HEIC** stays rejected, now named per file in the list; conversion is still
+  waiting for someone to hit it (§5).
+
 ## 5. Risks
 
 **HEIC.** iPhones produce `image/heic`. `sharp`'s prebuilt binaries generally
