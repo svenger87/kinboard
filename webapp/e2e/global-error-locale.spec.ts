@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { LOCALES } from "../src/i18n/locales";
 
 /**
  * global-error.tsx replaces the root layout, so there's no next-intl
@@ -19,13 +20,13 @@ test("the page no longer hardcodes German", () => {
   expect(source).not.toMatch(/>\s*Zum Dashboard\s*</);
 });
 
-test("it carries all three languages the app ships", () => {
-  for (const locale of ["en:", "de:", "fr:"]) {
-    expect(source).toContain(locale);
+test("it carries every language the app ships (src/i18n/locales.ts)", () => {
+  for (const { code } of LOCALES) {
+    expect(source).toContain(`\n  ${code}: {`);
   }
   for (const key of ["heading", "fallback", "retry", "home"]) {
     // Once per locale.
-    expect(source.split(`${key}:`).length - 1).toBe(3);
+    expect(source.split(`${key}:`).length - 1).toBe(LOCALES.length);
   }
 });
 

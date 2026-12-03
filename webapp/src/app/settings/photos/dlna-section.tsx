@@ -133,7 +133,7 @@ export function DlnaSection() {
                 {/* Naming the usual paths is the difference between this
                     working and the owner giving up: there is no discovery to
                     fall back on. */}
-                <p className="text-xs text-muted-foreground">{t("urlHelp")}</p>
+                <p className="text-xs text-muted-foreground">{t("urlHelp", { ip: "<ip>", id: "<id>" })}</p>
               </div>
 
               {error && <p className="text-sm text-destructive">{error}</p>}

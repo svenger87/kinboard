@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, localeEntry, matchLocale } from "@/i18n/locales";
+import { localeData } from "@/i18n/locale-data";
 import { getMergedSetting } from "@/lib/integration-secrets";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { envVar } from "@/lib/env";
@@ -86,7 +88,7 @@ export interface SafeImageSearchOptions {
    * toys and games Open Food Facts doesn't carry.
    */
   mode?: "product" | "general";
-  /** Household UI locale ("de" | "en" | "fr"); drives result region. */
+  /** Household UI locale (a code from src/i18n/locales.ts); drives result region. */
   locale?: string;
 }
 
@@ -181,22 +183,12 @@ const BLOCKED_PHRASE_RE = new RegExp(
  * against the *original* query, so these words can never make an
  * unrelated result look relevant.
  */
-const PRODUCT_BIAS: Record<string, string> = {
-  de: "Produkt kaufen",
-  en: "product buy",
-  fr: "produit acheter",
-};
+// The words per language live in src/i18n/locale-data.ts (imageSearchBias).
 
 /** Accept-Language for the search locale, so results are region-appropriate. */
 function acceptLanguageFor(locale: string): string {
-  const lang = normalizeLocale(locale);
-  const region = { de: "de-DE", fr: "fr-FR", en: "en-US" }[lang] ?? "en-US";
-  return `${region},${lang};q=0.9,en;q=0.8`;
-}
-
-function normalizeLocale(locale: string): "de" | "en" | "fr" {
-  const base = locale.slice(0, 2).toLowerCase();
-  return base === "de" || base === "fr" ? base : "en";
+  const entry = localeEntry(matchLocale(locale)) ?? localeEntry(DEFAULT_LOCALE)!;
+  return `${entry.bcp47},${entry.code};q=0.9,en;q=0.8`;
 }
 
 /** Web image search turned off for this deployment. */
@@ -591,7 +583,7 @@ export async function searchSafeImages(
   // ("Lego Technic") is already a product name and needs no help.
   const bingQuery =
     mode === "product"
-      ? `${q} ${PRODUCT_BIAS[normalizeLocale(locale)]}`.trim()
+      ? `${q} ${localeData(matchLocale(locale)).imageSearchBias}`.trim()
       : q;
 
   const providers: Array<Promise<SafeImageResult[]>> = [

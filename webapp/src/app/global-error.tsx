@@ -7,6 +7,7 @@ import {
   recoverFromStaleBundle,
   staleBundleRetryDelayMs,
 } from "@/lib/stale-bundle";
+import type { Locale } from "@/i18n/locales";
 
 /**
  * This page replaces the root layout when rendering fails there, so there is
@@ -15,9 +16,11 @@ import {
  * not-found.tsx were translated. An English or French household saw German
  * at the one moment nothing else on screen could explain itself.
  *
- * A three-language table inline is the whole fix. It stays in step with
- * messages/*.json by being tiny: eight strings and a single `{seconds}`
- * placeholder, substituted by hand — there is no ICU formatter here either.
+ * A table inline, one entry per language in src/i18n/locales.ts (the
+ * `satisfies` below makes tsc refuse a missing one), is the whole fix. It
+ * stays in step with messages/*.json by being tiny: eight strings and a
+ * single `{seconds}` placeholder, substituted by hand — there is no ICU
+ * formatter here either.
  */
 const STRINGS = {
   en: {
@@ -50,7 +53,17 @@ const STRINGS = {
     newVersion: "Une nouvelle version est disponible — rechargement…",
     newVersionBroken: "La nouvelle version ne s'est pas chargée correctement.",
   },
-} as const;
+  zh: {
+    heading: "出现严重错误",
+    fallback: "发生了严重错误。请重试。",
+    retry: "重试",
+    home: "前往仪表盘",
+    autoRetry: "{seconds} 秒后自动重试…",
+    autoRetryExhausted: "已停止自动重试。",
+    newVersion: "有新版本可用 — 正在重新加载…",
+    newVersionBroken: "新版本未能正确加载。",
+  },
+} as const satisfies Record<Locale, Record<string, string>>;
 
 /**
  * The wall display is the point of Tiedenwerk, and nobody is standing in front
@@ -101,8 +114,11 @@ function detectLocale(): ErrorLocale {
     ?.split("=")[1];
   if (cookie && cookie in STRINGS) return cookie as ErrorLocale;
 
-  const browser = navigator.language?.slice(0, 2);
-  if (browser && browser in STRINGS) return browser as ErrorLocale;
+  // The browser's languages, matched on the subtag boundary ("zh-CN" → zh).
+  for (const tag of navigator.languages ?? [navigator.language]) {
+    const base = tag?.toLowerCase().split("-")[0];
+    if (base && base in STRINGS) return base as ErrorLocale;
+  }
 
   return "en";
 }

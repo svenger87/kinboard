@@ -1,3 +1,5 @@
+import { LOCALES } from "@/i18n/locales";
+
 /**
  * Matching a month against an album name someone typed themselves.
  *
@@ -18,8 +20,8 @@
  * need an album mentioning a different month in another language.
  */
 
-/** Every locale the app ships, so an album matches whatever language it was named in. */
-const LOCALES = ["de-DE", "en-US", "fr-FR"] as const;
+/** Every language the app ships (src/i18n/locales.ts), so an album matches whatever language it was named in. */
+const INTL_TAGS = LOCALES.map((l) => l.bcp47);
 
 /**
  * Lowercase strings that identify `date`'s month: its long and short name in
@@ -28,7 +30,7 @@ const LOCALES = ["de-DE", "en-US", "fr-FR"] as const;
 export function monthNameCandidates(date: Date = new Date()): string[] {
   const candidates = new Set<string>();
 
-  for (const locale of LOCALES) {
+  for (const locale of INTL_TAGS) {
     for (const month of ["long", "short"] as const) {
       try {
         const name = new Intl.DateTimeFormat(locale, { month }).format(date);

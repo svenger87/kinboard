@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { LOCALES } from "../src/i18n/locales";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -179,7 +180,7 @@ test.describe("wiring", () => {
   });
 
   test("the strings exist in every language", () => {
-    for (const locale of ["en", "de", "fr"]) {
+    for (const { code: locale } of LOCALES) {
       const messages = JSON.parse(
         readFileSync(join(__dirname, "..", "messages", `${locale}.json`), "utf8"),
       ) as { components: { appError: Record<string, string> } };
@@ -187,7 +188,7 @@ test.describe("wiring", () => {
       expect(messages.components.appError.newVersionBroken, locale).toBeTruthy();
     }
     const global = src("app", "global-error.tsx");
-    expect(global.split("newVersion:").length - 1).toBe(3);
-    expect(global.split("newVersionBroken:").length - 1).toBe(3);
+    expect(global.split("newVersion:").length - 1).toBe(LOCALES.length);
+    expect(global.split("newVersionBroken:").length - 1).toBe(LOCALES.length);
   });
 });
