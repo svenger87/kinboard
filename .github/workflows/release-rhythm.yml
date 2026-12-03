@@ -1,0 +1,97 @@
+name: Release rhythm
+
+# Bookkeeping for the stable-release cadence (RELEASE.md → "Cadence": every
+# second Tuesday from 2026-12-15). scripts/ci/release-rhythm.mjs does the work:
+#
+#   due   Tuesday morning, and the Monday before as a heads-up: on a release
+#         date, open or update the one issue labelled `release-due` with the
+#         candidate, its age, its user-visible changes (or "skip this date")
+#         and the checklist. Any other week it does nothing.
+#   sync  After a release: rewrite the "Last updated · current stable · on
+#         next" line of the pinned Roadmap issue, and close the release-due
+#         issue whose stable is out.
+#
+# It never tags, bumps or publishes: a tag only goes on a commit that has run
+# on the household, so the cut stays with the maintainer.
+#
+# Why workflow_run as well as release: docker.yml publishes release
+# candidates (and stable releases with written notes) with GITHUB_TOKEN, and
+# an event made with that token starts no workflow. A release published by
+# hand from a draft does send `release`; every tag build ends a "Docker image"
+# run. `sync` reads the published releases, so running it twice is harmless.
+
+on:
+  schedule:
+    - cron: "0 6 * * 2" # Tuesday 06:00 UTC: the release date itself
+    - cron: "0 6 * * 1" # Monday 06:00 UTC: heads-up for the next morning
+  release:
+    types: [published]
+  workflow_run:
+    workflows: ["Docker image"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "due (release-date issue) or sync (roadmap line, close the due issue)"
+        type: choice
+        options: [due, sync]
+        default: due
+      date:
+        description: "due only: judge this date (YYYY-MM-DD) instead of today"
+        type: string
+        required: false
+      dry_run:
+        description: "Print what would be written, write nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: release-rhythm
+  cancel-in-progress: false
+
+jobs:
+  rhythm:
+    name: Release rhythm
+    # workflow_run: only the builds of a version tag (head_branch is the tag name).
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The script as it is on main: a release event's own ref is the tag,
+      # which may predate the script.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts/ci/release-rhythm.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_DATE: ${{ inputs.date }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=()
+          case "$EVENT" in
+            schedule) mode=due ;;
+            workflow_dispatch)
+              mode="$INPUT_MODE"
+              if [ -n "$INPUT_DATE" ]; then args+=(--date "$INPUT_DATE"); fi
+              if [ "$INPUT_DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+              ;;
+            *) mode=sync ;;
+          esac
+          node scripts/ci/release-rhythm.mjs "$mode" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
