@@ -20,7 +20,7 @@
 //   - commits GitHub attributes to a bot account (author type "Bot");
 //   - commits GitHub attributes to a login passed with --exempt-login (the
 //     workflow passes the repository owner: the copyright holder does not
-//     certify the origin of his own work to himself, and his fix-up commits
+//     certify the origin of their own work to themselves, and their fix-up commits
 //     pushed onto a contributor's branch need no sign-off either).
 // The same three exemptions the DCO GitHub App makes with
 // `require.members: false` on a user-owned repository.

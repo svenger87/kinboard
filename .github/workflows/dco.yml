@@ -9,7 +9,7 @@ name: DCO
 #
 # Exempt, as with the DCO GitHub App's `require.members: false`: merge
 # commits, commits GitHub attributes to a bot account, and the repository
-# owner's own commits, including fix-ups he pushes onto a contributor's branch.
+# owner's own commits, including fix-ups the owner pushes onto a contributor's branch.
 
 on:
   pull_request:
