@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, sy
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { writeVapidDockerStub } from "./helpers/vapid-docker-stub";
 
 /**
  * Discussion #539: a git install on OpenMediaVault lost webapp/docker/.env.
@@ -32,6 +33,7 @@ function checkout() {
   mkdirSync(bin);
   writeFileSync(join(bin, "npx"), `#!/bin/sh\necho '{"publicKey":"BTestPublicKey","privateKey":"testPrivateKey"}'\n`);
   chmodSync(join(bin, "npx"), 0o755);
+  writeVapidDockerStub(bin);
   const docker = join(dir, "webapp/docker");
   return { dir, bin, docker, env: join(docker, ".env") };
 }

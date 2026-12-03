@@ -627,6 +627,53 @@ To go to one container instead, from a git install or from this file, see
 its webhook along with the rest. After the move, turn on this file's own
 [automatic updates](#automatic-updates) instead.
 
+**In a terminal, `./start.sh adopt` does the steps below for you** (since
+1.52). In `webapp/docker` of the git folder, with the stack running:
+
+```bash
+git pull --ff-only && ../../setup.sh --non-interactive   # compose.yml and adopt come with the update
+./start.sh adopt --dry-run    # checks everything, prints the plan, changes nothing
+./start.sh adopt              # asks once, then does it
+```
+
+It checks first and changes nothing when a check fails: the stack must be
+running and healthy, its data must be in `DATA_DIR`'s folders, the
+`tiedenwerk-*` names must be free, and `COMPOSE_FILES` must name no overlay
+(Traefik, the Diun overlay, a source build, your own). Overlays are refused
+rather than guessed at; take them out of `COMPOSE_FILES` first (Traefik's
+labels go into the file, see [Behind Traefik](#behind-traefik); automatic
+updates are `COMPOSE_PROFILES=autoupdate`), or move by hand as below.
+
+Then it pulls the new images while Tiedenwerk still runs, stops the webapp
+and the scheduler, writes a database dump to `<DATA_DIR>/backups/before-adopt-<time>.sql.gz`
+(`webapp/docker/.adopt/backups/` when it may not write there) and counts every table, stops the old stack, and writes `.env` next to the
+checkout's `compose.yml` (0600): the three folders, every secret under its
+`TIEDENWERK_` name, and `WEBAPP_PORT`, `TZ`, `TIEDENWERK_TAG`, `SITE_URL`,
+`PUID`, `PGID` and the other variables `compose.yml` reads, where your `.env`
+had them. Settings `compose.yml` has no place for (an OpenWeatherMap or
+Google key, say) are named in the plan, never shown; put keys into Settings.
+It brings `compose.yml` up as Compose project `tiedenwerk`, waits up to ten
+minutes for the webapp to answer healthy, and compares every table with the
+counts from before. Screens are offline for about a minute.
+
+If anything after the stop fails, it puts the old stack back by itself: the
+new stack goes (its data is the same folders, nothing is deleted), the new
+`.env` is set aside in `webapp/docker/.adopt/`, the `config` folder it made is
+removed, and the old stack comes up as it was.
+
+Afterwards:
+
+- run Tiedenwerk from the checkout's root: `docker compose pull && docker
+  compose up -d` there updates it (`git pull` updates `compose.yml` itself);
+- `./start.sh up`, `down`, `restart`, `migrate` and `seed-demo` refuse, so the
+  old stack isn't started next to the new one from habit;
+- `webapp/docker/.env` stays as it was: it is the way back.
+  `./start.sh adopt --rollback` stops `compose.yml` and starts the git stack
+  again on the same data (what was saved since stays), and `./start.sh adopt
+  --status` says where things are.
+
+By hand, the same steps follow; they work for every case `adopt` refuses.
+
 What changes for a moved install:
 
 - The scheduled jobs run inside the webapp; the `kinboard-cron` container is
@@ -690,7 +737,7 @@ The steps, in a terminal on the server:
    `INSTANCE_ADMIN_FAMILY_ID` where you had them. `config` is a new folder;
    `tiedenwerk-init` creates it. Leave out a secret your `.env` didn't have
    (an older install may have no presence token, or no VAPID keys when
-   `setup.sh` found no Node.js); it is then generated.
+   `setup.sh` could make none); it is then generated.
 5. **Up.** `tiedenwerk-init`'s log has one line per secret, `taken from .env`.
    The database opens with its old password, devices stay signed in, and push
    keeps working, because the keys are the same.

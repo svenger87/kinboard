@@ -22,7 +22,7 @@ on:
         description: Which rig to run
         type: choice
         default: all
-        options: [all, fresh-install, upgrade, rollback, backup-restore, integration-api, one-file, stock-postgres, stock-postgres-arm64, store-listings, aio, aio-arm64, migration-aio, aio-autoupdate, aio-backups, move-to-aio]
+        options: [all, fresh-install, upgrade, rollback, backup-restore, integration-api, one-file, stock-postgres, stock-postgres-arm64, store-listings, aio, aio-arm64, migration-aio, aio-autoupdate, aio-backups, move-to-aio, adopt]
       iterations:
         description: Iterations for the repeating rigs (fresh install, backup/restore)
         type: string
@@ -58,7 +58,7 @@ jobs:
         run: |
           want="${{ github.event.inputs.rig || 'all' }}"
           if [ "$want" = "all" ]; then
-            echo 'rigs=["fresh-install","upgrade","rollback","backup-restore","integration-api","one-file","stock-postgres","stock-postgres-arm64","store-listings","aio","aio-arm64","migration-aio","aio-autoupdate","aio-backups","move-to-aio"]' >> "$GITHUB_OUTPUT"
+            echo 'rigs=["fresh-install","upgrade","rollback","backup-restore","integration-api","one-file","stock-postgres","stock-postgres-arm64","store-listings","aio","aio-arm64","migration-aio","aio-autoupdate","aio-backups","move-to-aio","adopt"]' >> "$GITHUB_OUTPUT"
           else
             echo "rigs=[\"$want\"]" >> "$GITHUB_OUTPUT"
           fi
@@ -193,6 +193,9 @@ jobs:
             # --rollback, a killed move resumed, refused imports, a failed
             # import's automatic rollback; a decoy compose project untouched.
             move-to-aio)     scripts/rigs/test-move-to-aio.sh ;;
+            # ./start.sh adopt (RFC-023 §5.2) on a v1.51.0 git install, and
+            # setup.sh making the push keys with no Node.js on PATH.
+            adopt)           scripts/rigs/test-adopt.sh ;;
           esac
 
       # A rig that fails has already printed why, but the stack's own logs are
@@ -238,6 +241,8 @@ jobs:
             kinboard-db kinboard-storage kinboard-config >/dev/null 2>&1 || true
           # The move rig: everything it makes is kbmove-<run>-* (a runner is thrown away).
           docker ps -a --format '{{.Names}}' | grep -E '^kbmove-' | xargs -r docker rm -f >/dev/null 2>&1 || true
+          # The adopt rig: kbadopt-<run>-*, and compose.yml's fixed names (above).
+          docker ps -a --format '{{.Names}}' | grep -E '^kbadopt-' | xargs -r docker rm -f >/dev/null 2>&1 || true
           # The migration rig: everything it makes is kbmig-*.
           docker ps -a --format '{{.Names}}' | grep -E '^kbmig-' | xargs -r docker rm -f >/dev/null 2>&1 || true
           docker volume ls --format '{{.Name}}' | grep -E '^kbmig-' | xargs -r docker volume rm >/dev/null 2>&1 || true

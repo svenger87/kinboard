@@ -53,7 +53,7 @@ The README's one-line installer does all of this for you with `--git`
 You'll need:
 
 - **Docker** with Compose v2 (`docker compose ...`)
-- **Node.js 20+** — `setup.sh` calls `npx web-push generate-vapid-keys` to mint the keypair that signs push notifications. If Node.js isn't on PATH, setup completes but push notifications stay disabled (everything else works); install Node.js and run `./setup.sh` again later to enable them (not `--force`, which would make new passwords too).
+- No Node.js: `setup.sh` makes the keypair that signs push notifications with Tiedenwerk's own image (`docker run`), so Docker is enough. Since 1.52; before, it needed Node.js and `npx`, which it still uses when Docker can't be reached from your user. If neither works, setup completes but push notifications stay disabled (everything else works), and it says why; run `./setup.sh` again once `docker info` works (not `--force`, which would make new passwords too).
 - ~2 GB free disk for the images (about 590 MB to download), ~3 GB during a source build, and about 250 MB of memory once it runs. The measured figures are in [Self-hosting → Resource needs](Self-hosting#resource-needs)
 - An interactive terminal for `./setup.sh` if you want to be asked for the optional integration keys. Without one (`--non-interactive`, over SSH, in a script) it simply skips them.
 - A free [OpenWeatherMap API key](https://openweathermap.org/api) (optional, for the weather widget)
@@ -84,7 +84,7 @@ It's idempotent — re-running won't overwrite anything you've set manually. It:
 
 - generates `POSTGRES_PASSWORD`, `JWT_SECRET`, `CRON_SECRET`
 - mints `ANON_KEY` + `SERVICE_ROLE_KEY` (JWTs signed with `JWT_SECRET` — no need to visit supabase.com)
-- runs `npx web-push generate-vapid-keys` for `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (if Node.js is installed; push notifications stay disabled otherwise)
+- makes `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` with the Tiedenwerk image it is about to run (`docker run --rm --entrypoint node ghcr.io/svenger87/tiedenwerk:<TIEDENWERK_TAG>`; `npx web-push` on the host only when Docker can't be used; push notifications stay disabled when neither works)
 - copies `webapp/.env.example` to `webapp/.env.local` for dev
 
 ## 2. Bring up the stack

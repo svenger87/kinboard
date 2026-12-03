@@ -1,8 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { writeVapidDockerStub, STUB_VAPID_PUBLIC } from "./helpers/vapid-docker-stub";
 
 /**
  * setup.sh runs under `set -euo pipefail`, and it read existing keys with
@@ -27,8 +28,17 @@ function freshCopy(): string {
   return dir;
 }
 
+// A `docker` that prints a fixed push key pair, so no image is pulled.
 function runSetup(dir: string) {
-  return spawnSync("./setup.sh", ["--non-interactive"], { cwd: dir, encoding: "utf8", timeout: 120_000 });
+  const bin = join(dir, ".stub-bin");
+  mkdirSync(bin, { recursive: true });
+  writeVapidDockerStub(bin);
+  return spawnSync("./setup.sh", ["--non-interactive"], {
+    cwd: dir,
+    encoding: "utf8",
+    timeout: 120_000,
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+  });
 }
 
 test("setup.sh mints keys that are missing from an existing .env instead of exiting silently", () => {
@@ -49,6 +59,8 @@ test("setup.sh mints keys that are missing from an existing .env instead of exit
 
     const env = readFileSync(envPath, "utf8");
     for (const key of removed) expect(env).toMatch(new RegExp(`^${key}=.+`, "m"));
+    // Made by the image (here the stub), not by npx on the host.
+    expect(env).toContain(`VAPID_PUBLIC_KEY=${STUB_VAPID_PUBLIC}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

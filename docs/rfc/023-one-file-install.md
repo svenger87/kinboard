@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted 2026-11-26; every open question decided (§11). Implemented: shipped in 1.50.0 (from 1.18.0-rc.1) — §9 PRs 1–8 and 10–14: #546, #548, #550, #555, #549, #552, #557, #556, #558, #547, #559, #542, #565. Not built: the optional PR 9 (VAPID through the image, `./start.sh adopt`) |
+| **Status** | Accepted 2026-11-26; every open question decided (§11). Implemented: shipped in 1.50.0 (from 1.18.0-rc.1) — §9 PRs 1–8 and 10–14: #546, #548, #550, #555, #549, #552, #557, #556, #558, #547, #559, #542, #565. The optional PR 9 (VAPID through the image, `./start.sh adopt`) followed for 1.52: #687, with the findings under §4.9 and §5.2 |
 | **Date** | 2026-11-26 |
 | **Depends on** | The 1.15 stack (no Kong, the webapp serves `/rest/v1` and the files itself); the migration runner in the image (`migrate.sh`, `webapp-entrypoint.sh`); the published image `ghcr.io/svenger87/kinboard` |
 | **Discussion** | #539, #282, #106 |
@@ -678,6 +678,21 @@ Kinboard. Contributors clone the repo, as they do today.
 | `docker-compose.diun.yml` | git installs with auto-update | None (§4.8) |
 | `*.example` overlays (demo, watchtower, override) | as today | None |
 
+**Done in PR 9 (#687), against the table above:**
+
+- **Not `tiedenwerk-init --vapid`.** `setup.sh` runs `docker run --rm --pull
+  missing --network none --entrypoint node <image> -e <script>`, the script
+  being `generateVapid` from `image/tiedenwerk-init.mjs` inline. A new
+  command would exist only in images from this release on, and a git install
+  pinned to an older `TIEDENWERK_TAG` would lose push; every published image
+  has Node. The image is the one `docker-compose.yml` names, with the tag
+  `.env` (or the shell) sets.
+- **npx stays the fallback**, for a host where Docker can't be reached by the
+  user running `setup.sh` (not in the `docker` group; `sudo ./start.sh up`
+  later). With neither, setup still completes as before, and its closing
+  notice names the reason. Keys already in `.env` are never touched; the
+  `.env` lines are unchanged.
+
 **Unraid Community Applications and the other stores** are
 [RFC-024](024-all-in-one-and-stores.md). A classic CA template describes one
 container (https://ca.unraid.net/submit/help/repository-xml), which is why
@@ -1072,6 +1087,43 @@ can do steps 2–5 later; by hand:
   and apply as they are. Any that mounts `./go2rtc.yaml` or `./init.sql` by
   relative path needs the file next to `compose.yml`.
 
+**`./start.sh adopt`, done in PR 9 (#687).** Steps 2–5 above, with these
+decisions where this section leaves room, each the conservative reading:
+
+- **Where the new `.env` goes:** the checkout's root, next to `compose.yml`,
+  run as Compose project `tiedenwerk` from there. That is the layout the
+  self-update already reads from a stack's labels (§4.11.2, PR 10).
+  `webapp/docker/.env` is neither changed nor moved: it is the way back.
+- **Step 1 is not left to the household:** adopt requires the git stack
+  running and healthy (proof that `.env`'s secrets are the database's), stops
+  its webapp and scheduler, writes a `pg_dumpall` to
+  `$DATA_DIR/backups/before-adopt-<time>.sql.gz` (verified: gzip and the
+  families table; `webapp/docker/.adopt/backups/` when Docker made
+  `DATA_DIR` root's and adopt runs as another user) and counts every table before it stops the stack.
+- **The folders** are what the running containers mount, and must equal
+  `DATA_DIR`'s. They are written under both `TIEDENWERK_*_DIR` and
+  `KINBOARD_*_DIR`, as `install.sh` does, so compose.yml's one-time move from
+  the `kinboard-*` volumes has nothing to do and creates no empty volume.
+- **Refused, nothing changed:** any overlay in `COMPOSE_FILES` (Traefik, Diun,
+  a source build, demo, a household's own; compose.yml has its own way for
+  each, and a translated overlay could lose a route or start a second
+  updater), a `.env` already at the root, a non-empty `config` folder, a
+  stack not running, a data folder that isn't a bind mount, a `tiedenwerk-*`
+  container of another stack, a recorded move to the all-in-one image, and a
+  value with a quote or line break.
+- **Not carried, named:** settings `compose.yml` has no variable for (§4.4's
+  keys, SMTP, …) are listed by name in the plan, never shown.
+- **Checked after Up:** the webapp healthy within 10 minutes (the §11.3
+  limit), every table still there with no fewer rows (families and devices
+  exactly). Anything failing after the stop puts the git stack back: the new
+  stack down (never `-v`), the new `.env` set aside in `webapp/docker/.adopt/`,
+  the `config` folder adopt made removed, the old stack up. `--rollback` does
+  the same after a successful adopt.
+- **Afterwards** `./start.sh up`, `down`, `restart`, `migrate`, `seed-demo`
+  and `move-to-aio` refuse while `.adopt/state` says adopted: on a project
+  name both stacks share (`tiedenwerk`), the old `down` would remove the new
+  stack's containers.
+
 ## 6. Security
 
 ### 6.1 Where secrets live
@@ -1413,7 +1465,7 @@ what it adds.
 | 6 | **Backups**: the self-update archives `config/` when present; push key fingerprint and notice | only when `config/` exists |
 | 7 | **Docs**: Compose UIs page, Quick-start, Self-hosting, UPGRADING, README | — |
 | 8 | **`install.sh`** writes `compose.yml` | new installs only |
-| 9 | Optional: `setup.sh` generates VAPID through the image (no Node); `./start.sh adopt` | `setup.sh` users without Node gain push |
+| 9 | Optional: `setup.sh` generates VAPID through the image (no Node); `./start.sh adopt`. **Done in #687** (§4.9, §5.2) | `setup.sh` users without Node gain push |
 | 10 | The self-update understands `compose.yml` (absolute overlay paths); the no-git guard | — |
 | 11 | **Health wait and rollback** in `kinboard-self-update.sh`, with the status record and the Settings notice (§4.11.4); the reconciliation tick in the webhook container (§4.11.5). Lands on today's git installs too | yes: an update that doesn't come up healthy now rolls back instead of staying down |
 | 12 | **`kinboard-updater`, compose-file mode** (decided 2026-11-26, §11.3): `Dockerfile.webhook` published multi-arch; compose-file and container modes; the `autoupdate` profile in `compose.yml`; state, backoff, first-tick baseline (§4.11.3) | no: opt-in |

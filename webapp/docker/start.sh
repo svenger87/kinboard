@@ -13,6 +13,9 @@
 #                          (optional; keeps a backup copy, prints what it changed)
 #   ./start.sh move-to-aio [--dry-run|--status|--rollback|--help]
 #                        # move this install to the all-in-one image (move-to-aio.sh)
+#   ./start.sh adopt [--dry-run|--status|--rollback|--help]
+#                        # make this install a one-file install: the checkout's
+#                        # compose.yml, same data (adopt.sh, RFC-023 §5.2)
 #
 # Compose file selection: defaults to `docker-compose.yml`, which runs the
 # published image. Override the full set in .env or your shell, e.g.:
@@ -618,6 +621,44 @@ MSG
   return 0
 }
 
+# After `./start.sh adopt` this install runs the checkout's compose.yml, from
+# the checkout's root with its own .env, on the same data. The git stack's
+# commands would act on the old files: `up` would start a second stack on the
+# same database folder (it fails on the container names at best), `down` on a
+# project both share would remove the new stack's containers. So they refuse
+# while it is adopted, and while an adopt is half done; adopt.sh's --rollback
+# is the way back. The state file is its own (.adopt/state, key=value, no
+# secrets).
+refuse_if_adopted() {
+  local state="$SCRIPT_DIR/.adopt/state" phase
+  [[ -f "$state" ]] || return 0
+  phase="$(sed -n 's/^phase=//p' "$state" | tail -n 1)"
+  case "$phase" in
+    done)
+      cat >&2 <<MSG
+error: this install was adopted ($(sed -n 's/^adopted_at=//p' "$state" | tail -n 1)): it runs the checkout's
+       compose.yml now, from $(cd "$SCRIPT_DIR/../.." && pwd), with the .env there.
+       ./start.sh $cmd would act on the old git stack's files instead.
+
+       Run Compose there instead:   cd $(cd "$SCRIPT_DIR/../.." && pwd) && docker compose up -d
+       (or pull, down, logs, ps; to update: docker compose pull && docker compose up -d)
+       Way back:       ./start.sh adopt --rollback      (./start.sh adopt --status)
+MSG
+      exit 1
+      ;;
+    starting | stopping | starting-new)
+      local pid; pid="$(cat "$SCRIPT_DIR/.adopt/lock/pid" 2>/dev/null || true)"
+      if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+        echo "error: ./start.sh adopt is running (process $pid); ./start.sh adopt --status" >&2
+      else
+        echo "error: an adopt was interrupted ($phase). Put the git stack back first: ./start.sh adopt --rollback" >&2
+      fi
+      exit 1
+      ;;
+  esac
+  return 0
+}
+
 # Compose 2.2 is the first that reads the nested defaults in
 # docker-compose.yml (${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}); older ones
 # turn the image tag into garbage. 2.3 is the first that reads two of them in
@@ -647,6 +688,7 @@ built_here() {
 
 case "$cmd" in
   up)
+    refuse_if_adopted
     refuse_if_moved
     check_data_dir_filesystem || exit 1
 
@@ -709,9 +751,11 @@ case "$cmd" in
     $COMPOSE $COMPOSE_FILES ps
     ;;
   down)
+    refuse_if_adopted
     $COMPOSE $COMPOSE_FILES down
     ;;
   restart)
+    refuse_if_adopted
     refuse_if_moved
     # Rebuilds only when the build overlay is loaded; otherwise pulls.
     if built_here; then
@@ -730,6 +774,7 @@ case "$cmd" in
     $COMPOSE $COMPOSE_FILES ps
     ;;
   migrate)
+    refuse_if_adopted
     run_migrations
     ;;
   migrate-env)
@@ -740,11 +785,21 @@ case "$cmd" in
   move-to-aio)
     # A helper of its own (it is long); it gets what this script read from
     # .env and nothing else, and refuses to run without it.
+    refuse_if_adopted
     shift || true
     TIEDENWERK_MOVE_FROM_START=1 COMPOSE="$COMPOSE" COMPOSE_FILES="$COMPOSE_FILES" PROJECT_NAME="$PROJECT_NAME" \
       TIEDENWERK_TAG="${TIEDENWERK_TAG:-}" KINBOARD_TAG="${TIEDENWERK_TAG:-}" DATA_DIR="${DATA_DIR:-./data}" exec bash ./move-to-aio.sh "$@"
     ;;
+  adopt)
+    # A helper of its own, like move-to-aio; it gets what this script read
+    # from .env, and reads the rest with this script's own .env reader.
+    shift || true
+    export -f env_file_value
+    TIEDENWERK_ADOPT_FROM_START=1 COMPOSE="$COMPOSE" COMPOSE_FILES="$COMPOSE_FILES" PROJECT_NAME="$PROJECT_NAME" \
+      DATA_DIR="${DATA_DIR:-./data}" exec bash ./adopt.sh "$@"
+    ;;
   seed-demo)
+    refuse_if_adopted
     # Apply the optional demo dataset (gated — explicit opt-in).
     if [[ ! -f seed-demo.sql ]]; then
       echo "error: seed-demo.sql not found in $SCRIPT_DIR" >&2
@@ -756,7 +811,7 @@ case "$cmd" in
     ;;
   *)
     echo "unknown command: $cmd" >&2
-    sed -n '4,23p' "$0"
+    sed -n '4,26p' "$0"
     exit 2
     ;;
 esac

@@ -112,3 +112,8 @@ webapp/.files/
 # ./start.sh move-to-aio's own state (phase, names, the dry run's record;
 # no secrets), next to .env: webapp/docker/move-to-aio.sh.
 webapp/docker/.move-to-aio/
+
+# ./start.sh adopt's own state (phase, folders, the table counts; the new
+# .env it set aside on a rollback, 0600, inside this 0700 folder):
+# webapp/docker/adopt.sh.
+webapp/docker/.adopt/

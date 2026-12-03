@@ -67,6 +67,9 @@ const ALLOWED: Record<string, string> = {
   "move-to-aio.sh":
     "`./start.sh move-to-aio`, the guided move of this install to the all-in-one image: start.sh runs it from here, " +
     "and it acts on this folder's stack (its compose files, .env's project, its state in .move-to-aio/)",
+  "adopt.sh":
+    "`./start.sh adopt`, which makes this install a one-file install on the checkout's compose.yml (RFC-023 §5.2): start.sh runs it " +
+    "from here, and it acts on this folder's stack (its compose files, .env, its state in .adopt/)",
   "test-upgrade.sh": "a stub that tells whoever ran the old rig how to update instead; goes with the 1.18 release",
 };
 

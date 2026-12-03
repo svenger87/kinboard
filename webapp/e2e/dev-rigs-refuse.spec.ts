@@ -104,6 +104,7 @@ function expectNotAnUpdater(out: string) {
 
 test("the rigs are where rigs.yml expects them, and none is left next to start.sh", () => {
   expect(RIG_SCRIPTS).toEqual([
+    "test-adopt.sh",
     "test-aio-autoupdate.sh",
     "test-aio-backups.sh",
     "test-aio.sh",
@@ -165,7 +166,8 @@ for (const rig of RIG_SCRIPTS) {
   // The migration rig's git install is a clone of its own, under kbmig-* names.
   // The backup rig runs only all-in-one containers, under kbsb-* names.
   // The move rig's git installs are clones of their own, under kbmove-<run>-* names.
-  if (rig === "test-move-to-aio.sh" || rig === "test-one-file.sh" || rig === "test-stock-postgres.sh" || rig === "test-store-listings.sh" || rig === "test-aio.sh" || rig === "test-migration-aio.sh" || rig === "test-aio-autoupdate.sh" || rig === "test-aio-backups.sh") continue;
+  // So are the adopt rig's, under kbadopt-<run>-* names.
+  if (rig === "test-adopt.sh" || rig === "test-move-to-aio.sh" || rig === "test-one-file.sh" || rig === "test-stock-postgres.sh" || rig === "test-store-listings.sh" || rig === "test-aio.sh" || rig === "test-migration-aio.sh" || rig === "test-aio-autoupdate.sh" || rig === "test-aio-backups.sh") continue;
   test(`${rig}, run on purpose, still will not rewrite an installed copy's .env`, () => {
     const sb = sandbox();
     try {

@@ -174,7 +174,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: bash -n on shipped scripts
         run: |
-          for f in install.sh setup.sh webapp/docker/start.sh webapp/docker/move-to-aio.sh webapp/docker/test-upgrade.sh; do
+          for f in install.sh setup.sh webapp/docker/start.sh webapp/docker/move-to-aio.sh webapp/docker/adopt.sh webapp/docker/test-upgrade.sh; do
             echo "checking $f"
             bash -n "$f"
           done
