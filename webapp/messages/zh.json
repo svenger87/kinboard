@@ -2358,7 +2358,7 @@
         "statusConnected": "已连接",
         "defaultName": "DLNA 服务器",
         "urlLabel": "设备描述网址",
-        "urlHelp": "Tiedenwerk 无法自行找到服务器 — 它运行在一个永远看不到发现流量的容器中。改为粘贴地址：MiniDLNA 和大多数 NAS 盒子使用 http://<ip>:8200/rootDesc.xml，Jellyfin 使用 http://<ip>:8096/dlna/<id>/description.xml，Plex 使用 http://<ip>:32469/DeviceDescription.xml。",
+        "urlHelp": "Tiedenwerk 无法自行找到服务器 — 它运行在一个永远看不到发现流量的容器中。改为粘贴地址：MiniDLNA 和大多数 NAS 盒子使用 http://{ip}:8200/rootDesc.xml，Jellyfin 使用 http://{ip}:8096/dlna/{id}/description.xml，Plex 使用 http://{ip}:32469/DeviceDescription.xml。",
         "connectButton": "连接",
         "connecting": "检查中…",
         "connectFailed": "无法访问该服务器",

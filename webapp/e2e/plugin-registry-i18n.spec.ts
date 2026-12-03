@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { LOCALES as REGISTRY } from "../src/i18n/locales";
 
 /**
  * Every registered plugin and widget must have copy in every language.
@@ -19,7 +20,8 @@ import { join } from "node:path";
 
 const SRC = join(__dirname, "..", "src");
 const MESSAGES = join(__dirname, "..", "messages");
-const LOCALES = ["en", "de", "fr"] as const;
+// Every language in the registry (src/i18n/locales.ts), Chinese included.
+const LOCALES = REGISTRY.map((l) => l.code);
 
 const bundles = Object.fromEntries(
   LOCALES.map((l) => [l, JSON.parse(readFileSync(join(MESSAGES, `${l}.json`), "utf8"))]),

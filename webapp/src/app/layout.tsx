@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
+import { localeEntry } from "@/i18n/locales";
 import "./globals.css";
 import "./brand.css";
 import { Providers } from "./providers";
@@ -85,7 +86,7 @@ export default async function RootLayout({
   const kongPageScript = legacyKongPageScript();
 
   return (
-    <html lang={locale} className={`${monthTheme} ${DEFAULT_PALETTE_CLASS}`} suppressHydrationWarning>
+    <html lang={locale} dir={localeEntry(locale)?.dir ?? "ltr"} className={`${monthTheme} ${DEFAULT_PALETTE_CLASS}`} suppressHydrationWarning>
       <body
         className={`${display.variable} ${sans.variable} ${mono.variable} ${displayRounded.variable} ${sansRounded.variable} ${displayClean.variable} ${sansClean.variable} ${displaySerif.variable} ${displayClassic.variable} ${sansClassic.variable} ${cjkNotoSans.variable} ${cjkNotoSerif.variable} ${cjkZcoolKuaile.variable} font-sans antialiased min-h-page bg-background`}
       >

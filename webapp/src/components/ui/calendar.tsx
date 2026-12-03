@@ -7,7 +7,7 @@ import {
   ChevronRightIcon,
 } from "lucide-react"
 import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker"
-import { de, enUS, fr } from "react-day-picker/locale"
+import { de, enUS, fr, zhCN, type DayPickerLocale } from "react-day-picker/locale"
 import { useLocale } from "next-intl"
 
 import { useWeekStart } from "@/hooks/use-week-start"
@@ -15,8 +15,15 @@ import { useWeekStart } from "@/hooks/use-week-start"
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
 
-/** react-day-picker's own locale objects, keyed by Tiedenwerk's interface languages. */
-const RDP_LOCALES = { de, en: enUS, fr } as const
+import { isSupportedLocale, type Locale } from "@/i18n/locales"
+
+/**
+ * react-day-picker's own locale objects, keyed by Tiedenwerk's interface
+ * languages. Typed `Record<Locale, …>`, so a language added to
+ * src/i18n/locales.ts without an entry here fails tsc. Chinese was missing
+ * until RFC-015, and its date pickers showed English month names.
+ */
+export const RDP_LOCALES: Readonly<Record<Locale, DayPickerLocale>> = { en: enUS, de, fr, zh: zhCN }
 
 function Calendar({
   className,
@@ -42,7 +49,7 @@ function Calendar({
   const appLocale = useLocale()
   const { weekStartsOn: householdWeekStart } = useWeekStart()
   const resolvedLocale =
-    locale ?? RDP_LOCALES[appLocale as keyof typeof RDP_LOCALES] ?? enUS
+    locale ?? (isSupportedLocale(appLocale) ? RDP_LOCALES[appLocale] : enUS)
   const resolvedWeekStart = weekStartsOn ?? householdWeekStart
 
   return (

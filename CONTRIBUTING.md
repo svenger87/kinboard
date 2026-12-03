@@ -52,8 +52,8 @@ A handful of `<img>` warnings are pre-existing and acceptable. Treat anything el
 
 The repo follows a few conventions worth knowing about:
 
-- **Translations.** All user-facing strings live in `webapp/messages/{en,de,fr}.json`. New strings need entries in all locales. Use `useTranslations("namespace")` rather than hardcoding text.
-- **Date formatting.** Use `date-fns` with `de | enUS` locales rather than hardcoded month/day names.
+- **Translations.** All user-facing strings live in `webapp/messages/<code>.json`, one file per language in `webapp/src/i18n/locales.ts`. New strings need entries in every maintained language (see [Translations](#translations)). Use `useTranslations("namespace")` rather than hardcoding text; server code (pushes, assistant texts) uses the translators in `src/lib/notifications/messages.ts`.
+- **Date and number formatting.** Use `getDateFnsLocale(locale)` with `date-fns`, or `Intl` with `getIntlLocale(locale)`, rather than hardcoded month/day names or a hard-coded `"de-DE"`/`"en-US"`. A tag like `en-GB` that only feeds `formatToParts` for time-zone arithmetic is fine; anything a person reads follows the language.
 - **Server vs. client state.** Server state goes through TanStack Query (`webapp/src/hooks/`). UI state goes through Zustand (`webapp/src/stores/`).
 - **Database changes.** Schema changes ship as new `webapp/docker/migrations/NNN_topic.sql` files — take the next free number. `migrate.sh` applies them in numeric order and records each one, with a checksum, in `tiedenwerk.schema_migrations`; the webapp container runs it on every start, and `./start.sh migrate` runs it by hand. A file whose content changes is applied again, so every migration must stay idempotent (`IF NOT EXISTS`, `CREATE OR REPLACE`, type checks). `init.sql` is reserved for fresh installs and runs once. A table that should update live on other screens needs the change-feed trigger in the migration that creates it (`CREATE TRIGGER tiedenwerk_change_feed AFTER INSERT OR UPDATE OR DELETE ON public.<table> FOR EACH ROW EXECUTE FUNCTION public.tiedenwerk_notify_change();`; files before `100` used the old `kinboard_` names, which a new file must not) and its name in `ALL_TABLES` in `src/hooks/use-realtime.ts`; `e2e/realtime-change-feed.spec.ts` fails when one has the name but not the trigger. Nothing needs restarting. Don't add it to the `supabase_realtime` publication: nothing has read that since 1.15, and CI refuses `ALTER PUBLICATION … ADD`, `SET` or `CREATE PUBLICATION` in any migration after `095`. The older files keep theirs.
 - **Migrations are additive.** When an update doesn't come up, the previous image is started again on the schema the new one already migrated, so nothing an older image reads or writes may disappear or change shape: no `DROP TABLE`/`DROP COLUMN`, no `RENAME`, no `ALTER COLUMN … TYPE`, no `SET NOT NULL` on an existing column or `NOT NULL` column without a `DEFAULT`, no `TRUNCATE`, no `DELETE` without `WHERE`. Add the new column and keep the old one until a later release stops reading it. `scripts/ci/check-additive-migrations.mjs` enforces this in CI. A change that truly cannot be additive carries a `-- not-additive: <reason>` line and an entry in `scripts/ci/migrations-not-additive.json`, which review then has to accept; the upgrade rig's rollback case (`scripts/rigs/test-upgrade.sh --rollback`) starts the previous release on the newest schema.
@@ -92,7 +92,7 @@ Skip the changelog entry for: CI/lockfile-only changes, pure internal refactors 
 2. Keep PRs focused — one concern per PR. Smaller diffs get reviewed faster.
 3. Include a brief description of the change and the user-facing impact. Screenshots help for UI changes.
 4. Make sure `npm run lint` passes.
-5. New strings: add `en`, `de`, and `fr` translations.
+5. New strings: add them to every maintained language (`en`, `de`, `fr`, `zh` today); `npm run i18n:check` in `webapp/` runs the same check as CI.
 6. Update `CHANGELOG.md` if the change is user-visible.
 7. Commit message follows Conventional Commits (see above).
 8. Every commit is signed off: `git commit -s` (see [Sign your commits](#sign-your-commits-dco)).
@@ -103,20 +103,75 @@ Niche integrations (Tesla, Zendure SolarFlow, etc.) are designed to live as opt-
 
 ## Translations
 
-EN, DE, and FR ship in the box. Adding another locale is two steps:
+Tiedenwerk ships English, German, French and Simplified Chinese. The
+translations live in git, in `webapp/messages/<code>.json` (nested next-intl
+JSON with [ICU messages](https://formatjs.github.io/docs/core-concepts/icu-syntax/)),
+and come in by pull request like any other change.
 
-1. Add one entry to the `LOCALES` array in `webapp/src/i18n/locales.ts`
-   (`{ code, label, native, bcp47 }`) and a matching `case` to
-   `getDateFnsLocale()` in `webapp/src/lib/date-fns-locale.ts`. That one entry
-   drives locale negotiation, both language switchers, and date/number
-   formatting — you don't touch anything else.
-2. Add `webapp/messages/<code>.json` with your translations.
+### Two kinds of language
 
-**Partial coverage is fine.** Any key you haven't translated falls back to
-English automatically — so you can open a PR at 30% and fill in over time. The
-easiest start is to copy `en.json` and translate top-down; untranslated keys can
-stay in English (or be omitted). Only `en` and `de` are held to full parity in
-CI; additional locales just report their coverage.
+| | Maintained | Community |
+|---|---|---|
+| Coverage | 100%, enforced in CI | any: a missing key reads in English |
+| Review | a named reviewer per language | best effort |
+| New keys | translated in the same PR as the English key | filled in by volunteers |
+| How many | at most four (today: en, de, fr, zh) | no limit |
+
+A language's tier is its `status` in `webapp/src/i18n/locales.ts`. Every
+language starts as `community`.
+
+### Improving an existing language
+
+Edit `webapp/messages/<code>.json` and open a PR. Keep the key, translate the
+text, and leave anything in `{curly braces}` and `<tags>` exactly as the
+English has it: `{count}` is filled in by the app, `{count, plural, one {…}
+other {…}}` picks a form by number (only the text inside the inner braces is
+yours), and `<link>…</link>` wraps a link. Write the plural forms your language
+needs: German and French need `one` and `other`, Chinese only `other`, Polish
+`one`, `few` and `many`. "Tiedenwerk" is a name and stays untranslated.
+
+### Adding a language
+
+1. Add an entry to `LOCALES` in `webapp/src/i18n/locales.ts`:
+   `{ code: "nl", label: "NL", native: "Nederlands", bcp47: "nl-NL", status: "community", dir: "ltr" }`.
+2. Start the catalog from the English text:
+   `cd webapp && npm run i18n:missing -- nl --json > messages/nl.json`, then
+   translate the values. You can leave keys out: they read in English.
+3. Fill in the tables `tsc` now asks for, each typed by language:
+   `src/i18n/locale-data.ts` (weather and image-search words),
+   `src/lib/date-fns-locale.ts`, `RDP_LOCALES` in
+   `src/components/ui/calendar.tsx`, and `STRINGS` in
+   `src/app/global-error.tsx` (the crash screen, which has no translations
+   loaded). `e2e/locale-registry.spec.ts` names any you miss.
+4. Add the language to the desktop app's own words in `desktop/ui/i18n.js`.
+
+Everything else (the language pickers, the server's pushes and assistant
+texts, dates and numbers) follows from the registry entry.
+
+### Tools
+
+Run these in `webapp/`:
+
+- `npm run i18n:missing` shows how many keys each language lacks;
+  `npm run i18n:missing -- fr` lists them with the English text, and
+  `-- fr --json` prints them as JSON to translate and merge.
+- `npm run i18n:check` is the check CI runs: valid JSON, no keys that English
+  doesn't have, no empty values, every message valid ICU, the same
+  `{placeholders}` and `<tags>` as English, every plural with `other` and the
+  forms the language needs, maintained languages complete, and the desktop
+  app's strings in step. Community languages report their coverage instead of
+  failing on a missing key.
+
+### Becoming a language's reviewer
+
+A language becomes **maintained** when someone who reads it natively agrees to
+review its new strings, roughly an hour or two a month. Say so in the issue or
+PR ("I'll review Dutch"), and the language's `status` changes in the same PR
+that lists you. Use the *Translate Tiedenwerk into …* issue template to start a
+new language.
+
+Translations are contributions like code: the [licensing grant
+below](#licensing-of-contributions) covers them.
 
 ## Sign your commits (DCO)
 

@@ -69,7 +69,7 @@ For contributors: the level is on `<html data-motion="full|reduced|off">`. Anyth
 
 ## Locales
 
-Tiedenwerk ships **English (en)**, **German (de)**, and **French (fr)** out of the box. The whole UI is translated — 2200+ strings, parity-checked in CI. Push notification text also follows the family's chosen language (with correct pluralization in all three), not just the UI.
+Tiedenwerk ships **English (en)**, **German (de)**, **French (fr)** and **Simplified Chinese (zh)**. The whole UI is translated — about 5,900 strings per language, checked in CI (keys, ICU syntax, placeholders and plural forms). Push notification text also follows the family's chosen language, with the plural forms each language needs, not just the UI.
 
 ### Switching locale
 
@@ -79,10 +79,11 @@ Public holidays have their own page, **Settings → Holidays**, independent of t
 
 ### Architecture
 
-- `next-intl` for everything user-facing
-- Bundles in `webapp/messages/{en,de}.json` (one bundle per locale)
+- `next-intl` for everything user-facing, with no locale in the URL: the `NEXT_LOCALE` cookie, then the browser's `Accept-Language`, then English
+- One list of languages, `webapp/src/i18n/locales.ts` (`LOCALES`: code, native name, default Intl tag, maintained or community, writing direction). The pickers, the server, the CI check and the per-language tables all read it
+- Bundles in `webapp/messages/<code>.json`, one per language. Each is laid over English (`src/i18n/request.ts`, our own `deepMerge`), so a key a language lacks reads in English instead of as its key path
 - Each component uses `useTranslations("namespace")(key)` rather than hardcoded strings
-- Date / time / number formatting via `date-fns` with `de | enUS` locales, plus `Intl.DateTimeFormat` (`"de-DE"` vs `"en-US"`)
+- Date / time / number formatting via `date-fns` with `getDateFnsLocale(locale)`, and `Intl` with `getIntlLocale(locale)`; never a hard-coded `"de-DE"` or `"en-US"` for anything a person reads
 
 The bundles are deeply nested by feature. Top-level namespaces:
 
@@ -100,27 +101,11 @@ upcomingEvents, birthdayWidget, scheduleWidget, energy, join
 
 ## Adding a new locale
 
-1. Copy `webapp/messages/en.json` to `webapp/messages/<locale>.json`. Replace English values with translations; keep keys identical.
-2. Register the locale in `webapp/src/i18n/`:
-
-   ```ts
-   // webapp/src/i18n/locales.ts (or wherever you keep the locale list)
-   export const locales = ["en", "de", "<your-locale>"] as const;
-   ```
-
-3. For `date-fns` formatting, import the matching locale and add the conditional in places that pick `dateLocale`:
-
-   ```ts
-   import { de, enUS, fr } from "date-fns/locale";
-   const dateLocale = locale === "de" ? de : locale === "fr" ? fr : enUS;
-   ```
-
-4. Add the locale to the CI parity check list (`.github/workflows/ci.yml` → the `i18n-validate` job)
-5. Submit a PR. Partial coverage is fine — falling back to English for missing keys is standard `next-intl` behavior.
+The steps, the two tiers (maintained and community) and the tools are in [CONTRIBUTING.md → Translations](https://github.com/svenger87/tiedenwerk/blob/main/CONTRIBUTING.md#translations). In short: one entry in `src/i18n/locales.ts`, a `messages/<code>.json` started with `npm run i18n:missing -- <code> --json`, and the per-language tables `tsc` asks for. Partial coverage is fine: missing keys read in English.
 
 ## Adding new strings
 
-Always add to **both** `en.json` and `de.json`. The CI's `i18n-validate` job fails the PR if either is missing keys.
+Add every new key to each maintained language: `en.json`, `de.json`, `fr.json` and `zh.json` today. CI's *i18n bundles* job (`npm run i18n:check`) fails the PR when one is missing, when a translation's `{placeholders}` differ from English's, or when a plural lacks a form its language needs.
 
 Convention for new keys:
 

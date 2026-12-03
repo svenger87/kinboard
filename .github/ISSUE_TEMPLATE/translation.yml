@@ -1,0 +1,39 @@
+name: Translate Tiedenwerk into …
+description: Offer a new language, or to review one
+labels: ["help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for offering. Translations come in by pull request; CONTRIBUTING.md → Translations has the steps, and `npm run i18n:missing -- <code> --json` gives you the English text to start from. A language can start partial: anything not yet translated reads in English.
+
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      description: Its name and code, such as "Nederlands (nl)".
+    validations:
+      required: true
+
+  - type: dropdown
+    id: role
+    attributes:
+      label: What you'd like to do
+      options:
+        - Translate it
+        - Review it (I read it natively)
+        - Both
+    validations:
+      required: true
+
+  - type: textarea
+    id: reviewer
+    attributes:
+      label: Who will review new strings?
+      description: A maintained language needs someone who reads it natively and checks its new strings, an hour or two a month. Without one it ships as a community language, which is fine. If that's you, say so; if you know someone, name them.
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Regional variants, terms you're unsure about, or anything we should know.
