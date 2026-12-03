@@ -664,9 +664,13 @@ export function EntityDetailSheet({
   */
   const curatedKeys = IMPORTANT_ATTRIBUTES[domain];
   const attributeKeys = curatedKeys
-    ? // An empty string is HA's "nothing here" (a calendar event's blank
-      // `description`); a row with a label and no value reads as broken.
-      curatedKeys.filter((key) => entity.attributes[key] !== undefined && entity.attributes[key] !== "")
+    ? // `null` and an empty string are HA's "nothing here" (an update's
+      // `skipped_version`, a calendar event's blank `description`); a row
+      // with a label and a dash reads as broken.
+      curatedKeys.filter((key) => {
+        const value = entity.attributes[key];
+        return value !== undefined && value !== null && value !== "";
+      })
     : Object.keys(entity.attributes).filter((key) => {
         if (entity.attributes[key] === undefined) return false;
         if (isPlumbingAttribute(key)) return false;
