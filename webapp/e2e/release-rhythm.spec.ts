@@ -38,7 +38,7 @@ interface Rhythm {
 const REPO = join(__dirname, "..", "..");
 const SCRIPT = join(REPO, "scripts/ci/release-rhythm.mjs");
 /** Imported dynamically: Playwright's require hook mangles a statically imported .mjs (see compose-file.spec.ts). */
-const mod: Promise<Rhythm> = import("../../scripts/ci/release-rhythm.mjs");
+const mod = import("../../scripts/ci/release-rhythm.mjs") as unknown as Promise<Rhythm>;
 const RELEASE_MD = readFileSync(join(REPO, "RELEASE.md"), "utf8");
 
 test.describe("release dates", () => {
