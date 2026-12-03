@@ -37,6 +37,20 @@ export const EMBED_HELP_URL =
   "https://github.com/svenger87/tiedenwerk/wiki/Home-Assistant#home-assistant-dashboards-as-tabs";
 
 /**
+ * `s` without the slashes at its end, and at its start too when `leading`.
+ * A loop rather than `/\/+$/`: that pattern retries from every slash of a
+ * long run in the middle of the string, so its time grows with the square of
+ * the run.
+ */
+function trimSlashes(s: string, leading: boolean): string {
+  let start = 0;
+  let end = s.length;
+  if (leading) while (start < end && s[start] === "/") start++;
+  while (end > start && s[end - 1] === "/") end--;
+  return s.slice(start, end);
+}
+
+/**
  * A dashboard path as Home Assistant writes it in its address — "lovelace",
  * "dashboard-kitchen", or one of its views, "dashboard-kitchen/garden" — with
  * slashes at either end dropped. Null for anything else: letters, digits, `-`
@@ -45,7 +59,7 @@ export const EMBED_HELP_URL =
  * fragment. That address is the household's to set (`embedUrlAcceptable`).
  */
 export function cleanDashboardPath(input: string): string | null {
-  const path = input.trim().replace(/^\/+|\/+$/g, "");
+  const path = trimSlashes(input.trim(), true);
   return /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)?$/.test(path) ? path : null;
 }
 
@@ -104,7 +118,7 @@ export function dashboardFrameUrl(
   if (url.username !== "" || url.password !== "") return null;
   const view = path.includes("/") ? path : `${path}/0`;
   // A base path a reverse proxy put Home Assistant under is kept.
-  url.pathname = `${url.pathname.replace(/\/+$/, "")}/${view}`;
+  url.pathname = `${trimSlashes(url.pathname, false)}/${view}`;
   url.search = kioskQuery(dashboard);
   url.hash = "";
   return url.toString();
