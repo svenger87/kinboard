@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Implemented: shipped in 1.9.0 together with RFC-007 (#253). The milestones after it in §8 (status cards, polled endpoints, dropping the blob's rooms and dashboards) are not part of it |
 | **Date** | 2026-09-08 |
 | **Target release** | unscheduled |
 | **Depends on** | the Home Assistant settings blob (`settings.home_assistant`), Supabase Storage, `lib/safe-image-search.ts` |

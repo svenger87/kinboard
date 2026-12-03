@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft — not yet published |
+| **Status** | Implemented: shipped in 1.9.0 (#165, #167–#176, #181); the Home Assistant side ships from its own repository (§11.1) |
 | **Date** | 2026-08-08 |
 | **Target release** | v1.9 (“Kinboard for Home Assistant”) |
 | **Depends on** | v1.8 Reliability Foundation |

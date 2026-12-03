@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Implemented (#249) |
+| **Status** | Implemented: shipped in 1.9.0 (#249) |
 | **Date** | 2026-09-08 |
 | **Target release** | unscheduled |
 | **Depends on** | the realtime table list, `scheduled_notifications`, the 30s notification processor |

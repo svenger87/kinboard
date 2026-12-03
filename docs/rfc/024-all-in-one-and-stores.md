@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted 2026-11-26. Decided: §11.3–5, 7–12, and automatic updates on every shape (§4.7). With the owner: §11.1, 2, 6 (submissions, license, forum thread). Open until phase 7: §11.13–14 |
+| **Status** | Accepted 2026-11-26. Implemented: shipped in 1.50.0 (from 1.18.0-rc.1) — phase 1a #543, 1 #544, 2 #554, 3 #560, 4 #562, 5 #569 (the all-in-one image, on `next` and version tags, not `latest` yet), §4.6 steps 1–6 #566, #561, #568, #570, #571, #574, updates (§4.7) #567, #585, #604, the move (§4.4) #608. Not done: phase 6, the store submissions (the owner's call, §11.1), and §4.6 step 7, removing the legacy `SUPABASE_URL` and anon-key paths |
 | **Date** | 2026-11-26 |
 | **Depends on** | [RFC-023](023-one-file-install.md) (#540): the secrets store and its init step, the base schema in the image, the job schedule in the image, `compose.yml`. This RFC adds nothing RFC-023 would have to change |
 | **Discussion** | #539 |

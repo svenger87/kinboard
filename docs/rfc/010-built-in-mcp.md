@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft — replaces the separate `mcp/` gateway on `feat/mcp-integration-api` (WIP, unreleased) |
+| **Status** | Implemented: shipped in 1.13.0 (#313); the separate `mcp/` gateway is gone |
 | **Date** | 2026-10-01 |
 | **Target release** | unscheduled — stays WIP until the open items in §9 are decided |
 | **Depends on** | RFC-001 (Integration API, scopes, `integration_tokens`), RFC-002 (Bridge threat model) |

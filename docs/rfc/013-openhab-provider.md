@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Draft — nothing built. Phase 0 (landing RFC-010–012) is done, 1.13.0 (#313); phases 1–5 are not started |
 | **Date** | 2026-10-01 |
 | **Target release** | unscheduled — phase 1 is worth doing on its own; phases 2+ wait for demand (§11) |
 | **Depends on** | RFC-001 (Integration API), RFC-003 (media drivers), RFC-006 (device catalogue), RFC-007 (rooms), RFC-008 (entity detail, dangerous actions), RFC-011 (assistant actions, on `feat/mcp-integration-api`) |

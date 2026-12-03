@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Implemented: shipped in 1.9.0 (#250) |
 | **Date** | 2026-09-08 |
 | **Target release** | unscheduled |
 | **Depends on** | `push_subscriptions.device_id`, `src/lib/push-sender.ts`, the realtime table list, the screensaver provider |

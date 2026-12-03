@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Implemented: step 1 #370 (rc.14), step 2 #371 (rc.15); the shop (step 3) is in progress; dropping the old account columns (step 5) follows in a later release |
+| **Status** | Implemented: shipped in 1.13.0 — step 1 #370 (rc.14), step 2 #371 (rc.15), the shop (step 3) #375 (rc.16), mood (step 4) #369 (rc.14); prices and stage thresholds per family #480 (1.16.0). Not done: step 5, dropping the old `pocket_money_accounts` columns |
 | **Depends on** | RFC-016 (drawn creatures), #353 (points mode, rewards), #361 (server-only writes) |
 | **Decisions taken** | 2026-10-06 by the maintainer, §2 |
 

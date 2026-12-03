@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | M1 implemented, shipped in 1.10.0 (#268): the `family_photos` table, upload, list and delete routes, signed URLs, `upload` as the fifth photo source for the screensaver, the photo widget and the Photos page, Settings → Photos (several files at once, one after another), and §3.4 for every source. Not built: M2 (§4), the folder drop with a progress list, resume after a failed file, and duplicate detection |
 | **Date** | 2026-09-16 |
 | **Target release** | unscheduled |
 | **Depends on** | the photo source contract (`src/hooks/use-photo-source.ts`), Supabase storage, `sharp` |

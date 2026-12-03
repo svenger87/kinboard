@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Approved 2026-11-29; built from 2026-11-30, shipped with the launch release (Windows, Linux; macOS as a window-only beta). Decided with the owner: §2. Proposed after the builder check: §2a. Open: §12. System notifications added 2026-12-01: §14 |
+| **Status** | Approved 2026-11-29; built from 2026-11-30, shipped with the launch release, 1.50.0 (#614) (Windows, Linux; macOS as a window-only beta). Decided with the owner: §2. Proposed after the builder check: §2a. Open: §12. System notifications added 2026-12-01: §14 (#620) |
 | **Date** | 2026-11-29 |
 | **Depends on** | [RFC-022](022-home-designer.md) (designed layouts, the kiosk flag, the reported screen size), [RFC-021](021-idle-screen.md) (bedtime, night), RFC-023/024 (the server it connects to). Nothing in them has to change |
 

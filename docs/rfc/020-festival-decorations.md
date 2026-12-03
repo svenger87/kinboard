@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Idea with a feasibility study; the owner's decisions are in (§8). Nothing built |
+| **Status** | Implemented: shipped in 1.15.0 — Christmas, St Nicholas and St Martin #437 (rc.2); the festival engine, New Year's Eve and all 33 festivals #438, #439, #440 (rc.3). The owner's decisions are in §8 |
 | **Date** | 2026-11-01 |
 | **Depends on** | the Animations switch (#421), weather effects (#420, #429), the colour wash (#422), holiday regions (RFC-014), drawn creatures and the creature shop (RFC-016, RFC-017) |
 
