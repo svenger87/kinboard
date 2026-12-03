@@ -4,6 +4,7 @@ import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Rig, SCRIPT, type Service } from "./helpers/self-update-stub";
+import { writeVapidDockerStub } from "./helpers/vapid-docker-stub";
 
 /**
  * A git install from before the rename, updated to this release by any of
@@ -129,6 +130,7 @@ function throughSetup(env: string): string {
     copyFileSync(join(REPO, "webapp/.env.example"), join(root, "webapp/.env.example"));
     writeFileSync(join(root, "bin/npx"), "#!/bin/sh\necho '{\"publicKey\":\"pub\",\"privateKey\":\"priv\"}'\n");
     chmodSync(join(root, "bin/npx"), 0o755);
+    writeVapidDockerStub(join(root, "bin"));
     writeFileSync(join(root, "webapp/docker/.env"), env);
     const e = cleanEnv();
     e.PATH = `${join(root, "bin")}:${e.PATH}`;

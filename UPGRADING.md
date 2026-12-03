@@ -357,6 +357,14 @@ The steps:
 With the Diun auto-update, the steps say how to hand the updates over to the
 file's own updater after the move.
 
+From 1.52 on, `./start.sh adopt` in `webapp/docker` does these steps for you
+in a terminal: it checks everything first, takes a backup, compares every
+table afterwards, and puts the old stack back by itself if anything fails
+(`--dry-run` to see the plan, `--rollback` to go back later). It refuses an
+install with overlays in `COMPOSE_FILES`; the manual steps cover those. The
+same release also lets `setup.sh` make the push keys without Node.js, through
+the Tiedenwerk image.
+
 ### Optional: move to the all-in-one image
 
 1.50 also brings a third shape: the **all-in-one image**,

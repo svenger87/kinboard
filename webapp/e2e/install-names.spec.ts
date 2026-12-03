@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve as resolvePath } from "node:path";
+import { writeVapidDockerStub } from "./helpers/vapid-docker-stub";
 
 /**
  * New installs are called tiedenwerk (folder, containers, compose project);
@@ -128,7 +129,7 @@ test.describe("compose names", () => {
 });
 
 test("no shipped script addresses a container by a fixed kinboard- name", () => {
-  const scripts = ["docker/start.sh", "docker/tiedenwerk-self-update.sh", "docker/tiedenwerk-entry.sh", "docker/migrate.sh", "image/webapp-entrypoint.sh", "docker/move-to-aio.sh", "docker/migrate-env.sh", "docker/kinboard-updater.sh", "../setup.sh", "../install.sh"];
+  const scripts = ["docker/start.sh", "docker/tiedenwerk-self-update.sh", "docker/tiedenwerk-entry.sh", "docker/migrate.sh", "image/webapp-entrypoint.sh", "docker/move-to-aio.sh", "docker/adopt.sh", "docker/migrate-env.sh", "docker/kinboard-updater.sh", "../setup.sh", "../install.sh"];
   const fixed = /docker\s+(exec|restart|logs|inspect|rm|stop|start|kill)\b[^\n]*\bkinboard-(db|db-init|rest|webapp|cron|go2rtc|diun|webhook)\b/;
   for (const f of scripts) {
     const code = read(f).split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
@@ -150,6 +151,7 @@ test.describe("setup.sh", () => {
     copyFileSync(join(REPO_ROOT, "webapp/.env.example"), join(root, "webapp/.env.example"));
     writeFileSync(join(root, "bin/npx"), '#!/bin/sh\necho \'{"publicKey":"pub","privateKey":"priv"}\'\n');
     chmodSync(join(root, "bin/npx"), 0o755);
+    writeVapidDockerStub(join(root, "bin"));
     if (env !== null) writeFileSync(join(root, "webapp/docker/.env"), env);
     return root;
   }

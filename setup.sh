@@ -353,13 +353,66 @@ fi
 
 take_lock
 
-# node + npx are only needed for VAPID push-notification key generation.
-# Without them setup still completes; push notifications just stay
-# disabled until the user generates VAPID keys themselves later.
+# The push (VAPID) keys are made by the Tiedenwerk image itself (RFC-023
+# PR 9): `docker run` of the image this install runs, with the image's own
+# Node, so the host needs no Node.js. Node + npx on the host remain the
+# fallback for when Docker can't be used from here (not installed, or this
+# user not allowed to reach it). Without either, setup still completes;
+# push notifications just stay disabled until a later ./setup.sh makes them.
 HAVE_NODE=0
+vapid_skipped=""
 if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1; then
   HAVE_NODE=1
 fi
+
+# The image the git install runs: docker-compose.yml's
+# ghcr.io/svenger87/tiedenwerk:${TIEDENWERK_TAG:-${KINBOARD_TAG:-latest}}, the
+# tag taken the same way (the shell, then .env; the new name first).
+vapid_image() {
+  local tag="${TIEDENWERK_TAG:-${KINBOARD_TAG:-}}"
+  [[ -n "$tag" ]] || tag="$(env_get TIEDENWERK_TAG)"
+  [[ -n "$tag" ]] || tag="$(env_get KINBOARD_TAG)"
+  echo "ghcr.io/svenger87/tiedenwerk:${tag:-latest}"
+}
+
+# What tiedenwerk-init's generateVapid does (webapp/image/tiedenwerk-init.mjs):
+# a P-256 pair, the public key uncompressed (65 bytes) and the private scalar
+# (32 bytes), both unpadded base64url, the format `web-push
+# generate-vapid-keys` prints. Inline rather than a command of the image, so
+# every published image can run it, the ones from before this change too.
+VAPID_NODE_SCRIPT='const c=require("node:crypto");const e=c.createECDH("prime256v1");e.generateKeys();let p=e.getPrivateKey();if(p.length<32)p=Buffer.concat([Buffer.alloc(32-p.length),p]);console.log(e.getPublicKey().toString("base64url"));console.log(p.toString("base64url"));'
+
+# Sets vapid_pub and vapid_priv from the image, or vapid_why to the reason it
+# could not, and returns 1. Nothing it prints is a secret: the keys go into
+# variables only.
+vapid_from_image() {
+  local image out
+  vapid_pub="" vapid_priv="" vapid_why=""
+  if ! command -v docker >/dev/null 2>&1; then
+    vapid_why="Docker is not installed (no \`docker\` on PATH)"
+    return 1
+  fi
+  if ! docker info >/dev/null 2>&1; then
+    vapid_why="Docker is installed but not reachable from this user (is the daemon running? is $(id -un) in the docker group?)"
+    return 1
+  fi
+  image="$(vapid_image)"
+  echo "→ generating VAPID keys (web-push) with $image"
+  # --pull missing: the image start.sh up fetches anyway (its progress shows
+  # on stderr); no network inside. Only the keys reach stdout.
+  if ! out="$(docker run --rm --pull missing --network none --entrypoint node "$image" -e "$VAPID_NODE_SCRIPT")"; then
+    vapid_why="\`docker run $image\` failed (offline, or no such tag?)"
+    return 1
+  fi
+  vapid_pub="$(sed -n 1p <<<"$out")"
+  vapid_priv="$(sed -n 2p <<<"$out")"
+  if [[ ! "$vapid_pub" =~ ^B[A-Za-z0-9_-]{86}$ || ! "$vapid_priv" =~ ^[A-Za-z0-9_-]{43}$ ]]; then
+    vapid_pub="" vapid_priv=""
+    vapid_why="$image did not print a key pair"
+    return 1
+  fi
+  return 0
+}
 
 # ----------------------------------------------------------------------
 # 1. Bootstrap the docker stack .env
@@ -638,21 +691,22 @@ fi
 # ----------------------------------------------------------------------
 existing_vapid_pub=$(grep -E "^VAPID_PUBLIC_KEY=" "$DOCKER_ENV" | head -n1 | cut -d= -f2- || true)
 if [[ -z "$existing_vapid_pub" ]] || [[ $force -eq 1 ]]; then
-  if [[ $HAVE_NODE -eq 1 ]]; then
-    echo "→ generating VAPID keys (web-push)"
+  if vapid_from_image; then
+    fill_secret VAPID_PUBLIC_KEY "$vapid_pub" "$DOCKER_ENV"
+    fill_secret VAPID_PRIVATE_KEY "$vapid_priv" "$DOCKER_ENV"
+  elif [[ $HAVE_NODE -eq 1 ]]; then
+    echo "→ generating VAPID keys (web-push) with npx: $vapid_why"
     vapid_output=$(npx --yes web-push generate-vapid-keys --json 2>/dev/null)
     vapid_pub=$(echo "$vapid_output" | node -e "const i=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(i.publicKey)")
     vapid_priv=$(echo "$vapid_output" | node -e "const i=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(i.privateKey)")
     fill_secret VAPID_PUBLIC_KEY "$vapid_pub" "$DOCKER_ENV"
     fill_secret VAPID_PRIVATE_KEY "$vapid_priv" "$DOCKER_ENV"
   else
-    echo "⚠ skipping VAPID key generation (Node.js not on PATH)"
+    echo "⚠ skipping VAPID key generation: $vapid_why, and no Node.js either"
     echo "  Push notifications will be disabled until you generate keys."
-    echo "  To enable later: install Node.js + npx, then re-run ./setup.sh"
-    echo "  (without --force, which would make new passwords too),"
-    echo "  or generate keys manually:"
-    echo "    npx web-push generate-vapid-keys --json"
-    echo "  and add VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY to webapp/docker/.env"
+    echo "  To enable later: make Docker work for this user, then re-run ./setup.sh"
+    echo "  (without --force, which would make new passwords too)."
+    vapid_skipped="$vapid_why"
   fi
 else
   echo "→ VAPID keys already set, leaving alone"
@@ -869,16 +923,16 @@ cat <<EOF
 EOF
 
 # Push-notification status — call it out at the very end so a missing
-# VAPID key (e.g. Node.js wasn't installed at setup time) doesn't get lost
+# VAPID key (e.g. Docker was not usable at setup time) doesn't get lost
 # in the scrollback. Without these, calendar reminders + other push alerts
 # stay silently disabled.
 vapid_pub_now=$(grep -E "^VAPID_PUBLIC_KEY=" "$DOCKER_ENV" | head -n1 | cut -d= -f2- | tr -d '\r' || true)
 if [[ -z "$vapid_pub_now" ]]; then
-  cat <<'EOF'
-⚠ Push notifications are OFF — no VAPID keys are set (Node.js wasn't found
-  when secrets were generated). Calendar reminders and other push alerts
-  stay disabled until you add them. To enable:
-       install Node.js + npx, then re-run:  ./setup.sh
+  cat <<EOF
+⚠ Push notifications are OFF — no VAPID keys are set${vapid_skipped:+ (${vapid_skipped})}.
+  Calendar reminders and other push alerts stay disabled until you add them.
+  Tiedenwerk's image makes them, so Docker is all it takes: once
+  \`docker info\` works for this user, re-run:  ./setup.sh
 
 EOF
 fi
