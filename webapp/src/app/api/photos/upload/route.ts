@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { randomString } from "@/lib/secure-random";
 import sharp from "sharp";
@@ -66,6 +67,28 @@ export async function POST(request: NextRequest) {
 
   const input = Buffer.from(await file.arrayBuffer());
 
+  // The library knows a photo by the bytes that were uploaded, before they
+  // are rotated and re-encoded below (migrations/109). The browser hashes the
+  // same bytes to skip the upload altogether; this is the answer that counts.
+  const contentSha256 = createHash("sha256").update(input).digest("hex");
+
+  const db = createAdminClient();
+
+  // Before sharp spends a second on it. RFC-009 §4, M2.
+  const { data: existing, error: lookupError } = await db
+    .from("family_photos")
+    .select("id")
+    .eq("family_id", familyId)
+    .eq("content_sha256", contentSha256)
+    .maybeSingle();
+  if (lookupError) {
+    console.error("[photos/upload] duplicate lookup failed:", lookupError);
+    return NextResponse.json({ error: "lookup_failed" }, { status: 500 });
+  }
+  if (existing) {
+    return NextResponse.json({ error: "duplicate", photoId: existing.id }, { status: 409 });
+  }
+
   let normalised: Buffer;
   let thumbnail: Buffer;
   let width: number | null = null;
@@ -130,13 +153,7 @@ export async function POST(request: NextRequest) {
     console.error("[photos/upload] thumbnail failed:", err);
   }
 
-  const supabase = createAdminClient();
-
-  const { data: row, error } = await (supabase as never as {
-    from: (t: string) => {
-      insert: (v: unknown) => { select: (s: string) => { single: () => Promise<{ data: unknown; error: unknown }> } };
-    };
-  })
+  const { data: row, error } = await db
     .from("family_photos")
     .insert({
       family_id: familyId,
@@ -147,6 +164,7 @@ export async function POST(request: NextRequest) {
       width,
       height,
       taken_at: takenAt,
+      content_sha256: contentSha256,
     })
     .select("*")
     .single();
@@ -154,6 +172,11 @@ export async function POST(request: NextRequest) {
   if (error) {
     // Leave no orphan: the objects are useless without the row that names them.
     await removeObjects(BUCKET, [storagePath, thumbnailPath]).catch(() => {});
+    // The same bytes arrived twice at once (two tabs, two screens): the
+    // lookup above let both through and the unique index stopped the second.
+    if (error.code === "23505" && /content_sha256/.test(error.message ?? "")) {
+      return NextResponse.json({ error: "duplicate" }, { status: 409 });
+    }
     console.error("[photos/upload] insert failed:", error);
     return NextResponse.json({ error: "insert_failed" }, { status: 500 });
   }

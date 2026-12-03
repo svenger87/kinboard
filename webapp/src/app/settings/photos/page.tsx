@@ -311,8 +311,10 @@ export default function PhotoSettingsPage() {
         />
 
         {/* "Nothing is set up yet" has to mean all four, or a family who
-            connected a NAS is told they have no photo source. */}
-        {!immichConnected && !unsplashConnected && !dlnaConnected && !icloudConnected && (
+            connected a NAS is told they have no photo source — and the
+            uploaded library needs no connection at all: choosing it is
+            setting it up. */}
+        {photoSource !== "upload" && !immichConnected && !unsplashConnected && !dlnaConnected && !icloudConnected && (
           <IntegrationConfigHint
             title={t("notConfiguredTitle")}
             description={t("notConfiguredDescription")}
