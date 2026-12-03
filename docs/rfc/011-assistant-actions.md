@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft — extends RFC-010 on `feat/mcp-integration-api` (WIP, unreleased) |
+| **Status** | Implemented: shipped in 1.13.0 together with RFC-010 (#313) |
 | **Date** | 2026-10-01 |
 | **Depends on** | RFC-001 (Integration API), RFC-002 (Bridge threat model), RFC-006 (device catalogue), RFC-008 (dangerous HA actions), RFC-010 (built-in MCP) |
 | **Supersedes** | RFC-010 §3.6 "tool set unchanged" and §4 "no actuation"; RFC-001 §8 "no write access to anything not named in §5.2" for the routes named here |

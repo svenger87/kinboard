@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Implemented — extends RFC-011 on `feat/mcp-integration-api` (unreleased; deployed to the maintainer's household for testing) |
+| **Status** | Implemented: shipped in 1.13.0 together with RFC-010 and RFC-011 (#313) |
 | **Date** | 2026-10-01 |
 | **Depends on** | RFC-001, RFC-010, RFC-011, RFC-002 §6 |
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Implemented: shipped in 1.9.0 together with RFC-006 (#253) |
 | **Date** | 2026-09-08 |
 | **Target release** | unscheduled |
 | **Depends on** | RFC-006 (`catalogue_items`), the Home Assistant settings blob, `/api/homeassistant/services` |

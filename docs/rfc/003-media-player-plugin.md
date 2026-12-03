@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Partly implemented, shipped in 1.9.0: M1, the Home Assistant driver (#248, power #258), and M3's Home Assistant browsing (#259). Not built: M2's native drivers (UPnP renderer, Frontier Silicon, manual add, dedup grouping) and M3's Frontier Silicon nav lists |
 | **Date** | 2026-09-07 |
 | **Target release** | unscheduled |
 | **Depends on** | the plugin contract (`src/plugins/types.ts`), the Home Assistant integration |

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Done 2026-11-10. Built: §3.2 (#455), §3.4 (#456), §3.1 (#461), on top of §3.0. Dropped by the owner: §3.3 and §3.5 |
+| **Status** | Done 2026-11-10, shipped in 1.16.0. Built: §3.2 (#455), §3.4 (#456), §3.1 (#461), on top of §3.0. Dropped by the owner: §3.3 and §3.5 |
 | **Date** | 2026-11-05, revised 2026-11-10 after 1.15.0 |
 | **Depends on** | drawn creatures and their moods (RFC-016, RFC-017, `lib/creature-mood.ts`), creatures on Home and the family bedtime (#447), the festival engine (RFC-020), the Animations switch (#421), the screensaver's burn-in shift (`BURN_IN_OFFSETS`) |
 

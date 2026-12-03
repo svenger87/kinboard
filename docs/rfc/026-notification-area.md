@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed 2026-12-01 and built with it (#626). A recommendation: the owner can overturn any choice in §8 |
+| **Status** | Proposed 2026-12-01; built in #643 and shipped in 1.51.0 (issue #626). A recommendation: the owner can overturn any choice in §8 |
 | **Date** | 2026-12-01 |
 | **Depends on** | The notification pipeline (`lib/push-sender.ts`, `push_subscriptions`, `notification_preferences`), RFC-025 §14 (the desktop app's outbox), RFC-022 (designed Home, its notices strip §3.4, its widgets), RFC-021 and RFC-025 §7.2 (the night and the display rules) |
 | **Issue** | #626 |

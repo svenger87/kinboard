@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Partly implemented, shipped in 1.9.0 (#256): phase one of §4.5 (the sheet on every tile, the default case §5, R1, R3, the sixteen core domains) and all seven confirmations of §6. Not built: the second branch of §4.5 (helpers, read-only domains, `update`, `siren`, `remote`, `valve`, `lawn_mower`, `water_heater` as their own cases) |
 | **Date** | 2026-09-09 |
 | **Branch** | `fix/automation-detail-sheet` |
 | **Depends on** | RFC-007 (the room-by-room screen), `entity-detail-sheet.tsx`, `use-home-assistant.ts`, `/api/homeassistant/{services,history,states}` |

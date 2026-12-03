@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted 2026-11-26; every open question decided (§11) |
+| **Status** | Accepted 2026-11-26; every open question decided (§11). Implemented: shipped in 1.50.0 (from 1.18.0-rc.1) — §9 PRs 1–8 and 10–14: #546, #548, #550, #555, #549, #552, #557, #556, #558, #547, #559, #542, #565. Not built: the optional PR 9 (VAPID through the image, `./start.sh adopt`) |
 | **Date** | 2026-11-26 |
 | **Depends on** | The 1.15 stack (no Kong, the webapp serves `/rest/v1` and the files itself); the migration runner in the image (`migrate.sh`, `webapp-entrypoint.sh`); the published image `ghcr.io/svenger87/kinboard` |
 | **Discussion** | #539, #282, #106 |

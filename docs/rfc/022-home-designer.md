@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted 2026-11-23 (§7 decided as proposed) |
+| **Status** | Accepted 2026-11-23 (§7 decided as proposed); implemented and shipped in 1.17.0 — step 1 #510, step 2 #511, step 3 #516, steps 4–7 #514 (with #512, #517–#519, #521) and #524, which opened the gate |
 | **Date** | 2026-11-18 |
 | **Depends on** | The layout designer for the screensaver (#478): the `layouts` table and its routes, assignment and defaults, the 48-column grid, `resolveLayout`, `LayoutGrid`/`ListBox`/`useFitToBox`, the editor and Settings → Layouts; the screen matrix (#476); each screen's reported size (#472) |
 | **Discussion** | #282 |

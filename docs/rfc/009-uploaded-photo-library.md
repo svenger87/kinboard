@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Partly implemented: M1 shipped in 1.10.0 (#268). Not built: M2, the folder drop with progress, resume and duplicate detection (§4) |
 | **Date** | 2026-09-16 |
 | **Target release** | unscheduled |
 | **Depends on** | the photo source contract (`src/hooks/use-photo-source.ts`), Supabase storage, `sharp` |

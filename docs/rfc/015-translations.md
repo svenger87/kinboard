@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Draft — the §4 groundwork (phases 0–3 of §10) is not built (server texts still fall back to German, CI holds only `de` to parity, no ICU check). Since written: Chinese (`zh`) added by a contributor in 1.17.0 (#497); French predates this RFC |
 | **Date** | 2026-10-02 |
 | **Target release** | unscheduled. §4 is worth doing whether or not a translation tool is ever adopted. |
 | **Depends on** | RFC-014 (`holiday_region`, Settings → Holidays). The CONTRIBUTING.md "Licensing of contributions" grant. |
