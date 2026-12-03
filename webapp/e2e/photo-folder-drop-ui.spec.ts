@@ -226,6 +226,9 @@ test("the upload route refuses the same bytes itself, whatever the browser did",
 
 test("files dropped on the card go through the same queue, at phone width too", async ({ browser }, info) => {
   const page = await open(browser, { width: 390, height: 844 });
+  // The uploaded library is the saved source here, and needs no connection:
+  // the "nothing set up yet" banner is not for it.
+  await expect(page.getByText("No photo source configured yet")).toHaveCount(0);
   const fresh = await jpeg(10, 10, 10);
   const known = readFileSync(join(dir, "Holiday", "Day 2", "beach.jpg"));
   await page.getByTestId("photo-upload-card").evaluate(
