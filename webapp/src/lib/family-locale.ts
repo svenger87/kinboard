@@ -12,7 +12,7 @@ import { parseRegionSetting } from "@/lib/holidays/region";
  *
  * Until RFC-015 this fell back to German and integration-attention.ts to
  * English, so a family with no saved language got German pushes and
- * English assistant hints. Migration 108 saved the language every family
+ * English assistant hints. Migration 110 saved the language every family
  * had been getting, so nothing changed for an existing family; a new one
  * starts with its creator's language (src/lib/family-create.ts).
  *

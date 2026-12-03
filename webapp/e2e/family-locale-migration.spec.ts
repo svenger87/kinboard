@@ -12,7 +12,7 @@ import {
 } from "./whole-database";
 
 /**
- * migrations/108_family_locale.sql against a real database (RFC-015 §11):
+ * migrations/110_family_locale.sql against a real database (RFC-015 §11):
  * a family without a saved language gets the one it has been getting, a
  * family with one keeps it, and a second run changes nothing.
  *
@@ -30,7 +30,7 @@ test.skip(SKIP_WITHOUT_DATABASE, "no database container reachable, and no FAMILY
 test.beforeEach(acquireWholeDatabase);
 test.afterEach(releaseWholeDatabase);
 
-const MIGRATION = readFileSync(join(process.cwd(), "docker/migrations/108_family_locale.sql"), "utf8");
+const MIGRATION = readFileSync(join(process.cwd(), "docker/migrations/110_family_locale.sql"), "utf8");
 
 function psql(script: string): string {
   return execFileSync(

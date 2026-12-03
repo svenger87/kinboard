@@ -1,4 +1,4 @@
--- migrations/108_family_locale.sql — RFC-015 §4.1: every family has a saved
+-- migrations/110_family_locale.sql — RFC-015 §4.1: every family has a saved
 -- language, so the server's fallback can be English.
 --
 -- The server speaks a family's language when it has no request to ask

@@ -61,7 +61,7 @@ test.describe("migrations", () => {
       // sort before the revoke; nor does asking whether a family exists at
       // all (`SELECT 1 FROM public.families`, 094_first_run), or reading
       // every family's id to write one row each (`FROM public.families f`,
-      // 108_family_locale): a read grants nothing. Anything else naming the
+      // 110_family_locale): a read grants nothing. Anything else naming the
       // table does.
       .filter((f) => /\bpublic\.families\b|\bON\s+families\b|\bTABLE\s+families\b/i.test(
         codeOnly(readFileSync(join(DOCKER, f), "utf8"), { sql: true })
