@@ -1,11 +1,10 @@
 # All-in-one image
 
-> **Release candidates only, for now.** The all-in-one image is published as
-> `ghcr.io/svenger87/tiedenwerk-aio:next` (and `:main`, `:sha-…`, and each
-> version's own tag). It gets `latest` after two release cycles on `next`,
-> measurements on a Raspberry Pi and a rehearsed PostgreSQL upgrade on a copy
-> of real data. Until then, a household's everyday screen is better served by
-> [the compose file](Compose-UIs).
+> **Channels.** From the stable 1.52.0 on, the all-in-one image is published
+> as `ghcr.io/svenger87/tiedenwerk-aio:latest` (stable releases) and `:next`
+> (release candidates), plus `:main`, `:sha-…` and each version's own tag.
+> `latest` never points at a release candidate. Before 1.52.0 it had `:next`
+> and the version tags only.
 
 Tiedenwerk in **one container** with **one folder** for its data: the app, its
 PostgreSQL 17 database, PostgREST and the scheduled jobs, started in order and
@@ -26,7 +25,7 @@ docker run -d --name tiedenwerk \
   -p 3001:3000 \
   -v /srv/tiedenwerk:/data \
   -e TZ=Europe/Berlin \
-  ghcr.io/svenger87/tiedenwerk-aio:next
+  ghcr.io/svenger87/tiedenwerk-aio:latest
 ```
 
 Then open `http://<this machine>:3001` and create your family; every other
@@ -65,10 +64,12 @@ The template is generated with the image and lives in its own repository,
 Until it is in Community Applications, add it by hand: put
 `templates/tiedenwerk.xml` from that repository into
 `/boot/config/plugins/dockerMan/templates-user/` on the flash drive, then
-Docker → Add Container → pick *Tiedenwerk*. Its defaults are Unraid's: the data
-folder `/mnt/user/appdata/tiedenwerk-aio`, PUID 99 and PGID 100, and the stop
-timeout above. (Installing from the template is still to be rehearsed on a real
-Unraid 7 box.) The data folder is not `/mnt/user/appdata/kinboard`, where
+Docker → Add Container → pick *Tiedenwerk* under *User templates*. (Unraid 7
+no longer downloads templates from the Docker page's *Template repositories*
+setting, so adding the repository there does nothing.) Its defaults are
+Unraid's: the image's `latest` tag (stable releases; `next` is offered for
+release candidates), the data folder `/mnt/user/appdata/tiedenwerk-aio`, PUID
+99 and PGID 100, and the stop timeout above. The data folder is not `/mnt/user/appdata/kinboard`, where
 [Self-hosting](Self-hosting) puts a git install: the image refuses a folder
 holding another install's database, so a household with both keeps them apart.
 For automatic updates, add the second template, `tiedenwerk-updater`
@@ -222,7 +223,7 @@ came from still runs, stop it first.
    back, and screens that were signed in stay signed in when they reach it
    under the same address. The automatic backups' schedule comes back with them; check
    that the backups folder is mapped again.
-5. To get updates again, set the tag back to `next`.
+5. To get updates again, set the tag back to `latest` (or `next`).
 
 A backup from an older build than the image you want: restore it on its own
 build first, as above, then update. If the import says the archive is from
@@ -311,8 +312,8 @@ Off unless you turn it on: a second, small container, `tiedenwerk-updater`,
 started next to Tiedenwerk. It is the same updater the compose file uses.
 
 **What it does.** Two minutes after it starts, and then every 30 minutes, it
-asks the registry whether the tag Tiedenwerk runs (`next`, for now) has a newer
-image. When it has:
+asks the registry whether the tag Tiedenwerk runs (`latest`, or `next`) has a newer
+image. On `latest` that is only ever a stable release. When it has:
 
 1. it pulls the new image;
 2. it takes Tiedenwerk's own checked database dump, the one the image takes
@@ -362,9 +363,11 @@ it refuses to update.
 **Unraid.** A second template, `tiedenwerk-updater`, next to Tiedenwerk's in the
 same repository (`templates/tiedenwerk-updater.xml`). Install it after Tiedenwerk;
 leave *Tiedenwerk container* at the name you gave Tiedenwerk (`Tiedenwerk`). Its
-folder is `/mnt/user/appdata/tiedenwerk-updater`. An updater installed
-from the template before the rename keeps its name (`kinboard-updater`) and
-its settings, `KINBOARD_AIO_CONTAINER` included: both names are read.
+folder is `/mnt/user/appdata/tiedenwerk-updater`. It needs no *Extra
+Parameters*: from 1.52.0 on the image starts the updater by itself. An updater
+installed from the template before the rename keeps its name
+(`kinboard-updater`) and its settings, `--entrypoint=kinboard-updater` and
+`KINBOARD_AIO_CONTAINER` included: both names are read and both commands work.
 
 **Plain Docker.** With Tiedenwerk started as above (`--name tiedenwerk`):
 
@@ -373,9 +376,12 @@ docker run -d --name tiedenwerk-updater --restart unless-stopped \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v tiedenwerk-updater:/kinboard \
   -e TIEDENWERK_UPDATER=1 -e TIEDENWERK_AIO_CONTAINER=tiedenwerk \
-  --entrypoint kinboard-updater \
-  ghcr.io/svenger87/tiedenwerk-updater:next
+  --entrypoint tiedenwerk-updater \
+  ghcr.io/svenger87/tiedenwerk-updater:latest
 ```
+
+(`--entrypoint` is needed only for an updater image from before 1.52.0, whose
+own entrypoint is the git install's webhook; it does no harm on a newer one.)
 
 **Compose** (Portainer, Dockge, a terminal): next to the Tiedenwerk service in
 the same file.
@@ -383,17 +389,17 @@ the same file.
 ```yaml
 services:
   tiedenwerk:
-    image: ghcr.io/svenger87/tiedenwerk-aio:next
+    image: ghcr.io/svenger87/tiedenwerk-aio:latest
     container_name: tiedenwerk
     restart: unless-stopped
     stop_grace_period: 60s
     ports: ["3001:3000"]
     volumes: ["/srv/tiedenwerk:/data"]
   tiedenwerk-updater:
-    image: ghcr.io/svenger87/tiedenwerk-updater:next
+    image: ghcr.io/svenger87/tiedenwerk-updater:latest
     container_name: tiedenwerk-updater
     restart: unless-stopped
-    entrypoint: ["kinboard-updater"]
+    entrypoint: ["tiedenwerk-updater"]
     environment:
       TIEDENWERK_UPDATER: "1"
       TIEDENWERK_AIO_CONTAINER: tiedenwerk
@@ -448,7 +454,7 @@ updater:
   schedule with no backup and no way back, and it would apply a release the
   updater skipped. Ticking `tiedenwerk-updater` there is fine.
 - **The template's Repository** is what the updater follows: the tag in it
-  (`:next`). Change it to a version (`:1.50.0`) and both Unraid and the
+  (`:latest`, or `:next` if you picked release candidates). Change it to a version (`:1.50.0`) and both Unraid and the
   updater stay on that version.
 
 ## Moving between the compose file and the all-in-one image
@@ -555,7 +561,7 @@ its tables' columns in another order than a new install's). The command is calle
 `kinboard` on a release candidate from before the rename (and still answers
 to that name until 2.0); 1.17 doesn't have it, and `docker exec …
 kinboard` answers *executable file not found* there. So first put the old install on the tag the all-in-one image
-runs, `next` for now:
+runs: `latest` from the stable 1.52.0 on, or `next` for release candidates. For `next`:
 
 - **git install**: in `webapp/docker/.env`, set `TIEDENWERK_TAG=next`, then
 
@@ -582,7 +588,7 @@ Expected: `"version":"1.50.0"` or later, and `"db":true`.
 only if you have RTSP cameras):
 
 ```bash
-docker pull ghcr.io/svenger87/tiedenwerk-aio:next
+docker pull ghcr.io/svenger87/tiedenwerk-aio:latest   # or :next, the tag both sides run
 docker pull alexxit/go2rtc:1.9.14
 ```
 

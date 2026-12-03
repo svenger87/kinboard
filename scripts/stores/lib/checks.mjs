@@ -426,8 +426,8 @@ export function unraidProblems(xml, profileXml, src) {
 
 /**
  * The updater's template (lib/unraid.mjs, unraidUpdater): CA's format, the
- * updater image of docker.yml on the all-in-one template's channel, its
- * entrypoint, the socket and a folder of its own, the container it looks after
+ * updater image of docker.yml on the all-in-one template's channel, started
+ * by the image's own entrypoint, the socket and a folder of its own, the container it looks after
  * named as the all-in-one template names it, and nothing it does not need: no
  * port, no other path, no privileges.
  * @param {string} xml
@@ -451,7 +451,14 @@ export function unraidUpdaterProblems(xml, aioXml, src) {
   const cu = composeUpdater(src.compose);
   const up = meta.aio.unraid.updater;
   if (one("Name") !== cu.name) p.push(`${at}: Name must be compose.yml's updater container_name, ${cu.name}`);
-  if (one("ExtraParams") !== `--entrypoint=${cu.entrypoint}`) p.push(`${at}: ExtraParams must be exactly --entrypoint=${cu.entrypoint} (the image's own entrypoint is the git install's webhook)`);
+  // No ExtraParams: the image's own entrypoint is the updater's loop (Dockerfile.webhook's updater stage).
+  if ((one("ExtraParams") ?? "").trim() !== "") p.push(`${at}: ExtraParams must be empty (the image's own entrypoint is the updater; CA flags extra parameters), not ${one("ExtraParams")}`);
+  const ep = src.updaterImage?.entrypoint ?? [];
+  // The command is named after the slug (the updater image installs it as /usr/local/bin/<slug>-updater).
+  const cmd = `/usr/local/bin/${meta.slug}-updater`;
+  if (ep.length !== 1 || ep[0] !== cmd) {
+    p.push(`${at}: the updater image's own ENTRYPOINT (Dockerfile.webhook, stage updater) is ${JSON.stringify(ep)}, not ["${cmd}"]: a template without --entrypoint would start something else`);
+  }
   if (one("Privileged") !== "false") p.push(`${at}: Privileged must be false`);
   if (one("WebUI") !== null) p.push(`${at}: the updater has no web interface`);
   if (!channels.aio.stable && one("Beta") !== "true") p.push(`${at}: no stable all-in-one channel yet, so <Beta>true</Beta> is required`);

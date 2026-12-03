@@ -228,22 +228,24 @@ export function imageNamesFromWorkflow(text, owner) {
 /**
  * The channel tags docker.yml publishes: the stable one (only from a release
  * tag without a prerelease part) and the release-candidate one, for the app's
- * image (IMAGE_TAGS) and the database's (POSTGRES_IMAGE_TAGS).
+ * image (IMAGE_TAGS), the database's (POSTGRES_IMAGE_TAGS) and the all-in-one
+ * image's (AIO_IMAGE_TAGS).
  * @param {string} text docker.yml
  */
 export function channelsFromWorkflow(text) {
   const env = yaml.load(text)?.env ?? {};
-  const read = (key, { stableOptional = false } = {}) => {
+  const read = (key) => {
     const raws = [...String(env[key] ?? "").matchAll(/type=raw,value=([^,\s]+),enable=\$\{\{([^}]*)\}\}/g)];
     const stable = raws.find(([, , cond]) => /!contains\(/.test(cond))?.[1];
     const next = raws.find(([, , cond]) => /&&\s*contains\(/.test(cond))?.[1];
-    if ((!stable && !stableOptional) || !next) throw new Error(`docker.yml: ${key} has no stable and release-candidate channel tags`);
-    return { stable: stable ?? null, next };
+    if (!stable || !next) throw new Error(`docker.yml: ${key} has no stable and release-candidate channel tags`);
+    return { stable, next };
   };
-  // The all-in-one image has no stable channel until RFC-024 phase 5's gates
-  // are met (two release cycles on `next`, the Pi, a rehearsed major upgrade):
-  // its listings follow whatever AIO_IMAGE_TAGS publishes.
-  return { app: read("IMAGE_TAGS"), postgres: read("POSTGRES_IMAGE_TAGS"), aio: read("AIO_IMAGE_TAGS", { stableOptional: true }) };
+  // The all-in-one image has had a stable channel (`latest`) since its
+  // listings were readied for Community Applications; the generators still
+  // read `stable ?? next`, so a list without one fails here rather than
+  // quietly putting every listing on release candidates.
+  return { app: read("IMAGE_TAGS"), postgres: read("POSTGRES_IMAGE_TAGS"), aio: read("AIO_IMAGE_TAGS") };
 }
 
 /**
@@ -278,6 +280,40 @@ export function dockerfileStart(text) {
 }
 
 /**
+ * The ENTRYPOINT one named stage of a multi-stage Dockerfile starts (exec
+ * form): its own, or the one it inherits from the earlier stage it is built
+ * FROM; null when neither sets one. What Dockerfile.webhook's `updater` stage
+ * starts, which the Unraid updater template relies on instead of an
+ * --entrypoint of its own.
+ * @param {string} text
+ * @param {string} stage
+ * @returns {string[] | null}
+ */
+export function dockerfileStageEntrypoint(text, stage) {
+  /** @type {Map<string, { base: string, entrypoint: string[] | null }>} */
+  const stages = new Map();
+  let current = null;
+  for (const line of text.split("\n")) {
+    const from = /^FROM\s+(\S+)(?:\s+AS\s+(\S+))?\s*$/i.exec(line);
+    if (from) {
+      current = { base: from[1], entrypoint: null };
+      if (from[2]) stages.set(from[2], current);
+      continue;
+    }
+    if (current && line.startsWith("ENTRYPOINT ")) {
+      const v = JSON.parse(line.slice("ENTRYPOINT ".length));
+      if (!Array.isArray(v)) throw new Error(`a stage's ENTRYPOINT is not in exec form: ${line}`);
+      current.entrypoint = v;
+    }
+  }
+  if (!stages.has(stage)) throw new Error(`the Dockerfile has no stage ${stage}`);
+  for (let s = stages.get(stage), seen = 0; s && seen <= stages.size; s = stages.get(s.base), seen++) {
+    if (s.entrypoint) return s.entrypoint;
+  }
+  return null;
+}
+
+/**
  * Loads and checks every input. Throws with every problem at once.
  * @param {string} [root]
  */
@@ -304,5 +340,6 @@ export function loadSources(root = REPO_ROOT) {
   const images = imageNamesFromWorkflow(workflow, owner);
   const channels = channelsFromWorkflow(workflow);
   const postgresImage = dockerfileStart(readFileSync(join(root, "webapp", "image", "postgres", "Dockerfile"), "utf8"));
-  return { root, metaFile, meta, compose, composeRaw, composeText, images, channels, postgresImage };
+  const updaterImage = { entrypoint: dockerfileStageEntrypoint(readFileSync(join(root, "webapp", "docker", "Dockerfile.webhook"), "utf8"), "updater") };
+  return { root, metaFile, meta, compose, composeRaw, composeText, images, channels, postgresImage, updaterImage };
 }

@@ -97,7 +97,7 @@ store_categories:
 keywords: [family, calendar, dashboard, kiosk, shopping list, home assistant]
 
 icon:
-  png: assets/logos/kinboard-logo-icon-512.png
+  png: assets/logos/tiedenwerk-icon-512.png
   svg: webapp/public/icons/icon-512.svg
 
 # From the wiki for now (RFC-024 §11.8: a dedicated set from the screen matrix
@@ -310,12 +310,13 @@ aio:
     pgid: "100"
     min_version: "6.12"
     # The second, optional template: the updater beside the all-in-one
-    # container (RFC-024 §4.7). Its name, entrypoint, own variables and state
-    # folder come from compose.yml's `updater` service; these are the two
+    # container (RFC-024 §4.7). Its name, own variables and state folder come
+    # from compose.yml's `updater` service (its entrypoint is the image's own,
+    # Dockerfile.webhook's `updater` stage); these are the two
     # variables only the all-in-one case needs, as kinboard-self-update.sh
     # reads them: the container it looks after, and the switch that pauses it.
     updater:
-      category: "Tools:"
+      category: "Tools:System"
       container_env: TIEDENWERK_AIO_CONTAINER
       switch_env: TIEDENWERK_UPDATE_TICK
     # Unraid 7's per-container "Use Tailscale" (the Docker page's hook,

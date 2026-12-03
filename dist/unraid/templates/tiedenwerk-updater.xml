@@ -2,7 +2,7 @@
 <!-- Generated from dist/tiedenwerk.yaml, compose.yml and docker.yml by scripts/stores/build-store-listings.mjs. Do not edit by hand. -->
 <Container version="2">
   <Name>tiedenwerk-updater</Name>
-  <Repository>ghcr.io/svenger87/tiedenwerk-updater:next</Repository>
+  <Repository>ghcr.io/svenger87/tiedenwerk-updater:latest</Repository>
   <Registry>https://github.com/svenger87/tiedenwerk/pkgs/container/tiedenwerk-updater</Registry>
   <Network>bridge</Network>
   <Shell>sh</Shell>
@@ -14,14 +14,12 @@
 It needs the Docker socket to pull and replace containers, and whoever holds that controls the server: this is the only container that gets it. It opens no port. It only ever replaces the one container named under &quot;Tiedenwerk container&quot; (TIEDENWERK_AIO_CONTAINER), and only while that runs the all-in-one image.
 
 Leave Tiedenwerk out of the Auto Update Applications plugin while this runs: that plugin takes no backup and does not go back when an update fails. To pause, set TIEDENWERK_UPDATE_TICK to off.</Overview>
-  <Category>Tools:</Category>
+  <Category>Tools:System</Category>
   <TemplateURL>https://raw.githubusercontent.com/svenger87/tiedenwerk-unraid/main/templates/tiedenwerk-updater.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/kinboard-logo-icon-512.png</Icon>
-  <ExtraParams>--entrypoint=kinboard-updater</ExtraParams>
+  <Icon>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/tiedenwerk-icon-512.png</Icon>
   <Requires>The Tiedenwerk template (the all-in-one container) on this server.</Requires>
   <ExtraSearchTerms>tiedenwerk update updater</ExtraSearchTerms>
   <License>AGPL-3.0-only</License>
-  <Beta>true</Beta>
   <Config Name="Docker socket" Target="/var/run/docker.sock" Default="/var/run/docker.sock" Mode="rw" Description="Docker&apos;s socket, to pull images and replace the Tiedenwerk container. Only this container gets it." Type="Path" Display="always" Required="true" Mask="false">/var/run/docker.sock</Config>
   <Config Name="Updater folder" Target="/kinboard" Default="/mnt/user/appdata/tiedenwerk-updater" Mode="rw" Description="The updater&apos;s log and its record of an update in progress, so that one cut short (a reboot mid-update) is put back." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/tiedenwerk-updater</Config>
   <Config Name="Tiedenwerk container" Target="TIEDENWERK_AIO_CONTAINER" Default="Tiedenwerk" Description="The name of the Tiedenwerk container this updater looks after (the Name in its template)." Type="Variable" Display="always" Required="true" Mask="false">Tiedenwerk</Config>

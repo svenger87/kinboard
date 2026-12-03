@@ -10,7 +10,7 @@ and §10 (`docs/rfc/024-all-in-one-and-stores.md`).
 | CasaOS / ZimaOS | `casaos/Apps/<Name>/docker-compose.yml` | compose with a top-level `x-casaos` block |
 | Umbrel | `umbrel/<app>/` | `umbrel-app.yml`, `docker-compose.yml` with `app_proxy`, and the empty `data/<volume>/` folders |
 | Portainer | `portainer/templates.json`, `portainer/compose.yml` | app templates, format 3; two type-3 templates (stable and release candidates) pointing at the stack file, with an *Automatic updates* switch, and a type-1 template for the all-in-one image |
-| Unraid (Community Applications) | `unraid/` | the whole content of the template repository: `ca_profile.xml`, `templates/<app>.xml` (`<Container version="2">`), `templates/<app>-updater.xml` (the optional updater beside it), `README.md`; for the all-in-one image |
+| Unraid (Community Applications) | `unraid/` | the whole content of the template repository: `ca_profile.xml`, `templates/<app>.xml` (`<Container version="2">`), `templates/<app>-updater.xml` (the optional updater beside it), `README.md`, `LICENSE` (the repository's); for the all-in-one image |
 
 Nothing here is submitted anywhere: when and where is the owner's decision
 (§11.1).
@@ -24,10 +24,14 @@ account (CA's policy), and from then on copies `dist/unraid/` into it after
 each regeneration; nothing pushes there automatically. The template's
 `TemplateURL` points at that repository's raw file, so it answers only once
 the repository exists. The image's tag follows docker.yml's `AIO_IMAGE_TAGS`:
-`next` with `<Beta>true</Beta>` while there is no stable channel, `latest`
-with `next` as a `<Branch>` once there is. CA itself is blocked by its
-licence rule (an OSI-approved licence, §5.1, §11.2); installing by template
-works without it.
+`latest` (stable releases), with `next` (release candidates) offered as a
+`<Branch>`; the updater's template is on the same tag and starts with the
+image's own entrypoint, so it carries no `ExtraParams`. The licence is
+AGPL-3.0, which meets CA's rule (an OSI-approved licence, §5.1), and the
+repository's `LICENSE` is generated into `unraid/` with the templates.
+Unraid 7 no longer downloads anything from the Docker page's *Template
+repositories* setting; without CA, a household copies the template into
+`templates-user/` (`unraid/README.md`).
 
 ## How a listing is produced
 
@@ -91,7 +95,7 @@ one way or the other, or the generator refuses.
 | TrueNAS | the catalog: a new app version, offered in TrueNAS's UI | left out: TrueNAS replaces the app itself, and an updater recreating containers behind its back would fight it |
 | CasaOS / ZimaOS | the store, when the listing's `version` changes | left out, for the same reason |
 | Umbrel | the store, when the manifest's `version` changes | left out: Umbrel updates the app itself, and its rules forbid the Docker socket |
-| Unraid | Unraid's Docker page shows "update ready", and *Apply Update* recreates the container from the template; nothing happens on its own without a plugin | **a second template, `tiedenwerk-updater`, installed by choice.** It gets the Docker socket and a folder of its own (`/mnt/user/appdata/tiedenwerk-updater`), names the container it looks after (`TIEDENWERK_AIO_CONTAINER`, the all-in-one template's Name; an updater installed before the rename keeps its `KINBOARD_AIO_CONTAINER`, which is read too) and runs `kinboard-updater`. It recreates that one container with its own settings and the new image, after the image's own verified dump, and puts the original back if the new one isn't healthy (RFC-024 §4.7; the wiki's All-in-one page). After an update it records the new digest in Unraid's update status, as *Apply Update* does, so the Docker page doesn't go on showing "update ready". The Auto Update Applications plugin should leave Tiedenwerk out: it takes no backup and has no way back |
+| Unraid | Unraid's Docker page shows "update ready", and *Apply Update* recreates the container from the template; nothing happens on its own without a plugin | **a second template, `tiedenwerk-updater`, installed by choice.** It gets the Docker socket and a folder of its own (`/mnt/user/appdata/tiedenwerk-updater`), names the container it looks after (`TIEDENWERK_AIO_CONTAINER`, the all-in-one template's Name; an updater installed before the rename keeps its `KINBOARD_AIO_CONTAINER`, which is read too) and runs the image's own entrypoint, `tiedenwerk-updater` (an updater installed earlier keeps its `--entrypoint=kinboard-updater`, which hands over to it, until 2.0). It recreates that one container with its own settings and the new image, after the image's own verified dump, and puts the original back if the new one isn't healthy (RFC-024 §4.7; the wiki's All-in-one page). After an update it records the new digest in Unraid's update status, as *Apply Update* does, so the Docker page doesn't go on showing "update ready". The Auto Update Applications plugin should leave Tiedenwerk out: it takes no backup and has no way back |
 | Portainer | nothing of Portainer's own for a template's stack, beyond a redeploy by hand | **kept, off by default.** The template's *Automatic updates* field sets `COMPOSE_PROFILES` to `autoupdate`; only then does Compose start `tiedenwerk-updater`, the one container with the socket. Portainer keeps the template's file in its own volume, out of the updater's reach, so it works in container mode: it recreates only `tiedenwerk-init`, `tiedenwerk-db-init` and `tiedenwerk-webapp`, with their own settings and the new image, after a verified backup, and rolls back if the new one isn't healthy. The stack page keeps listing every container. Switching it off again and redeploying leaves the running updater in place (Compose doesn't remove a service whose profile is no longer active); the field's description says to remove `tiedenwerk-updater` by hand, as the wiki says for `compose.yml` |
 
 In all three pinned listings the image itself still takes a verified backup
@@ -197,10 +201,10 @@ explanation: that goes into the metadata's texts or the wiki.
 - `submission:` in `umbrel-app.yml` becomes the pull request's address.
 
 **Unraid** (the all-in-one image; the template from `dist/unraid/`, by hand
-until CA can list it)
+until the CA listing is live)
 
 - The template installs from `/boot/config/plugins/dockerMan/templates-user/`
-  and from the template repository added on the Docker page; the form shows
+  (Unraid 7 ignores the Docker page's template repositories); the form shows
   the port, the data path (`/mnt/user/appdata/tiedenwerk-aio`), PUID 99 and PGID
   100, the advanced variables, and `--stop-timeout=60` survives in Extra
   Parameters.
@@ -212,8 +216,8 @@ until CA can list it)
   guarantees hold (a verified dump before a pending migration).
 - The rls-matrix spec against the installed instance.
 - The updater's template installs beside it: its log names the Tiedenwerk
-  container, the first check records a baseline, and an update of `next`
-  replaces the container (the Docker page keeps its icon, WebUI link and
+  container, the first check records a baseline, and an update of the tag
+  it runs (`latest`, or `next` picked at install) replaces the container (the Docker page keeps its icon, WebUI link and
   autostart), with `pre-update-….sql.gz` in the data folder's `backups`.
   Afterwards the Docker page shows Tiedenwerk up to date (Unraid's
   `/var/lib/docker/unraid-update-status.json` holds the new digest) and

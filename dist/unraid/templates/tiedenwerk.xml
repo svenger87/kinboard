@@ -2,7 +2,7 @@
 <!-- Generated from dist/tiedenwerk.yaml, compose.yml and docker.yml by scripts/stores/build-store-listings.mjs. Do not edit by hand. -->
 <Container version="2">
   <Name>Tiedenwerk</Name>
-  <Repository>ghcr.io/svenger87/tiedenwerk-aio:next</Repository>
+  <Repository>ghcr.io/svenger87/tiedenwerk-aio:latest</Repository>
   <Registry>https://github.com/svenger87/tiedenwerk/pkgs/container/tiedenwerk-aio</Registry>
   <Network>bridge</Network>
   <Shell>sh</Shell>
@@ -21,7 +21,7 @@ Open the app and create your family; every other device joins with the family&ap
   <Category>HomeAutomation: Productivity:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/svenger87/tiedenwerk-unraid/main/templates/tiedenwerk.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/kinboard-logo-icon-512.png</Icon>
+  <Icon>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/tiedenwerk-icon-512.png</Icon>
   <ExtraParams>--stop-timeout=60</ExtraParams>
   <Requires>amd64 or arm64. Nothing else: PostgreSQL and PostgREST run inside the container. RTSP cameras need a separate go2rtc container.</Requires>
   <ExtraSearchTerms>family calendar dashboard kiosk shopping list home assistant</ExtraSearchTerms>
@@ -38,13 +38,17 @@ Open the app and create your family; every other device joins with the family&ap
 Every release: https://github.com/svenger87/tiedenwerk/releases</Changes>
   <MinVer>6.12</MinVer>
   <License>AGPL-3.0-only</License>
-  <Beta>true</Beta>
   <Screenshot>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/dashboard-portrait-light.png</Screenshot>
   <Screenshot>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/calendar-month-view-light.png</Screenshot>
   <Screenshot>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/meals-week-board-light.png</Screenshot>
   <Screenshot>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/shopping-list-mixed-light.png</Screenshot>
   <Screenshot>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/todos-overview-light.png</Screenshot>
   <Screenshot>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/docs/wiki/images/screensaver-designed.png</Screenshot>
+  <DefaultTagDescription>Stable releases</DefaultTagDescription>
+  <Branch>
+    <Tag>next</Tag>
+    <TagDescription>Release candidates: the next version, before it is released</TagDescription>
+  </Branch>
   <TailscaleEnabled>false</TailscaleEnabled>
   <TailscaleIsExitNode>false</TailscaleIsExitNode>
   <TailscaleHostname>tiedenwerk</TailscaleHostname>

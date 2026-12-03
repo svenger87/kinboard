@@ -21,8 +21,7 @@
  * container mode (RFC-023 §4.11.3).
  *
  * Plus a type 1 (single container) template for the all-in-one image
- * (RFC-024 §5.5, phase 5), on its stable channel tag once docker.yml
- * publishes one, on `next` until then.
+ * (RFC-024 §5.5, phase 5), on its stable channel tag (`latest`).
  */
 import { DIST } from "./sources.mjs";
 import { dumpYaml, generatedNotice, links, rawUrl } from "./common.mjs";

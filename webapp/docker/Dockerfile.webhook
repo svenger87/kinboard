@@ -22,8 +22,19 @@
 #     its loop. jq is for its container mode (Portainer's web-editor
 #     stacks), which rebuilds each container's create request from Docker's
 #     own description of it.
+#
+# One file, three stages: `common` holds everything, and the two images differ
+# only in what they start. `updater` (docker.yml's updater job builds it with
+# `target: updater`) starts tiedenwerk-updater, so an updater container needs
+# no entrypoint of its own: the Unraid template sets none. `webhook`, the last
+# stage and so what a build without a target gets (the webhook job, and
+# docker-compose.webhook-build.yml), starts the webhook as it always has.
+# Every compose.yml, Unraid template and `docker run` that names
+# kinboard-updater or tiedenwerk-updater as the entrypoint keeps working with
+# either, and with every updater image from before this split, whose own
+# entrypoint was the webhook.
 
-FROM alpine:3.20
+FROM alpine:3.20 AS common
 
 # TARGETARCH is set automatically by buildkit (amd64 or arm64).
 ARG TARGETARCH
@@ -75,6 +86,12 @@ RUN chmod 0755 /usr/local/bin/tiedenwerk-self-update.sh /usr/local/bin/tiedenwer
 HEALTHCHECK --interval=5m --timeout=10s --start-period=1m --retries=2 \
   CMD pgrep -f 'self-update[.]sh --tick-loop' >/dev/null || pgrep -x webhook >/dev/null || exit 1
 
-EXPOSE 9000
+# The updater: its loop as the container's main process (tiedenwerk-updater
+# with no argument, as PID 1). It opens no port.
+FROM common AS updater
+ENTRYPOINT ["/usr/local/bin/tiedenwerk-updater"]
 
+# The Diun overlay's webhook on a git install. Last, so it stays the default.
+FROM common AS webhook
+EXPOSE 9000
 ENTRYPOINT ["/usr/local/bin/webhook"]

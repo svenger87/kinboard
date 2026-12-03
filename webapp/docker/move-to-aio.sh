@@ -501,7 +501,7 @@ preflight() {
   say "→ fetching $AIO_IMAGE (nothing else is changed)"
   if ! DK_TIMEOUT=900 dk pull -q "$AIO_IMAGE" >/dev/null 2>&1 && ! docker image inspect "$AIO_IMAGE" >/dev/null 2>&1; then
     if [[ "$tag" == latest && -z "$OPT_IMAGE" ]]; then
-      problem "there is no $AIO_IMAGE: the all-in-one image is published for release candidates only, so far. Put this install on the RC channel first: $fix"
+      problem "there is no $AIO_IMAGE yet: the all-in-one image is published as \`latest\` from the stable 1.52.0 on, and for release candidates only before it. Wait for it, or put this install on the RC channel first: $fix"
     else
       problem "could not fetch $AIO_IMAGE (offline? a tag that doesn't exist?)."
     fi

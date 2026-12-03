@@ -17,7 +17,7 @@ name: Docker image
 # And: ghcr.io/svenger87/tiedenwerk-aio (the `aio-*` jobs), the all-in-one
 # image (RFC-024 §4.2, phase 5): built FROM each platform's webapp image by
 # digest, so both shapes are one build, plus PostgreSQL, PostgREST and s6.
-# Not on `latest` yet (AIO_IMAGE_TAGS).
+# `latest` from stable releases, `next` from release candidates (AIO_IMAGE_TAGS).
 #
 # Every one of the five is published under its old name too, until 2.0:
 # ghcr.io/svenger87/kinboard, kinboard-updater, kinboard-webhook,
@@ -179,16 +179,19 @@ env:
     org.opencontainers.image.url=https://tiedenwerk.com
     org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}/wiki/All-in-one
     org.opencontainers.image.vendor=${{ github.repository_owner }}
-  # The same version and channel tags as the webapp (RFC-024 §4.5), except
-  # the stable channel: `next` (release candidates), `main`, `sha-<short>` and
-  # each version tag, but no `latest`, `X` or `X.Y` until two release cycles
-  # on `next`, the Raspberry Pi measurements and a rehearsed PostgreSQL major
-  # upgrade on a copy of real data (RFC-024 §9, phase 5). Adding them is the
-  # change that makes the image stable; the Unraid template follows it.
+  # The webapp's version and channel tags (RFC-024 §4.5), but no `X` or
+  # `X.Y` aliases: `latest` (stable releases only, the same condition as
+  # IMAGE_TAGS, so a release candidate never moves it), `next` (release
+  # candidates), `main`, `sha-<short>` and each version tag. The updater
+  # follows the tag the container was created from, so a household on
+  # `latest` gets stable releases and is never moved to a release candidate.
+  # The Unraid and Portainer listings default to `latest`, with `next` offered
+  # beside it (scripts/stores, channelsFromWorkflow).
   AIO_IMAGE_TAGS: |
     type=ref,event=branch
     type=semver,pattern={{version}}
     type=sha,prefix=sha-,format=short
+    type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
     type=raw,value=next,enable=${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') }}
 
 jobs:
@@ -516,6 +519,9 @@ jobs:
         with:
           context: webapp/docker
           file: webapp/docker/Dockerfile.webhook
+          # The stage whose entrypoint is tiedenwerk-updater: a container
+          # needs no --entrypoint (the Unraid template sets none).
+          target: updater
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -616,6 +622,9 @@ jobs:
         with:
           context: webapp/docker
           file: webapp/docker/Dockerfile.webhook
+          # The webhook's entrypoint (the last stage, named so a new stage
+          # after it cannot change what this image starts).
+          target: webhook
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -904,9 +913,9 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.AIO_IMAGE_NAME }}
             ${{ env.REGISTRY }}/${{ env.LEGACY_AIO_IMAGE_NAME }}
           tags: ${{ env.AIO_IMAGE_TAGS }}
-          # metadata-action's default (latest=auto) adds `latest` to every
-          # stable semver tag by itself, whatever AIO_IMAGE_TAGS says: off
-          # until phase 5's gates are met (see AIO_IMAGE_TAGS).
+          # Tags come from AIO_IMAGE_TAGS and nowhere else: metadata-action's
+          # default (latest=auto) would add `latest` by itself, under its own
+          # rules rather than the list's.
           flavor: latest=false
           labels: ${{ steps.oci.outputs.metadata }}
           annotations: ${{ steps.oci.outputs.metadata }}
@@ -989,9 +998,9 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.AIO_IMAGE_NAME }}
             ${{ env.REGISTRY }}/${{ env.LEGACY_AIO_IMAGE_NAME }}
           tags: ${{ env.AIO_IMAGE_TAGS }}
-          # metadata-action's default (latest=auto) adds `latest` to every
-          # stable semver tag by itself, whatever AIO_IMAGE_TAGS says: off
-          # until phase 5's gates are met (see AIO_IMAGE_TAGS).
+          # Tags come from AIO_IMAGE_TAGS and nowhere else: metadata-action's
+          # default (latest=auto) would add `latest` by itself, under its own
+          # rules rather than the list's.
           flavor: latest=false
           labels: ${{ steps.oci.outputs.metadata }}
           annotations: ${{ steps.oci.outputs.metadata }}

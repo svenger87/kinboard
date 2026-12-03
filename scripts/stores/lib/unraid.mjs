@@ -11,14 +11,17 @@
  *
  * Written to dist/unraid/ as the whole content of the separate template
  * repository the RFC decides on (aio.unraid.repository in the metadata):
- * ca_profile.xml at its root, the template under templates/, and a README.
- * Nothing pushes there; the maintainer copies the folder (dist/README.md).
+ * ca_profile.xml at its root, the templates under templates/, a README and
+ * the licence (the repository's LICENSE, as CA wants one in the template
+ * repository). Nothing pushes there; the maintainer copies the folder
+ * (dist/README.md).
  *
- * The image is docker.yml's AIO_IMAGE_NAME on its stable channel tag when
- * AIO_IMAGE_TAGS publishes one, otherwise on `next` with `<Beta>true</Beta>`;
- * once both exist, `next` is offered as a second tag through `<Branch>`
- * (RFC-024 §4.7's channel table). Unpinned: Unraid's "update ready" compares
- * the tag's registry digest with the local image.
+ * The image is docker.yml's AIO_IMAGE_NAME on its stable channel tag
+ * (`latest`), with `next` offered as a second tag through `<Branch>`
+ * (RFC-024 §4.7's channel table). Without a stable channel it would be `next`
+ * with `<Beta>true</Beta>`; sources.mjs refuses an AIO_IMAGE_TAGS without one.
+ * Unpinned: Unraid's "update ready" compares the tag's registry digest with
+ * the local image.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -70,8 +73,11 @@ export function unraidRepo(meta) {
 
 /**
  * compose.yml's updater service, as the Unraid template needs it: its
- * container name, its entrypoint, the variables it sets to fixed values, and
- * the folder it keeps its state in (the mount that is not the socket).
+ * container name, the variables it sets to fixed values, and the folder it
+ * keeps its state in (the mount that is not the socket). Its entrypoint too,
+ * when it names one (compose.yml does, so an install pinned to an updater
+ * image older than the image's own updater entrypoint still
+ * starts the loop); the template does not need it.
  * @param {any} compose
  */
 export function composeUpdater(compose) {
@@ -80,8 +86,8 @@ export function composeUpdater(compose) {
   const entrypoint = [].concat(svc.entrypoint ?? [])[0];
   const env = Object.entries(svc.environment ?? {}).filter(([, v]) => !String(v).includes("${"));
   const state = (svc.volumes ?? []).map(String).find((v) => !v.includes(DOCKER_SOCKET))?.split(":").pop();
-  if (!svc.container_name || !entrypoint || !state) throw new Error("compose.yml's updater lacks a container_name, an entrypoint or a state volume");
-  return { name: String(svc.container_name), entrypoint: String(entrypoint), env, state };
+  if (!svc.container_name || !state) throw new Error("compose.yml's updater lacks a container_name or a state volume");
+  return { name: String(svc.container_name), entrypoint: entrypoint === undefined ? null : String(entrypoint), env, state };
 }
 
 /**
@@ -90,8 +96,9 @@ export function composeUpdater(compose) {
  * the server that gets the Docker socket; the all-in-one template never does
  * (lib/checks.mjs holds both). It names the container it updates (the first
  * template's Name, which Unraid makes the container's name), keeps its
- * journal in a folder of its own, and runs compose.yml's updater entrypoint
- * instead of the image's own (the git install's webhook).
+ * journal in a folder of its own, and runs the image's own entrypoint
+ * (the updater command, Dockerfile.webhook's `updater` stage), so it needs no
+ * ExtraParams.
  */
 export function unraidUpdater(src, tag) {
   const { meta, images } = src;
@@ -128,7 +135,6 @@ export function unraidUpdater(src, tag) {
     el("Category", up.category),
     el("TemplateURL", updaterTemplateUrl),
     el("Icon", rawUrl(meta, meta.icon.png)),
-    el("ExtraParams", `--entrypoint=${c.entrypoint}`),
     el("Requires", `The ${meta.name} template (the all-in-one container) on this server.`),
     el("ExtraSearchTerms", `${meta.slug} update updater`),
     el("License", meta.license),
@@ -287,9 +293,15 @@ export function unraid(src) {
     "",
     "## Install without Community Applications",
     "",
-    `Add \`${web}\` to the Docker page's template repositories, or copy \`${file}\` (from \`${templateUrl}\`)`,
-    "into `/boot/config/plugins/dockerMan/templates-user/` on the flash drive; then Docker → Add Container and pick the",
-    "template. (To be confirmed on a real Unraid 7 box before any submission: RFC-024 §10.)",
+    `Copy \`${file}\` (from \`${templateUrl}\`),`,
+    `and \`${updaterFile}\` for automatic updates, into \`/boot/config/plugins/dockerMan/templates-user/\` on the flash`,
+    "drive; then Docker → Add Container, and pick it under *User templates*. Unraid 7's Docker manager lists every `.xml`",
+    "in that folder there. Its *Template repositories* setting no longer downloads anything, so adding",
+    `\`${web}\` there does nothing.`,
+    "",
+    `The template installs \`${images.aio}:${tag}\`${stable ? ", stable releases" : ""}${stable && channels.aio.next ? `; pick \`${channels.aio.next}\` instead for release candidates` : ""}.`,
+    "The updater follows whichever tag the container runs: on `latest` it installs stable releases only, and a version",
+    "tag (a pinned version) never moves.",
     "",
     `Set the container's data folder (default \`${dataPath}\`) to a folder on a disk or the cache, and PUID/PGID to the`,
     `owner of that folder (${u.puid}:${u.pgid}, Unraid's nobody:users, by default). Moving an existing ${meta.name} install here:`,
@@ -306,11 +318,12 @@ export function unraid(src) {
     `HTTPS: switch on "Use Tailscale" in the container's settings (Unraid 7; Serve on port ${meta.ports.web.container} is preset, off by default),`,
     `or see ${l.docs}/HTTPS for the other ways and what each one means.`,
     "",
-    `Support: ${l.support}. Documentation: ${l.docs}. Licence: ${meta.license}.`,
+    `Support: ${l.support}. Documentation: ${l.docs}. Licence: ${meta.license} (\`LICENSE\`, the same text as ${meta.name}'s).`,
     "",
   ].join("\n");
 
   return {
+    [`${UNRAID_DIR}/LICENSE`]: readFileSync(join(root, "LICENSE"), "utf8"),
     [`${UNRAID_DIR}/${file}`]: xml,
     [`${UNRAID_DIR}/${updaterFile}`]: unraidUpdater(src, tag),
     [`${UNRAID_DIR}/ca_profile.xml`]: profile,

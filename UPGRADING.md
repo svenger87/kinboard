@@ -364,7 +364,8 @@ file's own updater after the move.
 container instead of six or seven, updates by its own updater or by the NAS
 (Unraid's Docker page, Portainer), and scheduled backups switched on in
 Settings. It has no `latest` tag yet: it follows the release candidates
-(`:next`), or stays on a version you pin, such as `:1.50.0`. Anyone happy with their git install or `compose.yml` stays where
+(`:next`), or stays on a version you pin, such as `:1.50.0`. (From the stable
+1.52.0 on it has `latest` too, for stable releases only.) Anyone happy with their git install or `compose.yml` stays where
 they are: both stay supported, and nothing moves on its own.
 
 The move is an export from your install and an import into a new all-in-one
