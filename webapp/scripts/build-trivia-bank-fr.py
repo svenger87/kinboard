@@ -24,9 +24,15 @@ Filtering (the run prints the count for each rule):
 
   - the "Pour adultes" category is left out: the board is a family
     screen, and its questions are adult-themed;
+  - the "Célébrités" category is left out too: it is mostly gossip of
+    its day about living people (affairs, lawsuits, court cases), which
+    neither suits a family screen nor ages well;
+  - a dozen single questions about sex, nudity or drugs, or a crime,
+    are left out by their text (EXCLUDED_QUESTIONS);
   - a question is dropped when its propositions are not four distinct
     answers, when the correct answer is not one of them, or when the
-    same question (case and spacing aside) was already kept;
+    same question (case, spacing and quote marks aside) was already
+    kept;
   - the anecdote and the Wikipedia link each question carries are
     dropped: the packed shape has no room for them (the licence asks
     that changes be noted; the bank's NOTICE.md notes this one);
@@ -70,7 +76,26 @@ LISTING_URL = (
     "http://openquizzdb.org/listing.php"
 )
 USER_AGENT = "tiedenwerk-trivia-bank-builder (https://github.com/svenger87/tiedenwerk)"
-EXCLUDED_CATEGORIES = {"Pour adultes"}
+EXCLUDED_CATEGORIES = {"Pour adultes", "Célébrités"}
+
+# Single questions left out of categories that are otherwise kept: the
+# ones about sex, nudity or drugs, or a crime that is no question for a
+# family screen. Matched on the cleaned question text; the run fails if
+# one no longer matches, so the list can't go stale unnoticed.
+EXCLUDED_QUESTIONS = {
+    "Pour qui Kim Basinger se lance-t-elle dans un strip-tease torride dans '9 semaines 1/2' ?",
+    "De quel magazine Charlize Theron a-t-elle fait la une en juin 1999 ?",
+    "Quel réalisateur disait de Marilyn Monroe qu'elle avait « le sexe affiché sur la figure » ?",
+    "Qui tient la vedette dans la comédie « Sexe entre amis » aux côtés de Justin Timberlake ?",
+    "Sous quel nom Marilyn Monroe a-t-elle posé nue pour le photographe Tom Kelly ?",
+    "Comment voyez-vous les éléphants après avoir abusé du cannabis ?",
+    "Combien de fois Pamela Anderson est-elle apparu en couverture du 'Playboy' américain ?",
+    "Lesquels de ces deux gardiens de but ont été contrôlés positifs au cannabis ?",
+    "Quelle participante de 'Secret Story' est réalisatrice de films pornographiques ?",
+    "Quel cerveau présumé du gang des Barbares fut impliqué dans l'assassinat d'Ilan Halimi ?",
+    "Dans quel rayon BD peut-on trouver l'album 'Fraise et chocolat' ?",
+    "Quel couturier a fait poser Naomi Campbell et Dita Von Teese nues pour ses tee-shirts ?",
+}
 LEVELS = ("débutant", "confirmé", "expert")
 
 OUT = os.path.join(
@@ -213,6 +238,9 @@ def clean(text) -> str:
 
 
 def dedupe_key(question: str) -> str:
+    # Quote marks vary between copies of the same question (« » vs ' '),
+    # so they don't count when looking for repeats.
+    question = re.sub(r"[\"'«»“”‘’]", "", question)
     return re.sub(r"\s+", " ", question).strip().lower()
 
 
@@ -268,6 +296,7 @@ def main() -> int:
 
     rows = []
     seen = set()
+    matched = set()
     report = {
         "quizz_files": 0,
         "unparsed": 0,
@@ -275,6 +304,7 @@ def main() -> int:
         "excluded_category_quizz": 0,
         "source_questions": 0,
         "dropped_bad_propositions": 0,
+        "dropped_unsuitable": 0,
         "dropped_duplicates": 0,
     }
     per_category = {}
@@ -316,6 +346,10 @@ def main() -> int:
                 ):
                     report["dropped_bad_propositions"] += 1
                     continue
+                if question in EXCLUDED_QUESTIONS:
+                    report["dropped_unsuitable"] += 1
+                    matched.add(question)
+                    continue
                 key = dedupe_key(question)
                 if key in seen:
                     report["dropped_duplicates"] += 1
@@ -327,6 +361,12 @@ def main() -> int:
                 )
                 per_category[category] = per_category.get(category, 0) + 1
                 per_difficulty[difficulty] += 1
+
+    stale = EXCLUDED_QUESTIONS - matched
+    if stale:
+        for q in sorted(stale):
+            print(f"excluded question not found: {q}", file=sys.stderr)
+        return 1
 
     # Stable sort: within a category and difficulty the questions keep
     # their source order (quizz id, then the quizz's own order).

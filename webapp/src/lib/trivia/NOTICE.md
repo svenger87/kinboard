@@ -23,7 +23,7 @@ translations.
 
 ## The French bank
 
-`bank.fr.json` in this folder holds 8,498 multiple-choice questions from
+`bank.fr.json` in this folder holds 7,068 multiple-choice questions from
 **OpenQuizzDB**, <https://www.openquizzdb.org>, © OpenQuizzDB and its
 contributors, licensed under **CC BY-SA 4.0** as well. The questions are
 the selection of 12 February 2022, kept in a copy of the site's downloads
@@ -39,8 +39,13 @@ follow the board's language, which lands separately.
   the packed shape has no room for them.
 - The "Pour adultes" category is left out: the board is a family screen,
   and its questions are adult-themed.
+- The "Célébrités" category is left out as well: it is mostly gossip of
+  its day about living people, which doesn't suit a family screen.
+- Twelve single questions about sex, nudity, drugs or a crime are left
+  out; the builder lists them by their text.
 - Questions whose propositions are not four distinct answers, and
-  repeats of a question already kept, are dropped (52 in all).
+  repeats of a question already kept (quote marks aside), are dropped
+  (60 in all).
 - Whitespace in questions and answers is normalised (trimmed, runs
   collapsed); nothing else is edited.
 - Each question is packed in the same row shape as the English bank,

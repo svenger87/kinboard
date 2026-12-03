@@ -53,7 +53,7 @@ test("every French bank question passes the same integrity checks", () => {
     expect(wrong).not.toContain(a);
     // The builder drops repeats; a duplicate question in the packed
     // bank would show the same question twice on the board.
-    const key = q.toLowerCase();
+    const key = q.replace(/["'«»“”‘’]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
     expect(seen.has(key)).toBe(false);
     seen.add(key);
   }
@@ -62,6 +62,9 @@ test("every French bank question passes the same integrity checks", () => {
 test("the French bank's source and licence are noted beside it", () => {
   const notice = readFileSync("src/lib/trivia/NOTICE.md", "utf8");
   expect(notice).toContain("OpenQuizzDB");
+  // A family screen: the adults-only and celebrity-gossip quizz stay out.
+  expect(bankFr.cats).not.toContain("Pour adultes");
+  expect(bankFr.cats).not.toContain("Célébrités");
   expect(existsSync("src/plugins/games/trivia/bank.fr.json")).toBe(false);
 });
 
