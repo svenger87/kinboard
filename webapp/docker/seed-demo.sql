@@ -597,12 +597,31 @@ FROM generate_series(1, 42) AS i;
 -- different avatar tiers, which is what makes the progression legible.
 INSERT INTO public.pocket_money_accounts
     (family_id, person_id, currency, balance_cents, apr_bps, weekly_allowance_cents,
-     allowance_day_of_week, avatar_species, lifetime_saved_cents, last_seen_tier, best_tier)
+     allowance_day_of_week, lifetime_saved_cents)
 VALUES
     ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a3',
-     'EUR', 2480, 300, 500, 6, 'dragon', 7300, 4, 4),
+     'EUR', 2480, 300, 500, 6, 7300),
     ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a4',
-     'EUR', 640, 300, 300, 6, 'turtle', 1900, 2, 2);
+     'EUR', 640, 300, 300, 6, 1900);
+
+-- Their creatures (RFC-017): a dragon and a penguin growing with the money
+-- saved above, at the stages it reaches. (The seed used to name a turtle,
+-- which was never one of the species, src/plugins/pocket-money/catalog/
+-- avatars.json.) Until RFC-017 these were columns of
+-- the account; the seed wrote them there, and since the move the demo
+-- children had no creature at all -- the one-time backfill runs only when the
+-- table is created, before this seed. Guarded like the sections below.
+DO $seed$
+BEGIN
+  IF to_regclass('public.creatures') IS NOT NULL THEN
+    INSERT INTO public.creatures
+        (person_id, family_id, species, style, best_tier, last_seen_tier, grows_with, enabled)
+    VALUES
+        ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-000000000001', 'dragon', 'classic', 4, 4, 'money', true),
+        ('00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-000000000001', 'penguin', 'classic', 2, 2, 'money', true)
+    ON CONFLICT (person_id) DO NOTHING;
+  END IF;
+END $seed$;
 
 -- =========================================================================
 -- Everything shipped since this seed was first written
