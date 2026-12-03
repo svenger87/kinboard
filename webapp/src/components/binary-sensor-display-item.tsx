@@ -24,9 +24,9 @@ import {
 } from "lucide-react";
 import type { HAEntity, RoomEntity } from "@/types/home-assistant";
 import { formatDistanceToNow } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { binarySensorStateKey } from "@/lib/ha-entity-display";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 interface BinarySensorDisplayItemProps {
   roomEntity: RoomEntity;
@@ -153,8 +153,7 @@ export function BinarySensorDisplayItem({
 }: BinarySensorDisplayItemProps) {
   const tState = useTranslations("homeAutomation.entityState");
   const tBinary = useTranslations("homeAutomation.binarySensorState");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
   const isUnavailable =
     entity.state === "unavailable" || entity.state === "unknown";
   const label = roomEntity.display_name || entity.name;

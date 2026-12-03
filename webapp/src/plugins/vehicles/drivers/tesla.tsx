@@ -2,8 +2,7 @@
 
 import { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
-import { useTranslations, useLocale } from "next-intl";
-import { getIntlLocale } from "@/i18n/intl-locale";
+import { useTranslations } from "next-intl";
 import {
   Car,
   Battery,
@@ -62,6 +61,7 @@ import {
 } from "@/plugins/vehicles/entity-read";
 import { readVehicle, vehicleEntityIds } from "@/plugins/vehicles/readings";
 import { EntitySelector } from "@/plugins/vehicles/components/entity-selector";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 // ---------------------------------------------------------------------------
 // TeslaConfig — canonical definition lives here; re-exported from
@@ -148,8 +148,7 @@ export function TeslaCard({ vehicle }: { vehicle: Vehicle }) {
   const t = useTranslations("tesla");
   const tBinary = useTranslations("tesla.binaryState");
   const tLocation = useTranslations("tesla.location");
-  const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
   const { data: settings, isLoading: loadingSettings, refetch } =
     useHomeAssistantStatus();
   const teslaConfig = vehicle.config as TeslaConfig;
@@ -820,8 +819,7 @@ export function TeslaCard({ vehicle }: { vehicle: Vehicle }) {
 // ---------------------------------------------------------------------------
 export function TeslaWidgetCard({ vehicle }: { vehicle: Vehicle }) {
   const t = useTranslations("tesla");
-  const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
   const config = vehicle.config as TeslaConfig;
   const { data: settings } = useHomeAssistantStatus();
   const haConnected = Boolean(settings?.url && settings?.access_token);

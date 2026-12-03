@@ -1,10 +1,10 @@
 "use client";
 
 import { User, MapPin, Clock, Battery } from "lucide-react";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useTimeFormat } from "@/hooks/use-time-format";
-import { getIntlLocale } from "@/i18n/intl-locale";
 import type { HAEntity, DashboardCard } from "@/types/home-assistant";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 interface PersonCardProps {
   card: DashboardCard;
@@ -13,8 +13,7 @@ interface PersonCardProps {
 
 export function PersonCard({ card, entity }: PersonCardProps) {
   const t = useTranslations("homeAutomation.cards.person");
-  const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
   const { formatTime } = useTimeFormat();
   const label = card.display_name || entity.name;
   const isUnavailable = entity.state === "unavailable";

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { VISIBLE_CALENDARS } from "@/lib/google-calendar-reconcile";
 import { formatEventTime } from "@/lib/notifications/format";
+import { getFamilyFormat } from "@/lib/family-locale";
+import { getPushTranslator } from "@/lib/notifications/messages";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +68,10 @@ export async function POST(request: NextRequest) {
   let totalSkipped = 0;
 
   for (const familyId of familyIds) {
+    // process-notifications words the push itself again; the stored body was
+    // German for everyone ("Beginnt um …") and is now the family's.
+    const { locale, intlLocale } = await getFamilyFormat(familyId, supabase);
+    const t = getPushTranslator(locale);
     // Read the family's configured reminder offset (take MAX across all device rows
     // to be conservative — every device gets a fair chance to receive the reminder).
     const { data: prefsData } = await supabase
@@ -156,7 +162,7 @@ export async function POST(request: NextRequest) {
         new Date(event.start_at).getTime() - reminderMinutes * 60 * 1000
       );
 
-      const timeStr = formatEventTime(event.start_at);
+      const timeStr = formatEventTime(event.start_at, intlLocale);
 
       const { error: insertError } = await supabase
         .from("scheduled_notifications")
@@ -165,7 +171,7 @@ export async function POST(request: NextRequest) {
           notification_type: "calendar_reminder",
           scheduled_for: scheduledFor.toISOString(),
           title: event.title,
-          body: `Beginnt um ${timeStr}`,
+          body: t("eventStartsAt", { time: timeStr }),
           data: {
             event_id: event.id,
             calendar_id: event.calendar_id,

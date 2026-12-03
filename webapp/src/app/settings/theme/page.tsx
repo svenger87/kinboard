@@ -5,7 +5,6 @@ import { motion } from "framer-motion";
 import { Palette, Moon, Sun, Clock, Loader2, Type, Wind } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { format } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -32,6 +31,7 @@ import {
   type FontStyleCjkId,
   type FontStyleCjkSettings,
 } from "@/lib/font-style-cjk";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 // Month names are computed per-locale via date-fns; these are the
 // theme metadata only. The "name" is decorative branding kept in
@@ -115,7 +115,7 @@ const DEFAULT_SETTINGS: ThemeSettings = {
 export default function ThemeSettingsPage() {
   const t = useTranslations("settings.theme");
   const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
   const currentMonth = new Date().getMonth();
   const { theme, setTheme } = useTheme();
 

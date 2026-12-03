@@ -32,18 +32,18 @@ import {
 } from "@/components/ui/tooltip";
 import Link from "next/link";
 import { personText, personTint } from "@/lib/person-color";
-import { useLocale, useTranslations } from "next-intl";
-import { format } from "date-fns";
+import { useTranslations } from "next-intl";
 import { useSchedules, usePeople } from "@/hooks";
 import { useSchoolBreaks } from "@/hooks/use-school-days";
 import { addDays, toLocalDateKey } from "@/lib/local-date";
 import { dayOfWeekOf, nextSchoolDay, NEXT_SCHOOL_DAY_HORIZON, schoolDayStatusOn } from "@/lib/school-day-rule";
-import { holidayEndPattern, keyToDate } from "@/lib/holiday-entries";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
+import { keyToDate } from "@/lib/holiday-entries";
 import { useSetting } from "@/hooks";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { DEFAULT_SCHEDULE_WIDGET_SETTINGS, type ScheduleWidgetSettings } from "@/types/widgets";
 import { useTimeFormat } from "@/hooks/use-time-format";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 export interface TimeSlot {
   period: number;
@@ -171,7 +171,7 @@ export interface ScheduleSource {
  */
 export function useScheduleDay(propPersonId: string | undefined, shared?: ScheduleSource) {
   const t = useTranslations("scheduleWidget");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const [currentTime, setCurrentTime] = useState(new Date());
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
   const ownPeople = usePeople({ enabled: !shared });
@@ -228,7 +228,7 @@ export function useScheduleDay(propPersonId: string | undefined, shared?: Schedu
     : next.date === addDays(todayKey, 1)
       ? t("nextSchoolDay")
       : t("nextSchoolDayOn", {
-          date: format(keyToDate(next.date), holidayEndPattern(locale), { locale: getDateFnsLocale(locale) }),
+          date: formatDay(keyToDate(next.date), intlLocale, "weekdayDayMonth"),
         });
 
   // Find schedule for today

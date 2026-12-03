@@ -88,7 +88,7 @@ Public holidays have their own page, **Settings → Holidays**, independent of t
 - One list of languages, `webapp/src/i18n/locales.ts` (`LOCALES`: code, native name, default Intl tag, maintained or community, writing direction). The pickers, the server, the CI check and the per-language tables all read it
 - Bundles in `webapp/messages/<code>.json`, one per language. Each is laid over English (`src/i18n/request.ts`, our own `deepMerge`), so a key a language lacks reads in English instead of as its key path
 - Each component uses `useTranslations("namespace")(key)` rather than hardcoded strings
-- Date / time / number formatting via `date-fns` with `getDateFnsLocale(locale)`, and `Intl` with `getIntlLocale(locale)`; never a hard-coded `"de-DE"` or `"en-US"` for anything a person reads
+- Date / time / number formatting in the screen's language, written the way the family's holiday region writes it (German in Austria says "Jänner", in Switzerland 1'234.50; no region, or a region that doesn't speak the language, gives the language's default). Components use `useDateFnsLocale()` with `date-fns` and `useIntlLocale()` with `Intl` (`src/hooks/use-intl-locale.ts`), and `formatDay(date, intlLocale, style)` (`src/lib/format-day.ts`) for a day and month, never a pattern like `"d. MMM"` that fixes one language's order; the server uses `getFamilyFormat()`. The countries each language follows are `regions` in `src/i18n/locale-data.ts`. Never a hard-coded `"de-DE"` or `"en-US"` for anything a person reads
 
 The bundles are deeply nested by feature. Top-level namespaces:
 

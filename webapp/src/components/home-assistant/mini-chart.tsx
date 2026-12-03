@@ -2,11 +2,10 @@
 
 import { useMemo } from "react";
 import { AreaChart, Area, ResponsiveContainer, Tooltip } from "recharts";
-import { useLocale } from "next-intl";
 import { useTimeFormat } from "@/hooks/use-time-format";
-import { getIntlLocale } from "@/i18n/intl-locale";
 import { cn } from "@/lib/utils";
 import type { EntityHistory } from "@/types/home-assistant";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 interface MiniChartProps {
   history: EntityHistory | null | undefined;
@@ -27,8 +26,7 @@ export function MiniChart({
 }: MiniChartProps) {
   // Gradient ids must be DOM-id-safe; token strings contain "(" / ")" / spaces, so slugify.
   const gradientId = `miniGradient-${color.replace(/[^a-zA-Z0-9]/g, "")}`;
-  const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
   const { formatTime } = useTimeFormat();
 
   // Transform history data for chart

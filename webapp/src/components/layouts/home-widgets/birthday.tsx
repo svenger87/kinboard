@@ -1,17 +1,17 @@
 "use client";
 
 import { useMemo } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import { format } from "date-fns";
+import { useTranslations } from "next-intl";
 import { Cake, Gift, PartyPopper } from "lucide-react";
 import { PersonAvatar } from "@/components/person-avatar";
 import { useHomeDataContext } from "@/components/layouts/home-data-context";
 import { birthdaysAhead, calculateUpcomingAge } from "@/components/widgets/birthday-widget";
 import { hasBirthYear } from "@/lib/birthday";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { HOME_ROW, HomeEmptyLine, HomeList } from "./list-shared";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard } from "./frame";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 type Entry = ReturnType<typeof birthdaysAhead>[number];
 
@@ -20,7 +20,7 @@ const keyOf = (b: Entry) => b.id;
 /** Every birthday, the next one first, as many as fit. "+n" and the title open /birthdays. */
 export function BirthdayHomeWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("birthdayWidget");
-  const dateLocale = getDateFnsLocale(useLocale());
+  const intlLocale = useIntlLocale();
   const { birthdays, people, today } = useHomeDataContext();
   const entries = useMemo(() => birthdaysAhead(birthdays, people, today), [birthdays, people, today]);
 
@@ -42,7 +42,7 @@ export function BirthdayHomeWidget({ editing }: HomeWidgetProps) {
             <p className="break-words home-body font-medium leading-snug">
               {hasBirthYear(b.date) ? t("turnsAge", { name: b.name, age: calculateUpcomingAge(b.date) }) : b.name}
             </p>
-            <p className="home-meta tabular-nums text-muted-foreground">{format(b.date, "d. MMM", { locale: dateLocale })}</p>
+            <p className="home-meta tabular-nums text-muted-foreground">{formatDay(b.date, intlLocale, "dayMonth")}</p>
           </div>
           <span
             className={`shrink-0 rounded-full px-[0.6em] py-[0.15em] home-meta font-semibold tabular-nums ${

@@ -16,10 +16,11 @@ import {
   useUpdateSchoolHoliday,
   type SchoolHoliday,
 } from "@/hooks/use-supabase-queries";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
-/** "11.08.2026 – 21.08.2026", in the viewer's locale. */
-function formatHolidayRange(startsOn: string, endsOn: string): string {
-  const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString();
+/** "11.08.2026 – 21.08.2026", in the screen's language and the family's region (it was the browser's). */
+function formatHolidayRange(startsOn: string, endsOn: string, intlLocale: string): string {
+  const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale);
   return startsOn === endsOn ? fmt(startsOn) : `${fmt(startsOn)} – ${fmt(endsOn)}`;
 }
 
@@ -34,6 +35,7 @@ function formatHolidayRange(startsOn: string, endsOn: string): string {
  */
 export function SchoolHolidaysCard() {
   const t = useTranslations("settings.schedule");
+  const intlLocale = useIntlLocale();
   // Synced rows are listed, read-only, by the sync section (RFC-014 §5);
   // this card edits the family's own, which are the only rows RLS lets the
   // browser change.
@@ -125,7 +127,7 @@ export function SchoolHolidaysCard() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium truncate">{holiday.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {formatHolidayRange(holiday.starts_on, holiday.ends_on)}
+                    {formatHolidayRange(holiday.starts_on, holiday.ends_on, intlLocale)}
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">

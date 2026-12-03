@@ -26,8 +26,7 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { toLocalDateKey } from "@/lib/local-date";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/db/client";
 import { useFamilyStore } from "@/stores/family-store";
@@ -76,6 +75,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -136,6 +136,7 @@ import type { Todo } from "@/types/database";
 import { DoneByPicker } from "@/components/done-by-picker";
 import { asksWhoDidIt } from "@/lib/done-by";
 import { useFestivalLook } from "@/hooks/use-festival";
+import { formatDay } from "@/lib/format-day";
 
 // Priority types and config
 type Priority = "low" | "medium" | "high";
@@ -252,8 +253,8 @@ export default function TodosPage() {
 
   const t = useTranslations("todos");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
+  const intlLocale = useIntlLocale();
   const RECURRENCE_LABELS: Record<RecurrenceType, string> = {
     once: t("recurrence.once"),
     daily: t("recurrence.daily"),
@@ -1374,7 +1375,7 @@ export default function TodosPage() {
                                           label = t("dueInDays", { count: diffDays });
                                           colorClass = "text-muted-foreground";
                                         } else {
-                                          label = format(effectiveDue, "d. MMM", { locale: dateLocale });
+                                          label = formatDay(effectiveDue, intlLocale, "dayMonth");
                                           colorClass = "text-muted-foreground";
                                         }
 
@@ -1388,7 +1389,7 @@ export default function TodosPage() {
                                       {isRecurring && task.last_completed && (
                                         <span className="text-xs text-muted-foreground">
                                           {(() => {
-                                            const date = format(new Date(task.last_completed), "d. MMM", { locale: dateLocale });
+                                            const date = formatDay(new Date(task.last_completed), intlLocale, "dayMonth");
                                             const by = task.last_completed_by
                                               ? people?.find((p) => p.id === task.last_completed_by)?.name
                                               : undefined;

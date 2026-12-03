@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { CalendarHeart } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { format } from "date-fns";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,9 +12,10 @@ import { HolidayRegionPicker } from "@/components/settings/holiday-region-picker
 import { SchoolHolidaysCard } from "@/components/settings/school-holidays-card";
 import { SchoolHolidaySyncSection } from "@/components/settings/school-holiday-sync-section";
 import { useHolidayRegion, useSaveHolidayRegion, useToday } from "@/hooks";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { nextHolidays } from "@/lib/holidays";
 import { holidayLabel } from "@/lib/holidays/label";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 const external = (href: string) =>
   function ExternalLink(chunks: React.ReactNode) {
@@ -36,7 +36,7 @@ export default function HolidaySettingsPage() {
   const tSync = useTranslations("settings.holidays.sync");
   const tHolidays = useTranslations("holidays");
   const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const intlLocale = useIntlLocale();
   const today = useToday();
   const { setting, region } = useHolidayRegion();
   const saveRegion = useSaveHolidayRegion();
@@ -95,7 +95,7 @@ export default function HolidaySettingsPage() {
                       <span aria-hidden="true">{h.emoji}</span>
                       <span className="min-w-0 flex-1 break-words hyphens-auto">{holidayLabel(h, tHolidays)}</span>
                       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                        {format(h.date, "EEE, d. MMM", { locale: dateLocale }).replace(/ /g, "\u00a0")}
+                        {formatDay(h.date, intlLocale, "weekdayDayMonth").replace(/ /g, "\u00a0")}
                       </span>
                     </li>
                   ))}

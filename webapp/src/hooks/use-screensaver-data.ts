@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { useLocale } from "next-intl";
-import { getIntlLocale } from "@/i18n/intl-locale";
 import { useClock } from "@/hooks/use-clock";
 import { useBirthdays, useEvents, useHolidayEntries, usePeople, usePhotoSource, useNews, useEnergyConfig, useTeslaConfig, useHomeAssistantEntityStates, useToday, useWeather } from "@/hooks";
 import { useScreensaverSettings } from "@/hooks/use-screensaver-settings";
@@ -13,11 +11,12 @@ import { useCreatureBedtime, useFamilyTimeZone } from "@/hooks/use-creature-mood
 import { useFamilyStore } from "@/stores/family-store";
 import { format, differenceInDays, setYear, addYears, isToday, isTomorrow, addDays, startOfDay, endOfDay, parseISO } from "date-fns";
 import { type Locale } from "date-fns/locale";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
-import { entryListDay, HOLIDAY_COLOR, holidayEndPattern, keyToDate } from "@/lib/holiday-entries";
+import { entryListDay, HOLIDAY_COLOR, keyToDate } from "@/lib/holiday-entries";
 import { toLocalDateKey } from "@/lib/local-date";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { aspectOf } from "@/lib/photo-fit";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 /** Delay before cleaning up old blob URLs, allowing animations to finish (ms) */
 const BLOB_CLEANUP_DELAY = 2500;
@@ -160,9 +159,7 @@ async function decodeBlobImage(
  */
 export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
   const { use24Hour } = useTimeFormat();
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
 
   // Configurable photo rotation interval from settings
   const { photoRotationInterval, settings: screensaverSettings } = useScreensaverSettings();
@@ -550,7 +547,7 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
       personColor: null as string | null,
       personAvatar: null as string | null,
       holiday: h.kind,
-      until: h.endKey > h.startKey ? format(keyToDate(h.endKey), holidayEndPattern(locale), { locale: dateLocale }) : null,
+      until: h.endKey > h.startKey ? formatDay(keyToDate(h.endKey), intlLocale, "weekdayDayMonth") : null,
     }));
     const eventItems = (events ?? [])
       .map((event) => {
@@ -573,7 +570,7 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
     // Holidays first, so on a tie the sort (stable) keeps them ahead.
     return [...holidayItems, ...eventItems]
       .sort((a, b) => a.start.getTime() - b.start.getTime());
-  }, [events, people, holidays, todayKey, locale, dateLocale]);
+  }, [events, people, holidays, todayKey, intlLocale]);
   // The built-in lists the first few; a layout's list as many as fit its box.
   const upcomingEvents = useMemo(() => eventsAhead.slice(0, eventCount), [eventsAhead, eventCount]);
 

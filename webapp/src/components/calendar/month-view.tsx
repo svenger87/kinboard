@@ -19,13 +19,12 @@ import {
   getISOWeek,
   isWeekend,
 } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { toLocalDateKey } from "@/lib/local-date";
 import type { Holiday } from "@/lib/holidays";
 import { holidayLabel } from "@/lib/holidays/label";
 import { normalizeHolidayName, type HolidayEntry } from "@/lib/holiday-entries";
 import { schoolBreaksOn } from "@/lib/calendar-school-breaks";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Card, CardContent } from "@/components/ui/card";
 import { Trash2 } from "lucide-react";
 import { EventPill } from "@/components/event-pill";
@@ -38,6 +37,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 interface CalendarEvent {
   id: string;
@@ -94,8 +95,8 @@ export function MonthView({
   const { weekStartsOn } = useWeekStart();
   const t = useTranslations("calendar");
   const tHolidays = useTranslations("holidays");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
+  const intlLocale = useIntlLocale();
 
   const monthStart = startOfMonth(currentDate);
   const monthEnd = endOfMonth(currentDate);
@@ -408,7 +409,7 @@ export function MonthView({
                                 <p className="font-medium">{event.title}</p>
                                 <p className="text-xs opacity-70">
                                   {isMulti
-                                    ? `${format(event.start, "d. MMM", { locale: dateLocale })} - ${format(event.end, "d. MMM", { locale: dateLocale })}`
+                                    ? `${formatDay(event.start, intlLocale, "dayMonth")} - ${formatDay(event.end, intlLocale, "dayMonth")}`
                                     : `${formatTime(event.start)} - ${formatTime(event.end)}`}
                                 </p>
                                 {event.location && (

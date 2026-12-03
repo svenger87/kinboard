@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { Cake, FileUp, ImageIcon, Link2, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import {
 import { useFamilyStore } from "@/stores/family-store";
 import { queryKeys } from "@/hooks";
 import type { Birthday } from "@/types/database";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /** Rows per request; the route's MAX_IMPORT_BATCH. Photos travel with them. */
 const BATCH = 20;
@@ -53,7 +54,7 @@ export function BirthdayImportDialog({
 }) {
   const t = useTranslations("birthdays.import");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -176,7 +177,7 @@ export function BirthdayImportDialog({
   const dateLabel = (c: ParsedContact) => {
     const b = c.birthday!;
     const d = new Date(b.year ?? 2000, b.month - 1, b.day, 12);
-    return d.toLocaleDateString(locale, b.year === null ? { day: "numeric", month: "long" } : { dateStyle: "long" });
+    return d.toLocaleDateString(intlLocale, b.year === null ? { day: "numeric", month: "long" } : { dateStyle: "long" });
   };
 
   const listed = rows

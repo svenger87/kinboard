@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { Backpack, GraduationCap } from "lucide-react";
 import { usePeople, useSchedules, useSetting } from "@/hooks";
@@ -12,9 +12,9 @@ import { NEXT_SCHOOL_DAY_HORIZON } from "@/lib/school-day-rule";
 import { DEFAULT_PACK_ITEMS, type PackItemConfig } from "@/lib/schedule-pack-items";
 import { lessonsForScreensaver, type LessonRow as LessonRowData, type ScreensaverLessons as ScreensaverLessonsData } from "@/lib/screensaver-lessons";
 import { pick, rowCard, SaverMoreLine, SectionLabel, type RowScale } from "@/components/screensaver-rows";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { DEFAULT_SCHEDULE_WIDGET_SETTINGS, type ScheduleWidgetSettings } from "@/types/widgets";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 /** The wall clock, to the minute: which day shows can change at the evening time. */
 function useMinute(): Date {
@@ -34,7 +34,7 @@ function useMinute(): Date {
  */
 export function useScreensaverLessons(): (ScreensaverLessonsData & { label: string }) | null {
   const t = useTranslations("components.screensaver");
-  const locale = useLocale();
+  const dateLocale = useDateFnsLocale();
   const now = useMinute();
   const todayKey = toLocalDateKey(now);
   const nowTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -67,9 +67,9 @@ export function useScreensaverLessons(): (ScreensaverLessonsData & { label: stri
         ? t("lessonsToday")
         : lessons.when === "tomorrow"
           ? t("lessonsTomorrow")
-          : t("lessonsOn", { day: format(keyToDate(lessons.day), "EEEE", { locale: getDateFnsLocale(locale) }) });
+          : t("lessonsOn", { day: format(keyToDate(lessons.day), "EEEE", { locale: dateLocale }) });
     return { ...lessons, label };
-  }, [people, schedules, loadingBreaks, breaks, packItems, todayKey, nowTime, tomorrowFrom, t, locale]);
+  }, [people, schedules, loadingBreaks, breaks, packItems, todayKey, nowTime, tomorrowFrom, t, dateLocale]);
 }
 
 /** One child's lessons and, under them, what to bring. Pure: a ListBox draws it twice. */

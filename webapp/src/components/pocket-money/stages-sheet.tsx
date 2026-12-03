@@ -15,6 +15,7 @@ import { CreatureAvatar } from "./creature-avatar";
 import type { CreatureLook } from "@/lib/pocket-money/creatures/look";
 import type { CreatureMood } from "@/lib/creature-mood";
 import { formatCents } from "@/lib/pocket-money/format";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 interface Props {
   open: boolean;
@@ -48,6 +49,7 @@ export function StagesSheet({
   mood = "normal",
 }: Props) {
   const t = useTranslations("pocketMoney");
+  const intlLocale = useIntlLocale();
   const currentTier = stage.tier;
   // Stages above the current one but at or below the best-ever mark
   // are shown as previously reached rather than locked — the kid did
@@ -126,7 +128,7 @@ export function StagesSheet({
                       ? t("stagesStartingThreshold")
                       : stage.mode === "points"
                         ? t("stagesThresholdPoints", { count: threshold })
-                        : t("stagesThreshold", { amount: formatCents(threshold, currency) })}
+                        : t("stagesThreshold", { amount: formatCents(threshold, currency, intlLocale) })}
                   </p>
                 </div>
                 <div className="shrink-0">

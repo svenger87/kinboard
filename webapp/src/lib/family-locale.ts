@@ -3,6 +3,8 @@ import { DEFAULT_LOCALE, LOCALE_COOKIE, type Locale } from "@/i18n/locales";
 import { familyContentLanguage, resolveServerLocale } from "@/lib/family-language";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { parseRegionSetting } from "@/lib/holidays/region";
+import { familyHolidayRegion } from "@/lib/family-time";
+import { getIntlLocale } from "@/i18n/intl-locale";
 
 /**
  * The family's language for everything the server says on its behalf with
@@ -25,6 +27,26 @@ export async function getFamilyLocale(familyId: string, db: ReturnType<typeof cr
   } catch {
     return DEFAULT_LOCALE;
   }
+}
+
+/**
+ * The family's language and its Intl tag (RFC-015 §4.3): the language written
+ * the way its holiday region writes dates and numbers, for times and numbers
+ * the server puts into a push. Never throws: without the region it is the
+ * language's default tag.
+ */
+export async function getFamilyFormat(
+  familyId: string,
+  db: ReturnType<typeof createAdminClient> = createAdminClient(),
+): Promise<{ locale: Locale; intlLocale: string }> {
+  const locale = await getFamilyLocale(familyId, db);
+  let region: string | null = null;
+  try {
+    region = (await familyHolidayRegion(familyId, db))?.code ?? null;
+  } catch {
+    // The language's default tag.
+  }
+  return { locale, intlLocale: getIntlLocale(locale, region) };
 }
 
 /**

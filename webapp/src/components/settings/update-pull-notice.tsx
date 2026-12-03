@@ -1,10 +1,10 @@
 "use client";
 
 import { AlertTriangle } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { pullFixCommand, type PullFailure } from "@/lib/update-status";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 /**
  * The top of Settings when the automatic update could not fetch or pull the
@@ -15,12 +15,12 @@ import { pullFixCommand, type PullFailure } from "@/lib/update-status";
  */
 export function UpdatePullNotice({ failure }: { failure: PullFailure | null | undefined }) {
   const t = useTranslations("settings.updateStatus");
-  const locale = useLocale();
+  const dateLocale = useDateFnsLocale();
   if (!failure) return null;
 
   const when = (iso: string) => {
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? iso : format(d, "PPp", { locale: getDateFnsLocale(locale) });
+    return Number.isNaN(d.getTime()) ? iso : format(d, "PPp", { locale: dateLocale });
   };
   const command = pullFixCommand(failure);
   const body =

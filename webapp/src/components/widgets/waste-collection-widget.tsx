@@ -4,9 +4,8 @@ import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { Trash2, Recycle, Newspaper, Leaf, Package, ChevronRight } from "lucide-react";
 import { format, isToday, isTomorrow, differenceInCalendarDays } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { personText, personTint } from "@/lib/person-color";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +20,8 @@ import { useTimeFormat } from "@/hooks/use-time-format";
 // labels are resolved
 // per-locale via t("wasteCollectionWidget.types.{id}").
 import { WASTE_TYPES, detectWasteType, type WasteTypeId } from "@/lib/waste-types";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 /**
  * How each bin looks. The keywords that decide *which* bin an entry is now
@@ -95,12 +96,13 @@ export function useWasteLabels(): Record<WasteTypeId, string> {
 /** "Today", "Tomorrow", "Thursday" or "Thu, 4. Dec": when a bin goes out. */
 export function useWasteDayLabel() {
   const t = useTranslations("wasteCollectionWidget");
-  const dateLocale = getDateFnsLocale(useLocale());
+  const dateLocale = useDateFnsLocale();
+  const intlLocale = useIntlLocale();
   return (date: Date, daysUntil: number) => {
     if (isToday(date)) return t("today");
     if (isTomorrow(date)) return t("tomorrow");
     if (daysUntil <= 6) return format(date, "EEEE", { locale: dateLocale });
-    return format(date, "EEE, d. MMM", { locale: dateLocale });
+    return formatDay(date, intlLocale, "weekdayDayMonth");
   };
 }
 

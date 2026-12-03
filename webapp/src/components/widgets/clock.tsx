@@ -4,8 +4,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useClock } from "@/hooks/use-clock";
 import { motion } from "framer-motion";
 import { format, getWeek, getDayOfYear, differenceInDays, startOfYear, endOfYear } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   Popover,
   PopoverContent,
@@ -13,6 +12,7 @@ import {
 } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { useTimeFormat } from "@/hooks/use-time-format";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 /**
  * The time of day as Home's clock widgets read it: one tick shared by the
@@ -102,8 +102,7 @@ const secondsSizeClasses = {
 
 function ClockTimeFace({ showSeconds = false, size = "xl", now }: ClockTimeProps & { now: ClockNow }) {
   const t = useTranslations("clock");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
   const { hours, minutes, seconds, date, use24Hour } = now;
   // Locale-aware: a French install shouldn't be handed an English "PM".
   const meridiem = use24Hour ? null : format(date, "a", { locale: dateLocale });

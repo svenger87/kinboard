@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   Home,
   Settings,
@@ -53,7 +53,7 @@ import { useDangerousActionRunner } from "@/components/home-assistant/dangerous-
 import {
   isRestingUnknown, isSecretText, longTailStateWord, restingUnknownCopyKey,
 } from "@/lib/ha-entity-display";
-import { getIntlLocale } from "@/i18n/intl-locale";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { dangerousAction } from "@/lib/ha-dangerous-actions";
 /*
   The optimistic-settle rule now lives in `lib/home-assistant-optimism.ts`:
@@ -172,7 +172,7 @@ export default function HausautomationPage() {
   const tVacuum = useTranslations("homeAutomation.vacuumStatus");
   const tHvac = useTranslations("homeAutomation.hvacMode");
   const tDetail = useTranslations("homeAutomation.entityDetail");
-  const intlLocale = getIntlLocale(useLocale());
+  const intlLocale = useIntlLocale();
 
   const {
     data: settings,

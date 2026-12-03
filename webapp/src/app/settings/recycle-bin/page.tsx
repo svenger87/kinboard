@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Trash2, Undo2 } from "lucide-react";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
@@ -20,6 +20,7 @@ import {
   RESTORES_DEPENDENTS,
   type DeletedRow,
 } from "@/lib/recycle-bin";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /** Offered retention windows, in days. 0 keeps everything. */
 const WINDOWS = [7, 30, 90, 0] as const;
@@ -30,7 +31,7 @@ interface RecycleBinSetting {
 
 export default function RecycleBinPage() {
   const t = useTranslations("settings.recycleBin");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const { family } = useFamilyStore();
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
@@ -94,17 +95,17 @@ export default function RecycleBinPage() {
   }
 
   const fmt = (iso: string) =>
-    new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
+    new Date(iso).toLocaleString(intlLocale, { dateStyle: "medium", timeStyle: "short" });
 
   // Some of what the bin shows is a bare date rather than a name — a birthday's
   // date, a meal plan entry's day — and reaching the page as "2014-08-26" next
   // to a localised timestamp looks like a leaked database value.
   const humanise = (value: string) =>
     /^\d{4}-\d{2}-\d{2}$/.test(value)
-      ? new Date(`${value}T12:00:00Z`).toLocaleDateString(locale, { dateStyle: "medium" })
+      ? new Date(`${value}T12:00:00Z`).toLocaleDateString(intlLocale, { dateStyle: "medium" })
       : /^--\d{2}-\d{2}$/.test(value)
         // A birthday without a birth year (lib/recycle-bin.ts): day and month only.
-        ? new Date(`2000${value.slice(1)}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "long" })
+        ? new Date(`2000${value.slice(1)}T12:00:00Z`).toLocaleDateString(intlLocale, { day: "numeric", month: "long" })
         : value;
 
   return (

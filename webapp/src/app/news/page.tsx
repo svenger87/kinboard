@@ -2,10 +2,10 @@
 
 import { motion } from "framer-motion";
 import { Newspaper, RefreshCw, Settings as SettingsIcon, ExternalLink } from "lucide-react";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useState, useMemo } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
@@ -20,15 +20,10 @@ import { useNews, type NewsItem } from "@/hooks/use-news";
 import { useKeyboardShortcuts, useSwipeNavigation } from "@/hooks";
 import { NewsArticleSheet } from "@/components/news-article-sheet";
 
-function dateLocale(localeCode: string) {
-  return getDateFnsLocale(localeCode);
-}
-
 export default function NewsPage() {
   useKeyboardShortcuts();
   useSwipeNavigation();
   const t = useTranslations("news");
-  const locale = useLocale();
   const router = useRouter();
   const { data: news, isLoading, isFetching, error, refetch } = useNews();
 
@@ -150,7 +145,6 @@ export default function NewsPage() {
               <NewsCard
                 key={item.link}
                 item={item}
-                locale={locale}
                 onOpen={() => setOpenArticle(item)}
               />
             ))}
@@ -170,18 +164,17 @@ export default function NewsPage() {
 
 function NewsCard({
   item,
-  locale,
   onOpen,
 }: {
   item: NewsItem;
-  locale: string;
   onOpen: () => void;
 }) {
   const t = useTranslations("news");
+  const dateLocale = useDateFnsLocale();
   const relativeDate = item.pubDate
     ? formatDistanceToNow(new Date(item.pubDate), {
         addSuffix: true,
-        locale: dateLocale(locale),
+        locale: dateLocale,
       })
     : "";
 

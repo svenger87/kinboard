@@ -11,9 +11,9 @@ import {
   Thermometer,
   Droplets,
 } from "lucide-react";
-import { useTranslations, useLocale } from "next-intl";
-import { getIntlLocale } from "@/i18n/intl-locale";
+import { useTranslations } from "next-intl";
 import type { HAEntity, DashboardCard } from "@/types/home-assistant";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 type WeatherConditionKey =
   | "clear-night" | "cloudy" | "fog" | "hail" | "lightning" | "lightning-rainy"
@@ -63,8 +63,7 @@ export function WeatherCard({ card, entity }: WeatherCardProps) {
   const t = useTranslations("homeAutomation.cards.weather");
   const tState = useTranslations("homeAutomation.entityState");
   const tCondition = useTranslations("homeAutomation.weatherCondition");
-  const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
   const label = card.display_name || entity.name;
   const isUnavailable = entity.state === "unavailable";
   const condition = entity.state;

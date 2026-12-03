@@ -8,9 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { WidgetCard } from "@/components/widget-card";
 import { PersonAvatar } from "@/components/person-avatar";
 import Link from "next/link";
-import { format } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { useBirthdays, usePeople, useToday } from "@/hooks";
 import {
@@ -20,6 +18,8 @@ import {
   hasBirthYear,
 } from "@/lib/birthday";
 import type { Birthday, Person } from "@/types/database";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 interface BirthdayWidgetProps {
   maxItems?: number;
@@ -92,8 +92,7 @@ export function BirthdayWidget({
   className = "",
 }: BirthdayWidgetProps) {
   const t = useTranslations("birthdayWidget");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const intlLocale = useIntlLocale();
   const { data: birthdays, isLoading: loadingBirthdays, isError } = useBirthdays();
   const { data: people } = usePeople();
   // Re-render at midnight so daysUntil / "today" recompute without a reload.
@@ -190,7 +189,7 @@ export function BirthdayWidget({
                       ? t("turnsAge", { name: birthday.name, age: calculateUpcomingAge(birthday.date) })
                       : birthday.name}
                   </p>
-                  <p className="text-xs text-muted-foreground tabular-nums">{format(birthday.date, "d. MMM", { locale: dateLocale })}</p>
+                  <p className="text-xs text-muted-foreground tabular-nums">{formatDay(birthday.date, intlLocale, "dayMonth")}</p>
                 </div>
                 {isToday ? (
                   <Badge variant="default" className="tabular-nums">{t("todayBadge")}</Badge>

@@ -1,10 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { ExternalLink, Loader2, AlertCircle } from "lucide-react";
 import { format } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 import {
   Sheet,
   SheetContent,
@@ -28,10 +28,6 @@ interface ArticleResult {
   reason?: string;
 }
 
-function dateLocale(localeCode: string) {
-  return getDateFnsLocale(localeCode);
-}
-
 interface NewsArticleSheetProps {
   url: string | null;
   open: boolean;
@@ -51,7 +47,7 @@ export function NewsArticleSheet({
   elevated,
 }: NewsArticleSheetProps) {
   const t = useTranslations("news.reader");
-  const locale = useLocale();
+  const dateLocale = useDateFnsLocale();
   const { family } = useFamilyStore();
   const familyId = family?.id ?? "";
 
@@ -74,7 +70,7 @@ export function NewsArticleSheet({
 
   const formattedDate =
     data?.publishedAt && !isNaN(new Date(data.publishedAt).getTime())
-      ? format(new Date(data.publishedAt), "PPP", { locale: dateLocale(locale) })
+      ? format(new Date(data.publishedAt), "PPP", { locale: dateLocale })
       : null;
 
   return (

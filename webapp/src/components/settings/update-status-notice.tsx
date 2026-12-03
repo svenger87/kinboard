@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { AlertTriangle, X } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { showsRollbackNotice, type UpdateStatus } from "@/lib/update-status";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 /**
  * The top of Settings after an automatic update did not start and Tiedenwerk
@@ -19,7 +19,7 @@ import { showsRollbackNotice, type UpdateStatus } from "@/lib/update-status";
  */
 export function UpdateStatusNotice({ status }: { status: UpdateStatus | null | undefined }) {
   const t = useTranslations("settings.updateStatus");
-  const locale = useLocale();
+  const dateLocale = useDateFnsLocale();
   const queryClient = useQueryClient();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,7 @@ export function UpdateStatusNotice({ status }: { status: UpdateStatus | null | u
 
   const when = (iso: string) => {
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? iso : format(d, "PPp", { locale: getDateFnsLocale(locale) });
+    return Number.isNaN(d.getTime()) ? iso : format(d, "PPp", { locale: dateLocale });
   };
 
   const post = async (action: "dismiss" | "retry") => {

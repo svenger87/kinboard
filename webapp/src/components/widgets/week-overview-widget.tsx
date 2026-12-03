@@ -17,8 +17,7 @@ import {
   addYears,
   parseISO,
 } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useTodos, useBirthdays, useSetting, useHolidayEntries } from "@/hooks";
 import { useHomeEvents } from "@/hooks/use-home-data";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
@@ -28,7 +27,9 @@ import {
   taskDayKeys,
   type CalendarDisplaySettings,
 } from "@/lib/calendar-markers";
-import { entryCoversDay, holidayEndPattern, keyToDate, type HolidayEntry } from "@/lib/holiday-entries";
+import { entryCoversDay, keyToDate, type HolidayEntry } from "@/lib/holiday-entries";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 function parseBirthdayDate(dateStr: string): Date {
   return parseISO(dateStr + "T12:00:00");
@@ -92,8 +93,8 @@ export interface WeekOverviewSource {
  */
 export function useWeekOverview(shared?: WeekOverviewSource) {
   const t = useTranslations("weekOverviewWidget");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
+  const intlLocale = useIntlLocale();
 
   const today = startOfDay(new Date());
   const weekEnd = addDays(today, 7);
@@ -191,7 +192,7 @@ export function useWeekOverview(shared?: WeekOverviewSource) {
     const first = h.startKey < startStr ? today : keyToDate(h.startKey);
     const firstLabel = isSameDay(first, today) ? t("today") : format(first, "EE", { locale: dateLocale });
     if (h.endKey <= h.startKey) return firstLabel;
-    return t("holidaySpan", { from: firstLabel, to: format(keyToDate(h.endKey), holidayEndPattern(locale), { locale: dateLocale }) });
+    return t("holidaySpan", { from: firstLabel, to: formatDay(keyToDate(h.endKey), intlLocale, "weekdayDayMonth") });
   };
   const maxItems = Math.max(...weekDays.map((d) => d.totalItems), 1);
 
@@ -200,7 +201,7 @@ export function useWeekOverview(shared?: WeekOverviewSource) {
 
 export function WeekOverviewWidget({ className }: WeekOverviewWidgetProps) {
   const t = useTranslations("weekOverviewWidget");
-  const dateLocale = getDateFnsLocale(useLocale());
+  const intlLocale = useIntlLocale();
   const { isLoading, weekDays, holidays, totalWeekEvents, weekHasHoliday, holidayDayLabel, maxItems } = useWeekOverview();
 
   if (isLoading) {
@@ -231,7 +232,7 @@ export function WeekOverviewWidget({ className }: WeekOverviewWidgetProps) {
               href={`/calendar?date=${format(day.date, "yyyy-MM-dd")}`}
               className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-lg"
               aria-label={[
-                t("dayAria", { date: format(day.date, "EEEE, d. MMMM", { locale: dateLocale }), count: day.totalItems }),
+                t("dayAria", { date: formatDay(day.date, intlLocale, "longWeekdayDayMonthLong"), count: day.totalItems }),
                 ...day.holidayNames,
               ].join(" – ")}
               title={day.holidayNames.length > 0 ? day.holidayNames.join(" · ") : undefined}

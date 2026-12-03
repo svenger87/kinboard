@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { User, Calendar, CheckSquare, GraduationCap, X , AlertCircle, Gift} from "lucide-react";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { PersonAvatar } from "@/components/person-avatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,11 +35,12 @@ import { readLook, type CreatureLook } from "@/lib/pocket-money/creatures/look";
 import type { AvatarTier } from "@/lib/pocket-money/types";
 import { Button } from "@/components/ui/button";
 import type { Person, Todo, Event } from "@/types/database";
-import { format, startOfDay, addDays, endOfDay, isAfter } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
+import { startOfDay, addDays, endOfDay, isAfter } from "date-fns";
 import { todayPerson } from "@/lib/todo-turns";
 import { toLocalDateKey } from "@/lib/local-date";
 import { useFestivalLook } from "@/hooks/use-festival";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 /** An events row as the events query returns it, with its calendar. */
 type EventWithCalendar = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
@@ -327,8 +328,7 @@ interface PersonDetailsDialogProps {
 
 function PersonDetailsDialog({ person, todos, events, points, petAvatar, onClose }: PersonDetailsDialogProps) {
   const t = useTranslations("familyMembers");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const intlLocale = useIntlLocale();
   // The creature's mood: sleepy at night, happy once today's tasks are done.
   const petMood = useCreatureMood(petAvatar ? person?.id : null);
   if (!person) return null;
@@ -486,7 +486,7 @@ function PersonDetailsDialog({ person, todos, events, points, petAvatar, onClose
                     <span className="truncate flex-1">{event.title}</span>
                     {event.start_at && (
                       <span className="text-xs text-muted-foreground shrink-0">
-                        {format(new Date(event.start_at), "d. MMM", { locale: dateLocale })}
+                        {formatDay(new Date(event.start_at), intlLocale, "dayMonth")}
                       </span>
                     )}
                   </li>

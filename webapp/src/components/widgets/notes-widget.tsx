@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   StickyNote,
   Plus,
@@ -39,7 +39,7 @@ import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { drawnStrokesOf, isDrawnNote, notePaperColor, parseNoteDress } from "@/lib/note";
 import { NoteView } from "@/components/note-canvas";
 import { formatDistanceToNow } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 interface NotesWidgetProps {
   maxItems?: number;
@@ -137,8 +137,7 @@ export function NotesWidget({
 }: NotesWidgetProps) {
   const t = useTranslations("notesWidget");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
   const { data: notes, isLoading, isError } = useNotes();
   const { createNote, deleteNote, addNote, deleteNoteId, setDeleteNoteId, deleteDialog } = useNoteActions();
   // Drawn notes show their ink here, on the family's paper (Settings → Notes).

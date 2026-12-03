@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   Server,
   Plus,
@@ -60,6 +60,7 @@ import {
 } from "@/hooks";
 import type { DiscoveredCaldavCalendar } from "@/hooks";
 import type { Calendar } from "@/types/database";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /**
  * CalDAV settings — the read/write counterpart to /settings/ics.
@@ -108,7 +109,7 @@ export default function CaldavSettingsPage() {
   const tCommon = useTranslations("common");
   const tSettings = useTranslations("settings");
   const tComponents = useTranslations("components");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
 
   const { data: allCalendars = [], isLoading } = useCalendars();
   const { data: people = [] } = usePeople();
@@ -261,7 +262,7 @@ export default function CaldavSettingsPage() {
 
   const formatLastSynced = (ts: string | null) => {
     if (!ts) return t("neverSynced");
-    return t("lastSynced", { time: new Date(ts).toLocaleString(locale) });
+    return t("lastSynced", { time: new Date(ts).toLocaleString(intlLocale) });
   };
 
   const toggleSelected = (url: string) => {

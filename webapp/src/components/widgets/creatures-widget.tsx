@@ -20,6 +20,7 @@ import { formatCents } from "@/lib/pocket-money/format";
 import { cn } from "@/lib/utils";
 import type { Creature, PocketMoneyAccount, Person } from "@/types/database";
 import { useFestivalLook } from "@/hooks/use-festival";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /**
  * Every child's creature side by side (RFC-017 §4): the wall display's main
@@ -146,6 +147,7 @@ function CreatureCell({
   size: number;
 }) {
   const t = useTranslations("creaturesWidget");
+  const intlLocale = useIntlLocale();
   const { mood, stage, look, stageName, money } = useCreatureCell(person, creature, account, earned);
 
   return (
@@ -178,7 +180,7 @@ function CreatureCell({
         </span>
         <span className="text-sm font-bold tabular-nums" data-testid="creature-balance">
           {money ? (
-            formatCents(money.balance_cents, money.currency)
+            formatCents(money.balance_cents, money.currency, intlLocale)
           ) : (
             <>
               <span aria-hidden="true">⭐ </span>

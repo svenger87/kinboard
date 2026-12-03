@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Rss, Plus, Pencil, Trash2, Copy, Check, Loader2, Info, RefreshCw, Users, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,7 @@ import {
 } from "@/hooks";
 import type { Calendar } from "@/types/database";
 import { copyText } from "@/lib/clipboard";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 const PRESET_COLORS = [
   "#3b82f6",
@@ -90,7 +91,7 @@ const emptyForm = (): FeedFormState => ({
 export default function IcsSettingsPage() {
   const t = useTranslations("settings.ics");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
 
   const { data: allCalendars = [], isLoading } = useCalendars();
   const { data: people = [] } = usePeople();
@@ -236,7 +237,7 @@ export default function IcsSettingsPage() {
   const formatLastSynced = (ts: string | null) => {
     if (!ts) return t("neverSynced");
     const d = new Date(ts);
-    return t("lastSynced", { time: d.toLocaleString(locale) });
+    return t("lastSynced", { time: d.toLocaleString(intlLocale) });
   };
 
   return (

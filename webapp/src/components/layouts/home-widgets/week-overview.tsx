@@ -4,13 +4,14 @@ import { useRef } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { CalendarDays } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
+import { useTranslations } from "next-intl";
 import { useHomeDataContext } from "@/components/layouts/home-data-context";
 import { useWeekOverview } from "@/components/widgets/week-overview-widget";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard, HomeCardHeader, homePadPx, useHeadEm } from "./frame";
 import { useEm, useShrinkStep } from "./rest-shared";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 /**
  * The arrangements, richest first: everything; without the legend; without
@@ -40,8 +41,8 @@ const MAX_HOLIDAY_LINES = 3;
  */
 export function WeekOverviewHomeWidget({ box }: HomeWidgetProps) {
   const t = useTranslations("weekOverviewWidget");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
+  const intlLocale = useIntlLocale();
   const home = useHomeDataContext();
   const { isLoading, weekDays, holidays, totalWeekEvents, weekHasHoliday, holidayDayLabel, maxItems } = useWeekOverview({
     events: home.events,
@@ -89,7 +90,7 @@ export function WeekOverviewHomeWidget({ box }: HomeWidgetProps) {
               day.isToday ? "bg-primary/15 ring-1 ring-primary/30" : "hover:bg-accent/50"
             }`}
             aria-label={[
-              t("dayAria", { date: format(day.date, "EEEE, d. MMMM", { locale: dateLocale }), count: day.totalItems }),
+              t("dayAria", { date: formatDay(day.date, intlLocale, "longWeekdayDayMonthLong"), count: day.totalItems }),
               ...day.holidayNames,
             ].join(" – ")}
             title={day.holidayNames.length > 0 ? day.holidayNames.join(" · ") : undefined}

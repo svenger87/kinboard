@@ -4,7 +4,7 @@ import { useGrowthPoints } from "@/hooks/use-point-rewards";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { CalendarClock, Clock, Palette, PiggyBank, Plus, ShoppingBag, Star } from "lucide-react";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
@@ -64,13 +64,14 @@ import { AmountDialog } from "@/components/pocket-money/amount-dialog";
 import { nextAllowanceDate, daysUntil } from "@/lib/pocket-money/allowance";
 import { formatCents } from "@/lib/pocket-money/format";
 import { useFestivalLook } from "@/hooks/use-festival";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 type CelebrationKind = "evolution" | "goal-reached" | "interest-pay";
 
 export default function PocketMoneyPage() {
   const t = useTranslations("pocketMoney");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const router = useRouter();
   const { data: accounts = [], isPending } = usePocketMoneyAccounts();
   const { data: people = [] } = usePeople();
@@ -331,13 +332,13 @@ export default function PocketMoneyPage() {
             <CalendarClock className="size-3.5 shrink-0" />
             {(() => {
               const days = daysUntil(nextAllowance);
-              const amount = formatCents(active.weekly_allowance_cents, active.currency);
+              const amount = formatCents(active.weekly_allowance_cents, active.currency, intlLocale);
               if (days === 0) return t("nextAllowanceToday", { amount });
               if (days === 1) return t("nextAllowanceTomorrow", { amount });
               return t("nextAllowanceInDays", {
                 amount,
                 days,
-                date: nextAllowance.toLocaleDateString(locale, {
+                date: nextAllowance.toLocaleDateString(intlLocale, {
                   weekday: "short",
                   day: "numeric",
                   month: "short",
@@ -465,7 +466,7 @@ export default function PocketMoneyPage() {
                     ? t("nextStageHintPoints", { stage: nextStage, count: stage.next.at })
                     : t("nextStageHint", {
                         stage: nextStage,
-                        amount: formatCents(stage.next.at, active.currency),
+                        amount: formatCents(stage.next.at, active.currency, intlLocale),
                       })}
                 </p>
               );
@@ -507,6 +508,7 @@ export default function PocketMoneyPage() {
                   amount: formatCents(
                     pendingRequests[0].amount_cents,
                     active.currency,
+                    intlLocale,
                   ),
                 })
               : t("pendingRequestHintMany", {

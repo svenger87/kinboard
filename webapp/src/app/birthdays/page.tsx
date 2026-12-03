@@ -69,8 +69,8 @@ import { GiftIdeasList } from "@/components/gift-ideas-list";
 import { PageHeader } from "@/components/page-header";
 import { FAB } from "@/components/fab";
 import { format } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 import {
   parseBirthdayDate,
   getNextBirthday,
@@ -91,6 +91,7 @@ import {
   queryKeys,
 } from "@/hooks";
 import type { Birthday, BirthdayGiftIdea } from "@/types/database";
+import { formatDay } from "@/lib/format-day";
 
 function BirthdaysSkeleton() {
   return (
@@ -149,8 +150,8 @@ export default function BirthdaysPage() {
 
   const t = useTranslations("birthdays");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
+  const intlLocale = useIntlLocale();
   const months = useMemo(
     () => Array.from({ length: 12 }, (_, i) =>
       format(new Date(2000, i, 1), "MMMM", { locale: dateLocale })
@@ -729,7 +730,7 @@ export default function BirthdaysPage() {
                           <div className="flex items-center justify-center sm:justify-start gap-3 text-muted-foreground">
                             <span className="flex items-center gap-1.5 tabular-nums">
                               <Calendar className="size-3.5" strokeWidth={1.75} />
-                              {format(nextBirthdayDate, "d. MMMM", { locale: dateLocale })}
+                              {formatDay(nextBirthdayDate, intlLocale, "dayMonthLong")}
                             </span>
                             {hasBirthYear(nextBirthdayDate, new Date(), nextBirthday?.year_known) && (
                               <Badge variant="outline" className="text-xs">
@@ -892,7 +893,7 @@ export default function BirthdaysPage() {
                                 <div className="flex-1 min-w-0">
                                   <p className="font-medium truncate">{birthday.name}</p>
                                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                    <span className="tabular-nums">{format(date, "d. MMM", { locale: dateLocale })}</span>
+                                    <span className="tabular-nums">{formatDay(date, intlLocale, "dayMonth")}</span>
                                     {hasBirthYear(date, new Date(), birthday.year_known) && (
                                       <span>{t("ageTurns", { age: upcomingAge })}</span>
                                     )}
@@ -1030,7 +1031,7 @@ export default function BirthdaysPage() {
                                         <span className="flex items-center gap-1">
                                           <Gift className="size-3 shrink-0" strokeWidth={1.75} />
                                           <span className="whitespace-nowrap tabular-nums">
-                                            {format(date, "d. MMM", { locale: dateLocale })}
+                                            {formatDay(date, intlLocale, "dayMonth")}
                                           </span>
                                           {hasBirthYear(date, new Date(), birthday.year_known) && (
                                             <span className="text-xs">

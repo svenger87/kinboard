@@ -17,6 +17,7 @@ import type { Creature, PocketMoneyAccount, Person } from "@/types/database";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard, HomeCardHeader, HomeSetUp, homePadPx, useHeadEm } from "./frame";
 import { useEm, useShrinkStep } from "./rest-shared";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /** Richest first: under each creature its name, stage and balance, one line fewer per step; the title row only at the very last. */
 const STEPS = [
@@ -67,6 +68,7 @@ function Cell({
   lines: number;
 }) {
   const t = useTranslations("creaturesWidget");
+  const intlLocale = useIntlLocale();
   const { mood, stage, look, stageName, money } = useCreatureCell(person, creature, account, earned);
   return (
     <li className="flex min-w-0 justify-center">
@@ -101,7 +103,7 @@ function Cell({
         {lines >= 2 && (
           <span className="home-body font-bold tabular-nums">
             {money ? (
-              formatCents(money.balance_cents, money.currency)
+              formatCents(money.balance_cents, money.currency, intlLocale)
             ) : (
               <>
                 <span aria-hidden="true">⭐ </span>
