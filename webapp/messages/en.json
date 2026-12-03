@@ -3076,7 +3076,18 @@
       "title": "Note",
       "description": "The handwritten note the Note button opens",
       "intro": "The Note button in the navigation opens a page with one big sheet of paper. Draw on it with a finger or a stylus; a pinned note also shows on the home page and in the screensaver.",
-      "openNote": "Open the note page"
+      "openNote": "Open the note page",
+      "styleTitle": "How the note looks",
+      "styleSticky": "Sticky note",
+      "stylePlain": "Plain paper",
+      "paperTitle": "Paper colour",
+      "paper": {
+        "yellow": "Yellow",
+        "pink": "Pink",
+        "mint": "Mint",
+        "sky": "Sky blue",
+        "cream": "Cream"
+      }
     },
     "stonks": {
       "title": "Stocks & Watchlist",
@@ -3993,7 +4004,9 @@
       "stonks": "stocks, shares, watchlist, investments, ETF, portfolio",
       "games": "games, play, jigsaw, minesweeper, sudoku, word game, guess the word, trivia, solitaire",
       "videos": "videos, streaming, watch, tv, netflix, youtube, hulu, disney",
-      "note": "note, draw, drawing, handwriting, handwritten, paint, scribble, pin, whiteboard",
+      "note": "note, draw, drawing, handwriting, handwritten, paint, scribble, pin, whiteboard, sticky note, post-it, style, paper colour, background",
+      "note_style": "sticky note, post-it, plain paper, style, look, dress",
+      "note_paper": "paper colour, background, yellow, pink, mint, sky blue, cream",
       "pocket-money": "pocket money, allowance, kids, savings, interest, money, points, rewards, task points",
       "media-players": "media, music, speakers, Sonos, TV, players, cast",
       "google": "Google, Google Calendar, Gmail, sync, account",
@@ -6318,7 +6331,8 @@
     "unpin": "Unpin",
     "exportPng": "Save as PNG",
     "empty": "Nothing drawn yet — the paper is blank.",
-    "cardTitle": "Pinned note"
+    "cardTitle": "Pinned note",
+    "dismiss": "Dismiss note"
   },
   "media": {
     "title": "Media",

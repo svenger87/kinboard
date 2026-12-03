@@ -3076,7 +3076,18 @@
       "title": "Note",
       "description": "La note manuscrite qu'ouvre le bouton Note",
       "intro": "Le bouton Note dans la navigation ouvre une page avec une grande feuille de papier. Dessinez dessus au doigt ou au stylet ; une note épinglée apparaît aussi sur la page d'accueil et dans l'écran de veille.",
-      "openNote": "Ouvrir la page Note"
+      "openNote": "Ouvrir la page Note",
+      "styleTitle": "L'apparence de la note",
+      "styleSticky": "Note adhésive",
+      "stylePlain": "Papier simple",
+      "paperTitle": "Couleur du papier",
+      "paper": {
+        "yellow": "Jaune",
+        "pink": "Rose",
+        "mint": "Menthe",
+        "sky": "Bleu ciel",
+        "cream": "Crème"
+      }
     },
     "stonks": {
       "title": "Actions & Liste de suivi",
@@ -3993,7 +4004,9 @@
       "stonks": "actions, bourse, liste de suivi, investissements, ETF, portefeuille",
       "games": "jeux, jouer, puzzle, démineur, sudoku, mot mystère, jeu de mots, quiz, solitaire",
       "videos": "vidéos, streaming, regarder, tv, netflix, youtube, hulu, disney",
-      "note": "note, dessiner, dessin, manuscrit, écriture, épingler, tableau blanc",
+      "note": "note, dessiner, dessin, manuscrit, écriture, épingler, tableau blanc, note adhésive, style, couleur du papier, arrière-plan",
+      "note_style": "note adhésive, papier simple, style, apparence",
+      "note_paper": "couleur du papier, arrière-plan, jaune, rose, menthe, bleu ciel, crème",
       "pocket-money": "argent de poche, enfants, épargne, intérêts, argent, points, récompenses, points de tâches",
       "media-players": "médias, musique, enceintes, Sonos, télé, lecteurs",
       "google": "Google, Google Agenda, compte, synchroniser",
@@ -6318,7 +6331,8 @@
     "unpin": "Détacher",
     "exportPng": "Enregistrer en PNG",
     "empty": "Rien de dessiné pour l'instant — la feuille est vierge.",
-    "cardTitle": "Note épinglée"
+    "cardTitle": "Note épinglée",
+    "dismiss": "Retirer la note"
   },
   "media": {
     "title": "Média",

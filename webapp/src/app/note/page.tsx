@@ -19,6 +19,7 @@ import {
   NOTE_BRUSH_SIZES,
   NOTE_COLORS,
   noteExportFilename,
+  notePaperColor,
   notePngBlob,
   parseFamilyNote,
   type FamilyNote,
@@ -59,6 +60,10 @@ export default function NotePage() {
   }, [saved, isPending, strokes]);
 
   const savedNote = useMemo(() => parseFamilyNote(saved), [saved]);
+  // The paper the family picked in Settings → Note: the editor writes
+  // on the same paper the home page, the screensaver and the PNG
+  // export show — what you draw on is what gets pinned.
+  const paperColor = notePaperColor(savedNote);
   const dirty =
     strokes !== null &&
     (pinned !== (savedNote?.pinned ?? false) ||
@@ -68,7 +73,15 @@ export default function NotePage() {
     setSaveState("saving");
     const value: FamilyNote | null =
       nextStrokes.length > 0
-        ? { strokes: nextStrokes, pinned: nextPinned, updatedAt: new Date().toISOString() }
+        ? {
+            strokes: nextStrokes,
+            pinned: nextPinned,
+            // The dress belongs to Settings → Note; a save from here
+            // carries it over untouched.
+            ...(savedNote?.style ? { style: savedNote.style } : {}),
+            ...(savedNote?.paper ? { paper: savedNote.paper } : {}),
+            updatedAt: new Date().toISOString(),
+          }
         : null;
     updateSetting.mutate(
       { key: SETTINGS_KEYS.familyNote, value },
@@ -88,7 +101,7 @@ export default function NotePage() {
 
   const exportPng = async () => {
     if (!strokes || strokes.length === 0) return;
-    const blob = await notePngBlob(strokes);
+    const blob = await notePngBlob(strokes, paperColor);
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -241,7 +254,7 @@ export default function NotePage() {
         {/* The paper. */}
         <div className="rounded-xl border border-border bg-card p-2 elev-sm">
           {strokes === null ? (
-            <div className="aspect-[8/5] w-full rounded-lg bg-[#FFFDF4]" />
+            <div className="aspect-[8/5] w-full rounded-lg" style={{ backgroundColor: paperColor }} />
           ) : (
             <NoteCanvas
               strokes={strokes}
@@ -252,6 +265,7 @@ export default function NotePage() {
               color={color}
               brushSize={brushSize}
               erasing={erasing}
+              paperColor={paperColor}
               undoSignal={undoSignal}
               clearSignal={clearSignal}
             />

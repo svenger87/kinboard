@@ -20,6 +20,7 @@ import { CountdownWidget } from "@/components/widgets/countdown-widget";
 import { MediaPlayerWidget } from "@/components/widgets/media-player-widget";
 import { MessagesWidget } from "@/components/widgets/messages-widget";
 import { PinnedNoteCard } from "@/components/pinned-note-card";
+import { noteHasContent, parseFamilyNote } from "@/lib/note";
 import { MessageTakeover } from "@/components/message-takeover";
 import { NotesWidget } from "@/components/widgets/notes-widget";
 import { TasksWidget } from "@/components/widgets/tasks-widget";
@@ -123,6 +124,17 @@ function BuiltInHome() {
   );
   const pocketMoneyChildren = usePocketMoneyChildren();
   const pmPluginEnabled = useIsPluginEnabled("pocket-money");
+
+  // The pinned note, read here as well as in its card: the clock block
+  // steps its column aside only while a note is really pinned, so the
+  // block is handed the card only then — a React element would read as
+  // "a note" even on the days the card itself renders nothing, and the
+  // clock would sit off-centre on every day, pinned or not.
+  const { data: savedFamilyNote } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
+  const notePluginEnabled = useIsPluginEnabled("note", false);
+  const familyNote = parseFamilyNote(savedFamilyNote);
+  const hasPinnedNote =
+    notePluginEnabled && noteHasContent(familyNote) && familyNote.pinned;
   const pmPerChild =
     w.pocketMoney &&
     pmPluginEnabled &&
@@ -200,15 +212,15 @@ function BuiltInHome() {
             stands in the header, in the empty space to the left of the
             clock, handed to the clock block as a prop; the compact Home
             has no such space, so there it keeps a card of its own under
-            the clock block. It renders nothing at all unless the Note
-            plugin is on and a note is pinned, so it costs no space on a
-            quiet day. Gated on the pin rather than on a widget-visibility
-            flag — the pin is the family's "put this on the wall" switch,
-            set on the Note page itself. */}
+            the clock block. The card is handed over only while a note
+            is really pinned, so it costs no space — and the clock keeps
+            its centre — on a quiet day. Gated on the pin rather than on
+            a widget-visibility flag — the pin is the family's "put this
+            on the wall" switch, set on the Note page itself. */}
         <HomeClockBlock
           layout={homeLayout}
           showSeconds={showSeconds}
-          note={homeLayout === "compact" ? undefined : <PinnedNoteCard placement="header" />}
+          note={homeLayout === "compact" || !hasPinnedNote ? undefined : <PinnedNoteCard placement="header" />}
         />
         {homeLayout === "compact" && <PinnedNoteCard placement="card" />}
 

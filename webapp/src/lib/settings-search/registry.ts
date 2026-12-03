@@ -370,6 +370,10 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     { anchor: "services", labelKey: "settings.videos.servicesHeading" },
     { anchor: "custom", labelKey: "settings.videos.customHeading" },
   ]),
+  ...sectionsOf(note, [
+    { anchor: "style", labelKey: "settings.note.styleTitle" },
+    { anchor: "paper", labelKey: "settings.note.paperTitle" },
+  ]),
   ...sectionsOf(pocketMoney, [
     { anchor: "currency", labelKey: "settings.pocketMoney.currencyLabel" },
   ]),

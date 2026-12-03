@@ -2,17 +2,22 @@ import { test, expect } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  DEFAULT_NOTE_PAPER_ID,
   NOTE_BRUSH_SIZES,
   NOTE_COLORS,
   NOTE_CROP_MIN_HEIGHT,
   NOTE_CROP_MIN_WIDTH,
   NOTE_CROP_PADDING,
   NOTE_PAPER_COLOR,
+  NOTE_PAPERS,
+  NOTE_STYLES,
   NOTE_VIEW_HEIGHT,
   NOTE_VIEW_WIDTH,
   noteContentBox,
   noteExportFilename,
   noteHasContent,
+  notePaperColor,
+  noteStyle,
   parseFamilyNote,
   type FamilyNote,
   type NoteStroke,
@@ -56,6 +61,8 @@ const SAMPLE: FamilyNote = {
     { color: NOTE_PAPER_COLOR, size: NOTE_BRUSH_SIZES[2], points: [{ x: 50, y: 60 }, { x: 55, y: 65 }] },
   ],
   pinned: true,
+  style: "plain",
+  paper: "pink",
   updatedAt: "2026-12-02T17:15:00.000Z",
 };
 
@@ -119,6 +126,64 @@ test.describe("the note's storage shape", () => {
   test("the export filename carries the local date and time", () => {
     expect(noteExportFilename(new Date(2026, 11, 2, 17, 5))).toBe("note-20261202-1705.png");
     expect(noteExportFilename(new Date(2027, 0, 3, 9, 45))).toBe("note-20270103-0945.png");
+  });
+});
+
+test.describe("the note's dress", () => {
+  test("a note saved before the dress existed reads as the defaults", () => {
+    const parsed = parseFamilyNote({ strokes: SAMPLE.strokes, pinned: true });
+    expect(parsed).not.toBeNull();
+    // Nothing stored, nothing invented: the fields stay absent and the
+    // readers stand the defaults in — sticky, on the classic yellow.
+    expect(parsed!.style).toBeUndefined();
+    expect(parsed!.paper).toBeUndefined();
+    expect(noteStyle(parsed)).toBe("sticky");
+    expect(noteStyle(null)).toBe("sticky");
+    expect(notePaperColor(parsed)).toBe(
+      NOTE_PAPERS.find((p) => p.id === DEFAULT_NOTE_PAPER_ID)!.color,
+    );
+    expect(notePaperColor(null)).toBe(notePaperColor(parsed));
+  });
+
+  test("a picked style and paper survive the round-trip", () => {
+    const parsed = parseFamilyNote(JSON.parse(JSON.stringify(SAMPLE)));
+    expect(parsed!.style).toBe("plain");
+    expect(parsed!.paper).toBe("pink");
+    expect(noteStyle(parsed)).toBe("plain");
+    expect(notePaperColor(parsed)).toBe(NOTE_PAPERS.find((p) => p.id === "pink")!.color);
+  });
+
+  test("a style or paper outside the lists is rejected to the defaults", () => {
+    const parsed = parseFamilyNote({
+      strokes: SAMPLE.strokes,
+      pinned: false,
+      style: "neon",
+      paper: "lava",
+    });
+    expect(parsed).not.toBeNull();
+    expect(parsed!.style).toBeUndefined();
+    expect(parsed!.paper).toBeUndefined();
+    expect(noteStyle(parsed)).toBe("sticky");
+    expect(notePaperColor(parsed)).toBe(
+      NOTE_PAPERS.find((p) => p.id === DEFAULT_NOTE_PAPER_ID)!.color,
+    );
+    // A non-string dress is no dress either.
+    const numeric = parseFamilyNote({ strokes: SAMPLE.strokes, pinned: false, style: 3, paper: 7 });
+    expect(numeric!.style).toBeUndefined();
+    expect(numeric!.paper).toBeUndefined();
+  });
+
+  test("the papers on offer are a sane palette", () => {
+    expect([...NOTE_STYLES]).toEqual(["sticky", "plain"]);
+    const ids = NOTE_PAPERS.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain(DEFAULT_NOTE_PAPER_ID);
+    for (const paper of NOTE_PAPERS) {
+      expect(paper.color).toMatch(/^#[0-9A-F]{6}$/);
+    }
+    // The original cream is one of the papers — plain paper on cream
+    // is the note exactly as it looked before the dress existed.
+    expect(NOTE_PAPERS.find((p) => p.id === "cream")!.color).toBe(NOTE_PAPER_COLOR);
   });
 });
 
@@ -192,9 +257,9 @@ test.describe("the note plugin's wiring", () => {
   test("one renderer: editor, views and the PNG export all paint through drawNoteStrokes", () => {
     const lib = read(join(SRC, "lib", "note.ts"));
     expect(lib).toContain("export function drawNoteStrokes");
-    // The export renders through the same function, not a second painter.
+    // The export renders through the same function, on the family's paper.
     expect(lib).toContain("export function notePngBlob");
-    expect(lib).toMatch(/renderNoteCanvas[\s\S]*drawNoteStrokes\(ctx, strokes, w, h, box\)/);
+    expect(lib).toMatch(/renderNoteCanvas[\s\S]*drawNoteStrokes\(ctx, strokes, w, h, box, paperColor\)/);
     const canvas = read(join(SRC, "components", "note-canvas.tsx"));
     expect(canvas).toContain("drawNoteStrokes");
     const notePage = read(join(SRC, "app", "note", "page.tsx"));
@@ -244,21 +309,79 @@ test.describe("the note plugin's wiring", () => {
     expect(saver).not.toContain("note-in-");
   });
 
+  test("the dress reaches every surface, and Home carries the dismiss", () => {
+    const card = read(join(SRC, "components", "pinned-note-card.tsx"));
+    // The card dresses the note: the sticky tilt, and the family's
+    // paper under the ink.
+    expect(card).toContain("noteStyle");
+    expect(card).toContain("notePaperColor");
+    expect(card).toContain("-rotate-1");
+    expect(card).toContain("paperColor={paperColor}");
+    // The ✕ is a sibling of the link, not a passenger inside it: it
+    // unpins through the same settings write the Note page's Unpin
+    // makes, and it never navigates.
+    expect(card).toContain('data-testid="pinned-note-dismiss"');
+    expect(card).toContain('aria-label={t("dismiss")}');
+    expect(card).toContain("useUpdateSetting");
+    expect(card).toContain("pinned: false");
+    expect(card.indexOf("</Link>")).toBeLessThan(card.indexOf('data-testid="pinned-note-dismiss"'));
+    // The editor writes on the same paper the displays show, and the
+    // PNG export is printed on it too.
+    const notePage = read(join(SRC, "app", "note", "page.tsx"));
+    expect(notePage).toContain("notePaperColor");
+    expect(notePage).toContain("notePngBlob(strokes, paperColor)");
+    expect(notePage).toContain("paperColor={paperColor}");
+    // The dress is picked in Settings → Note, from the lib's lists.
+    const settings = read(join(SRC, "app", "settings", "note", "page.tsx"));
+    expect(settings).toContain("NOTE_STYLES");
+    expect(settings).toContain("NOTE_PAPERS");
+    expect(settings).toContain("useUpdateSetting");
+    // Its two sections are real settings-search sections: anchored on
+    // the page and registered, so search can land on them.
+    expect(settings).toContain('data-setting="style"');
+    expect(settings).toContain('data-setting="paper"');
+    const searchRegistry = read(join(SRC, "lib", "settings-search", "registry.ts"));
+    expect(searchRegistry).toContain("sectionsOf(note");
+    // The screensaver dresses the note too — and stays a passive
+    // display: the dismiss lives on Home only.
+    const saver = read(join(SRC, "components", "screensaver.tsx"));
+    expect(saver).toContain("notePaperColor");
+    expect(saver).toContain("noteStyle");
+    expect(saver).not.toContain("pinned-note-dismiss");
+    expect(saver).not.toContain('t("dismiss")');
+    // Home hands the clock block the card only while a note is really
+    // pinned, so taking the note down centres the clock again.
+    const home = read(join(SRC, "app", "page.tsx"));
+    expect(home).toContain("hasPinnedNote");
+    expect(home).toContain("!hasPinnedNote ? undefined");
+  });
+
   test("every string the note shows exists in all four languages", () => {
     const paths = [
       "nav.note",
       ...[
         "title", "intro", "penColour", "brushSize", "eraser", "undo", "clear",
         "save", "saving", "saved", "saveFailed", "unsaved", "pin", "unpin",
-        "exportPng", "empty", "cardTitle",
+        "exportPng", "empty", "cardTitle", "dismiss",
       ].map((k) => `note.${k}`),
       "settings.note.title",
       "settings.note.description",
       "settings.note.intro",
       "settings.note.openNote",
+      "settings.note.styleTitle",
+      "settings.note.styleSticky",
+      "settings.note.stylePlain",
+      "settings.note.paperTitle",
+      "settings.note.paper.yellow",
+      "settings.note.paper.pink",
+      "settings.note.paper.mint",
+      "settings.note.paper.sky",
+      "settings.note.paper.cream",
       "settings.itemNoteLabel",
       "settings.itemNoteDescription",
       "settingsSearch.keywords.note",
+      "settingsSearch.keywords.note_style",
+      "settingsSearch.keywords.note_paper",
       "settings.plugins.label.note",
       "settings.plugins.description.note",
     ];

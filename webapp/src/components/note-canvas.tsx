@@ -30,6 +30,8 @@ export interface NoteCanvasProps {
   color: string;
   brushSize: number;
   erasing: boolean;
+  /** The family's paper, so the editor writes on the paper the displays show. */
+  paperColor?: string;
   /** A counter the page bumps when it asks for an undo. */
   undoSignal: number;
   /** A counter the page bumps when it asks for a clear. */
@@ -45,11 +47,19 @@ function paintCanvas(
   canvas: HTMLCanvasElement | null,
   strokes: readonly NoteStroke[],
   inProgress: NoteStroke | null,
+  paperColor: string = NOTE_PAPER_COLOR,
 ): void {
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  drawNoteStrokes(ctx, inProgress ? [...strokes, inProgress] : strokes, canvas.width, canvas.height);
+  drawNoteStrokes(
+    ctx,
+    inProgress ? [...strokes, inProgress] : strokes,
+    canvas.width,
+    canvas.height,
+    undefined,
+    paperColor,
+  );
 }
 
 export function NoteCanvas({
@@ -58,6 +68,7 @@ export function NoteCanvas({
   color,
   brushSize,
   erasing,
+  paperColor = NOTE_PAPER_COLOR,
   undoSignal,
   clearSignal,
 }: NoteCanvasProps) {
@@ -71,6 +82,8 @@ export function NoteCanvas({
   // array they must act on.
   const strokesRef = useRef(strokes);
   strokesRef.current = strokes;
+  const paperRef = useRef(paperColor);
+  paperRef.current = paperColor;
 
   // Size the backing store to the box the layout gave the canvas,
   // times the pixel ratio, and repaint at that size.
@@ -86,7 +99,7 @@ export function NoteCanvas({
         canvas.width = w;
         canvas.height = h;
       }
-      paintCanvas(canvas, strokesRef.current, drawingRef.current);
+      paintCanvas(canvas, strokesRef.current, drawingRef.current, paperRef.current);
     };
     resize();
     const observer = new ResizeObserver(resize);
@@ -95,10 +108,10 @@ export function NoteCanvas({
   }, []);
 
   // Repaint when the committed strokes change (a load, an undo, a
-  // clear, a finished stroke).
+  // clear, a finished stroke) or the paper under them is changed.
   useEffect(() => {
-    paintCanvas(canvasRef.current, strokes, drawingRef.current);
-  }, [strokes]);
+    paintCanvas(canvasRef.current, strokes, drawingRef.current, paperColor);
+  }, [strokes, paperColor]);
 
   // Undo and clear arrive as signals from the page's toolbar, so the
   // history can live with the drawing session it belongs to.
@@ -136,7 +149,7 @@ export function NoteCanvas({
       size: brushSize,
       points: [toNotePoint(event)],
     };
-    paintCanvas(canvasRef.current, strokesRef.current, drawingRef.current);
+    paintCanvas(canvasRef.current, strokesRef.current, drawingRef.current, paperRef.current);
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -146,7 +159,7 @@ export function NoteCanvas({
     const last = stroke.points[stroke.points.length - 1];
     if (last && Math.hypot(point.x - last.x, point.y - last.y) < MIN_POINT_DISTANCE) return;
     stroke.points.push(point);
-    paintCanvas(canvasRef.current, strokesRef.current, drawingRef.current);
+    paintCanvas(canvasRef.current, strokesRef.current, drawingRef.current, paperRef.current);
   };
 
   const endStroke = () => {
@@ -182,9 +195,12 @@ export function NoteCanvas({
 export function NoteView({
   strokes,
   className,
+  paperColor = NOTE_PAPER_COLOR,
 }: {
   strokes: readonly NoteStroke[];
   className?: string;
+  /** The family's paper, so a view shows the note as it was written. */
+  paperColor?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const box = useMemo(() => noteContentBox(strokes), [strokes]);
@@ -193,8 +209,8 @@ export function NoteView({
     const canvas = canvasRef.current;
     if (!canvas || !box) return;
     const ctx = canvas.getContext("2d");
-    if (ctx) drawNoteStrokes(ctx, strokes, canvas.width, canvas.height, box);
-  }, [strokes, box]);
+    if (ctx) drawNoteStrokes(ctx, strokes, canvas.width, canvas.height, box, paperColor);
+  }, [strokes, box, paperColor]);
 
   if (!box) return null;
 

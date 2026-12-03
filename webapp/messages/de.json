@@ -3076,7 +3076,18 @@
       "title": "Notiz",
       "description": "Die handschriftliche Notiz, die die Notiz-Schaltfläche öffnet",
       "intro": "Die Notiz-Schaltfläche in der Navigation öffnet eine Seite mit einem großen Blatt Papier. Male darauf mit dem Finger oder einem Stift; eine angeheftete Notiz erscheint auch auf der Startseite und im Bildschirmschoner.",
-      "openNote": "Notizseite öffnen"
+      "openNote": "Notizseite öffnen",
+      "styleTitle": "So sieht die Notiz aus",
+      "styleSticky": "Haftnotiz",
+      "stylePlain": "Schlichtes Papier",
+      "paperTitle": "Papierfarbe",
+      "paper": {
+        "yellow": "Gelb",
+        "pink": "Rosa",
+        "mint": "Minze",
+        "sky": "Himmelblau",
+        "cream": "Creme"
+      }
     },
     "stonks": {
       "title": "Aktien & Watchlist",
@@ -3993,7 +4004,9 @@
       "stonks": "Aktien, Watchlist, Anlagen, Börse, ETF, Depot",
       "games": "Spiele, spielen, Puzzle, Minesweeper, Sudoku, Wortraten, Worträtsel, Quiz, Solitär",
       "videos": "Videos, Streaming, schauen, TV, Netflix, YouTube, Hulu, Disney",
-      "note": "Notiz, malen, zeichnen, Handschrift, handschriftlich, anheften, Whiteboard",
+      "note": "Notiz, malen, zeichnen, Handschrift, handschriftlich, anheften, Whiteboard, Haftnotiz, Stil, Papierfarbe, Hintergrund",
+      "note_style": "Haftnotiz, schlichtes Papier, Stil, Aussehen",
+      "note_paper": "Papierfarbe, Hintergrund, Gelb, Rosa, Minze, Himmelblau, Creme",
       "pocket-money": "Taschengeld, Kinder, Sparen, Zinsen, Geld, Konto, Punkte, Belohnungen, Aufgabenpunkte",
       "media-players": "Medien, Musik, Lautsprecher, Sonos, Fernseher, TV, Player",
       "google": "Google, Google Kalender, Konto, synchronisieren",
@@ -6318,7 +6331,8 @@
     "unpin": "Lösen",
     "exportPng": "Als PNG speichern",
     "empty": "Noch nichts gemalt — das Blatt ist leer.",
-    "cardTitle": "Angeheftete Notiz"
+    "cardTitle": "Angeheftete Notiz",
+    "dismiss": "Notiz ausblenden"
   },
   "media": {
     "title": "Medien",

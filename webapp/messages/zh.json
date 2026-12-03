@@ -3076,7 +3076,18 @@
       "title": "手写便签",
       "description": "手写便签按钮打开的手写便签",
       "intro": "导航中的手写便签按钮打开一个页面，上面有一张大纸。用手指或触控笔在上面画；固定后的便签还会显示在主页和屏保上。",
-      "openNote": "打开便签页面"
+      "openNote": "打开便签页面",
+      "styleTitle": "便签外观",
+      "styleSticky": "便利贴",
+      "stylePlain": "普通纸张",
+      "paperTitle": "纸张颜色",
+      "paper": {
+        "yellow": "黄色",
+        "pink": "粉色",
+        "mint": "薄荷绿",
+        "sky": "天蓝色",
+        "cream": "米白色"
+      }
     },
     "stonks": {
       "title": "股票与观察列表",
@@ -4064,7 +4075,9 @@
       "stonks_watchlist": "观察列表，股票，股份，移除，昵称",
       "games_library": "游戏，游戏库，内置，拼图，扫雷，数独，猜成语，问答，纸牌",
       "videos": "视频，流媒体，观看，电视，netflix，youtube，hulu，disney",
-      "note": "便签，手写，画画，涂鸦，固定，白板",
+      "note": "便签，手写，画画，涂鸦，固定，白板，便利贴，样式，纸张颜色，背景",
+      "note_style": "便利贴，普通纸张，样式，外观",
+      "note_paper": "纸张颜色，背景，黄色，粉色，薄荷绿，天蓝色，米白色",
       "videos_services": "服务，youtube，netflix，prime video，hulu，disney+，流媒体",
       "videos_custom": "自己的服务，添加服务，自定义，链接，地址",
       "pocket-money_currency": "货币，欧元，美元，英镑，钱",
@@ -6318,7 +6331,8 @@
     "unpin": "取消固定",
     "exportPng": "保存为 PNG",
     "empty": "还没有画任何内容 — 纸面是空白的。",
-    "cardTitle": "已固定的便签"
+    "cardTitle": "已固定的便签",
+    "dismiss": "收起便签"
   },
   "media": {
     "title": "媒体",

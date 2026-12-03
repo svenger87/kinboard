@@ -17,9 +17,16 @@
  * are in a fixed 1920×1200 space (the wall panel's own shape), so a
  * note looks the same on every screen that renders it.
  *
+ * The same row also carries how the note is dressed — its style
+ * (sticky note or plain paper) and its paper colour, both picked in
+ * Settings → Note. The dress is not part of the drawing: the strokes
+ * stay what they are, and every surface dresses them the same way.
+ *
  * The eraser is not a mode of the data: an eraser stroke is a stroke in
- * the paper colour, painted over what is already there. Every renderer
- * therefore shows exactly what the editor showed, with no special case.
+ * the paper colour, painted over what is already there. Renderers
+ * paint such a stroke in whatever paper is in use on that surface, so
+ * erasing works on every paper the family can pick, and every surface
+ * shows exactly what the editor showed.
  */
 
 export interface NotePoint {
@@ -39,6 +46,10 @@ export interface FamilyNote {
   strokes: NoteStroke[];
   /** Pinned notes also show on the home page and in the screensaver rotation. */
   pinned: boolean;
+  /** How the note is dressed where it shows; absent reads as the default style. */
+  style?: NoteStyle;
+  /** The paper's id from NOTE_PAPERS; absent reads as the default paper. */
+  paper?: NotePaperId;
   /** ISO timestamp of the last save, for display/diagnostics; renderers ignore it. */
   updatedAt?: string;
 }
@@ -47,8 +58,40 @@ export interface FamilyNote {
 export const NOTE_VIEW_WIDTH = 1920;
 export const NOTE_VIEW_HEIGHT = 1200;
 
-/** The paper the note is written on: a warm off-white, not a screen white. */
+/** The paper the note is written on by default: a warm off-white, not a screen white. */
 export const NOTE_PAPER_COLOR = "#FFFDF4";
+
+/**
+ * How the note is dressed on the surfaces that show it: a sticky note
+ * stuck to the board (coloured paper, a slight tilt, a soft shadow),
+ * or a plain sheet of paper standing in a card. The family picks in
+ * Settings → Note; a note saved before the choice existed — or with a
+ * value outside this list — reads as the default.
+ */
+export type NoteStyle = "sticky" | "plain";
+export const NOTE_STYLES: readonly NoteStyle[] = ["sticky", "plain"];
+export const DEFAULT_NOTE_STYLE: NoteStyle = "sticky";
+
+/** A paper the note can be dressed in, chosen in Settings → Note by id. */
+export type NotePaperId = "yellow" | "pink" | "mint" | "sky" | "cream";
+export interface NotePaper {
+  id: NotePaperId;
+  color: string;
+}
+
+/**
+ * The papers on offer: the sticky-note classics, plus the note's
+ * original cream. The default is the classic sticky yellow, so a
+ * family that never opens Settings → Note gets the sticky look.
+ */
+export const NOTE_PAPERS: readonly NotePaper[] = [
+  { id: "yellow", color: "#FFEB7A" },
+  { id: "pink", color: "#FFC7D6" },
+  { id: "mint", color: "#BEEBC8" },
+  { id: "sky", color: "#BDE0F5" },
+  { id: "cream", color: NOTE_PAPER_COLOR },
+];
+export const DEFAULT_NOTE_PAPER_ID: NotePaperId = "yellow";
 
 /** The pen colours on the Note page's palette. */
 export const NOTE_COLORS: readonly string[] = [
@@ -72,6 +115,8 @@ export const MAX_NOTE_POINTS = 40000;
 
 const COLOR_SET = new Set<string>([...NOTE_COLORS, NOTE_PAPER_COLOR]);
 const SIZE_SET = new Set<number>(NOTE_BRUSH_SIZES);
+const STYLE_SET = new Set<string>(NOTE_STYLES);
+const PAPER_COLORS = new Map<string, string>(NOTE_PAPERS.map((p) => [p.id, p.color]));
 
 function clampPoint(raw: unknown): NotePoint | null {
   if (typeof raw !== "object" || raw === null) return null;
@@ -108,9 +153,11 @@ function parseStroke(raw: unknown): NoteStroke | null {
  */
 export function parseFamilyNote(saved: unknown): FamilyNote | null {
   if (typeof saved !== "object" || saved === null) return null;
-  const { strokes, pinned, updatedAt } = saved as {
+  const { strokes, pinned, style, paper, updatedAt } = saved as {
     strokes?: unknown;
     pinned?: unknown;
+    style?: unknown;
+    paper?: unknown;
     updatedAt?: unknown;
   };
   if (!Array.isArray(strokes)) return null;
@@ -126,8 +173,23 @@ export function parseFamilyNote(saved: unknown): FamilyNote | null {
   return {
     strokes: out,
     pinned: pinned === true,
+    // The dress is validated like the strokes are: a style or paper
+    // outside the lists is dropped, never honoured, and the reader
+    // below stands the default in for the absent field.
+    ...(typeof style === "string" && STYLE_SET.has(style) ? { style: style as NoteStyle } : {}),
+    ...(typeof paper === "string" && PAPER_COLORS.has(paper) ? { paper: paper as NotePaperId } : {}),
     ...(typeof updatedAt === "string" ? { updatedAt } : {}),
   };
+}
+
+/** The note's style, the default standing in for an absent one. */
+export function noteStyle(note: FamilyNote | null): NoteStyle {
+  return note?.style ?? DEFAULT_NOTE_STYLE;
+}
+
+/** The note's paper colour, the default paper standing in for an absent one. */
+export function notePaperColor(note: FamilyNote | null): string {
+  return (note?.paper && PAPER_COLORS.get(note.paper)) || PAPER_COLORS.get(DEFAULT_NOTE_PAPER_ID)!;
 }
 
 /** Whether the note has any ink worth showing anywhere. */
@@ -197,12 +259,19 @@ export function noteContentBox(strokes: readonly NoteStroke[]): NoteBox | null {
  * One stroke as a smoothed path: consecutive points are joined through
  * their midpoints with quadratic curves, so a fast finger's polygon
  * reads as handwriting rather than as connected straight lines. A
- * lone point is a dot.
+ * lone point is a dot. A stroke in the paper colour is the eraser: it
+ * is painted in the paper in use, so it erases on every paper.
  */
-function traceStroke(ctx: CanvasRenderingContext2D, stroke: NoteStroke, scale: number): void {
+function traceStroke(
+  ctx: CanvasRenderingContext2D,
+  stroke: NoteStroke,
+  scale: number,
+  paperColor: string,
+): void {
   const pts = stroke.points;
-  ctx.strokeStyle = stroke.color;
-  ctx.fillStyle = stroke.color;
+  const ink = stroke.color === NOTE_PAPER_COLOR ? paperColor : stroke.color;
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
   ctx.lineWidth = stroke.size * scale;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -232,8 +301,10 @@ function traceStroke(ctx: CanvasRenderingContext2D, stroke: NoteStroke, scale: n
  * strokes scaled into it from the given box of the note's 1920×1200
  * space — the whole sheet when no box is given (the editor), or the
  * content crop from noteContentBox (every display and the export).
- * The target is expected to share the box's shape; callers letterbox
- * with CSS (object-fit / aspect ratio) where their box does not.
+ * The paper is the one the family picked (notePaperColor); the
+ * editor writes on the same paper the displays show. The target is
+ * expected to share the box's shape; callers letterbox with CSS
+ * (object-fit / aspect ratio) where their box does not.
  */
 export function drawNoteStrokes(
   ctx: CanvasRenderingContext2D,
@@ -241,26 +312,28 @@ export function drawNoteStrokes(
   width: number,
   height: number,
   box?: NoteBox,
+  paperColor: string = NOTE_PAPER_COLOR,
 ): void {
   const src = box ?? FULL_NOTE_BOX;
   const scale = width / src.width;
-  ctx.fillStyle = NOTE_PAPER_COLOR;
+  ctx.fillStyle = paperColor;
   ctx.fillRect(0, 0, width, height);
   ctx.save();
   ctx.translate(-src.x * scale, -src.y * scale);
-  for (const stroke of strokes) traceStroke(ctx, stroke, scale);
+  for (const stroke of strokes) traceStroke(ctx, stroke, scale, paperColor);
   ctx.restore();
 }
 
 /**
  * A detached canvas holding the note. By default it is the content
  * crop (noteContentBox) at its natural size; an explicit width/height
- * renders that same crop at that size.
+ * renders that same crop at that size, on the given paper.
  */
 export function renderNoteCanvas(
   strokes: readonly NoteStroke[],
   width: number = 0,
   height: number = 0,
+  paperColor: string = NOTE_PAPER_COLOR,
 ): HTMLCanvasElement {
   const box = noteContentBox(strokes) ?? FULL_NOTE_BOX;
   const w = width > 0 ? width : box.width;
@@ -269,18 +342,21 @@ export function renderNoteCanvas(
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
-  if (ctx) drawNoteStrokes(ctx, strokes, w, h, box);
+  if (ctx) drawNoteStrokes(ctx, strokes, w, h, box, paperColor);
   return canvas;
 }
 
 /**
  * The note as a PNG file's bytes — the content crop at its natural
  * size, not the whole mostly-empty sheet: the export the Note page's
- * "Save as PNG" button downloads. Renders through the same
- * drawNoteStrokes as every on-screen surface.
+ * "Save as PNG" button downloads, on the family's paper. Renders
+ * through the same drawNoteStrokes as every on-screen surface.
  */
-export function notePngBlob(strokes: readonly NoteStroke[]): Promise<Blob | null> {
-  const canvas = renderNoteCanvas(strokes);
+export function notePngBlob(
+  strokes: readonly NoteStroke[],
+  paperColor: string = NOTE_PAPER_COLOR,
+): Promise<Blob | null> {
+  const canvas = renderNoteCanvas(strokes, 0, 0, paperColor);
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }
 

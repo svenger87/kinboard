@@ -33,7 +33,7 @@ import { CreaturesOnIdle } from "@/components/creatures-on-home";
 import { useFitToWidth, useMediaQuery } from "@/hooks/use-fit-to-width";
 import { useSetting } from "@/hooks/use-supabase-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
-import { noteHasContent, parseFamilyNote } from "@/lib/note";
+import { NOTE_PAPER_COLOR, noteHasContent, notePaperColor, noteStyle, parseFamilyNote } from "@/lib/note";
 import { NoteView } from "@/components/note-canvas";
 
 /** Auto-close news modal after this much inactivity (ms) */
@@ -178,6 +178,12 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
     const note = parseFamilyNote(savedNote);
     return noteHasContent(note) && note.pinned ? note : null;
   }, [savedNote]);
+  // The note wears the family's dress here too (Settings → Note): the
+  // sticky tilt and paper, or the plain card. A passive display — no
+  // dismiss control; taking the note down is the home page's ✕ or the
+  // Note page's Unpin.
+  const pinnedNoteSticky = pinnedNote ? noteStyle(pinnedNote) === "sticky" : false;
+  const pinnedNotePaper = pinnedNote ? notePaperColor(pinnedNote) : NOTE_PAPER_COLOR;
   const [noteTurn, setNoteTurn] = useState(false);
   const photoSlots = useRef(0);
   useEffect(() => {
@@ -593,8 +599,15 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
             {noteTurn && pinnedNote && (
               <div className={hasNews ? "mt-5" : ""} data-testid="screensaver-note">
                 <SectionLabel icon={Pin} label={tNote("cardTitle")} scale={largeDetails ? "large" : "normal"} className="mb-3" />
-                <div className="overflow-hidden rounded-lg elev-md ring-1 ring-black/25">
-                  <NoteView strokes={pinnedNote.strokes} className="block h-auto w-full" />
+                <div
+                  className={
+                    pinnedNoteSticky
+                      ? "-rotate-1 overflow-hidden rounded-md elev-md"
+                      : "overflow-hidden rounded-lg elev-md ring-1 ring-black/25"
+                  }
+                  style={pinnedNoteSticky ? { backgroundColor: pinnedNotePaper } : undefined}
+                >
+                  <NoteView strokes={pinnedNote.strokes} paperColor={pinnedNotePaper} className="block h-auto w-full" />
                 </div>
               </div>
             )}
