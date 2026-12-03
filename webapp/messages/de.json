@@ -547,7 +547,10 @@
     "toastPinFailed": "Fehler beim Ändern des Pin-Status",
     "fabAria": "Neue Notiz",
     "authorLabel": "Autor",
-    "authorNone": "Niemand"
+    "authorNone": "Niemand",
+    "modeLabel": "Schreiben oder zeichnen",
+    "modeWrite": "Schreiben",
+    "modeDraw": "Zeichnen"
   },
   "schedule": {
     "title": "Stundenplan",
@@ -1160,6 +1163,8 @@
     "itemGamesDescription": "Die in Tiedenwerk eingebauten Spiele",
     "itemVideosLabel": "Videos",
     "itemVideosDescription": "Die Streamingdienste, die die Videos-Schaltfläche öffnet",
+    "itemNoteLabel": "Notizen",
+    "itemNoteDescription": "Wie die gezeichneten Notizen der Familie aussehen",
     "itemPocketMoneyLabel": "Taschengeld",
     "itemPocketMoneyDescription": "Kinderkonten, Taschengelder und Zinsen verwalten",
     "itemCreaturesLabel": "Kreaturen & Belohnungen",
@@ -3051,7 +3056,8 @@
         "photos": "Fotos",
         "media": "Medien",
         "games": "Spiele",
-        "videos": "Videos"
+        "videos": "Videos",
+        "notes": "Notizen"
       },
       "description": {
         "vehicles": "Fahrzeuge im Haushalt über Home-Assistant-Entitäten verfolgen. Tesla- und Generic-EV-Treiber sind im Kern enthalten.",
@@ -3062,7 +3068,8 @@
         "photos": "Die Fotomediathek auf dem Board selbst durchsehen, nicht nur auf dem Ruhebildschirm. Nutzt die verbundene Quelle — Immich, einen DLNA-Medienserver oder ein geteiltes iCloud-Album.",
         "media": "Steuere Lautsprecher und Bildschirme, die Home Assistant bereits kennt, direkt vom Board aus.",
         "games": "In Tiedenwerk eingebaute Spiele — Puzzle, Minesweeper, Sudoku, Wortraten, Quiz und Solitär, direkt auf dem Board gespielt.",
-        "videos": "Streamingdienste am Board: YouTube, Netflix und die anderen Dienste der Familie, einen Fingertipp entfernt."
+        "videos": "Streamingdienste am Board: YouTube, Netflix und die anderen Dienste der Familie, einen Fingertipp entfernt.",
+        "notes": "Die Notizen der Familie, getippt oder handschriftlich: eine neben die Uhr, in den Bildschirmschoner und auf die Startseite anheften."
       }
     },
     "games": {
@@ -3087,6 +3094,23 @@
       "saveButton": "Speichern",
       "saved": "Gespeichert",
       "saveFailed": "Speichern fehlgeschlagen — bitte erneut versuchen"
+    },
+    "notes": {
+      "title": "Notizen",
+      "description": "Wie die gezeichneten Notizen der Familie aussehen",
+      "intro": "Notizen können auf der Notizenseite getippt oder von Hand gezeichnet werden. Diese Einstellungen kleiden die gezeichneten — und jede an die Wand geheftete Notiz: als Haftnotiz oder schlichtes Blatt, und die Papierfarbe.",
+      "openNotes": "Notizenseite öffnen",
+      "styleTitle": "So sehen gezeichnete Notizen aus",
+      "styleSticky": "Haftnotiz",
+      "stylePlain": "Schlichtes Papier",
+      "paperTitle": "Papierfarbe",
+      "paper": {
+        "yellow": "Gelb",
+        "pink": "Rosa",
+        "mint": "Minze",
+        "sky": "Himmelblau",
+        "cream": "Creme"
+      }
     },
     "stonks": {
       "title": "Aktien & Watchlist",
@@ -4003,6 +4027,9 @@
       "stonks": "Aktien, Watchlist, Anlagen, Börse, ETF, Depot",
       "games": "Spiele, spielen, Puzzle, Minesweeper, Sudoku, Wortraten, Worträtsel, Quiz, Solitär",
       "videos": "Videos, Streaming, schauen, TV, Netflix, YouTube, Hulu, Disney",
+      "notes": "Notiz, malen, zeichnen, Handschrift, handschriftlich, anheften, Whiteboard, Haftnotiz, Stil, Papierfarbe, Hintergrund",
+      "notes_style": "Haftnotiz, schlichtes Papier, Stil, Aussehen",
+      "notes_paper": "Papierfarbe, Hintergrund, Gelb, Rosa, Minze, Himmelblau, Creme",
       "pocket-money": "Taschengeld, Kinder, Sparen, Zinsen, Geld, Konto, Punkte, Belohnungen, Aufgabenpunkte",
       "media-players": "Medien, Musik, Lautsprecher, Sonos, Fernseher, TV, Player",
       "google": "Google, Google Kalender, Konto, synchronisieren",
@@ -5321,7 +5348,8 @@
     "toastDeleteFailed": "Notiz konnte nicht gelöscht werden",
     "emptyAction": "Erste Notiz erstellen",
     "showLess": "Weniger anzeigen",
-    "moreCount": "+{count} weitere"
+    "moreCount": "+{count} weitere",
+    "drawnNote": "Handschriftliche Notiz"
   },
   "wasteCollectionWidget": {
     "loadingAria": "Abfuhrtermine werden geladen",
@@ -6309,6 +6337,26 @@
     "blockedStrict": "Dieser Bildschirm öffnet keine anderen Websites: „Strenge Links“ ist im Menü der Desktop-App eingeschaltet. Schalte es dort aus, um hier einen Dienst zu öffnen.",
     "empty": "Für diese Familie sind noch keine Videodienste eingeschaltet.",
     "settingsLink": "Videos-Einstellungen"
+  },
+  "note": {
+    "title": "Notiz",
+    "intro": "Male eine Notiz mit dem Finger oder einem Stift. Speichere sie, und sie bleibt auf dieser Seite — hefte sie an, und sie erscheint auch auf der Startseite und im Bildschirmschoner.",
+    "penColour": "Stiftfarbe",
+    "brushSize": "Pinselstärke",
+    "eraser": "Radierer",
+    "undo": "Rückgängig",
+    "clear": "Leeren",
+    "save": "Speichern",
+    "saving": "Speichern…",
+    "saved": "Gespeichert",
+    "saveFailed": "Speichern fehlgeschlagen — bitte erneut versuchen",
+    "unsaved": "Nicht gespeicherte Änderungen",
+    "pin": "Anheften",
+    "unpin": "Lösen",
+    "exportPng": "Als PNG speichern",
+    "empty": "Noch nichts gemalt — das Blatt ist leer.",
+    "cardTitle": "Angeheftete Notiz",
+    "dismiss": "Notiz ausblenden"
   },
   "media": {
     "title": "Medien",

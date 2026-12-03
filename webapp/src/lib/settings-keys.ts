@@ -51,6 +51,8 @@ export const SETTINGS_KEYS = {
   enabledPlugins: "enabled_plugins",
   // The streaming services the Videos plugin lists (lib/videos.ts);
   videosServices: "videos_services",
+  // The family's handwritten note (lib/note.ts): { strokes, pinned, updatedAt }.
+  familyNote: "family_note",
   bringSettings: "bring_settings",
   photoSource: "photo_source",
   settingsPin: "settings_pin",

@@ -7,6 +7,10 @@ import { Loader2, Plus, StickyNote, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useNotes } from "@/hooks";
+import { useSetting } from "@/hooks/use-supabase-queries";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { drawnStrokesOf, isDrawnNote, notePaperColor, parseNoteDress } from "@/lib/note";
+import { NoteView } from "@/components/note-canvas";
 import { useNoteActions } from "@/components/widgets/notes-widget";
 import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import type { Note } from "@/types/database";
@@ -26,6 +30,9 @@ export function NotesHomeWidget({ editing }: HomeWidgetProps) {
   const tCommon = useTranslations("common");
   const dateLocale = getDateFnsLocale(useLocale());
   const { data: notes } = useNotes();
+  // Drawn notes show their ink here, on the family's paper (Settings → Notes).
+  const { data: savedDress } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
+  const paperColor = notePaperColor(parseNoteDress(savedDress));
   const { createNote, addNote, setDeleteNoteId, deleteDialog } = useNoteActions();
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
@@ -42,8 +49,17 @@ export function NotesHomeWidget({ editing }: HomeWidgetProps) {
     <>
       <div className={HOME_ROW_BUTTON}>
         <div className="min-w-0 flex-1 py-[0.3em]">
-          {/* At most three lines: a long note is read on /notes. */}
-          <p className="line-clamp-3 whitespace-pre-line break-words home-body leading-snug">{note.content}</p>
+          {/* At most three lines: a long note is read on /notes. A drawn
+              note shows its ink, cropped, on the family's paper. */}
+          {isDrawnNote(note) ? (
+            <NoteView
+              strokes={drawnStrokesOf(note)}
+              paperColor={paperColor}
+              className="block h-auto w-full max-w-56 rounded-sm"
+            />
+          ) : (
+            <p className="line-clamp-3 whitespace-pre-line break-words home-body leading-snug">{note.content}</p>
+          )}
           <p className="home-meta text-muted-foreground">
             {note.created_at && formatDistanceToNow(new Date(note.created_at), { addSuffix: true, locale: dateLocale })}
           </p>

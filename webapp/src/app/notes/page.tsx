@@ -12,6 +12,8 @@ import {
   Search,
   Pin,
   Edit3,
+  PenLine,
+  Type,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -53,6 +55,20 @@ import {
   usePeople,
   queryKeys,
 } from "@/hooks";
+import { useSetting } from "@/hooks/use-supabase-queries";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import {
+  drawnStrokesOf,
+  isDrawnNote,
+  notePaperColor,
+  parseNoteDress,
+  saveAndSetDrawnNotePinned,
+  saveDrawnNote,
+  type DrawnNoteWrites,
+  type NoteStroke,
+} from "@/lib/note";
+import { NoteEditor } from "@/components/note-editor";
+import { NoteView } from "@/components/note-canvas";
 import {
   Select,
   SelectContent,
@@ -65,8 +81,9 @@ import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { useTranslations, useLocale } from "next-intl";
 import type { Note } from "@/types/database";
 
-// DB has pinned column and person_id but generated types may not include them yet
-type NoteWithPinned = Note & { pinned?: boolean; person_id?: string | null };
+// The generated types carry pinned/person_id/kind/strokes; the alias
+// keeps the page's intent readable where it leans on them.
+type NoteRow = Note & { pinned?: boolean | null; person_id?: string | null };
 
 function NotesSkeleton() {
   return (
@@ -99,6 +116,12 @@ export default function NotesPage() {
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
+  // The family's dress for drawn notes (Settings → Notes), kept in the
+  // family_note settings row: the editor writes on this paper and the
+  // list shows drawn notes on it, like every other surface.
+  const { data: savedDress } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
+  const paperColor = notePaperColor(parseNoteDress(savedDress));
+
   const [searchQuery, setSearchQuery] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const [newContent, setNewContent] = useState("");
@@ -107,6 +130,11 @@ export default function NotesPage() {
   const [editContent, setEditContent] = useState("");
   const [editAuthor, setEditAuthor] = useState<string>("none");
   const [deleteNoteId, setDeleteNoteId] = useState<string | null>(null);
+  // The drawn note in the canvas editor: a new one (noteId null) or an
+  // existing record being added to, with the pin it currently wears.
+  // The editor stands above the list, full width — a sheet of paper
+  // wants room.
+  const [drawSession, setDrawSession] = useState<{ noteId: string | null; initial: NoteStroke[]; pinned: boolean } | null>(null);
   const newNoteRef = useRef<HTMLTextAreaElement>(null);
   const editRef = useRef<HTMLTextAreaElement>(null);
 
@@ -140,7 +168,11 @@ export default function NotesPage() {
     }
   };
 
-  const handleStartEdit = (note: NoteWithPinned) => {
+  const handleStartEdit = (note: NoteRow) => {
+    if (isDrawnNote(note)) {
+      setDrawSession({ noteId: note.id, initial: drawnStrokesOf(note), pinned: !!note.pinned });
+      return;
+    }
     setEditingId(note.id);
     setEditContent(note.content);
     setEditAuthor(note.person_id ?? "none");
@@ -163,9 +195,80 @@ export default function NotesPage() {
     }
   };
 
+  // The canvas editor's writes against the notes table, in the shape
+  // lib/note's save sequence takes. The mutations invalidate the list
+  // on success, so a save lands everywhere the note shows; a failure
+  // resolves false (or null) and the sequence decides what it means.
+  const drawnWrites: DrawnNoteWrites = {
+    create: async (strokes) => {
+      try {
+        const note = await createNote.mutateAsync({ content: "", kind: "drawn", strokes });
+        return note.id;
+      } catch {
+        return null;
+      }
+    },
+    replaceStrokes: async (id, strokes) => {
+      try {
+        await updateNote.mutateAsync({ id, strokes });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    setPinned: async (id, pinned) => {
+      try {
+        await updateNote.mutateAsync({ id, pinned });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+
+  // The canvas editor's save: the strokes become a new drawn record
+  // or replace the strokes of the one being edited — saveDrawnNote
+  // validates them on the way in, the same caps the parser enforces —
+  // and the editor closes on the list it just changed.
+  const handleDrawSave = async (strokes: NoteStroke[]): Promise<boolean> => {
+    const wasNew = !drawSession?.noteId;
+    const result = await saveDrawnNote(drawnWrites, drawSession?.noteId ?? null, strokes);
+    if (!result.ok) {
+      if (strokes.length > 0) {
+        toast.error(wasNew ? t("toastCreateFailed") : t("toastUpdateFailed"));
+      }
+      return false;
+    }
+    toast.success(wasNew ? t("toastCreated") : t("toastUpdated"));
+    setDrawSession(null);
+    return true;
+  };
+
+  // The canvas editor's pin: save the drawing first, then move the
+  // pin — the sequence is saveAndSetDrawnNotePinned's, so a pin never
+  // points at unwritten strokes and an unpin never discards edits.
+  // The editor stays open on the note: a note drawn in this session
+  // is now the record the save made, wearing its new pin.
+  const handleDrawTogglePin = async (strokes: NoteStroke[]): Promise<boolean> => {
+    if (!drawSession) return false;
+    const target = !drawSession.pinned;
+    const result = await saveAndSetDrawnNotePinned(drawnWrites, drawSession.noteId, strokes, target);
+    if (!result.ok) {
+      if (result.stage === "pin") {
+        toast.error(t("toastPinFailed"));
+      } else if (strokes.length > 0) {
+        toast.error(drawSession.noteId ? t("toastUpdateFailed") : t("toastCreateFailed"));
+      }
+      return false;
+    }
+    setDrawSession({ noteId: result.id, initial: result.strokes, pinned: target });
+    toast.success(target ? t("toastPinned") : t("toastUnpinned"));
+    return true;
+  };
+
   const handleConfirmDelete = async () => {
     if (!deleteNoteId) return;
-    const noteSnapshot = (notes as NoteWithPinned[] | undefined)?.find(
+    const noteSnapshot = (notes as NoteRow[] | undefined)?.find(
       (n) => n.id === deleteNoteId
     );
     try {
@@ -195,7 +298,7 @@ export default function NotesPage() {
     }
   };
 
-  const handleTogglePin = async (note: NoteWithPinned) => {
+  const handleTogglePin = async (note: NoteRow) => {
     try {
       await updateNote.mutateAsync({ id: note.id, pinned: !note.pinned });
       toast.success(note.pinned ? t("toastUnpinned") : t("toastPinned"));
@@ -204,12 +307,12 @@ export default function NotesPage() {
     }
   };
 
-  // Filter notes by search query
+  // Filter notes by search query (drawn notes have no text to search)
   const filteredNotes = useMemo(() => {
-    const allNotes = (notes || []) as NoteWithPinned[];
+    const allNotes = (notes || []) as NoteRow[];
     if (!searchQuery.trim()) return allNotes;
     const query = searchQuery.toLowerCase();
-    return allNotes.filter((n) => n.content.toLowerCase().includes(query));
+    return allNotes.filter((n) => (n.content ?? "").toLowerCase().includes(query));
   }, [notes, searchQuery]);
 
   // Sort: pinned first, then by created_at descending
@@ -220,7 +323,7 @@ export default function NotesPage() {
     });
   }, [filteredNotes]);
 
-  const pinnedCount = ((notes || []) as NoteWithPinned[]).filter((n) => n.pinned).length;
+  const pinnedCount = ((notes || []) as NoteRow[]).filter((n) => n.pinned).length;
 
   return (
     <TooltipProvider>
@@ -290,9 +393,9 @@ export default function NotesPage() {
             </motion.div>
           )}
 
-          {/* New note input */}
+          {/* The canvas editor, for a new drawn note or one being added to */}
           <AnimatePresence>
-            {isAdding && (
+            {drawSession && (
               <motion.div
                 initial={{ opacity: 0, y: -10, height: 0 }}
                 animate={{ opacity: 1, y: 0, height: "auto" }}
@@ -300,6 +403,50 @@ export default function NotesPage() {
                 className="mb-6 overflow-hidden"
               >
                 <Card className="p-4 ring-2 ring-primary/30">
+                  <NoteEditor
+                    initialStrokes={drawSession.initial}
+                    paperColor={paperColor}
+                    pinned={drawSession.pinned}
+                    onSave={handleDrawSave}
+                    onTogglePin={handleDrawTogglePin}
+                    onCancel={() => setDrawSession(null)}
+                  />
+                </Card>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* New note input: write it, or switch to drawing it */}
+          <AnimatePresence>
+            {isAdding && !drawSession && (
+              <motion.div
+                initial={{ opacity: 0, y: -10, height: 0 }}
+                animate={{ opacity: 1, y: 0, height: "auto" }}
+                exit={{ opacity: 0, y: -10, height: 0 }}
+                className="mb-6 overflow-hidden"
+              >
+                <Card className="p-4 ring-2 ring-primary/30">
+                  <div className="flex items-center gap-2 mb-3" role="group" aria-label={t("modeLabel")}>
+                    <Button variant="default" size="sm" className="gap-2" aria-pressed="true">
+                      <Type className="size-4" />
+                      {t("modeWrite")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2"
+                      aria-pressed="false"
+                      onClick={() => {
+                        setIsAdding(false);
+                        setNewContent("");
+                        setNewAuthor("none");
+                        setDrawSession({ noteId: null, initial: [], pinned: false });
+                      }}
+                    >
+                      <PenLine className="size-4" />
+                      {t("modeDraw")}
+                    </Button>
+                  </div>
                   <textarea
                     ref={newNoteRef}
                     value={newContent}
@@ -423,6 +570,7 @@ export default function NotesPage() {
               <AnimatePresence mode="popLayout">
                 {sortedNotes.map((note) => {
                   const isEditing = editingId === note.id;
+                  const drawn = isDrawnNote(note);
                   const style = noteStyle(note.id);
 
                   return (
@@ -435,7 +583,13 @@ export default function NotesPage() {
                         className={`group relative border-transparent p-5 elev-md transition-shadow ${
                           note.pinned ? "ring-1 ring-primary/30" : ""
                         } ${isEditing ? "ring-2 ring-primary/40" : ""}`}
-                        style={{ backgroundColor: isEditing ? undefined : style.tintVar }}
+                        style={{
+                          backgroundColor: isEditing
+                            ? undefined
+                            : drawn
+                              ? paperColor
+                              : style.tintVar,
+                        }}
                       >
                         {/* Pin indicator */}
                         {note.pinned && !isEditing && (
@@ -444,8 +598,8 @@ export default function NotesPage() {
                           </div>
                         )}
 
-                        {isEditing ? (
-                          /* Edit mode */
+                        {isEditing && !drawn ? (
+                          /* Edit mode (typed notes) */
                           <div>
                             <textarea
                               ref={editRef}
@@ -520,9 +674,19 @@ export default function NotesPage() {
                         ) : (
                           /* View mode */
                           <>
-                            <p className="text-base leading-relaxed whitespace-pre-line mb-4 pr-6">
-                              {note.content}
-                            </p>
+                            {drawn ? (
+                              <div className="mb-4 pr-6">
+                                <NoteView
+                                  strokes={drawnStrokesOf(note)}
+                                  paperColor={paperColor}
+                                  className="block h-auto w-full rounded-md"
+                                />
+                              </div>
+                            ) : (
+                              <p className="text-base leading-relaxed whitespace-pre-line mb-4 pr-6">
+                                {note.content}
+                              </p>
+                            )}
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2 min-w-0">
                                 {(() => {

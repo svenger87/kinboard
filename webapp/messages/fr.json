@@ -547,7 +547,10 @@
     "toastPinFailed": "Échec du changement d'épingle",
     "fabAria": "Nouvelle note",
     "authorLabel": "Auteur",
-    "authorNone": "Personne"
+    "authorNone": "Personne",
+    "modeLabel": "Écrire ou dessiner",
+    "modeWrite": "Écrire",
+    "modeDraw": "Dessiner"
   },
   "schedule": {
     "title": "Emploi du temps",
@@ -1160,6 +1163,8 @@
     "itemGamesDescription": "Les jeux intégrés à Tiedenwerk",
     "itemVideosLabel": "Vidéos",
     "itemVideosDescription": "Les services de streaming qu'ouvre le bouton Vidéos",
+    "itemNoteLabel": "Notes",
+    "itemNoteDescription": "L'apparence des notes manuscrites de la famille",
     "itemPocketMoneyLabel": "Argent de poche",
     "itemPocketMoneyDescription": "Gérer les comptes des enfants, l'argent de poche et les intérêts",
     "itemCreaturesLabel": "Créatures et récompenses",
@@ -3051,7 +3056,8 @@
         "photos": "Photos",
         "media": "Média",
         "games": "Jeux",
-        "videos": "Vidéos"
+        "videos": "Vidéos",
+        "notes": "Notes"
       },
       "description": {
         "vehicles": "Suivez les voitures de votre foyer via les entités Home Assistant. Les pilotes Tesla et VE générique sont inclus.",
@@ -3062,7 +3068,8 @@
         "photos": "Parcourez la photothèque sur le tableau lui-même, pas seulement sur l'écran de veille. Utilise la source que vous avez connectée — Immich, un serveur multimédia DLNA ou un album partagé iCloud.",
         "media": "Contrôlez depuis le tableau les enceintes et écrans que Home Assistant connaît déjà.",
         "games": "Des jeux intégrés à Tiedenwerk — puzzle, démineur, sudoku, mot mystère, quiz et solitaire, joués directement sur le tableau.",
-        "videos": "Les services de streaming sur le tableau : YouTube, Netflix et les autres services de la famille, à un toucher."
+        "videos": "Les services de streaming sur le tableau : YouTube, Netflix et les autres services de la famille, à un toucher.",
+        "notes": "Les notes de la famille, tapées ou manuscrites : épinglez-en une à côté de l'horloge, dans l'écran de veille et sur la page d'accueil."
       }
     },
     "games": {
@@ -3087,6 +3094,23 @@
       "saveButton": "Enregistrer",
       "saved": "Enregistré",
       "saveFailed": "Échec de l'enregistrement — veuillez réessayer"
+    },
+    "notes": {
+      "title": "Notes",
+      "description": "L'apparence des notes manuscrites de la famille",
+      "intro": "Les notes peuvent être tapées ou dessinées à la main sur la page Notes. Ces réglages habillent les notes dessinées — et toute note épinglée au mur : note adhésive ou papier simple, et la couleur du papier.",
+      "openNotes": "Ouvrir la page Notes",
+      "styleTitle": "L'apparence des notes dessinées",
+      "styleSticky": "Note adhésive",
+      "stylePlain": "Papier simple",
+      "paperTitle": "Couleur du papier",
+      "paper": {
+        "yellow": "Jaune",
+        "pink": "Rose",
+        "mint": "Menthe",
+        "sky": "Bleu ciel",
+        "cream": "Crème"
+      }
     },
     "stonks": {
       "title": "Actions & Liste de suivi",
@@ -4003,6 +4027,9 @@
       "stonks": "actions, bourse, liste de suivi, investissements, ETF, portefeuille",
       "games": "jeux, jouer, puzzle, démineur, sudoku, mot mystère, jeu de mots, quiz, solitaire",
       "videos": "vidéos, streaming, regarder, tv, netflix, youtube, hulu, disney",
+      "notes": "note, dessiner, dessin, manuscrit, écriture, épingler, tableau blanc, note adhésive, style, couleur du papier, arrière-plan",
+      "notes_style": "note adhésive, papier simple, style, apparence",
+      "notes_paper": "couleur du papier, arrière-plan, jaune, rose, menthe, bleu ciel, crème",
       "pocket-money": "argent de poche, enfants, épargne, intérêts, argent, points, récompenses, points de tâches",
       "media-players": "médias, musique, enceintes, Sonos, télé, lecteurs",
       "google": "Google, Google Agenda, compte, synchroniser",
@@ -5321,7 +5348,8 @@
     "toastDeleteFailed": "Échec de la suppression de la note",
     "emptyAction": "Créer votre première note",
     "showLess": "Afficher moins",
-    "moreCount": "+{count} autres"
+    "moreCount": "+{count} autres",
+    "drawnNote": "Note manuscrite"
   },
   "wasteCollectionWidget": {
     "loadingAria": "Chargement du calendrier des déchets",
@@ -6309,6 +6337,26 @@
     "blockedStrict": "Cet écran n'ouvre pas les autres sites : « Liens stricts » est activé dans le menu de l'application de bureau. Désactivez-le pour ouvrir un service ici.",
     "empty": "Aucun service vidéo n'est encore activé pour cette famille.",
     "settingsLink": "Réglages Vidéos"
+  },
+  "note": {
+    "title": "Note",
+    "intro": "Dessinez une note au doigt ou au stylet. Enregistrez-la et elle reste sur cette page — épinglez-la et elle apparaît aussi sur la page d'accueil et dans l'écran de veille.",
+    "penColour": "Couleur du stylo",
+    "brushSize": "Épaisseur du trait",
+    "eraser": "Gomme",
+    "undo": "Annuler",
+    "clear": "Effacer",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré",
+    "saveFailed": "Échec de l'enregistrement — réessayez",
+    "unsaved": "Modifications non enregistrées",
+    "pin": "Épingler",
+    "unpin": "Détacher",
+    "exportPng": "Enregistrer en PNG",
+    "empty": "Rien de dessiné pour l'instant — la feuille est vierge.",
+    "cardTitle": "Note épinglée",
+    "dismiss": "Retirer la note"
   },
   "media": {
     "title": "Média",

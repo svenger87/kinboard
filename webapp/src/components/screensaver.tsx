@@ -11,7 +11,8 @@ import { BirthdayRow, EnergyRows, EventRow, NewsCard, SaverMoreLine, SectionLabe
 import { useMoreLabel } from "@/components/layouts/saver-widgets/shared";
 import { saverListMaxCut, saverListPlan } from "@/lib/screensaver-fit";
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type CSSProperties } from "react";
-import { type NewsItem } from "@/hooks";
+import { type NewsItem, useNotes } from "@/hooks";
+import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { useScreensaverSettings } from "@/hooks/use-screensaver-settings";
 import {
   SCREENSAVER_PANEL_ACCENT_RGB,
@@ -23,7 +24,7 @@ import {
   screensaverPanelTextColor,
 } from "@/types/screensaver";
 import { NewsArticleSheet } from "@/components/news-article-sheet";
-import { Cake, Calendar, Newspaper, X, ExternalLink, BookOpen, Clock } from "lucide-react";
+import { Cake, Calendar, Newspaper, X, ExternalLink, BookOpen, Clock, Pin } from "lucide-react";
 import { choosePhotoFit, aspectOf } from "@/lib/photo-fit";
 import { WeatherEffects } from "@/components/weather-effects";
 import { ScreensaverWeather } from "@/components/screensaver-weather";
@@ -31,6 +32,10 @@ import { ScreensaverLessons } from "@/components/screensaver-lessons";
 import { ScreensaverTrivia } from "@/components/screensaver-trivia";
 import { CreaturesOnIdle } from "@/components/creatures-on-home";
 import { useFitToWidth, useMediaQuery } from "@/hooks/use-fit-to-width";
+import { useSetting } from "@/hooks/use-supabase-queries";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { NOTE_PAPER_COLOR, drawnStrokesOf, isDrawnNote, isNoteTurn, notePaperColor, noteStyle, parseNoteDress, pinnedWallNote } from "@/lib/note";
+import { NoteView } from "@/components/note-canvas";
 
 /** Auto-close news modal after this much inactivity (ms) */
 const MODAL_INACTIVITY_TIMEOUT = 5 * 60 * 1000;
@@ -116,10 +121,11 @@ function ScreensaverPhotoLayer({
 
 export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) {
   const t = useTranslations("components.screensaver");
+  const tNote = useTranslations("note");
   const eventWhen = useEventWhen();
   const formatNewsTime = useNewsTime();
 
-  const { settings: screensaverSettings } = useScreensaverSettings();
+  const { settings: screensaverSettings, photoRotationInterval } = useScreensaverSettings();
   const largeDetails = screensaverSettings.largeDetails ?? false;
   // One gap between the sections of the bottom stack (events, birthdays, the
   // clock), so the spacing is even: it was 16px between the lists and 24px
@@ -155,6 +161,49 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
     photoUrls, photoIndex: currentPhotoIndex, previousPhotoIndex,
     currentBlobUrl, previousBlobUrl, aspectAt, currentPhotoMetadata,
   } = data;
+
+  // The family's pinned note takes a turn in the top-left
+  // column: one photo-rotation interval in every NOTE_SLIDE_EVERY
+  // (isNoteTurn) it stands in the trivia block's place — same column,
+  // same width, measured like the trivia so the news above it stops
+  // short of the clock — the note on its paper, cropped to its ink, and
+  // the trivia comes back on the next interval. The intervals run on a
+  // timer of their own at the photo rotation's pace, not on photo
+  // changes: with one photo or none the rotation never changes a photo,
+  // and the note must still get its turn. The photos keep crossfading
+  // underneath as always, and the clock and the other panels are never
+  // covered. At night the dim-clock branch below renders instead, so the
+  // note never appears there. The pick is the wall pick (pinnedWallNote)
+  // — the same one Home makes, so the two never show different notes.
+  const { data: savedNote } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
+  const { data: wallNotes } = useNotes();
+  const notesEnabled = useIsPluginEnabled("notes", true);
+  const pinnedNote = useMemo(
+    () => (notesEnabled ? pinnedWallNote(wallNotes) : null),
+    [notesEnabled, wallNotes],
+  );
+  const pinnedStrokes = useMemo(
+    () => (pinnedNote ? drawnStrokesOf(pinnedNote) : []),
+    [pinnedNote],
+  );
+  const pinnedDrawn = pinnedNote ? isDrawnNote(pinnedNote) : false;
+  // The note wears the family's dress here too (Settings → Notes): the
+  // sticky tilt and paper, or the plain card. The dress stayed in the
+  // family_note settings row when the notes unified. A passive
+  // display — no dismiss control; taking the note down is the home
+  // page's ✕ or the Notes page's unpin.
+  const dress = parseNoteDress(savedNote);
+  const pinnedNoteSticky = pinnedNote ? noteStyle(dress) === "sticky" : false;
+  const pinnedNotePaper = pinnedNote ? notePaperColor(dress) : NOTE_PAPER_COLOR;
+  const hasPinnedNote = pinnedNote !== null;
+  const [noteSlot, setNoteSlot] = useState(0);
+  useEffect(() => {
+    setNoteSlot(0);
+    if (!hasPinnedNote || nightNow) return;
+    const timer = setInterval(() => setNoteSlot((n) => n + 1), Math.max(5, photoRotationInterval) * 1000);
+    return () => clearInterval(timer);
+  }, [hasPinnedNote, nightNow, photoRotationInterval]);
+  const noteTurn = hasPinnedNote && isNoteTurn(noteSlot);
   // The screen's own shape, which decides whether a photo is cropped or
   // letterboxed. Tiedenwerk runs on portrait wall panels as well as landscape
   // ones, and a tablet gets rotated, so this is measured rather than assumed.
@@ -323,7 +372,9 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
       }
       // The trivia card hangs under the list in the same column: the
       // list stops above the clock and the events, so it must also
-      // leave the trivia's height (and its gap) below itself.
+      // leave the trivia's height (and its gap) below itself. On the
+      // pinned note's turn the note hangs there instead, under the
+      // same ref.
       const trivia = triviaBlockRef.current;
       if (trivia) {
         const th = trivia.getBoundingClientRect().height;
@@ -342,7 +393,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [news, screensaverSettings.showNews, soon, largeDetails, selectedNews, showTrivia]);
+  }, [news, screensaverSettings.showNews, soon, largeDetails, selectedNews, showTrivia, noteTurn]);
 
   /*
     How far up the events, birthdays and lessons may reach (#282). The block
@@ -506,7 +557,6 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
               className="screensaver-photo screensaver-photo-in"
             />
           )}
-
           {/* Gradient overlay for readability */}
           {currentBlobUrl && (
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/40" />
@@ -528,9 +578,11 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
         {showBuiltIn && (
           <>
         {/* Top left column: the news list, with the trivia underneath it
-            when both are on; either one also stands here alone. (Always
-            rendered for data-no-wake.) */}
-        {(hasNews || showTrivia) && (
+            when both are on; either one also stands here alone. On its
+            turns the pinned note stands here in the trivia's place, so
+            the column also renders for the note alone. (Always rendered
+            for data-no-wake.) */}
+        {(hasNews || showTrivia || noteTurn) && (
           <div
             className="absolute top-12 left-12 w-[min(25rem,55vw)] screensaver-slide-down"
             style={{ animationDelay: "0.8s", backgroundColor: "rgba(0,0,0,0.001)", ...newsStyle, ...burnInStyle }}
@@ -554,9 +606,37 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
             </div>
             </div>
             )}
-            {showTrivia && (
+            {showTrivia && !noteTurn && (
               <div ref={triviaBlockRef} className={hasNews ? "mt-5" : ""}>
                 <ScreensaverTrivia large={largeDetails} />
+              </div>
+            )}
+            {noteTurn && pinnedNote && (
+              <div ref={triviaBlockRef} className={hasNews ? "mt-5" : ""} data-testid="screensaver-note">
+                <SectionLabel icon={Pin} label={tNote("cardTitle")} scale={largeDetails ? "large" : "normal"} className="mb-3" />
+                <div
+                  className={
+                    `${pinnedDrawn ? "w-fit max-w-full " : ""}${
+                      pinnedNoteSticky
+                        ? "-rotate-1 overflow-hidden rounded-md elev-md"
+                        : "overflow-hidden rounded-lg elev-md ring-1 ring-black/25"
+                    }`
+                  }
+                  style={pinnedNoteSticky ? { backgroundColor: pinnedNotePaper } : undefined}
+                >
+                  {pinnedDrawn ? (
+                    <NoteView strokes={pinnedStrokes} paperColor={pinnedNotePaper} maxHeight="min(16rem, 28vh)" className="mx-auto block" />
+                  ) : (
+                    // The padding sits on a wrapper, so the clamp's
+                    // overflow is clipped at the text's own edge and a
+                    // ninth line never shows in the padding.
+                    <div className={`p-4 ${pinnedNoteSticky ? "text-stone-800" : "bg-black/45 text-white"}`}>
+                      <p className="text-xl leading-snug font-medium whitespace-pre-line line-clamp-[8]">
+                        {pinnedNote.content}
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>

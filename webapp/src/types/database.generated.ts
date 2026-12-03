@@ -1739,8 +1739,10 @@ export type Database = {
           deleted_at: string | null
           family_id: string
           id: string
+          kind: "typed" | "drawn"
           person_id: string | null
           pinned: boolean | null
+          strokes: Json | null
           updated_at: string | null
         }
         Insert: {
@@ -1749,8 +1751,10 @@ export type Database = {
           deleted_at?: string | null
           family_id: string
           id?: string
+          kind?: "typed" | "drawn"
           person_id?: string | null
           pinned?: boolean | null
+          strokes?: Json | null
           updated_at?: string | null
         }
         Update: {
@@ -1759,8 +1763,10 @@ export type Database = {
           deleted_at?: string | null
           family_id?: string
           id?: string
+          kind?: "typed" | "drawn"
           person_id?: string | null
           pinned?: boolean | null
+          strokes?: Json | null
           updated_at?: string | null
         }
         Relationships: [
