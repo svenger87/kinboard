@@ -4,6 +4,8 @@ import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription } from "@/l
 import type { PushSubscription, NotificationPreferences } from "@/types/database";
 import { dayKeyIn, isWeekdayTaskDue, recurrenceWeekdays } from "@/lib/todo-recurrence";
 import { isScheduled, isTurnOpen, type TurnFields } from "@/lib/todo-turns";
+import { getFamilyLocale } from "@/lib/family-locale";
+import { getPushTranslator } from "@/lib/notifications/messages";
 
 export const dynamic = "force-dynamic";
 
@@ -182,13 +184,13 @@ export async function POST(request: NextRequest) {
 
     if (eligible.length === 0) continue;
 
-    const title = dueTodos.length === 1
-      ? "Aufgabe fällig"
-      : `${dueTodos.length} Aufgaben fällig`;
+    // In the family's language (RFC-015 §4.1); this was German for everyone.
+    const tPush = getPushTranslator(await getFamilyLocale(familyId, supabase));
+    const title = tPush("todoDueTitle", { count: dueTodos.length });
 
     const body = dueTodos.length <= 3
       ? dueTodos.map((t) => t.title).join(", ")
-      : `${dueTodos.slice(0, 3).map((t) => t.title).join(", ")} +${dueTodos.length - 3} weitere`;
+      : `${dueTodos.slice(0, 3).map((t) => t.title).join(", ")} ${tPush("moreSuffix", { count: dueTodos.length - 3 })}`;
 
     const result = await sendPushToMultiple(eligible as DatabaseSubscription[], {
       title,

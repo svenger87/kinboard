@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/db/server";
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from "@/i18n/locales";
+import { DEFAULT_LOCALE, isSupportedLocale, localeFromAcceptLanguage, type Locale } from "@/i18n/locales";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { parseRegionSetting, resolveRegion } from "@/lib/holidays/region";
 import { familyHolidayRegion } from "@/lib/family-time";
@@ -26,9 +26,7 @@ export const COUNTRY_LANGUAGE: Readonly<Record<string, Locale>> = Object.freeze(
   BE: "fr",
 });
 
-function isSupported(value: unknown): value is Locale {
-  return typeof value === "string" && (SUPPORTED_LOCALES as readonly string[]).includes(value);
-}
+const isSupported = isSupportedLocale;
 
 /** The language a holiday region's country suggests, or null when it suggests none Tiedenwerk ships. */
 export function regionLanguage(regionCode: string | null | undefined): Locale | null {
@@ -37,19 +35,34 @@ export function regionLanguage(regionCode: string | null | undefined): Locale | 
 }
 
 /**
- * The family's language for holiday and school data said on its behalf
- * (synced school-holiday names, public-holiday names, the region picker's
- * names, attention titles for assistants): the saved `locale` when it is
- * one Tiedenwerk ships, else the language of the holiday region's country,
- * else English. The region counts whether or not it was chosen: a migrated
- * DE-NI is still a German family.
- *
- * Not for push: getFamilyLocale keeps its German fallback for the
- * notifications that always were German.
+ * The language the server speaks in, wherever it says something (RFC-015
+ * §4.1): the family's saved `locale` when it is one Tiedenwerk ships, else
+ * the language of its holiday region's country, else the asking device's
+ * language (its `NEXT_LOCALE` cookie, then its Accept-Language), else
+ * English. A push or a cron has no device and stops at the family. The
+ * region counts whether or not it was chosen: a migrated DE-NI is still a
+ * German family.
+ */
+export function resolveServerLocale(sources: {
+  family?: unknown;
+  region?: string | null;
+  device?: string | null;
+  acceptLanguage?: string | null;
+}): Locale {
+  if (isSupported(sources.family)) return sources.family;
+  const fromRegion = regionLanguage(sources.region);
+  if (fromRegion) return fromRegion;
+  if (isSupported(sources.device)) return sources.device;
+  return localeFromAcceptLanguage(sources.acceptLanguage) ?? DEFAULT_LOCALE;
+}
+
+/**
+ * The family's language for anything said on its behalf: holiday and school
+ * names, attention titles for assistants, pushes. resolveServerLocale with
+ * no device.
  */
 export function resolveFamilyLanguage(savedLocale: unknown, regionCode: string | null | undefined): Locale {
-  if (isSupported(savedLocale)) return savedLocale;
-  return regionLanguage(regionCode) ?? DEFAULT_LOCALE;
+  return resolveServerLocale({ family: savedLocale, region: regionCode ?? null });
 }
 
 /**

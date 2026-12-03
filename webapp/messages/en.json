@@ -96,7 +96,8 @@
     "theme": {
       "light": "Light",
       "dark": "Dark",
-      "system": "System"
+      "system": "System",
+      "toggle": "Toggle theme"
     },
     "imageCropper": {
       "title": "Crop image",
@@ -297,7 +298,11 @@
     "rewardApprovedBody": "A grown-up said yes. Enjoy it!",
     "rewardDeniedTitle": "Not this time: {reward}",
     "rewardDeniedBody": "Your {cost} ⭐ are still yours.",
-    "rewardDecidedMany": "{count} answers to your reward requests"
+    "rewardDecidedMany": "{count} answers to your reward requests",
+    "todoDueTitle": "{count, plural, one {Task due} other {# tasks due}}",
+    "testTitle": "Test notification",
+    "testBody": "Push notifications are working!",
+    "debugItemName": "Debug test item"
   },
   "join": {
     "title": "Tiedenwerk",
@@ -896,7 +901,8 @@
       "lunch": "Lunch",
       "dinner": "Dinner",
       "snack": "Snack"
-    }
+    },
+    "shoppingNoteForRecipes": "{count, plural, one {For # recipe} other {For # recipes}}"
   },
   "recipes": {
     "title": "Recipes",
@@ -2014,7 +2020,9 @@
       "roleParent": "Parent",
       "roleChild": "Child",
       "ageYears": "{count, plural, one {# year} other {# years}}",
-      "birthDateLabel": "Date of birth"
+      "birthDateLabel": "Date of birth",
+      "avatarUploaded": "Uploaded avatar",
+      "avatarPreview": "Avatar preview"
     },
     "homeassistant": {
       "title": "Home Assistant",
@@ -2827,7 +2835,13 @@
       "timeZoneAutomatic": "Automatic ({zone})",
       "timeZoneAutomaticLoading": "Automatic",
       "timeZoneSearch": "Search, e.g. Berlin, New York or UTC+1",
-      "timeZoneNone": "No time zone matches “{query}”"
+      "timeZoneNone": "No time zone matches “{query}”",
+      "deviceLanguageLabel": "This screen",
+      "deviceLanguageDescription": "The language this screen shows. Each screen can have its own.",
+      "familyLanguageLabel": "Family language",
+      "familyLanguageDescription": "Notifications, assistants and holiday names use this language, whichever language each screen shows.",
+      "familyLanguageUnset": "Not chosen yet",
+      "familyLanguageError": "The family language couldn't be saved."
     },
     "ics": {
       "title": "iCalendar feeds",
@@ -4083,6 +4097,7 @@
       "notifications_birthdays": "birthdays, birthday reminders, meal prep, cooking",
       "notifications_rewards": "reward requests, rewards, redeem, points, approve, kids",
       "notifications_quiet-hours": "quiet hours, do not disturb, night, silence, sleep",
+      "language_family-language": "family language, notifications, push, assistant, holidays",
       "language_week-start": "week start, first day of week, Monday, Sunday",
       "language_time-zone": "time zone, timezone, clock, local time, UTC, region",
       "news_own-feeds": "own feeds, custom feed, RSS, add feed, URL",
@@ -4347,6 +4362,17 @@
       "waterproofShoes": "Wear waterproof shoes",
       "sunglasses": "Sunglasses & sunscreen",
       "windproof": "Windproof clothing recommended"
+    },
+    "condition": {
+      "Clear": "Clear",
+      "Clouds": "Cloudy",
+      "Rain": "Rain",
+      "Drizzle": "Drizzle",
+      "Thunderstorm": "Thunderstorm",
+      "Snow": "Snow",
+      "Mist": "Mist",
+      "Fog": "Fog",
+      "Haze": "Haze"
     }
   },
   "homeAutomation": {
@@ -4488,7 +4514,8 @@
         "pauseAria": "Pause",
         "playAria": "Play",
         "muteAria": "Mute",
-        "unmuteAria": "Unmute"
+        "unmuteAria": "Unmute",
+        "albumArt": "Album art"
       },
       "vacuum": {
         "start": "Start",

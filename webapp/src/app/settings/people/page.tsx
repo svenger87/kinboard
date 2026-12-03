@@ -308,7 +308,7 @@ export default function PeopleSettingsPage() {
                 { }
                 <img
                   src={uploadedFile}
-                  alt="Uploaded avatar"
+                  alt={t("avatarUploaded")}
                   className="size-16 rounded-full object-cover"
                 />
                 <p className="text-sm text-muted-foreground">
@@ -361,7 +361,7 @@ export default function PeopleSettingsPage() {
              
             <img
               src={uploadedFile}
-              alt="Avatar preview"
+              alt={t("avatarPreview")}
               className="size-full object-cover"
             />
           ) : avatarUrl ? (
@@ -375,7 +375,7 @@ export default function PeopleSettingsPage() {
             // (CodeQL #22 dismissed: false positive — JSX attr escaping.)
             <img
               src={avatarUrl}
-              alt="Avatar preview"
+              alt={t("avatarPreview")}
               className="size-full object-cover"
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';

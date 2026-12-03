@@ -421,7 +421,7 @@ paths:
 
         The same as `GET /home/actions/{id}`, plus `kind` (`home`,
         `pocket_money` or `reward_decision`) and `description`, the request in words as the
-        family was asked about it. `entity_id` and `service` are `null` for
+        family was asked about it, in the family's language. `entity_id` and `service` are `null` for
         a request that is not a home action. A `done` pocket-money booking's
         `result` is `{ status: 200, booked: true }` -- no account data; a
         `done` reward decision's is
@@ -1816,7 +1816,8 @@ paths:
         The Heute-Motor's hints the attention panel shows right now — not
         resolved, not acknowledged, snoozed or dismissed — most important
         (lowest `priority`) first. `title` and `detail` are in the family's
-        language (its `locale` setting, English when unset), falling back to
+        language (its `locale` setting, else its holiday region's language,
+        else English), falling back to
         the stored English where a hint has no translation. `item_key` is
         what `POST /services/dismiss_attention` takes as `key`; a dismissal
         reaches the panels at their next refresh, within a few minutes.

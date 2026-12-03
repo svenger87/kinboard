@@ -118,7 +118,7 @@ export function MediaPlayerCard({ card, entity }: MediaPlayerCardProps) {
           {entityPicture ? (
             <img
               src={entityPicture}
-              alt="Album art"
+              alt={t("albumArt")}
               className="size-5 rounded object-cover"
             />
           ) : (

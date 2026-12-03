@@ -96,7 +96,8 @@
     "theme": {
       "light": "浅色",
       "dark": "深色",
-      "system": "跟随系统"
+      "system": "跟随系统",
+      "toggle": "切换主题"
     },
     "imageCropper": {
       "title": "裁剪图片",
@@ -297,7 +298,11 @@
     "rewardApprovedBody": "一位大人同意了。好好享受吧！",
     "rewardDeniedTitle": "这次不行：{reward}",
     "rewardDeniedBody": "你的 {cost} ⭐ 仍然属于你。",
-    "rewardDecidedMany": "{count} 个奖励请求的回复"
+    "rewardDecidedMany": "{count} 个奖励请求的回复",
+    "todoDueTitle": "{count, plural, =1 {任务到期} other {# 个任务到期}}",
+    "testTitle": "测试通知",
+    "testBody": "推送通知正常工作！",
+    "debugItemName": "调试测试条目"
   },
   "join": {
     "title": "Tiedenwerk",
@@ -896,7 +901,8 @@
       "lunch": "午餐",
       "dinner": "晚餐",
       "snack": "零食"
-    }
+    },
+    "shoppingNoteForRecipes": "{count, plural, other {用于 # 个食谱}}"
   },
   "recipes": {
     "title": "食谱",
@@ -2014,7 +2020,9 @@
       "roleParent": "家长",
       "roleChild": "孩子",
       "ageYears": "{count, plural, one {# 岁} other {# 岁}}",
-      "birthDateLabel": "出生日期"
+      "birthDateLabel": "出生日期",
+      "avatarUploaded": "已上传的头像",
+      "avatarPreview": "头像预览"
     },
     "homeassistant": {
       "title": "Home Assistant",
@@ -2827,7 +2835,13 @@
       "timeZoneAutomatic": "自动（{zone}）",
       "timeZoneAutomaticLoading": "自动",
       "timeZoneSearch": "搜索，例如 Berlin、New York 或 UTC+1",
-      "timeZoneNone": "没有时区与“{query}”匹配"
+      "timeZoneNone": "没有时区与“{query}”匹配",
+      "deviceLanguageLabel": "此屏幕",
+      "deviceLanguageDescription": "此屏幕显示的语言。每个屏幕都可以有自己的语言。",
+      "familyLanguageLabel": "家庭语言",
+      "familyLanguageDescription": "通知、助手和节假日名称使用此语言，无论各个屏幕显示哪种语言。",
+      "familyLanguageUnset": "尚未选择",
+      "familyLanguageError": "无法保存家庭语言。"
     },
     "ics": {
       "title": "iCalendar 订阅源",
@@ -4078,6 +4092,7 @@
       "notifications_birthdays": "生日，生日提醒，餐食准备，做饭",
       "notifications_rewards": "奖励请求，奖励，兑换，积分，批准，孩子",
       "notifications_quiet-hours": "安静时段，勿扰，夜晚，静音，睡觉",
+      "language_family-language": "家庭语言，通知，推送，助手，节假日",
       "language_week-start": "每周开始，每周第一天，周一，周日",
       "language_time-zone": "时区，时钟，当地时间，UTC，地区",
       "news_own-feeds": "自己的订阅源，自定义订阅源，RSS，添加订阅源，网址",
@@ -4347,6 +4362,17 @@
       "waterproofShoes": "穿防水鞋",
       "sunglasses": "太阳镜和防晒霜",
       "windproof": "建议穿防风衣服"
+    },
+    "condition": {
+      "Clear": "晴",
+      "Clouds": "多云",
+      "Rain": "雨",
+      "Drizzle": "毛毛雨",
+      "Thunderstorm": "雷暴",
+      "Snow": "雪",
+      "Mist": "薄雾",
+      "Fog": "雾",
+      "Haze": "霾"
     }
   },
   "homeAutomation": {
@@ -4488,7 +4514,8 @@
         "pauseAria": "暂停",
         "playAria": "播放",
         "muteAria": "静音",
-        "unmuteAria": "取消静音"
+        "unmuteAria": "取消静音",
+        "albumArt": "专辑封面"
       },
       "vacuum": {
         "start": "开始",

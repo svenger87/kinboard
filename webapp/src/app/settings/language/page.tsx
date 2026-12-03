@@ -6,7 +6,8 @@ import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -22,7 +23,8 @@ import { TimeZonePicker } from "@/components/settings/time-zone-picker";
 import { isValidTimeZone } from "@/lib/integration-event-input";
 import { DEFAULT_WEEK_START, type WeekStartPreference } from "@/hooks/use-week-start";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
-import { LOCALES } from "@/i18n/locales";
+import { LOCALES, isSupportedLocale } from "@/i18n/locales";
+import { queryKeys } from "@/hooks/use-supabase-queries";
 import { postLocale } from "@/lib/locale-client";
 import { useFamilyStore } from "@/stores/family-store";
 
@@ -35,11 +37,10 @@ export default function LanguageSettingsPage() {
 
   async function pick(code: string) {
     if (pending) return;
-    // Even when re-picking the CURRENT locale, still persist — this is the
-    // repair path for families whose locale setting was never written
-    // (e.g. default-English families that negotiated "en" and never
-    // touched the switcher). Only the UI refresh is skipped, since there's
-    // nothing to re-render.
+    // Even when re-picking the CURRENT locale, still persist — a family that
+    // has no language yet takes this device's (/api/locale fills it in only
+    // then). Only the UI refresh is skipped, since there's nothing to
+    // re-render.
     const isSame = code === current;
     setPending(code);
     try {
@@ -49,6 +50,27 @@ export default function LanguageSettingsPage() {
       console.error(e);
     } finally {
       setPending(null);
+    }
+  }
+
+  // The family's language (RFC-015 §4.1): pushes, assistants and holiday
+  // names. Its own control, so switching this screen leaves it alone.
+  const queryClient = useQueryClient();
+  const { data: savedFamilyLocale } = useSetting<unknown>(SETTINGS_KEYS.locale, null);
+  const familyLocale = isSupportedLocale(savedFamilyLocale) ? savedFamilyLocale : null;
+  const [familySaving, setFamilySaving] = useState(false);
+
+  async function pickFamilyLocale(code: string) {
+    if (!family?.id || code === familyLocale || familySaving) return;
+    setFamilySaving(true);
+    try {
+      await postLocale(code, family.id, { family: true });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.settings(family.id, SETTINGS_KEYS.locale) });
+    } catch (e) {
+      console.error(e);
+      toast.error(t("familyLanguageError"));
+    } finally {
+      setFamilySaving(false);
     }
   }
 
@@ -118,6 +140,10 @@ export default function LanguageSettingsPage() {
           className="flex flex-col gap-4"
         >
           <Card className="p-6">
+            <div className="mb-4">
+              <p className="font-medium text-sm">{t("deviceLanguageLabel")}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{t("deviceLanguageDescription")}</p>
+            </div>
             <div className="space-y-3">
               {LOCALES.map(({ code, native }) => {
                 const isCurrent = code === current;
@@ -137,6 +163,33 @@ export default function LanguageSettingsPage() {
               })}
             </div>
           </Card>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 }}
+          >
+            <Card id="family-language" data-setting="family-language" className="p-6" data-testid="family-language-card">
+              <div className="mb-4">
+                <p className="font-medium text-sm">{t("familyLanguageLabel")}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{t("familyLanguageDescription")}</p>
+              </div>
+              <Select
+                value={familyLocale ?? undefined}
+                onValueChange={pickFamilyLocale}
+                disabled={familySaving || !family?.id}
+              >
+                <SelectTrigger className="w-full" aria-label={t("familyLanguageLabel")}>
+                  <SelectValue placeholder={t("familyLanguageUnset")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {LOCALES.map(({ code, native }) => (
+                    <SelectItem key={code} value={code}>{native}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Card>
+          </motion.div>
 
           <motion.div
             initial={{ opacity: 0, y: 20 }}
