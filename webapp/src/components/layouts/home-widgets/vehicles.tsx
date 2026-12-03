@@ -3,17 +3,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Car, Zap } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useHomeAssistantEntityStates, useHomeAssistantStatus } from "@/hooks";
 import { useVehicles } from "@/hooks/use-vehicles";
 import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
-import { getIntlLocale } from "@/i18n/intl-locale";
 import { formatReading, READING_DIGITS } from "@/plugins/vehicles/entity-read";
 import { readVehicle, type VehicleEntityConfig } from "@/plugins/vehicles/readings";
 import type { Vehicle } from "@/types/database";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard, HomeSetUp, HOME_CARD_CORNER } from "./frame";
 import { CapFit, useShrinkStep } from "./rest-shared";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /** As the card: one car at a time, the next every eight seconds. */
 const ROTATE_INTERVAL_MS = 8000;
@@ -63,7 +63,7 @@ const STEPS = [
 export function VehiclesHomeWidget({ box }: HomeWidgetProps) {
   const t = useTranslations("dashboard.pluginDiscover");
   const tGeneric = useTranslations("vehicles.drivers.generic-ev");
-  const intlLocale = getIntlLocale(useLocale());
+  const intlLocale = useIntlLocale();
   const enabled = useIsPluginEnabled("vehicles");
   const { data: vehicles = [] } = useVehicles();
   const [activeIdx, setActiveIdx] = useState(0);

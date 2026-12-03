@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { CalendarClock, ChevronRight, PiggyBank, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -46,20 +46,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 // Locale-aware short weekday names indexed 0=Sun..6=Sat. Built once
 // per locale via Intl.DateTimeFormat off a known Sunday so we don't
 // need 7 hand-rolled translation keys per locale.
 function useLocalizedDayNames(): readonly string[] {
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   return useMemo(() => {
-    const fmt = new Intl.DateTimeFormat(locale, { weekday: "short" });
+    const fmt = new Intl.DateTimeFormat(intlLocale, { weekday: "short" });
     // 2024-01-07 is a Sunday in UTC; offset by 0..6 to walk the week.
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(Date.UTC(2024, 0, 7 + i));
       return fmt.format(d);
     });
-  }, [locale]);
+  }, [intlLocale]);
 }
 
 // Common cadences exposed in the UI. Custom values still go through
@@ -81,7 +82,7 @@ function decideError(err: unknown, t: (key: string) => string): string {
 
 export default function PocketMoneySettingsPage() {
   const t = useTranslations("settings.pocketMoney");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const { data: accounts = [] } = usePocketMoneyAccounts();
   const { data: people = [] } = usePeople();
   const kids = people.filter((p) => p.is_child);
@@ -167,7 +168,7 @@ export default function PocketMoneySettingsPage() {
             <p className="text-sm text-muted-foreground">
               {t("liabilityTotal")}:{" "}
               <strong>
-                {formatCents(liabilityTotal, accounts[0].currency)}
+                {formatCents(liabilityTotal, accounts[0].currency, intlLocale)}
               </strong>
             </p>
           </Card>
@@ -208,10 +209,10 @@ export default function PocketMoneySettingsPage() {
                     {kidPerson?.name ?? acct.person_id.slice(0, 8)}
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    {formatCents(acct.balance_cents, acct.currency)} ·{" "}
+                    {formatCents(acct.balance_cents, acct.currency, intlLocale)} ·{" "}
                     {t("aprSummaryLabel", { pct: (acct.apr_bps / 100).toFixed(1) })} ·{" "}
                     {t("allowancePerInterval", {
-                      amount: formatCents(acct.weekly_allowance_cents, acct.currency),
+                      amount: formatCents(acct.weekly_allowance_cents, acct.currency, intlLocale),
                       days: acct.allowance_interval_days ?? 7,
                     })}
                   </p>
@@ -232,7 +233,7 @@ export default function PocketMoneySettingsPage() {
                       <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                         <CalendarClock className="size-3.5 shrink-0" />
                         {t("nextAllowanceSummary", {
-                          date: next.toLocaleDateString(locale, {
+                          date: next.toLocaleDateString(intlLocale, {
                             weekday: "short",
                             day: "numeric",
                             month: "short",
@@ -243,7 +244,7 @@ export default function PocketMoneySettingsPage() {
                           <span className="opacity-70">
                             ·{" "}
                             {t("lastAllowanceSummary", {
-                              date: new Date(acct.last_allowance_at).toLocaleDateString(locale, {
+                              date: new Date(acct.last_allowance_at).toLocaleDateString(intlLocale, {
                                 day: "numeric",
                                 month: "short",
                               }),
@@ -515,6 +516,7 @@ function AccountInbox({
   currency: string;
 }) {
   const t = useTranslations("settings.pocketMoney");
+  const intlLocale = useIntlLocale();
   const { data: requests = [] } = useWithdrawalRequests(accountId, "pending");
   const decide = useDecideWithdrawalRequest();
 
@@ -526,7 +528,7 @@ function AccountInbox({
       {requests.map((r) => (
         <div key={r.id} className="flex items-center justify-between gap-2">
           <p className="text-sm font-medium">
-            {formatCents(r.amount_cents, currency)} —{" "}
+            {formatCents(r.amount_cents, currency, intlLocale)} —{" "}
             {r.reason || t("noReason")}
           </p>
           <div className="flex gap-2">

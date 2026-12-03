@@ -6,9 +6,12 @@
  * problem may surface here on certain locales). Same fallback pattern
  * we already use in the Stonks plugin.
  */
-export function formatCents(cents: number, currency: string): string {
+export function formatCents(cents: number, currency: string, locale?: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    // `locale` is the screen's Intl tag (useIntlLocale()). Without it the
+    // browser's own language decided, so a German board in an English
+    // browser wrote "€5.00" (RFC-015 §4.1).
+    return new Intl.NumberFormat(locale, {
       style: "currency",
       currency,
       maximumFractionDigits: 2,

@@ -119,8 +119,7 @@ import { personText } from "@/lib/person-color";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { useRouter } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
-import { format } from "date-fns";
+import { useTranslations } from "next-intl";
 import { useSchedules, usePeople, useSubjects, useSetting, useKeyboardShortcuts, useSwipeNavigation } from "@/hooks";
 import type { Person, Subject } from "@/types/database";
 import { DEFAULT_PACK_ITEMS, type PackItemConfig } from "@/lib/schedule-pack-items";
@@ -128,8 +127,9 @@ import { useTimeFormat } from "@/hooks/use-time-format";
 import { useSchoolBreaks } from "@/hooks/use-school-days";
 import { addDays, toLocalDateKey } from "@/lib/local-date";
 import { dayOfWeekOf, nextSchoolDay, NEXT_SCHOOL_DAY_HORIZON, schoolDayStatusOn, type SchoolDayStatus } from "@/lib/school-day-rule";
-import { holidayEndPattern, keyToDate } from "@/lib/holiday-entries";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
+import { keyToDate } from "@/lib/holiday-entries";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 interface TimeSlot {
   period: number;
@@ -185,7 +185,7 @@ export default function SchedulePage() {
   const t = useTranslations("schedule");
   // The day-off and next-school-day wording is the timetable widget's own.
   const tWidget = useTranslations("scheduleWidget");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const router = useRouter();
   const DAYS = [
     t("days.monday"),
@@ -357,7 +357,7 @@ export default function SchedulePage() {
         ? "tomorrow"
         : "date";
   const nextDateLabel = next
-    ? format(keyToDate(next.date), holidayEndPattern(locale), { locale: getDateFnsLocale(locale) })
+    ? formatDay(keyToDate(next.date), intlLocale, "weekdayDayMonthCompact")
     : "";
   // Grid column of that day (0 = Monday); -1 when there is none in sight.
   const reminderTargetDay = next ? dayOfWeekOf(next.date) - 1 : -1;

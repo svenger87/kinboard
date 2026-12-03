@@ -14,13 +14,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CandleChart } from "@/components/stonks/candle-chart";
 import type { StonksDriver } from "./types";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 const TIMEFRAMES: Timeframe[] = ["1d", "1w", "1m", "3m", "1y", "max"];
 
-export function formatPrice(n: number, currency: string | null): string {
+/** `locale` is the screen's Intl tag (useIntlLocale()); without one the browser's own language decided. */
+export function formatPrice(n: number, currency: string | null, locale?: string): string {
   const normalized = currency?.toUpperCase() ?? null;
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(locale, {
       style: normalized ? "currency" : "decimal",
       currency: normalized ?? undefined,
       maximumFractionDigits: 2,
@@ -32,8 +34,14 @@ export function formatPrice(n: number, currency: string | null): string {
   }
 }
 
-export function formatPercent(n: number): string {
-  return `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
+/** "+1.25%", "+1,25 %", "+1.25%": signed, two decimals, in the screen's way of writing numbers. */
+export function formatPercent(n: number, locale?: string): string {
+  return new Intl.NumberFormat(locale, {
+    style: "percent",
+    signDisplay: "exceptZero",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(n / 100);
 }
 
 export function changeColor(delta: number): string {
@@ -50,6 +58,7 @@ export function ChangeIcon({ delta, className }: { delta: number; className?: st
 
 function YahooFinanceCard({ ticker }: { ticker: Ticker }) {
   const t = useTranslations("stonks.drivers.yahoo-finance");
+  const intlLocale = useIntlLocale();
   const tCommon = useTranslations("stonks");
   const [timeframe, setTimeframe] = useState<Timeframe>("1d");
   const { data: quotes = [], isPending: quotesLoading } = useQuotes([ticker.symbol]);
@@ -88,11 +97,11 @@ function YahooFinanceCard({ ticker }: { ticker: Ticker }) {
           <Skeleton className="h-12 w-48 mt-4" />
         ) : quote ? (
           <div className="mt-4 flex items-baseline gap-3">
-            <p className="text-4xl font-bold">{formatPrice(quote.price, quote.currency)}</p>
+            <p className="text-4xl font-bold">{formatPrice(quote.price, quote.currency, intlLocale)}</p>
             <div className={`flex items-center gap-1 ${changeColor(quote.change)}`}>
               <ChangeIcon delta={quote.change} className="size-5" />
-              <span className="text-lg font-semibold">{formatPrice(quote.change, quote.currency)}</span>
-              <span className="text-base">({formatPercent(quote.changePercent)})</span>
+              <span className="text-lg font-semibold">{formatPrice(quote.change, quote.currency, intlLocale)}</span>
+              <span className="text-base">({formatPercent(quote.changePercent, intlLocale)})</span>
             </div>
           </div>
         ) : (
@@ -124,6 +133,7 @@ function YahooFinanceCard({ ticker }: { ticker: Ticker }) {
 
 function YahooFinanceWidgetCard({ ticker }: { ticker: Ticker }) {
   const t = useTranslations("stonks.drivers.yahoo-finance");
+  const intlLocale = useIntlLocale();
   const { data: quotes = [], isPending } = useQuotes([ticker.symbol]);
   const quote = quotes[0];
 
@@ -151,8 +161,8 @@ function YahooFinanceWidgetCard({ ticker }: { ticker: Ticker }) {
         <p className="text-sm font-medium">{ticker.nickname ?? ticker.symbol}</p>
         <ChangeIcon delta={quote.change} className={`size-4 ${changeColor(quote.change)}`} />
       </div>
-      <p className="text-2xl font-bold">{formatPrice(quote.price, quote.currency)}</p>
-      <p className={`text-sm ${changeColor(quote.change)}`}>{formatPercent(quote.changePercent)}</p>
+      <p className="text-2xl font-bold">{formatPrice(quote.price, quote.currency, intlLocale)}</p>
+      <p className={`text-sm ${changeColor(quote.change)}`}>{formatPercent(quote.changePercent, intlLocale)}</p>
     </Card>
   );
 }

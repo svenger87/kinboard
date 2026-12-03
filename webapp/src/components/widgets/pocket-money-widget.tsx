@@ -4,7 +4,7 @@ import { useGrowthPoints } from "@/hooks/use-point-rewards";
 import Link from "next/link";
 import { useState } from "react";
 import { PiggyBank } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -38,6 +38,7 @@ import type { PocketMoneyAccount, PocketMoneyTransaction } from "@/types/databas
 import { useFestivalLook } from "@/hooks/use-festival";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { DEFAULT_POCKET_MONEY_WIDGET_SETTINGS, type PocketMoneyWidgetSettings } from "@/types/widgets";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 export type Child = PocketMoneyChild<PocketMoneyAccount>;
 
@@ -184,8 +185,8 @@ const TX_TYPE_KEYS: Record<PocketMoneyTransaction["type"], string> = {
 
 /** One line of the recent list: what, when, and the signed amount. */
 function ActivityRow({ label, at, amount, positive }: { label: string; at: string; amount: string; positive: boolean }) {
-  const locale = useLocale();
-  const day = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(at));
+  const intlLocale = useIntlLocale();
+  const day = new Intl.DateTimeFormat(intlLocale, { month: "short", day: "numeric" }).format(new Date(at));
   return (
     <li className="flex items-baseline gap-2 text-xs text-muted-foreground">
       <span className="flex-1 min-w-0 truncate">{label}</span>
@@ -204,6 +205,7 @@ function ActivityRow({ label, at, amount, positive }: { label: string; at: strin
 
 function RecentTransactions({ account, count }: { account: PocketMoneyAccount; count: number }) {
   const t = useTranslations("pocketMoney");
+  const intlLocale = useIntlLocale();
   // Newest first from the server, and only as many as the list shows.
   const { data: txs = [] } = usePocketMoneyAccountTransactions(count > 0 ? account.id : undefined, count);
   if (count <= 0 || txs.length === 0) return null;
@@ -214,7 +216,7 @@ function RecentTransactions({ account, count }: { account: PocketMoneyAccount; c
           key={tx.id}
           label={tx.note?.trim() ? tx.note : t(TX_TYPE_KEYS[tx.type] as never)}
           at={tx.created_at}
-          amount={formatCents(Math.abs(tx.amount_cents), account.currency)}
+          amount={formatCents(Math.abs(tx.amount_cents), account.currency, intlLocale)}
           positive={tx.amount_cents >= 0}
         />
       ))}
@@ -314,6 +316,7 @@ export function usePocketMoneyValue(child: Child) {
 
 function PocketMoneyWidgetTab({ child, recentCount }: { child: Child; recentCount: number }) {
   const t = useTranslations("pocketMoney");
+  const intlLocale = useIntlLocale();
   const { personId, account, creature, stage, pointsMode, points, primary, progress, nextAllowance, ownedFor, festive, mood } =
     usePocketMoneyValue(child);
 
@@ -349,7 +352,7 @@ function PocketMoneyWidgetTab({ child, recentCount }: { child: Child; recentCoun
                 {points.balance}
               </>
             ) : (
-              formatCents(account.balance_cents, account.currency)
+              formatCents(account.balance_cents, account.currency, intlLocale)
             )}
           </p>
           {pointsMode ? (
@@ -368,7 +371,7 @@ function PocketMoneyWidgetTab({ child, recentCount }: { child: Child; recentCoun
               // widget keeps its height on the dashboard grid.
               <p className="text-3xs text-muted-foreground truncate">
                 {t("nextAllowanceShort", {
-                  amount: formatCents(account.weekly_allowance_cents, account.currency),
+                  amount: formatCents(account.weekly_allowance_cents, account.currency, intlLocale),
                   days: daysUntil(nextAllowance),
                 })}
               </p>

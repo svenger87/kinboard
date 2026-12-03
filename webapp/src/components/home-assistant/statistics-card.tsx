@@ -1,9 +1,9 @@
 "use client";
 
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
-import { useTranslations, useLocale } from "next-intl";
-import { getIntlLocale } from "@/i18n/intl-locale";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 interface StatisticsCardProps {
   title: string;
@@ -42,8 +42,7 @@ export function StatisticsCard({
   decimals = 1,
 }: StatisticsCardProps) {
   const t = useTranslations("homeAutomation.charts");
-  const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
   const styles = COLOR_STYLES[color];
 
   // Format the value

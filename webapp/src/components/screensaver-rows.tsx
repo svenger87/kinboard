@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { Battery, Cake, Calendar, Car, GraduationCap, MapPin, Sun, Zap, type LucideIcon } from "lucide-react";
 import type { NewsItem } from "@/hooks";
@@ -9,9 +9,9 @@ import type { ScreensaverData } from "@/components/layouts/screensaver-data-cont
 import { calculateUpcomingAge, formatEventTime } from "@/hooks/use-screensaver-data";
 import { PersonAvatar } from "@/components/person-avatar";
 import { hasBirthYear } from "@/lib/birthday";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { LIST_MORE_CLASS } from "@/components/layouts/list-box";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 
 /**
  * The rows the screensaver lists, drawn by the built-in screensaver and by the
@@ -44,7 +44,7 @@ export const rowCard = (scale: RowScale, align: "center" | "start" = "center") =
 /** "Today, 14:00", "Tomorrow", "Fri, 9:30": when an event in the list starts. */
 export function useEventWhen() {
   const t = useTranslations("components.screensaver");
-  const locale = useLocale();
+  const dateLocale = useDateFnsLocale();
   const { formatTime } = useTimeFormat();
   return useCallback(
     (event: Pick<ScreensaverEvent, "start" | "allDay">) =>
@@ -52,17 +52,17 @@ export function useEventWhen() {
         event.start,
         event.allDay,
         { today: t("eventToday"), tomorrow: t("eventTomorrow") },
-        getDateFnsLocale(locale),
+        dateLocale,
         formatTime,
       ),
-    [t, locale, formatTime],
+    [t, dateLocale, formatTime],
   );
 }
 
 /** "Just now", "5 min ago", "3 hr ago" or the date: how old a news item is. */
 export function useNewsTime() {
   const t = useTranslations("components.screensaver");
-  const locale = useLocale();
+  const dateLocale = useDateFnsLocale();
   return useCallback(
     (pubDate: string) => {
       try {
@@ -77,12 +77,12 @@ export function useNewsTime() {
         if (diffHours < 24) return t("newsHours", { hours: diffHours });
         // `P` is date-fns' localised short date, so French reads as French
         // instead of falling into the English branch of a de/else ternary.
-        return format(date, "P", { locale: getDateFnsLocale(locale) });
+        return format(date, "P", { locale: dateLocale });
       } catch {
         return "";
       }
     },
-    [t, locale],
+    [t, dateLocale],
   );
 }
 
@@ -184,7 +184,7 @@ export function EventRow({ event, when, scale }: { event: ScreensaverEvent; when
 /** One upcoming birthday, with the days to go. */
 export function BirthdayRow({ birthday, scale }: { birthday: ScreensaverBirthday; scale: RowScale }) {
   const t = useTranslations("components.screensaver");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const box = scale === "box";
   return (
     <div className={rowCard(scale)}>
@@ -215,7 +215,7 @@ export function BirthdayRow({ birthday, scale }: { birthday: ScreensaverBirthday
             : birthday.name}
         </p>
         <p className={`panel-fg-50 ${pick(scale, "text-xs", "text-base", "text-[0.8em] leading-[1.5]")}`}>
-          {format(birthday.date, locale === "de" ? "d. MMMM" : "MMMM d", { locale: getDateFnsLocale(locale) })}
+          {birthday.date.toLocaleDateString(intlLocale, { day: "numeric", month: "long" })}
         </p>
       </div>
       <div

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Database } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -17,8 +17,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import type { OldDatabaseStatus } from "@/lib/aio-old-database";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 
 /** What the delete route's refusals mean, as the key of their words. */
 const DELETE_ERRORS: Record<string, string> = {
@@ -48,7 +48,8 @@ export function formatSize(bytes: number, locale: string): string {
  */
 export function OldDatabaseNotice({ status }: { status: OldDatabaseStatus | null | undefined }) {
   const t = useTranslations("settings.oldDatabase");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
+  const dateLocale = useDateFnsLocale();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [pin, setPin] = useState("");
@@ -60,9 +61,9 @@ export function OldDatabaseNotice({ status }: { status: OldDatabaseStatus | null
   const when = (iso: string | null) => {
     if (!iso) return "";
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? iso : format(d, "PPp", { locale: getDateFnsLocale(locale) });
+    return Number.isNaN(d.getTime()) ? iso : format(d, "PPp", { locale: dateLocale });
   };
-  const size = formatSize(status.sizeBytes, locale);
+  const size = formatSize(status.sizeBytes, intlLocale);
   const versions = { from: status.fromMajor, to: status.toMajor };
   const upgraded = status.upgradedAt
     ? t("upgradedOn", { ...versions, date: when(status.upgradedAt) })

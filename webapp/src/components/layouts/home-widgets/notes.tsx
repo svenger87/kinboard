@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { formatDistanceToNow } from "date-fns";
 import { Loader2, Plus, StickyNote, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,11 +12,11 @@ import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { drawnStrokesOf, isDrawnNote, notePaperColor, parseNoteDress } from "@/lib/note";
 import { NoteView } from "@/components/note-canvas";
 import { useNoteActions } from "@/components/widgets/notes-widget";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import type { Note } from "@/types/database";
 import { CountBadge, HOME_ROW_BUTTON, HomeEmptyLine, HomeList, TARGET_SQ } from "./list-shared";
 import type { HomeWidgetProps } from "./shared";
 import { HOME_DIALOG_INPUT, HomeCard } from "./frame";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 const keyOf = (n: Note) => n.id;
 
@@ -28,7 +28,7 @@ const keyOf = (n: Note) => n.id;
 export function NotesHomeWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("notesWidget");
   const tCommon = useTranslations("common");
-  const dateLocale = getDateFnsLocale(useLocale());
+  const dateLocale = useDateFnsLocale();
   const { data: notes } = useNotes();
   // Drawn notes show their ink here, on the family's paper (Settings → Notes).
   const { data: savedDress } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);

@@ -2,20 +2,21 @@
 
 import { useCallback, useMemo, type ReactNode } from "react";
 import Link from "next/link";
-import { addDays, format, isSameDay } from "date-fns";
-import { useLocale, useTranslations } from "next-intl";
+import { addDays, isSameDay } from "date-fns";
+import { useTranslations } from "next-intl";
 import { Calendar, ChevronRight, type LucideIcon } from "lucide-react";
 import { ListBox } from "@/components/layouts/list-box";
 import { useHomeDataContext } from "@/components/layouts/home-data-context";
 import { useHolidayEntries } from "@/hooks";
 import { useTimeFormat } from "@/hooks/use-time-format";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { eventTaskOccurrences } from "@/lib/task-events";
-import { entryListDay, HOLIDAY_COLOR, holidayEndPattern, keyToDate } from "@/lib/holiday-entries";
+import { entryListDay, HOLIDAY_COLOR, keyToDate } from "@/lib/holiday-entries";
 import { toLocalDateKey } from "@/lib/local-date";
 import { personText } from "@/lib/person-color";
 import type { HomeWidgetProps } from "./shared";
 import { HOME_TARGET_H, HomeCard, HomeEmptyLine } from "./frame";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 interface Row {
   id: string;
@@ -41,8 +42,7 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("upcomingEvents");
   const tCalendar = useTranslations("calendar");
   const tLayouts = useTranslations("components.layouts");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const intlLocale = useIntlLocale();
   const { formatTime } = useTimeFormat();
   const { today, eventWindow, events, eventsLoading, eventsError, todos, people } = useHomeDataContext();
   const { startDate, endDate } = eventWindow;
@@ -72,7 +72,7 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
       title: [
         h.emoji ? `${h.emoji} ${h.title}` : h.title,
         h.endKey > h.startKey
-          ? t("holidayUntil", { date: format(keyToDate(h.endKey), holidayEndPattern(locale), { locale: dateLocale }) })
+          ? t("holidayUntil", { date: formatDay(keyToDate(h.endKey), intlLocale, "weekdayDayMonthCompact") })
           : null,
       ]
         .filter(Boolean)
@@ -108,12 +108,12 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
         ? t("today")
         : isSameDay(r.start, addDays(today, 1))
           ? t("tomorrow")
-          : format(r.start, "EEEE, d. MMM", { locale: dateLocale });
+          : formatDay(r.start, intlLocale, "longWeekdayDayMonth");
       const dayLabel = label !== last ? label : null;
       last = label;
       return { ...r, dayLabel };
     });
-  }, [events, people, holidays, todos, startDate, endDate, todayKey, t, tCalendar, locale, dateLocale, today]);
+  }, [events, people, holidays, todos, startDate, endDate, todayKey, t, tCalendar, today, intlLocale]);
 
   const moreLabel = useCallback((count: number) => tLayouts("more", { count }), [tLayouts]);
   const renderMore = useCallback(

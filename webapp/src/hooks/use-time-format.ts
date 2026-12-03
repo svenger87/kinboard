@@ -2,11 +2,10 @@
 
 import { useCallback } from "react";
 import { format, type Locale } from "date-fns";
-import { useLocale } from "next-intl";
 import { useSetting } from "./use-supabase-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { DEFAULT_THEME_SETTINGS, type ThemeSettings } from "./use-theme-settings";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 /**
  * Format a time according to the household's 24-hour setting.
@@ -62,7 +61,7 @@ export function useTimeFormat() {
     SETTINGS_KEYS.theme,
     DEFAULT_THEME_SETTINGS,
   );
-  const locale = useLocale();
+  const dateLocale = useDateFnsLocale();
 
   // Default to 24-hour, matching DEFAULT_THEME_SETTINGS — an install that
   // has never opened the settings page keeps the behaviour it has always
@@ -75,8 +74,8 @@ export function useTimeFormat() {
 
   const formatTime = useCallback(
     (value: Date | string | number) =>
-      format(new Date(value), timePattern, { locale: getDateFnsLocale(locale) }),
-    [timePattern, locale],
+      format(new Date(value), timePattern, { locale: dateLocale }),
+    [timePattern, dateLocale],
   );
 
   /**
@@ -93,14 +92,14 @@ export function useTimeFormat() {
       at.setHours(hour, 0, 0, 0);
       return use24Hour
         ? `${hour.toString().padStart(2, "0")}:00`
-        : format(at, "h a", { locale: getDateFnsLocale(locale) });
+        : format(at, "h a", { locale: dateLocale });
     },
-    [use24Hour, locale],
+    [use24Hour, dateLocale],
   );
 
   const formatWallClock = useCallback(
-    (hhmm: string) => renderWallClock(hhmm, use24Hour, getDateFnsLocale(locale)),
-    [use24Hour, locale],
+    (hhmm: string) => renderWallClock(hhmm, use24Hour, dateLocale),
+    [use24Hour, dateLocale],
   );
 
   return { use24Hour, timePattern, formatTime, formatHourLabel, formatWallClock };

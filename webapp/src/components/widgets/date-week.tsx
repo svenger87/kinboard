@@ -2,9 +2,7 @@
 
 import { motion } from "framer-motion";
 import { getWeek } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
-import { useTranslations, useLocale } from "next-intl";
-import { getIntlLocale } from "@/i18n/intl-locale";
+import { useTranslations } from "next-intl";
 import {
   Popover,
   PopoverContent,
@@ -12,6 +10,7 @@ import {
 } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { withClock, type ClockNow } from "@/components/widgets/clock";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 
 export interface DateAndWeekProps {
   /** Placement only (margins, alignment); the widget sets no outer spacing. */
@@ -29,9 +28,8 @@ export interface DateAndWeekProps {
 
 function DateAndWeekFace({ className = "", scaled = false, target = true, week = true, now }: DateAndWeekProps & { now: ClockNow }) {
   const t = useTranslations("clock");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
-  const intlLocale = getIntlLocale(locale);
+  const dateLocale = useDateFnsLocale();
+  const intlLocale = useIntlLocale();
   const { date } = now;
 
   const formattedDate = date.toLocaleDateString(intlLocale, {

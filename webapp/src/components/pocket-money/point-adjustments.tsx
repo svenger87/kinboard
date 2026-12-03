@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useAdjustPoints, usePointAdjustments, usePointTotals, useRemoveAdjustment } from "@/hooks";
 import { MAX_ADJUSTMENT, MAX_NOTE } from "@/lib/creatures/adjustments";
 import type { Person } from "@/types/database";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /** How many of a child's adjustments the list shows; the rest stay counted. */
 const SHOWN = 10;
@@ -24,7 +25,7 @@ const SHOWN = 10;
 export function PointAdjustments({ kid }: { kid: Person }) {
   const t = useTranslations("settings.creatures");
   const tPMS = useTranslations("settings.pocketMoney");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const amountId = useId();
   const noteId = useId();
   const { totalsFor } = usePointTotals();
@@ -134,7 +135,7 @@ export function PointAdjustments({ kid }: { kid: Person }) {
                 </span>
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">{a.note ?? ""}</span>
                 <time dateTime={a.created_at} className="tabular-nums text-xs text-muted-foreground">
-                  {new Date(a.created_at).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}
+                  {new Date(a.created_at).toLocaleDateString(intlLocale, { day: "numeric", month: "short", year: "numeric" })}
                 </time>
                 <Button
                   size="sm"

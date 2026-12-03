@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { History, Check, Undo2, Plus, Pencil, Trash2, RotateCcw, type LucideIcon } from "lucide-react";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/empty-state";
 import { useDevices, usePeople, useSetting, useUpdateSetting } from "@/hooks";
 import { useTodoEvents } from "@/hooks/use-todo-history";
 import type { TodoEvent } from "@/types/database";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /** Settings key and default for how long the task log is kept (#341). */
 const TASK_LOG_SETTING_KEY = "task_log";
@@ -41,7 +42,7 @@ const KIND_ICONS: Record<TodoEvent["kind"], LucideIcon> = {
  */
 export default function TaskLogPage() {
   const t = useTranslations("settings.taskLog");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const [limit, setLimit] = useState(PAGE);
 
   const { data: setting } = useSetting<TaskLogSetting>(TASK_LOG_SETTING_KEY, { retentionDays: DEFAULT_RETENTION_DAYS });
@@ -61,8 +62,8 @@ export default function TaskLogPage() {
     }
   }
 
-  const fmt = (iso: string) => new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
-  const fmtDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
+  const fmt = (iso: string) => new Date(iso).toLocaleString(intlLocale, { dateStyle: "medium", timeStyle: "short" });
+  const fmtDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(intlLocale, { weekday: "short", day: "numeric", month: "short" });
   const personName = (id: string | null) => (id && people?.find((p) => p.id === id)?.name) || null;
   const personColor = (id: string | null) => (id && people?.find((p) => p.id === id)?.color) || undefined;
 

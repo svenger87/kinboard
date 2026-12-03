@@ -5,9 +5,9 @@ import Link from "next/link";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 import {
   GraduationCap,
   Plus,
@@ -346,8 +346,7 @@ const DEFAULT_PERIODS: PeriodConfig[] = [
 export default function ScheduleSettingsPage() {
   const t = useTranslations("settings.schedule");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
 
   // Localized day names — Monday through Friday (1..5 in date-fns where Mon = day index)
   const dayName = (dayIndex: number): string => {

@@ -18,6 +18,7 @@ import { pocketMoneyChildren } from "@/lib/pocket-money/widget-children";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard, HomeSetUp, HOME_CARD_CORNER, useElementSize } from "./frame";
 import { personIdOf, useEm } from "./rest-shared";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /** The creature beside the figure, in em of the fitted text, so it grows with it. */
 const CREATURE_EM = 3;
@@ -29,6 +30,7 @@ const CREATURE_EM = 3;
  */
 function ChildValue({ child, name, fontPx, lines }: { child: Child; name: string; fontPx: number; lines: boolean }) {
   const t = useTranslations("pocketMoney");
+  const intlLocale = useIntlLocale();
   const { personId, account, creature, stage, pointsMode, points, primary, progress, nextAllowance, ownedFor, festive, mood } =
     usePocketMoneyValue(child);
   const size = Math.max(16, Math.round(fontPx * CREATURE_EM));
@@ -38,7 +40,7 @@ function ChildValue({ child, name, fontPx, lines }: { child: Child; name: string
       ? primary.name
       : account && nextAllowance
         ? t("nextAllowanceShort", {
-            amount: formatCents(account.weekly_allowance_cents, account.currency),
+            amount: formatCents(account.weekly_allowance_cents, account.currency, intlLocale),
             days: daysUntil(nextAllowance),
           })
         : null;
@@ -69,7 +71,7 @@ function ChildValue({ child, name, fontPx, lines }: { child: Child; name: string
               {points.balance}
             </>
           ) : (
-            account && formatCents(account.balance_cents, account.currency)
+            account && formatCents(account.balance_cents, account.currency, intlLocale)
           )}
         </span>
         {lines && (

@@ -1,11 +1,11 @@
 "use client";
 
 import { Sparkles, Play, Loader2, Clock } from "lucide-react";
-import { useTranslations, useLocale } from "next-intl";
-import { getIntlLocale } from "@/i18n/intl-locale";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { useActivateScene } from "@/hooks";
 import type { HAEntity, DashboardCard } from "@/types/home-assistant";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 interface SceneCardProps {
   card: DashboardCard;
@@ -14,8 +14,7 @@ interface SceneCardProps {
 
 export function SceneCard({ card, entity }: SceneCardProps) {
   const t = useTranslations("homeAutomation.cards.scene");
-  const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
   const { activate, isPending } = useActivateScene();
 
   const label = card.display_name || entity.name;

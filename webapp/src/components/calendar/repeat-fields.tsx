@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { CalendarIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WeekdayPicker } from "@/components/weekday-picker";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import {
   REPEAT_CHOICES,
   choiceForRule,
@@ -20,6 +19,7 @@ import {
   type RepeatChoice,
   type RepeatRule,
 } from "@/lib/event-repeat";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 /** What the event dialog holds for a repeat: the choice, the chosen weekdays, and an end date if any. */
 export interface RepeatValue {
@@ -78,7 +78,7 @@ export function RepeatFields({
   idPrefix: string;
 }) {
   const t = useTranslations("calendar");
-  const dateLocale = getDateFnsLocale(useLocale());
+  const dateLocale = useDateFnsLocale();
   const selectId = `${idPrefix}-repeat`;
   return (
     <div className="flex flex-col gap-2">
@@ -145,7 +145,7 @@ export function RepeatFields({
 /** "Repeats weekly on Mon, Wed, until 31 Dec 2026", for an occurrence's details; null when it doesn't repeat. */
 export function useRepeatSummary(): (ruleText: string | null | undefined) => string | null {
   const t = useTranslations("calendar");
-  const dateLocale = getDateFnsLocale(useLocale());
+  const dateLocale = useDateFnsLocale();
   return (ruleText) => {
     const rule = parseRepeatRule(ruleText);
     if (!rule) return null;

@@ -3,9 +3,8 @@
 import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { Calendar, ChevronRight } from "lucide-react";
-import { format, isToday, isTomorrow } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
-import { useTranslations, useLocale } from "next-intl";
+import { isToday, isTomorrow } from "date-fns";
+import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,11 +12,13 @@ import Link from "next/link";
 import { useHolidayEntries, usePeople, useTodos } from "@/hooks";
 import { useHomeEvents } from "@/hooks/use-home-data";
 import { eventTaskOccurrences } from "@/lib/task-events";
-import { entryListDay, HOLIDAY_COLOR, holidayEndPattern, keyToDate } from "@/lib/holiday-entries";
+import { entryListDay, HOLIDAY_COLOR, keyToDate } from "@/lib/holiday-entries";
 import { toLocalDateKey } from "@/lib/local-date";
 import { WidgetCard } from "@/components/widget-card";
 import { EventPill } from "@/components/event-pill";
 import { useTimeFormat } from "@/hooks/use-time-format";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 interface UpcomingEventsProps {
   maxEvents?: number;
@@ -62,8 +63,7 @@ export function UpcomingEvents({
   const { formatTime } = useTimeFormat();
   const t = useTranslations("upcomingEvents");
   const tCalendar = useTranslations("calendar");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const intlLocale = useIntlLocale();
   // Today and the next 14 days: Home's shared events window, keyed on the
   // day so a kiosk that runs for days follows it. The bins and the week
   // overview read the same request (hooks/use-home-data.ts).
@@ -101,7 +101,7 @@ export function UpcomingEvents({
         title: [
           h.emoji ? `${h.emoji} ${h.title}` : h.title,
           h.endKey > h.startKey
-            ? t("holidayUntil", { date: format(keyToDate(h.endKey), holidayEndPattern(locale), { locale: dateLocale }) })
+            ? t("holidayUntil", { date: formatDay(keyToDate(h.endKey), intlLocale, "weekdayDayMonthCompact") })
             : null,
         ]
           .filter(Boolean)
@@ -111,7 +111,7 @@ export function UpcomingEvents({
         allDay: true,
         holiday: true,
       })),
-    [holidays, todayKey, t, dateLocale, locale],
+    [holidays, todayKey, t, intlLocale],
   );
 
   // The flagged tasks join the list once each, at their next day in the
@@ -202,7 +202,7 @@ export function UpcomingEvents({
                 ? t("today")
                 : isTomorrow(event.start)
                   ? t("tomorrow")
-                  : format(event.start, "EEEE, d. MMM", { locale: dateLocale });
+                  : formatDay(event.start, intlLocale, "longWeekdayDayMonth");
               const showSeparator = dayLabel !== lastDayLabel;
               lastDayLabel = dayLabel;
               return (

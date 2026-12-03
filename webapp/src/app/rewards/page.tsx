@@ -41,6 +41,7 @@ import type { StageUp } from "@/lib/pocket-money/creature-reactions";
 import { formatCents } from "@/lib/pocket-money/format";
 import type { Creature, Person, PocketMoneyAccount } from "@/types/database";
 import { useFestivalLook } from "@/hooks/use-festival";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /**
  * Rewards (RFC-017 §4): each child's creature, large, and what their task
@@ -147,6 +148,7 @@ type CelebrationKind = "evolution";
 
 function ChildRewards({ person, creature }: { person: Person; creature: Creature }) {
   const t = useTranslations("rewardsPage");
+  const intlLocale = useIntlLocale();
   const tPM = useTranslations("pocketMoney");
   const { data: accounts = [] } = usePocketMoneyAccounts();
   const account: PocketMoneyAccount | undefined = accounts.find((a) => a.person_id === person.id);
@@ -284,7 +286,7 @@ function ChildRewards({ person, creature }: { person: Person; creature: Creature
               ? tPM("maxStageHint")
               : pointsMode
                 ? tPM("nextStageHintPoints", { stage: stageName(stage.next.tier), count: stage.next.at })
-                : tPM("nextStageHint", { stage: stageName(stage.next.tier), amount: formatCents(stage.next.at, currency) })}
+                : tPM("nextStageHint", { stage: stageName(stage.next.tier), amount: formatCents(stage.next.at, currency, intlLocale) })}
           </span>
         </button>
       </section>

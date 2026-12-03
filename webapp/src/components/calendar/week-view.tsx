@@ -19,13 +19,12 @@ import {
   isWeekend,
   addDays,
 } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { toLocalDateKey } from "@/lib/local-date";
 import type { Holiday } from "@/lib/holidays";
 import { holidayLabel } from "@/lib/holidays/label";
 import type { HolidayEntry } from "@/lib/holiday-entries";
 import { schoolBreakRange, schoolBreaksOn } from "@/lib/calendar-school-breaks";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Card, CardContent } from "@/components/ui/card";
 import { personStrongTint, personText } from "@/lib/person-color";
 import { layoutDayEvents, visibleHourRange } from "@/lib/calendar-layout";
@@ -39,6 +38,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 interface CalendarEvent {
   id: string;
@@ -136,8 +137,8 @@ export function WeekView({
   const t = useTranslations("calendar");
   const tHolidays = useTranslations("holidays");
   const showsMarkers = Boolean(holidayMarkers || taskMarkers);
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const intlLocale = useIntlLocale();
+  const dateLocale = useDateFnsLocale();
 
   // Get days of the week
   const weekStart = firstDay ? startOfDay(firstDay) : startOfWeek(currentDate, { weekStartsOn });
@@ -349,7 +350,7 @@ export function WeekView({
                     into a seam at every day. */}
                 {breaksByDay[dayIndex].map(({ entry, first, last }) => {
                   const named = first || dayIndex === 0;
-                  const range = schoolBreakRange(entry, locale);
+                  const range = schoolBreakRange(entry, intlLocale);
                   return (
                     <div
                       key={entry.id}
@@ -386,7 +387,7 @@ export function WeekView({
                         <div
                           role="button"
                           tabIndex={0}
-                          aria-label={`${event.title}, ${format(event.start, "d. MMM", { locale: dateLocale })}${isMultiDay ? ` - ${format(event.end, "d. MMM", { locale: dateLocale })}` : ""}`}
+                          aria-label={`${event.title}, ${formatDay(event.start, intlLocale, "dayMonth")}${isMultiDay ? ` - ${formatDay(event.end, intlLocale, "dayMonth")}` : ""}`}
                           onClick={() => onSelectEvent(event)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" || e.key === " ") {
@@ -411,8 +412,8 @@ export function WeekView({
                       <TooltipContent>
                         <p className="font-medium">{event.title}</p>
                         <p className="text-xs opacity-70">
-                          {format(event.start, "d. MMM", { locale: dateLocale })}
-                          {isMultiDay && ` - ${format(event.end, "d. MMM", { locale: dateLocale })}`}
+                          {formatDay(event.start, intlLocale, "dayMonth")}
+                          {isMultiDay && ` - ${formatDay(event.end, intlLocale, "dayMonth")}`}
                         </p>
                         {event.location && (
                           <p className="text-xs opacity-70">{event.location}</p>

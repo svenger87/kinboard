@@ -10,8 +10,7 @@
  *
  * Resolves the formatter zone in this order:
  *   1. `process.env.TZ` (set by docker-compose from `.env`)
- *   2. `Europe/Berlin` (project's German-first default; matches the
- *      hardcoded `de-DE` locale used in the notification bodies)
+ *   2. `Europe/Berlin` (the project's first households)
  *
  * Self-hosters elsewhere should set `TZ=America/New_York` (or
  * equivalent) in their `.env` so server-rendered times match their
@@ -21,8 +20,14 @@ function notificationTimeZone(): string {
   return process.env.TZ || "Europe/Berlin";
 }
 
-export function formatEventTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("de-DE", {
+/**
+ * "08:00" / "8:00 AM": the event's start in the family's way of writing a
+ * time. `intlLocale` is the family's Intl tag (getFamilyIntlLocale). Until
+ * RFC-015 this was always "de-DE", so an English family read 24-hour times
+ * in a push whose words were English.
+ */
+export function formatEventTime(iso: string, intlLocale: string): string {
+  return new Date(iso).toLocaleTimeString(intlLocale, {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: notificationTimeZone(),

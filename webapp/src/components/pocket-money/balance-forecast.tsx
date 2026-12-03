@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { TrendingUp } from "lucide-react";
 import { projectBalance } from "@/lib/pocket-money/interest";
 import { formatCents } from "@/lib/pocket-money/format";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 const MILESTONES: ReadonlyArray<{ days: number; labelKey: string }> = [
   { days: 30, labelKey: "horizonOneMonth" },
@@ -33,6 +34,7 @@ export function BalanceForecast({
   currency,
 }: Props) {
   const t = useTranslations("settings.pocketMoney");
+  const intlLocale = useIntlLocale();
 
   const snapshots = useMemo(
     () =>
@@ -80,7 +82,7 @@ export function BalanceForecast({
                 {t(m.labelKey)}
               </p>
               <p className="text-sm font-semibold tabular-nums">
-                {snap ? formatCents(snap.balanceCents, currency) : "—"}
+                {snap ? formatCents(snap.balanceCents, currency, intlLocale) : "—"}
               </p>
             </div>
           );
@@ -89,7 +91,7 @@ export function BalanceForecast({
       {hitCap && (
         <p className="text-2xs text-amber-500">
           {t("forecastCapHint", {
-            cap: formatCents(maxBalanceEligibleCents, currency),
+            cap: formatCents(maxBalanceEligibleCents, currency, intlLocale),
           })}
         </p>
       )}

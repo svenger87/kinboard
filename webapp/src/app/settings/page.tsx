@@ -1,8 +1,7 @@
 "use client";
 
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import {
   Activity,
   Check,
@@ -78,6 +77,7 @@ import { useInstanceSetup } from "@/hooks/use-instance-setup";
 import { useEnabledPlugins, isPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { getPlugin } from "@/plugins/registry";
 import { copyText } from "@/lib/clipboard";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 /** Where Tiedenwerk's source lives, linked from the version line at the foot of the page. */
 const SOURCE_CODE_URL = "https://github.com/svenger87/tiedenwerk";
@@ -192,8 +192,7 @@ export default function SettingsPage() {
   const menuVisibility = useMemo(() => ({ pluginEnabled }), [pluginEnabled]);
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const pinDigitsRef = useRef<PinDigitsHandle>(null);
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
   const regenerateJoinCode = useRegenerateJoinCode();
   const renameFamily = useRenameFamily();
   const [regenDialogOpen, setRegenDialogOpen] = useState(false);
@@ -1110,7 +1109,7 @@ export default function SettingsPage() {
             <p data-testid="settings-updated-line">
               {t("updateStatus.updatedLine", {
                 version: updateStatus.to,
-                date: format(new Date(updateStatus.at), "PPp", { locale: getDateFnsLocale(locale) }),
+                date: format(new Date(updateStatus.at), "PPp", { locale: dateLocale }),
               })}
             </p>
           )}

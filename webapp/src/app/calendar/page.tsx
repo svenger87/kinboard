@@ -39,7 +39,6 @@ import {
   isAfter,
   parseISO,
 } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { navigateCalendarDate } from "@/lib/calendar-navigation";
 import { useTranslations, useLocale } from "next-intl";
 import { Card, CardContent } from "@/components/ui/card";
@@ -75,6 +74,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 import {
   Popover,
   PopoverContent,
@@ -151,6 +151,7 @@ import { useTimeFormat } from "@/hooks/use-time-format";
 import { useWeekStart } from "@/hooks/use-week-start";
 
 import { TASK_UNASSIGNED_COLOR, toCalendarEvent as rowToCalendarEvent, type CalendarEvent } from "@/lib/calendar-event";
+import { formatDay } from "@/lib/format-day";
 
 /** Which occurrences of a repeating event a change or a delete is for. */
 type SeriesScope = "this" | "following" | "all";
@@ -208,7 +209,8 @@ export default function CalendarPage() {
   const tCommon = useTranslations("common");
   const tHolidays = useTranslations("holidays");
   const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const intlLocale = useIntlLocale();
+  const dateLocale = useDateFnsLocale();
 
   const searchParams = useSearchParams();
   const [currentDate, setCurrentDate] = useState(() => {
@@ -763,7 +765,7 @@ export default function CalendarPage() {
     } else {
       const weekStart = startOfWeek(currentDate, { weekStartsOn });
       const weekEnd = endOfWeek(currentDate, { weekStartsOn });
-      return `${format(weekStart, "d. MMM", { locale: dateLocale })} - ${format(weekEnd, "d. MMM yyyy", { locale: dateLocale })}`;
+      return `${formatDay(weekStart, intlLocale, "dayMonth")} - ${formatDay(weekEnd, intlLocale, "dayMonthYear")}`;
     }
   };
 
@@ -1259,7 +1261,7 @@ export default function CalendarPage() {
                 <div className="mb-4">
                   <div className="flex items-start justify-between gap-2">
                     <h2 className="font-medium">
-                      {format(displayDate, "EEEE, d. MMMM", { locale: dateLocale })}
+                      {formatDay(displayDate, intlLocale, "longWeekdayDayMonthLong")}
                     </h2>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {!selectedDate && (
@@ -1300,7 +1302,7 @@ export default function CalendarPage() {
                             className="max-w-full whitespace-normal break-words text-left text-xs border-dashed border-amber-500/50 bg-amber-400/10 text-amber-400"
                           >
                             <span className="sr-only">{t("schoolHolidayLabel")}: </span>
-                            {schoolBreakText(entry, locale)}
+                            {schoolBreakText(entry, intlLocale)}
                           </Badge>
                         ))}
                       </div>
@@ -1501,7 +1503,7 @@ export default function CalendarPage() {
                                       key={`${event.id}-${idx}`}
                                       role="button"
                                       tabIndex={0}
-                                      aria-label={`${event.title}, ${format(date, "EEE, d. MMM", { locale: dateLocale })}`}
+                                      aria-label={`${event.title}, ${formatDay(date, intlLocale, "weekdayDayMonth")}`}
                                       className="p-2.5 rounded-lg cursor-pointer hover:bg-accent/50 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                                       style={{
                                         backgroundColor: `${event.color}10`,
@@ -1519,7 +1521,7 @@ export default function CalendarPage() {
                                     >
                                       <p className="text-sm font-medium text-foreground truncate">{event.title}</p>
                                       <div className="flex items-center gap-2 mt-0.5 text-xs">
-                                        <span>{format(date, "EEE, d. MMM", { locale: dateLocale })}</span>
+                                        <span>{formatDay(date, intlLocale, "weekdayDayMonth")}</span>
                                         {!event.allDay && (
                                           <span className="flex items-center gap-0.5">
                                             <Clock className="size-2.5" />
@@ -2004,14 +2006,14 @@ export default function CalendarPage() {
                         {selectedEvent.allDay && !isSameDay(selectedEvent.start, selectedEvent.end) ? (
                           <>
                             <p className="font-medium text-foreground">
-                              {format(selectedEvent.start, "EEEE, d. MMMM", { locale: dateLocale })} &ndash; {format(selectedEvent.end, "EEEE, d. MMMM yyyy", { locale: dateLocale })}
+                              {formatDay(selectedEvent.start, intlLocale, "longWeekdayDayMonthLong")} &ndash; {formatDay(selectedEvent.end, intlLocale, "fullDate")}
                             </p>
                             <p className="text-sm">{t("allDayBadge")}</p>
                           </>
                         ) : (
                           <>
                             <p className="font-medium text-foreground">
-                              {format(selectedEvent.start, "EEEE, d. MMMM yyyy", { locale: dateLocale })}
+                              {formatDay(selectedEvent.start, intlLocale, "fullDate")}
                             </p>
                             {selectedEvent.allDay ? (
                               <p className="text-sm">{t("allDayBadge")}</p>

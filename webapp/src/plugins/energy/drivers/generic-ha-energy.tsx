@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { useTranslations, useLocale } from "next-intl";
-import { getIntlLocale } from "@/i18n/intl-locale";
+import { useTranslations } from "next-intl";
 import {
   Zap,
   Sun,
@@ -56,6 +55,7 @@ import { BatteryChart } from "@/components/home-assistant/battery-chart";
 import { StatisticsCard, StatisticsGrid } from "@/components/home-assistant/statistics-card";
 import type { EnergyConfig, HAEntity } from "@/types/home-assistant";
 import type { EnergyDriver } from "./types";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 // ============================================================================
 // EnergyCard — the /energy dashboard (extracted from app/energy/page.tsx)
@@ -66,8 +66,7 @@ type ChartType = "power" | "energy";
 
 function EnergyCard() {
   const t = useTranslations("energy");
-  const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
   const { data: settings, isLoading: loadingSettings, refetch } = useHomeAssistantStatus();
   const energyConfig = useEnergyConfig();
   const [selectedPeriod, setSelectedPeriod] = useState<TimePeriod>("today");

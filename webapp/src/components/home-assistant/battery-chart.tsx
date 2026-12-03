@@ -10,11 +10,11 @@ import {
   ResponsiveContainer,
   ReferenceLine,
 } from "recharts";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useTimeFormat } from "@/hooks/use-time-format";
-import { getIntlLocale } from "@/i18n/intl-locale";
 import { cn } from "@/lib/utils";
 import type { EntityHistory } from "@/types/home-assistant";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 interface BatteryChartProps {
   history: EntityHistory | undefined;
@@ -30,8 +30,7 @@ export function BatteryChart({
   period,
 }: BatteryChartProps) {
   const t = useTranslations("homeAutomation.charts");
-  const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
   const { formatTime } = useTimeFormat();
 
   // Process data

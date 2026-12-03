@@ -30,20 +30,20 @@ import {
   Gauge,
   DoorOpen,
 } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   useHomeAssistantStatus,
   useHomeAssistantEntities,
   useHomeAssistantEntityStates,
 } from "@/hooks";
 import { Card } from "@/components/ui/card";
-import { getIntlLocale } from "@/i18n/intl-locale";
 import type { Vehicle } from "@/types/database";
 import type { HAEntity } from "@/types/home-assistant";
 import type { VehicleDriver } from "./types";
 import { formatReading, READING_DIGITS } from "../entity-read";
 import { readVehicle, vehicleEntityIds, type VehicleEntityConfig } from "../readings";
 import { EntitySelector } from "../components/entity-selector";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /**
  * The shared slots, plus the one legacy key this driver shipped with.
@@ -85,8 +85,7 @@ function useVehicle(config: GenericEvConfig | undefined, enabled: boolean) {
 function GenericEvCard({ vehicle }: { vehicle: Vehicle }) {
   const t = useTranslations("vehicles.drivers.generic-ev");
   const tState = useTranslations("vehicles.state");
-  const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
   const config = vehicle.config as GenericEvConfig;
   const { data: ha } = useHomeAssistantStatus();
   const haConnected = Boolean(ha?.url && ha?.access_token);
@@ -301,8 +300,7 @@ function GenericEvCard({ vehicle }: { vehicle: Vehicle }) {
 
 function GenericEvWidgetCard({ vehicle }: { vehicle: Vehicle }) {
   const t = useTranslations("vehicles.drivers.generic-ev");
-  const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
   const config = vehicle.config as GenericEvConfig;
   const { data: ha } = useHomeAssistantStatus();
   const haConnected = Boolean(ha?.url && ha?.access_token);

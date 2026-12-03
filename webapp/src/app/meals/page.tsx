@@ -6,12 +6,11 @@ import { getISOWeek } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import Link from "next/link";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/db/client";
 import { useFamilyStore } from "@/stores/family-store";
 import { showUndoToast } from "@/lib/undo-toast";
-import { getIntlLocale } from "@/i18n/intl-locale";
 import { PageHeader } from "@/components/page-header";
 import {
   ChefHat,
@@ -78,6 +77,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -617,8 +617,7 @@ export default function MealPlannerPage() {
 
   const t = useTranslations("meals");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
+  const intlLocale = useIntlLocale();
   const mealTypeLabel = (type: MealType) => t(`mealType.${type}` as "mealType.breakfast");
 
   // State - default to list on mobile, grid on desktop

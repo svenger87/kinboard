@@ -11,6 +11,7 @@ import { ChangeIcon, changeColor, formatPercent, formatPrice } from "@/plugins/s
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard, HomeEmptyLine, HomeSetUp, HOME_CARD_CORNER } from "./frame";
 import { CapFit, useShrinkStep } from "./rest-shared";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /** As the card: one ticker at a time, the next every eight seconds. */
 const ROTATE_INTERVAL_MS = 8000;
@@ -25,6 +26,7 @@ const STEPS = ["full", "figures", "price"] as const;
  */
 export function StonksHomeWidget({ box }: HomeWidgetProps) {
   const t = useTranslations("dashboard.pluginDiscover");
+  const intlLocale = useIntlLocale();
   const tYahoo = useTranslations("stonks.drivers.yahoo-finance");
   const enabled = useIsPluginEnabled("stonks");
   const { data: tickers = [] } = useTickers();
@@ -63,11 +65,11 @@ export function StonksHomeWidget({ box }: HomeWidgetProps) {
           <div className="flex min-w-0 flex-col gap-[0.15em]">
             <div className="flex flex-col">
               <p className="flex items-center gap-[0.2em] whitespace-nowrap home-display font-bold leading-tight tabular-nums">
-                {formatPrice(quote.price, quote.currency)}
+                {formatPrice(quote.price, quote.currency, intlLocale)}
                 {s === "full" && <ChangeIcon delta={quote.change} className={`size-[0.5em] shrink-0 ${changeColor(quote.change)}`} />}
               </p>
               {s !== "price" && (
-                <p className={`whitespace-nowrap home-body tabular-nums ${changeColor(quote.change)}`}>{formatPercent(quote.changePercent)}</p>
+                <p className={`whitespace-nowrap home-body tabular-nums ${changeColor(quote.change)}`}>{formatPercent(quote.changePercent, intlLocale)}</p>
               )}
             </div>
           </div>

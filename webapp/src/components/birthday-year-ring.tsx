@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useRef, useState, useLayoutEffect } from "react";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format, getDayOfYear, startOfDay } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { personOn } from "@/lib/person-color";
 import { isImageAvatar } from "@/components/person-avatar";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 interface BirthdayDot {
   id: string;
@@ -47,8 +47,7 @@ export function BirthdayYearRing({
   nextDaysUntil,
 }: BirthdayYearRingProps) {
   const t = useTranslations("components.birthdayYearRing");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
   const center = size / 2;
   // The month labels are counter-scaled below, so on a phone they occupy ~19
   // user units instead of ~13 and reach further in towards the ring than they

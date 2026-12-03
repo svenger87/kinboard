@@ -3,15 +3,15 @@
 import { motion } from "framer-motion";
 import { CalendarHeart, ChevronRight, TreePalm } from "lucide-react";
 import Link from "next/link";
-import { format } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { WidgetCard } from "@/components/widget-card";
 import { useHolidayRegion, useToday } from "@/hooks";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { daysUntilHoliday, nextHolidays } from "@/lib/holidays";
 import { holidayLabel } from "@/lib/holidays/label";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 interface HolidayWidgetProps {
   maxItems?: number;
@@ -39,10 +39,10 @@ export function useNextHolidays(count: number) {
 
 /** A holiday's day, "Mon, 27. Dec", in one piece. */
 export function useHolidayDay() {
-  const dateLocale = getDateFnsLocale(useLocale());
+  const intlLocale = useIntlLocale();
   // Non-breaking spaces keep a date in one piece: when "Chômé le lun., 27. déc."
   // has to wrap on a narrow card, it breaks before the date, not inside it.
-  return (date: Date) => format(date, "EEE, d. MMM", { locale: dateLocale }).replace(/ /g, "\u00a0");
+  return (date: Date) => formatDay(date, intlLocale, "weekdayDayMonth").replace(/ /g, "\u00a0");
 }
 
 /**

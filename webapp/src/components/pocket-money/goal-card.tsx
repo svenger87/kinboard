@@ -12,6 +12,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { formatCents } from "@/lib/pocket-money/format";
 import type { PocketMoneyGoal } from "@/types/database";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 interface Props {
   goal: PocketMoneyGoal;
@@ -40,6 +41,7 @@ export function GoalCard({
   onMakePrimary,
 }: Props) {
   const t = useTranslations("pocketMoney");
+  const intlLocale = useIntlLocale();
   // A zero or negative target would divide by zero and render Infinity%.
   const target = Math.max(1, goal.target_amount_cents);
   const pct = Math.min(100, Math.floor((currentBalanceCents * 100) / target));
@@ -72,12 +74,12 @@ export function GoalCard({
             {goal.name}
           </p>
           <p className="text-xs text-muted-foreground">
-            {formatCents(Math.min(currentBalanceCents, goal.target_amount_cents), currency)} {t("ofTotal")}{" "}
-            {formatCents(goal.target_amount_cents, currency)} &bull; {pct}%
+            {formatCents(Math.min(currentBalanceCents, goal.target_amount_cents), currency, intlLocale)} {t("ofTotal")}{" "}
+            {formatCents(goal.target_amount_cents, currency, intlLocale)} &bull; {pct}%
           </p>
           {!reached && (
             <p className="text-xs font-medium text-month-primary">
-              {t("goalRemaining", { amount: formatCents(remainingCents, currency) })}
+              {t("goalRemaining", { amount: formatCents(remainingCents, currency, intlLocale) })}
               {allowancesToGo !== null && (
                 <span className="text-muted-foreground font-normal">
                   {" · "}

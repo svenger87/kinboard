@@ -77,9 +77,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { format } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import type { Note } from "@/types/database";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 // The generated types carry pinned/person_id/kind/strokes; the alias
 // keeps the page's intent readable where it leans on them.
@@ -105,8 +106,8 @@ export default function NotesPage() {
 
   const t = useTranslations("notes");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
+  const intlLocale = useIntlLocale();
 
   const { data: notes, isLoading, error, refetch } = useNotes();
   const createNote = useCreateNote();
@@ -706,7 +707,7 @@ export default function NotesPage() {
                                 <Tooltip>
                                   <TooltipTrigger asChild>
                                     <span className="text-xs text-muted-foreground tabular-nums">
-                                      {note.created_at && format(new Date(note.created_at), "d. MMM yyyy", { locale: dateLocale })}
+                                      {note.created_at && formatDay(new Date(note.created_at), intlLocale, "dayMonthYear")}
                                     </span>
                                   </TooltipTrigger>
                                   <TooltipContent>

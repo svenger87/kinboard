@@ -9,6 +9,8 @@ import {
 import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker"
 import { de, enUS, fr, zhCN, type DayPickerLocale } from "react-day-picker/locale"
 import { useLocale } from "next-intl"
+import { useIntlLocale } from "@/hooks/use-intl-locale"
+import { toLocalDateKey } from "@/lib/local-date"
 
 import { useWeekStart } from "@/hooks/use-week-start"
 
@@ -47,6 +49,7 @@ function Calendar({
   // interface language and the household's week-start setting now; an explicit
   // prop still wins.
   const appLocale = useLocale()
+  const intlLocale = useIntlLocale()
   const { weekStartsOn: householdWeekStart } = useWeekStart()
   const resolvedLocale =
     locale ?? (isSupportedLocale(appLocale) ? RDP_LOCALES[appLocale] : enUS)
@@ -65,8 +68,9 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       formatters={{
+        // The screen's language, not the browser's ("default").
         formatMonthDropdown: (date) =>
-          date.toLocaleString("default", { month: "short" }),
+          date.toLocaleString(intlLocale, { month: "short" }),
         ...formatters,
       }}
       classNames={{
@@ -219,7 +223,8 @@ function CalendarDayButton({
       ref={ref}
       variant="ghost"
       size="icon"
-      data-day={day.date.toLocaleDateString()}
+      // A stable key for tests and styling, not the browser's date format.
+      data-day={toLocalDateKey(day.date)}
       data-selected-single={
         modifiers.selected &&
         !modifiers.range_start &&

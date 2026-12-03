@@ -5,10 +5,8 @@ import { motion } from "framer-motion";
 import { DlnaSection } from "./dlna-section";
 import { IcloudSection } from "./icloud-section";
 import { UploadSection } from "./upload-section";
-import { useTranslations, useLocale } from "next-intl";
-import { getIntlLocale } from "@/i18n/intl-locale";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import {
   Camera,
   Check,
@@ -65,11 +63,12 @@ import { toast } from "sonner";
 import { DEFAULT_MONTHLY_TERMS, allMonthTerms, customizedTerms } from "@/lib/unsplash-defaults";
 import { PageHeader } from "@/components/page-header";
 import { IntegrationConfigHint } from "@/components/integration-config-hint";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 
 export default function PhotoSettingsPage() {
   const t = useTranslations("settings.photos");
-  const locale = useLocale();
-  const dateLocale = getDateFnsLocale(locale);
+  const dateLocale = useDateFnsLocale();
+  const intlLocale = useIntlLocale();
 
   // Localized month names (1-indexed)
   const monthName = (idx: number): string => {
@@ -213,7 +212,6 @@ export default function PhotoSettingsPage() {
 
   // Find current month album for display
   const currentMonth = new Date();
-  const intlLocale = getIntlLocale(locale);
   const monthPatterns = [
     `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, "0")}`,
     currentMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" }),

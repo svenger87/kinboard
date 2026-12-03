@@ -1,12 +1,12 @@
 "use client";
 
 import { useId } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import { format } from "date-fns";
+import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, Check, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import type { DayStatus } from "@/lib/todo-turns";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatDay } from "@/lib/format-day";
 
 interface Person {
   id: string;
@@ -144,7 +144,7 @@ export function TurnStrip({
   people: readonly Person[];
 }) {
   const t = useTranslations("todos");
-  const dateLocale = getDateFnsLocale(useLocale());
+  const intlLocale = useIntlLocale();
   if (days.length === 0) return null;
   const byId = new Map(people.map((p) => [p.id, p]));
   const statusLabel = (s: DayStatus) =>
@@ -155,7 +155,7 @@ export function TurnStrip({
       {days.map(({ day, status, personId }) => {
         const person = personId ? byId.get(personId) : undefined;
         const [y, m, d] = day.split("-").map(Number);
-        const label = [format(new Date(y, m - 1, d), "EEE d. MMM", { locale: dateLocale }), statusLabel(status), person?.name]
+        const label = [formatDay(new Date(y, m - 1, d), intlLocale, "weekdayDayMonthCompact"), statusLabel(status), person?.name]
           .filter(Boolean)
           .join(" · ");
         return (

@@ -56,6 +56,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /**
  * Settings -> Creatures & rewards (RFC-017). A child's creature, switched on
@@ -152,7 +153,7 @@ function ChildCreatureCard({
   const [refunding, setRefunding] = useState<PointPurchase | null>(null);
   const itemName = (id: string) => (shopItem(id) ? tShop(`items.${id}` as never) : id);
   const tShop = useTranslations("shop");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const tCommon = useTranslations("common");
   const [changing, setChanging] = useState(false);
   // A child who never had a creature picks one first; one switched off comes
@@ -315,7 +316,7 @@ function ChildCreatureCard({
                     <span className="min-w-0 flex-1 truncate">{itemName(p.item_id)}</span>
                     <span className="tabular-nums text-muted-foreground">⭐ {t("purchaseCost", { count: p.cost })}</span>
                     <time dateTime={p.created_at} className="tabular-nums text-xs text-muted-foreground">
-                      {new Date(p.created_at).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}
+                      {new Date(p.created_at).toLocaleDateString(intlLocale, { day: "numeric", month: "short", year: "numeric" })}
                     </time>
                     <Button
                       size="sm"

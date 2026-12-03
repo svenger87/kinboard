@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription } from "@/lib/push-sender";
 import { formatEventTime } from "@/lib/notifications/format";
 import { getPushTranslator } from "@/lib/notifications/messages";
-import { getFamilyLocale } from "@/lib/family-locale";
+import { getFamilyFormat } from "@/lib/family-locale";
 import { recordHeartbeat } from "@/lib/heartbeat";
 import { endedCameraPushes } from "@/lib/camera-takeover";
 import { desktopOutbox } from "@/lib/notifications/desktop-outbox";
@@ -282,11 +282,11 @@ export async function POST(request: NextRequest) {
   // Groups are keyed by family_id + notification_type, so the same family
   // can appear in more than one group per cron tick. Cache the resolved
   // locale per family so we hit `settings` at most once per family per run.
-  const localeCache = new Map<string, Promise<string>>();
-  function localeForFamily(familyId: string): Promise<string> {
+  const localeCache = new Map<string, ReturnType<typeof getFamilyFormat>>();
+  function localeForFamily(familyId: string): ReturnType<typeof getFamilyFormat> {
     let cached = localeCache.get(familyId);
     if (!cached) {
-      cached = getFamilyLocale(familyId);
+      cached = getFamilyFormat(familyId);
       localeCache.set(familyId, cached);
     }
     return cached;
@@ -365,9 +365,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Build notification payload
-    const locale = await localeForFamily(familyId);
+    const { locale, intlLocale } = await localeForFamily(familyId);
     const t = getPushTranslator(locale);
-    const { title, body, tag, url } = buildNotificationPayload(notificationType, notifications, t);
+    const { title, body, tag, url } = buildNotificationPayload(notificationType, notifications, t, intlLocale);
 
     const result = await sendPushToMultiple(eligible as DatabaseSubscription[], {
       title,
@@ -418,7 +418,8 @@ export async function POST(request: NextRequest) {
 function buildNotificationPayload(
   type: string,
   notifications: ScheduledNotification[],
-  t: ReturnType<typeof getPushTranslator>
+  t: ReturnType<typeof getPushTranslator>,
+  intlLocale: string,
 ): { title: string; body: string; tag: string; url: string } {
   switch (type) {
     case "shopping_collaborative": {
@@ -463,7 +464,7 @@ function buildNotificationPayload(
       if (notifications.length === 1) {
         const n = notifications[0];
         const eventTime = n.data?.start_at as string | undefined;
-        const timeStr = eventTime ? formatEventTime(eventTime) : null;
+        const timeStr = eventTime ? formatEventTime(eventTime, intlLocale) : null;
         return {
           title: n.title || t("eventFallbackTitle"),
           body: timeStr ? t("eventStartsAt", { time: timeStr }) : t("eventStartsSoon"),

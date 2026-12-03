@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useSchoolHolidays } from "@/hooks/use-supabase-queries";
 import { useToday } from "@/hooks/use-today";
 import { useSchoolHolidaySync, useSchoolRegionOptions, useUpdateSchoolHolidaySync } from "@/hooks/use-school-holiday-sync";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 const external = (href: string) =>
   function ExternalLink(chunks: React.ReactNode) {
@@ -44,7 +45,7 @@ const localDay = (d: Date) =>
  */
 export function SchoolHolidaySyncSection() {
   const t = useTranslations("settings.holidays.sync");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const { data: status } = useSchoolHolidaySync();
   const update = useUpdateSchoolHolidaySync();
   const { data: holidays = [] } = useSchoolHolidays();
@@ -80,8 +81,8 @@ export function SchoolHolidaySyncSection() {
   if (!status.installEnabled && !anySynced) return null;
   if (status.installEnabled && !status.covered) return null;
 
-  const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short" });
-  const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale);
+  const day = (iso: string) => new Date(iso).toLocaleDateString(intlLocale, { day: "numeric", month: "short" });
+  const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale);
   const range = (from: string, to: string) => (from === to ? date(from) : `${date(from)} – ${date(to)}`);
 
   const syncedList =

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -19,10 +19,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { formatSize } from "@/components/settings/old-database-notice";
 import type { ScheduledBackupStatus } from "@/lib/scheduled-backup/runner";
 import type { Frequency } from "@/lib/scheduled-backup/schedule";
+import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 
 /** What the route's refusals mean, as the key of their words. */
 const ERRORS: Record<string, string> = {
@@ -38,11 +38,11 @@ const ERRORS: Record<string, string> = {
 type Action = "save" | "run" | "download";
 
 function useWhen() {
-  const locale = useLocale();
+  const dateLocale = useDateFnsLocale();
   return (iso: string | null | undefined) => {
     if (!iso) return "";
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? iso : format(d, "PPp", { locale: getDateFnsLocale(locale) });
+    return Number.isNaN(d.getTime()) ? iso : format(d, "PPp", { locale: dateLocale });
   };
 }
 
@@ -56,7 +56,7 @@ function useWhen() {
  */
 export function ScheduledBackupSection({ status }: { status: ScheduledBackupStatus | null | undefined }) {
   const t = useTranslations("settings.scheduledBackup");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const when = useWhen();
   const queryClient = useQueryClient();
   const cfg = status?.config;
@@ -81,10 +81,10 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
   }, [serverKey]);
 
   const dayNames = useMemo(() => {
-    const f = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
+    const f = new Intl.DateTimeFormat(intlLocale, { weekday: "long", timeZone: "UTC" });
     // 2026-11-29 is a Sunday.
     return Array.from({ length: 7 }, (_, i) => f.format(new Date(Date.UTC(2026, 10, 29 + i))));
-  }, [locale]);
+  }, [intlLocale]);
 
   if (!status || !cfg) return null;
 
@@ -93,7 +93,7 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
   const keepOk = Number.isInteger(keepNum) && keepNum >= 1 && keepNum <= 365;
   const timeOk = /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
   const changed = frequency !== cfg.frequency || time !== cfg.time || Number(day) !== cfg.day || keepNum !== cfg.keep;
-  const sizeOf = (b: number) => formatSize(b, locale);
+  const sizeOf = (b: number) => formatSize(b, intlLocale);
 
   const open = (a: Action) => {
     setError(null);

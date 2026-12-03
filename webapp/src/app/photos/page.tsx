@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Images, X, ChevronLeft, ChevronRight, Loader2, FolderOpen } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { usePhotoLibrary } from "@/hooks/use-photo-library";
 import { usePhotoAlbums } from "@/hooks/use-photo-albums";
 import { useKeyboardShortcuts, useSwipeNavigation } from "@/hooks";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /**
  * The album viewer.
@@ -28,7 +29,7 @@ export default function PhotosPage() {
   useSwipeNavigation();
 
   const t = useTranslations("photosViewer");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   // Where in the album tree we are. Empty means "the top": Immich albums, or
   // a DLNA server's root folders. A source with no albums skips this entirely.
   const [path, setPath] = useState<{ id: string; title: string }[]>([]);
@@ -69,7 +70,7 @@ export default function PhotosPage() {
     if (!value) return null;
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return null;
-    return parsed.toLocaleDateString(locale, { dateStyle: "medium" });
+    return parsed.toLocaleDateString(intlLocale, { dateStyle: "medium" });
   };
 
   const open = openAt !== null ? photos[openAt] : null;

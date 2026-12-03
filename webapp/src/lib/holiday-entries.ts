@@ -207,10 +207,3 @@ export function entryListDay(entry: HolidayEntry, todayKey: string): Date {
 
 /** Amber, the colour the calendar gives holidays (Tailwind amber-400). */
 export const HOLIDAY_COLOR = "#fbbf24";
-
-/** date-fns pattern for "Fri, Oct 24" in the UI language: the day a break ends. */
-export function holidayEndPattern(locale: string): string {
-  if (locale === "de") return "EEE d. MMM";
-  if (locale === "en") return "EEE, MMM d";
-  return "EEE d MMM";
-}

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { KeyRound, Copy, Check, Ban, Bot, ShieldCheck } from "lucide-react";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { copyText } from "@/lib/clipboard";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 interface TokenRow {
   id: string;
@@ -53,7 +54,7 @@ const TRUST_ERRORS: Record<string, string> = {
  */
 export default function IntegrationsPage() {
   const t = useTranslations("settings.integrations");
-  const locale = useLocale();
+  const intlLocale = useIntlLocale();
   const qc = useQueryClient();
 
   const [name, setName] = useState("");
@@ -220,7 +221,7 @@ export default function IntegrationsPage() {
   };
 
   const fmt = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleDateString(locale, { dateStyle: "medium" }) : "—";
+    iso ? new Date(iso).toLocaleDateString(intlLocale, { dateStyle: "medium" }) : "—";
 
   return (
     // The shared settings shell. This page used its own wrapper, which had no

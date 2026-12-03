@@ -1,10 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { Sparkles } from "lucide-react";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +13,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChangelog, type ChangelogEntry } from "@/hooks/use-changelog";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 const REPO_RELEASES_URL = "https://github.com/svenger87/tiedenwerk/releases";
 
@@ -111,7 +111,7 @@ interface WhatsNewDialogProps {
 
 export function WhatsNewDialog({ open, onOpenChange }: WhatsNewDialogProps) {
   const t = useTranslations("components.whatsNew");
-  const locale = useLocale();
+  const dateLocale = useDateFnsLocale();
   const { data, isLoading, isError } = useChangelog(open);
   const releases = data?.releases ?? [];
   const unavailable = !isLoading && (isError || releases.length === 0);
@@ -172,7 +172,7 @@ export function WhatsNewDialog({ open, onOpenChange }: WhatsNewDialogProps) {
                     {release.publishedAt && (
                       <span className="text-xs text-muted-foreground shrink-0">
                         {format(new Date(release.publishedAt), "PP", {
-                          locale: getDateFnsLocale(locale),
+                          locale: dateLocale,
                         })}
                       </span>
                     )}

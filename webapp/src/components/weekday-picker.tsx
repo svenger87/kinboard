@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
-import { getDateFnsLocale } from "@/lib/date-fns-locale";
 import { useWeekStart } from "@/hooks/use-week-start";
+import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
 // A date for each weekday, to let date-fns name it in the user's language:
 // 4 October 2026 is a Sunday, so 4 + n has getDay() === n.
@@ -28,7 +28,7 @@ export function WeekdayPicker({
   onChange: (days: number[]) => void;
 }) {
   const t = useTranslations("todos");
-  const dateLocale = getDateFnsLocale(useLocale());
+  const dateLocale = useDateFnsLocale();
   const order = useWeekOrder();
 
   const toggle = (day: number) =>
@@ -69,7 +69,7 @@ export function WeekdayPicker({
  */
 export function useWeekdaysLabel(): (days: readonly number[]) => string {
   const t = useTranslations("todos");
-  const dateLocale = getDateFnsLocale(useLocale());
+  const dateLocale = useDateFnsLocale();
   const order = useWeekOrder();
   return useCallback(
     (days: readonly number[]) => {
