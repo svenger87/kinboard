@@ -5,7 +5,14 @@ import { join, relative } from "node:path";
 import { codeOnly } from "./source-helpers";
 import { createClient } from "../src/lib/db/client";
 import { clearFamilyToken, primeFamilyToken } from "../src/lib/db/family-token";
-import { legacyKongAnonKey, legacyKongPageEnv, legacyKongPageScript, legacyKongUrl } from "../src/lib/db/legacy-kong";
+import {
+  announceLegacyKong,
+  legacyKongAnonKey,
+  legacyKongPageEnv,
+  legacyKongPageScript,
+  legacyKongUrl,
+  legacyKongWarning,
+} from "../src/lib/db/legacy-kong";
 
 /**
  * RFC-024 §4.6, phase 7 step 3: the browser sends no key, and the anon key's
@@ -18,9 +25,10 @@ import { legacyKongAnonKey, legacyKongPageEnv, legacyKongPageScript, legacyKongU
  * nothing left for `next build` to inline, which is how a stray `.env.local`
  * once took production down (2026-08-06).
  *
- * What stays, for one release (§4.6 step 7 removes it): the legacy Kong path
- * of a compose file from before 1.15, which reads SUPABASE_URL and the anon
- * key in one place, lib/db/legacy-kong.ts. With Kong as that install's
+ * What stays, deprecated, until 2.0 (#631; §4.6 step 7 removes it with the
+ * old image name such a file pulls): the legacy Kong path of a compose file
+ * from before 1.15, which reads SUPABASE_URL and the anon key in one place,
+ * lib/db/legacy-kong.ts, and says so once in the server log at start. With Kong as that install's
  * front door, Kong answers the browser's /rest/v1 and wants `apikey`, so
  * there, and only there, the page still carries the key and the browser
  * sends it as `apikey`. And the compose files keep passing the key, for an
@@ -112,6 +120,36 @@ test.describe("nothing reads the retired names but the legacy Kong shim", () => 
 });
 
 test.describe("the legacy Kong shim", () => {
+  test("is deprecated until 2.0, and says so once at start behind Kong only", () => {
+    const kong = { SUPABASE_URL: "http://kong:8000", NEXT_PUBLIC_SUPABASE_ANON_KEY: "kong-key" };
+    const line = legacyKongWarning(kong);
+    expect(line).toContain("until 2.0");
+    expect(line).toContain("POSTGREST_URL");
+    // It names the settings, never a value.
+    expect(line).not.toContain("kong-key");
+    expect(line).not.toContain("http://kong:8000");
+    // Every 1.15+ shape sets POSTGREST_URL: nothing to say, even with SUPABASE_URL left in.
+    expect(legacyKongWarning({ ...kong, POSTGREST_URL: "http://rest:3000" })).toBeNull();
+    expect(legacyKongWarning({})).toBeNull();
+
+    const said: string[] = [];
+    const warn = (m: string) => said.push(m);
+    expect(announceLegacyKong({ POSTGREST_URL: "http://rest:3000" }, warn)).toBe(false);
+    expect(announceLegacyKong(kong, warn)).toBe(true);
+    expect(announceLegacyKong(kong, warn)).toBe(false);
+    expect(said).toEqual([line]);
+
+    // Called at start, in the Node branch, and every export is marked.
+    const instrumentation = codeOnly(readFileSync(join(SRC, "instrumentation.ts"), "utf8"));
+    expect(instrumentation).toMatch(/await import\("\.\/lib\/db\/legacy-kong"\);\s*announceLegacyKong\(\);/);
+    const shim = readFileSync(join(SRC, SHIM), "utf8");
+    for (const name of ["legacyKongUrl", "legacyKongAnonKey", "behindLegacyKong", "legacyKongPageEnv", "legacyKongPageScript", "legacyKongBrowserApikey"]) {
+      // The doc block right above the export, and only that one.
+      const doc = shim.match(new RegExp(`/\\*\\*((?:(?!\\*/)[\\s\\S])*)\\*/\\s*export function ${name}\\(`))?.[1] ?? "";
+      expect(doc, name).toMatch(/@deprecated[^\n]*2\.0/);
+    }
+  });
+
   test("reads Kong's address and key from what it is given, never a baked value", () => {
     expect(legacyKongUrl({ SUPABASE_URL: " http://kong:8000/ " })).toBe("http://kong:8000");
     expect(legacyKongUrl({ SUPABASE_URL: "  " })).toBeNull();

@@ -2,7 +2,8 @@
  * Next calls register() once when a server starts.
  *
  * It stamps every request with its connection's address (lib/peer-stamp.ts),
- * and starts the internal scheduler when KINBOARD_SCHEDULER=internal
+ * logs once when the server runs behind a pre-1.15 Kong (deprecated, until
+ * 2.0), and starts the internal scheduler when KINBOARD_SCHEDULER=internal
  * (RFC-023 §4.5) and does nothing otherwise. Node runtime only: the
  * scheduler uses timers, child_process and the server's own port.
  *
@@ -22,6 +23,11 @@ export async function register() {
     // that could return early.
     const { installPeerStamp } = await import("./lib/peer-stamp");
     installPeerStamp();
+
+    // A compose file from before 1.15 (Kong, no POSTGREST_URL) still works
+    // until 2.0; such an install is told so once, here (lib/db/legacy-kong.ts).
+    const { announceLegacyKong } = await import("./lib/db/legacy-kong");
+    announceLegacyKong();
 
     // Both names, inline: lib/env.ts is not for this file (it loads in edge
     // too). TIEDENWERK_SCHEDULER is the new name, KINBOARD_SCHEDULER the old.

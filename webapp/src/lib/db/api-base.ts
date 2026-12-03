@@ -34,7 +34,7 @@ type EnvLike = Record<string, string | undefined>;
  * `next dev`): the clients talk to PostgREST directly, through
  * lib/rest-proxy.ts `postgrestFetch`, which strips the `/rest/v1` prefix
  * the client adds (lib/db/postgrest.ts). SUPABASE_URL is the pre-1.15 compose file's Kong address,
- * honoured until that file is updated.
+ * honoured until that file is updated; deprecated, and gone in 2.0 (lib/db/legacy-kong.ts, #631).
  */
 export function serverSupabaseUrl(env: EnvLike = process.env): string {
   const direct = postgrestUrl(env);

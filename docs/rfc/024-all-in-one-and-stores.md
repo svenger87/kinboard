@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted 2026-11-26. Implemented: shipped in 1.50.0 (from 1.18.0-rc.1) — phase 1a #543, 1 #544, 2 #554, 3 #560, 4 #562, 5 #569 (the all-in-one image, on `next` and version tags, not `latest` yet), §4.6 steps 1–6 #566, #561, #568, #570, #571, #574, updates (§4.7) #567, #585, #604, the move (§4.4) #608. Not done: phase 6, the store submissions (the owner's call, §11.1), and §4.6 step 7, removing the legacy `SUPABASE_URL` and anon-key paths |
+| **Status** | Accepted 2026-11-26. Implemented: shipped in 1.50.0 (from 1.18.0-rc.1) — phase 1a #543, 1 #544, 2 #554, 3 #560, 4 #562, 5 #569 (the all-in-one image, on `next` and version tags, not `latest` yet), §4.6 steps 1–6 #566, #561, #568, #570, #571, #574, updates (§4.7) #567, #585, #604, the move (§4.4) #608. Not done: phase 6, the store submissions (the owner's call, §11.1), and §4.6 step 7, removing the legacy `SUPABASE_URL` and anon-key paths, which waits for 2.0 (#631): a pre-1.15 compose file pulls the old image name, which receives every 1.x release. Until then the path is marked deprecated and the server logs it once at start (this change) |
 | **Date** | 2026-11-26 |
 | **Depends on** | [RFC-023](023-one-file-install.md) (#540): the secrets store and its init step, the base schema in the image, the job schedule in the image, `compose.yml`. This RFC adds nothing RFC-023 would have to change |
 | **Discussion** | #539 |
@@ -574,7 +574,7 @@ set.
 | `SUPABASE_SERVICE_ROLE_KEY` | `KINBOARD_SERVICE_ROLE_KEY` | `src/lib/supabase/server.ts:49-55`; CI (`e2e.yml:232-266`) | the old name, then derived from `JWT_SECRET` (RFC-023 §4.1) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | retired | `layout.tsx:81` → `window.__ENV`; `client.ts:22-28`; `rest/v1/[...path]/route.ts:35`; Dockerfile build arg (`:45-46, 72-77`); `docker-compose.build.yml` | still read for one release by the legacy Kong path only. Then the build arg and the `window.__ENV` key go. The client keeps accepting the old `window.__ENV` key for one more release, because a service worker can serve HTML rendered before the update |
 | `NEXT_PUBLIC_SUPABASE_URL` | retired | `api-base.ts:31-38` (always `same-origin` since RFC-018), `client.ts:16-28` | the same |
-| `SUPABASE_URL` | stays, read-only, as "the pre-1.15 Kong address" | `api-base.ts:54`, `rest/v1/[...path]/route.ts:69`, `storage/v1/object/public/[...path]/route.ts:59` | removed in the release after the last 1.14 install could plausibly still upgrade; the owner's call |
+| `SUPABASE_URL` | stays, read-only, as "the pre-1.15 Kong address" | `api-base.ts:54`, `rest/v1/[...path]/route.ts:69`, `storage/v1/object/public/[...path]/route.ts:59` | removed in 2.0 (#631), with the old image name a pre-1.15 compose file pulls: until then such a file still receives every release, and UPGRADING.md promises it keeps working. Deprecated in the code; the server logs it once at start |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` in e2e (14 specs) | `KINBOARD_URL`, none | `e2e/secrets.spec.ts:47` and others | the old names, in the test helpers only |
 | `ANON_KEY`, `SERVICE_ROLE_KEY` in `.env` | unchanged | compose interpolation | they are the `.env` names, not Supabase's; RFC-023 keeps reading them |
 
@@ -617,7 +617,18 @@ The alternative, a generator of our own over `information_schema`, is about
 4. `db:generate` replaced and the drift check added;
 5. the publication guard (no new `ADD TABLE`);
 6. `src/lib/supabase/` renamed;
-7. one release later, the legacy `SUPABASE_URL` and anon-key paths removed.
+7. the legacy `SUPABASE_URL` and anon-key paths removed, **in 2.0** (#631).
+   "One release later" was the plan; it was moved because the old image
+   name, `ghcr.io/svenger87/kinboard`, receives every 1.x release, so a
+   compose file from before 1.15 (Kong, `SUPABASE_URL=http://kong:8000`, no
+   `POSTGREST_URL`) that follows it with Watchtower or `docker compose pull`
+   gets each new image, and UPGRADING.md ("1.15", Watchtower) says the new
+   image works on the old file. Removing the path in 1.x would break those
+   installs on their next pull. The compose files' own
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY` line (for an image rolled back to 1.17)
+   goes at the same time. Until then: `@deprecated` on every export of
+   `lib/db/legacy-kong.ts`, and a `[legacy]` line in the log at start
+   behind Kong (`announceLegacyKong`, from `instrumentation.ts`).
 
 ### 4.7 Updates for the all-in-one image and the store installs
 
@@ -1124,8 +1135,9 @@ owner; nothing in this work waits on them.
     (§4.2.1, §6.5).
 13. **Open until phase 7 starts: `db:generate`** (§4.6). The Supabase CLI as a
     pinned dev-only generator is proposed.
-14. **Open until phase 7's last step: when the legacy `SUPABASE_URL` path
-    goes** (§4.6 step 7).
+14. **When the legacy `SUPABASE_URL` path goes** (§4.6 step 7): in 2.0,
+    with the old image name (#631), since a pre-1.15 compose file follows
+    that name and receives every 1.x release.
 
 ## 12. Not in this RFC
 

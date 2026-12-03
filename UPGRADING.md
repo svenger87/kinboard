@@ -490,6 +490,12 @@ through the old storage container, and forwards the browser's API requests to
 `rest`. Uploads, however, answer **503** until the compose file is updated,
 because the old file does not mount the directory the webapp now writes to.
 `git pull`, then `docker compose $COMPOSE_FILES up -d --remove-orphans`.
+
+The old compose file keeps working **until 2.0**, which removes this path
+together with the old `ghcr.io/svenger87/kinboard` image name it pulls. While
+an install still runs on it, the webapp says so once at start, in its log:
+`[legacy] This server runs behind Kong, from a compose file older than 1.15 …`.
+If you see that line, update the compose file before 2.0.
 (Watchtower is deprecated; the [Diun overlay](https://github.com/svenger87/tiedenwerk/wiki/Self-hosting#auto-updates)
 does the `git pull` for you.)
 
