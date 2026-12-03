@@ -59,12 +59,15 @@ test.describe("migrations", () => {
       // A foreign key to families (`REFERENCES public.families(id)`) grants
       // nothing on it, so a later table that belongs to a family need not
       // sort before the revoke; nor does asking whether a family exists at
-      // all (`SELECT 1 FROM public.families`, 094_first_run). Anything else
-      // naming the table does.
+      // all (`SELECT 1 FROM public.families`, 094_first_run), or reading
+      // every family's id to write one row each (`FROM public.families f`,
+      // 108_family_locale): a read grants nothing. Anything else naming the
+      // table does.
       .filter((f) => /\bpublic\.families\b|\bON\s+families\b|\bTABLE\s+families\b/i.test(
         codeOnly(readFileSync(join(DOCKER, f), "utf8"), { sql: true })
           .replace(/\bREFERENCES\s+public\.families\s*\(\s*id\s*\)/gi, "")
-          .replace(/\bSELECT\s+1\s+FROM\s+public\.families\b/gi, "")))
+          .replace(/\bSELECT\s+1\s+FROM\s+public\.families\b/gi, "")
+          .replace(/\bFROM\s+public\.families\s+f\b/gi, "")))
       .sort();
     expect(touching).toContain("migrations/049_row_level_security.sql");
     for (const f of touching) expect(f < self, `${f} sorts after ${self}`).toBe(true);
