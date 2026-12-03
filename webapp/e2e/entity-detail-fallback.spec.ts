@@ -649,8 +649,9 @@ test.describe("controls the household drags and taps", () => {
     expect(actionsSource).not.toMatch(/<Slider\b(?![\s\S]{0,400}onValueChange)/);
     const sliders = actionsSource.match(/<CommitSlider/g) ?? [];
     // brightness, colour temp, fan speed, cover position, cover tilt, volume,
-    // climate humidity, humidifier humidity.
-    expect(sliders.length).toBe(8);
+    // climate humidity, humidifier humidity — and, from the long tail, a
+    // `number` in slider mode and a valve's position.
+    expect(sliders.length).toBe(10);
   });
 
   test("the climate stepper steps from a pending value, not from the entity", () => {
@@ -709,7 +710,7 @@ test.describe("a scene nobody has activated — RFC-008 R1", () => {
     */
     for (const domain of [
       "button", "input_button", "event", "image", "scene",
-      "date", "time", "datetime", "input_datetime",
+      "date", "time", "datetime", "input_datetime", "number", "text",
     ]) {
       expect(isRestingUnknown(domain, "unknown"), domain).toBe(true);
       expect(isRestingUnknown(domain, undefined), domain).toBe(true);
@@ -792,10 +793,13 @@ test.describe("a scene nobody has activated — RFC-008 R1", () => {
       house. `restingUnknownCopyKey` is the single answer both ask for.
     */
     expect(restingUnknownCopyKey("scene")).toBe("neverActivated");
-    for (const domain of ["button", "input_button", "event", "image", "date"]) {
-      // Not `neverActivated` — a doorbell has not been "activated", it has not
-      // been pressed, and until §9's per-domain copy lands the general wording
-      // is the honest one. Never "Not reachable", which is true of none of them.
+    // §9's per-domain copy, landed with the long tail: a doorbell has not been
+    // "activated", it has not been pressed. Never "Not reachable", which is
+    // true of none of them.
+    expect(restingUnknownCopyKey("button")).toBe("neverPressed");
+    expect(restingUnknownCopyKey("input_button")).toBe("neverPressed");
+    expect(restingUnknownCopyKey("event")).toBe("eventNever");
+    for (const domain of ["image", "date", "number", "text"]) {
       expect(restingUnknownCopyKey(domain), domain).toBe("noValueYet");
     }
     // Both surfaces ask for it rather than writing a key of their own.
@@ -808,7 +812,7 @@ test.describe("a scene nobody has activated — RFC-008 R1", () => {
       const detail = JSON.parse(
         readFileSync(join(__dirname, "..", "messages", `${locale}.json`), "utf8"),
       ).homeAutomation.entityDetail;
-      for (const key of ["neverActivated", "noValueYet"]) {
+      for (const key of ["neverActivated", "noValueYet", "neverPressed", "eventNever"]) {
         expect(typeof detail[key], `${locale}.${key}`).toBe("string");
         expect(detail[key], `${locale}.${key}`).not.toBe("");
       }
@@ -970,6 +974,8 @@ test.describe("dangerous actions ask first — RFC-008 §6", () => {
       "input_button.press",
       "update.install",
       "lawn_mower.start_mowing",
+      // §6's seventh confirming row, gas only — see `onlyFor`.
+      "valve.open_valve",
     ]) {
       expect(Object.keys(DANGEROUS_ACTIONS), key).toContain(key);
     }
@@ -990,6 +996,7 @@ test.describe("dangerous actions ask first — RFC-008 §6", () => {
       "input_button.press",
       "update.install",
       "lawn_mower.start_mowing",
+      "valve.open_valve",
     ]);
     const argued = new Set(
       [...recommended].map((key) => DANGEROUS_ACTIONS[key as keyof typeof DANGEROUS_ACTIONS].copy),
@@ -1012,6 +1019,8 @@ test.describe("dangerous actions ask first — RFC-008 §6", () => {
       "lock.lock",
       "vacuum.start",
       "cover.open_cover",
+      // Closing a gas valve is how it is made safe.
+      "valve.close_valve",
       "alarm_control_panel.alarm_arm_away",
       "alarm_control_panel.alarm_trigger",
     ]) {
@@ -1044,7 +1053,9 @@ test.describe("dangerous actions ask first — RFC-008 §6", () => {
     expect(actionsSource.match(/useCallService/g) ?? [], "entity-actions").toHaveLength(0);
     expect(pageSource.match(/useCallService/g) ?? [], "page.tsx").toHaveLength(0);
     expect(gateSource.match(/useCallService\(\)/g) ?? []).toHaveLength(1);
-    expect(gateSource).toContain("dangerousAction(call)");
+    // With the entity's attributes since the gas valve: its row applies to
+    // `device_class: gas` only.
+    expect(gateSource).toContain("dangerousAction(call, attributes)");
   });
 
   test("the room screen's tiles go through the same gate, not round it", () => {
@@ -1271,16 +1282,30 @@ test.describe("the lookup, and the one call it makes", () => {
     }
     // The scan found something — an assertion that silently matched nothing
     // would pass against a file with no confirmations left in it at all.
-    expect(seen.sort()).toEqual(["alarm_control_panel.alarm_disarm", "lock.open", "lock.unlock"]);
+    // (`button.press` is stated with the entity's own domain in shorthand, so
+    // this scan cannot read it; `entity-detail-long-tail.spec.ts` pins it.)
+    expect(seen.sort()).toEqual([
+      "alarm_control_panel.alarm_disarm",
+      "lawn_mower.start_mowing",
+      "lock.open",
+      "lock.unlock",
+      "siren.turn_on",
+      "update.install",
+      "valve.open_valve",
+      "valve.set_valve_position",
+    ]);
   });
 
-  test("the fallback is the branch a siren actually takes today", () => {
-    // Not hypothetical: §4.5 leaves `siren` to the long tail, so the
-    // dispatcher has no case for it and every siren in the house lands on
-    // FallbackActions with the generic pair.
+  test("a siren has its own case now, and the fallback still resolves one that does not", () => {
+    /*
+      §4.5's long tail gave `siren` a component that states `siren.turn_on`
+      itself. The fallback's generic pair still resolves through the entity's
+      domain — a custom integration's siren-like domain lands there — so both
+      halves stay pinned: the case, and the fallback that asks anyway.
+    */
     const start = actionsSource.indexOf("export function EntityActions(");
     const dispatcher = actionsSource.slice(start);
-    expect(dispatcher).not.toContain('case "siren"');
+    expect(dispatcher).toContain('case "siren":\n      return <SirenActions entity={entity} />;');
     expect(dispatcher).toContain("<FallbackActions entity={entity} />");
     const fbStart = actionsSource.indexOf("function FallbackActions(");
     const fb = actionsSource.slice(fbStart, actionsSource.indexOf("\nfunction ", fbStart + 1));

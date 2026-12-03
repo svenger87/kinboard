@@ -337,14 +337,15 @@ export function binarySensorStateKey(
  * `entity-actions.tsx` — and two copies of an exception list is how one of them
  * comes to be missing `image` while the other has it.
  *
- * R1 also names `number` and `text`. They are deliberately absent: their
- * controls are a later phase, and a helper with no value yet is a case nobody
- * has looked at on a real instance. Adding them here is one line when somebody
- * has.
+ * R1 also names `number` and `text`, which joined the list with their own
+ * controls (RFC-008 §4.5's second branch): a `number` that has never been set
+ * still takes a value, and the control that sets it must not be the thing the
+ * gate greys out. `input_number` and `input_text` are not here — a helper
+ * always has its `initial`, so `unknown` there really is a fault.
  */
 const RESTING_UNKNOWN_DOMAINS: readonly string[] = [
   "button", "input_button", "event", "image", "scene",
-  "date", "time", "datetime", "input_datetime",
+  "date", "time", "datetime", "input_datetime", "number", "text",
 ];
 
 /**
@@ -375,5 +376,251 @@ export function isRestingUnknown(domain: string, state: string | undefined | nul
  * they did before this existed.
  */
 export function restingUnknownCopyKey(domain: string): string {
-  return domain === "scene" ? "neverActivated" : "noValueYet";
+  switch (domain) {
+    case "scene":
+      return "neverActivated";
+    case "button":
+    case "input_button":
+      return "neverPressed";
+    case "event":
+      return "eventNever";
+    default:
+      return "noValueYet";
+  }
+}
+
+/**
+ * A `text` or `input_text` in password mode — RFC-008 §4.2: **never render
+ * it.** Not in the state card, not on the tile, not as an attribute. The
+ * value is in the poll regardless (Home Assistant puts it in `state`), so the
+ * only place to stop it is every surface that would print `state`.
+ */
+export function isSecretText(domain: string, attributes: Record<string, unknown> | undefined): boolean {
+  return (domain === "text" || domain === "input_text") && attributes?.mode === "password";
+}
+
+/**
+ * What a household reads for an entity of one of the long-tail domains
+ * (RFC-008 §4.2–§4.3), as a key under `homeAutomation` plus what to fill in.
+ *
+ * `null` means "this domain has no words of its own for this state" and the
+ * caller falls back to the shape reading of §5.1 — a zone name on a `person`
+ * ("Office"), an option on a `select`, a vendor's extra state on anything.
+ *
+ * `time` is a timestamp the caller formats in its own locale; `count` is a
+ * number for an ICU plural. The helper stays locale-free so it can be tested
+ * without a translation catalogue, like everything else in this file.
+ */
+export type StateWord = { key: string; time?: Date; count?: number };
+
+export const WATER_HEATER_OPERATIONS: readonly string[] = [
+  "eco", "electric", "performance", "high_demand", "heat_pump", "gas", "off",
+];
+export const LAWN_MOWER_ACTIVITIES: readonly string[] = [
+  "mowing", "docked", "paused", "returning", "error",
+];
+export const TIMER_STATES: readonly string[] = ["active", "paused", "idle"];
+export const CAMERA_STATES: readonly string[] = ["recording", "streaming", "idle"];
+export const WEATHER_CONDITIONS: readonly string[] = [
+  "clear-night", "cloudy", "fog", "hail", "lightning", "lightning-rainy", "partlycloudy",
+  "pouring", "rainy", "snowy", "snowy-rainy", "sunny", "windy", "windy-variant", "exceptional",
+];
+const COVER_LIKE_STATES: readonly string[] = ["open", "opening", "closed", "closing"];
+const LOCK_LIKE_STATES: readonly string[] = ["locked", "unlocked", "locking", "unlocking", "jammed"];
+
+/** `home` / `not_home`, the two words HA's presence domains share. */
+function presenceWord(state: string): StateWord | null {
+  if (state === "home") return { key: "presenceState.home" };
+  if (state === "not_home") return { key: "presenceState.away" };
+  return null;
+}
+
+function timestampOf(state: string): Date | undefined {
+  const shape = classifyEntityState(state);
+  return shape.kind === "datetime" && shape.parts === "datetime" ? shape.date : undefined;
+}
+
+export function longTailStateWord(
+  domain: string,
+  state: string,
+  attributes: Record<string, unknown> = {},
+): StateWord | null {
+  if (classifyEntityState(state).kind === "unavailable") return null;
+  if (isSecretText(domain, attributes)) return { key: "entityDetail.hiddenValue" };
+
+  switch (domain) {
+    case "water_heater":
+      return WATER_HEATER_OPERATIONS.includes(state) ? { key: `waterHeaterOperation.${state}` } : null;
+    case "valve":
+      // RFC-008 §4.1: the valve's four states are the cover's four, word for word.
+      return COVER_LIKE_STATES.includes(state) ? { key: `coverState.${state}` } : null;
+    case "lawn_mower":
+      return LAWN_MOWER_ACTIVITIES.includes(state) ? { key: `lawnMowerActivity.${state}` } : null;
+    case "timer":
+      return TIMER_STATES.includes(state) ? { key: `timerState.${state}` } : null;
+    case "camera":
+      return CAMERA_STATES.includes(state) ? { key: `cameraState.${state}` } : null;
+    case "weather":
+      return WEATHER_CONDITIONS.includes(state) ? { key: `weatherCondition.${state}` } : null;
+    case "update":
+      if (state === "on") {
+        return attributes.in_progress === true || typeof attributes.in_progress === "number"
+          ? { key: "entityDetail.installing" }
+          : { key: "entityDetail.updateAvailable" };
+      }
+      return state === "off" ? { key: "entityDetail.upToDate" } : null;
+    case "script":
+      if (state === "on") return { key: "entityDetail.running" };
+      return state === "off" ? { key: "entityDetail.scriptIdle" } : null;
+    case "automation":
+      if (state === "on") return { key: "entityDetail.automationEnabled" };
+      return state === "off" ? { key: "entityDetail.automationDisabled" } : null;
+    case "schedule":
+      return state === "on" ? { key: "entityDetail.scheduleOnNow" } : null;
+    case "calendar":
+      if (state === "on") return { key: "entityDetail.calendarEventNow" };
+      return state === "off" ? { key: "entityDetail.calendarNothingOn" } : null;
+    case "sun":
+      return state === "above_horizon" || state === "below_horizon"
+        ? { key: `sunState.${state}` }
+        : null;
+    case "person":
+    case "device_tracker":
+      // Anything else is a zone name the household chose — already a word.
+      return presenceWord(state);
+    case "zone": {
+      const count = Number(state);
+      return Number.isInteger(count) && count >= 0 ? { key: "entityDetail.peopleHere", count } : null;
+    }
+    case "group":
+      // "Whatever the members report, via the label helper the members would
+      // use" — §4.2. On/off is left to the shape reading, which already says it.
+      if (COVER_LIKE_STATES.includes(state)) return { key: `coverState.${state}` };
+      if (LOCK_LIKE_STATES.includes(state)) return { key: `lockState.${state}` };
+      return presenceWord(state);
+    case "scene": {
+      const time = timestampOf(state);
+      return time ? { key: "entityDetail.lastActivated", time } : null;
+    }
+    case "button":
+    case "input_button": {
+      const time = timestampOf(state);
+      return time ? { key: "entityDetail.lastPressed", time } : null;
+    }
+    case "event": {
+      const time = timestampOf(state);
+      return time ? { key: "entityDetail.eventLastAt", time } : null;
+    }
+    case "image": {
+      const time = timestampOf(state);
+      return time ? { key: "entityDetail.imageUpdated", time } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * Seconds left on a Home Assistant `timer`, or `undefined` when it has none.
+ *
+ * An active timer counts down to `finishes_at`; a paused one holds
+ * `remaining` (`"0:04:12"`, H:MM:SS); an idle one has nothing left to count.
+ * `now` is a parameter so the countdown can be tested at a fixed instant.
+ */
+export function timerSecondsLeft(
+  state: string,
+  attributes: Record<string, unknown>,
+  now: Date,
+): number | undefined {
+  if (state === "active" && typeof attributes.finishes_at === "string") {
+    const end = Date.parse(attributes.finishes_at);
+    if (!Number.isNaN(end)) return Math.max(0, Math.round((end - now.getTime()) / 1000));
+  }
+  if ((state === "active" || state === "paused") && typeof attributes.remaining === "string") {
+    return parseHaDuration(attributes.remaining);
+  }
+  return undefined;
+}
+
+/** `"1:02:03"` → 3723. HA writes timer durations as H:MM:SS, hours unpadded. */
+export function parseHaDuration(value: string): number | undefined {
+  const match = /^(\d+):(\d{2}):(\d{2})(?:\.\d+)?$/.exec(value.trim());
+  if (!match) return undefined;
+  return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+}
+
+/**
+ * `person.anna_maria` → `Anna maria`.
+ *
+ * A zone's `persons` attribute is a list of entity ids, not names — RFC-008
+ * §4.3 wants the names shown, and the object id is the closest thing the
+ * attribute carries without a second request.
+ */
+export function personNameFromEntityId(entityId: string): string {
+  const objectId = entityId.includes(".") ? entityId.slice(entityId.indexOf(".") + 1) : entityId;
+  return humanizeAttributeKey(objectId);
+}
+
+/**
+ * How a `number` / `input_number` should be driven: a slider or a stepper.
+ *
+ * HA's `mode` says `slider`, `box` or (for `number`) `auto`. `auto` is HA's
+ * own rule — a slider when the range has at most 256 steps, a box otherwise —
+ * restated here so a 0–100 000 range does not become a slider no thumb can
+ * place.
+ */
+export function numberControlKind(attributes: Record<string, unknown>): "slider" | "stepper" {
+  const mode = attributes.mode;
+  if (mode === "box") return "stepper";
+  if (mode === "slider") return "slider";
+  const min = typeof attributes.min === "number" ? attributes.min : 0;
+  const max = typeof attributes.max === "number" ? attributes.max : 100;
+  const step = typeof attributes.step === "number" && attributes.step > 0 ? attributes.step : 1;
+  return (max - min) / step <= 256 ? "slider" : "stepper";
+}
+
+/**
+ * The service data `input_datetime.set_datetime` wants, from a date and/or a
+ * time the household picked — RFC-008 §4.2, "one picker serves all four".
+ *
+ * `has_date` / `has_time` decide the shape, because Home Assistant rejects a
+ * `time` sent to a date-only helper. Both present is one `datetime`.
+ */
+export function inputDatetimeData(
+  attributes: Record<string, unknown>,
+  date: string,
+  time: string,
+): Record<string, string> | null {
+  const hasDate = attributes.has_date !== false;
+  const hasTime = attributes.has_time === true;
+  if (hasDate && hasTime) return date && time ? { datetime: `${date} ${withSeconds(time)}` } : null;
+  if (hasTime) return time ? { time: withSeconds(time) } : null;
+  return date ? { date } : null;
+}
+
+/** `"18:42"` (what `<input type="time">` yields) → `"18:42:00"`. */
+export function withSeconds(time: string): string {
+  return /^\d{2}:\d{2}$/.test(time) ? `${time}:00` : time;
+}
+
+/**
+ * Whether a `text` value the household typed would be accepted.
+ *
+ * `min` / `max` are lengths, `pattern` a regex HA will test the whole value
+ * against. Checked here so Save is disabled rather than sending a value Home
+ * Assistant answers with a 400 the household cannot read.
+ */
+export function textValueAllowed(value: string, attributes: Record<string, unknown>): boolean {
+  const min = typeof attributes.min === "number" ? attributes.min : 0;
+  const max = typeof attributes.max === "number" ? attributes.max : 255;
+  if (value.length < min || value.length > max) return false;
+  if (typeof attributes.pattern === "string" && attributes.pattern.length > 0) {
+    try {
+      return new RegExp(`^(?:${attributes.pattern})$`).test(value);
+    } catch {
+      // A pattern JavaScript cannot compile is HA's to enforce, not ours.
+      return true;
+    }
+  }
+  return true;
 }
