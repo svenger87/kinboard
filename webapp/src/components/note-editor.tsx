@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import {
   Download,
   Eraser,
+  Pin,
   Save,
   Trash2,
   Undo2,
@@ -28,6 +29,12 @@ import { NoteCanvas } from "@/components/note-canvas";
  * owns the drawing session and hands the finished strokes up through
  * onSave, which resolves true when the note was saved.
  *
+ * The pin stands on the sheet too, beside Save: onTogglePin hands the
+ * current strokes up the same way, and the page saves them before it
+ * moves the pin, so a note can go straight from the hand to the wall
+ * without leaving the editor — and the button wears the note's pin as
+ * the page last reported it, flipping when the toggle lands.
+ *
  * A drawn note with no ink is nothing, so Save stays off while the
  * sheet is empty — clearing a note away is the list's delete, not an
  * empty save. The paper is the family's (Settings → Notes): what you
@@ -37,11 +44,15 @@ export interface NoteEditorProps {
   initialStrokes: NoteStroke[];
   /** The family's paper colour, so the editor writes on the paper the displays show. */
   paperColor: string;
+  /** The note's pin as the page holds it; the pin button offers the opposite. */
+  pinned: boolean;
   onSave: (strokes: NoteStroke[]) => Promise<boolean>;
+  /** Save these strokes, then set the pin to the opposite of `pinned`; resolves true when both landed. */
+  onTogglePin: (strokes: NoteStroke[]) => Promise<boolean>;
   onCancel: () => void;
 }
 
-export function NoteEditor({ initialStrokes, paperColor, onSave, onCancel }: NoteEditorProps) {
+export function NoteEditor({ initialStrokes, paperColor, pinned, onSave, onTogglePin, onCancel }: NoteEditorProps) {
   const t = useTranslations("note");
   const tCommon = useTranslations("common");
   const [strokes, setStrokes] = useState<NoteStroke[]>(initialStrokes);
@@ -57,6 +68,12 @@ export function NoteEditor({ initialStrokes, paperColor, onSave, onCancel }: Not
   const save = async () => {
     setSaveState("saving");
     const ok = await onSave(strokes);
+    setSaveState(ok ? "saved" : "failed");
+  };
+
+  const togglePin = async () => {
+    setSaveState("saving");
+    const ok = await onTogglePin(strokes);
     setSaveState(ok ? "saved" : "failed");
   };
 
@@ -188,6 +205,17 @@ export function NoteEditor({ initialStrokes, paperColor, onSave, onCancel }: Not
           >
             <X className="size-5" aria-hidden="true" />
             {tCommon("cancel")}
+          </Button>
+          <Button
+            type="button"
+            variant={pinned ? "default" : "outline"}
+            className="h-11 gap-2"
+            onClick={togglePin}
+            disabled={strokes.length === 0 || saveState === "saving"}
+            aria-pressed={pinned}
+          >
+            <Pin className={`size-5 ${pinned ? "fill-current" : ""}`} aria-hidden="true" />
+            {pinned ? t("unpin") : t("pin")}
           </Button>
           <Button
             type="button"

@@ -62,7 +62,9 @@ import {
   isDrawnNote,
   notePaperColor,
   parseNoteDress,
-  parseNoteStrokes,
+  saveAndSetDrawnNotePinned,
+  saveDrawnNote,
+  type DrawnNoteWrites,
   type NoteStroke,
 } from "@/lib/note";
 import { NoteEditor } from "@/components/note-editor";
@@ -129,9 +131,10 @@ export default function NotesPage() {
   const [editAuthor, setEditAuthor] = useState<string>("none");
   const [deleteNoteId, setDeleteNoteId] = useState<string | null>(null);
   // The drawn note in the canvas editor: a new one (noteId null) or an
-  // existing record being added to. The editor stands above the list,
-  // full width — a sheet of paper wants room.
-  const [drawSession, setDrawSession] = useState<{ noteId: string | null; initial: NoteStroke[] } | null>(null);
+  // existing record being added to, with the pin it currently wears.
+  // The editor stands above the list, full width — a sheet of paper
+  // wants room.
+  const [drawSession, setDrawSession] = useState<{ noteId: string | null; initial: NoteStroke[]; pinned: boolean } | null>(null);
   const newNoteRef = useRef<HTMLTextAreaElement>(null);
   const editRef = useRef<HTMLTextAreaElement>(null);
 
@@ -167,7 +170,7 @@ export default function NotesPage() {
 
   const handleStartEdit = (note: NoteRow) => {
     if (isDrawnNote(note)) {
-      setDrawSession({ noteId: note.id, initial: drawnStrokesOf(note) });
+      setDrawSession({ noteId: note.id, initial: drawnStrokesOf(note), pinned: !!note.pinned });
       return;
     }
     setEditingId(note.id);
@@ -192,26 +195,75 @@ export default function NotesPage() {
     }
   };
 
-  // The canvas editor's save: strokes are re-validated on the way in
-  // (the same caps the parser enforces), then they become a new drawn
-  // record or replace the strokes of the one being edited.
-  const handleDrawSave = async (strokes: NoteStroke[]): Promise<boolean> => {
-    const clean = parseNoteStrokes(JSON.parse(JSON.stringify(strokes)));
-    if (clean.length === 0) return false;
-    try {
-      if (drawSession?.noteId) {
-        await updateNote.mutateAsync({ id: drawSession.noteId, strokes: clean });
-        toast.success(t("toastUpdated"));
-      } else {
-        await createNote.mutateAsync({ content: "", kind: "drawn", strokes: clean });
-        toast.success(t("toastCreated"));
+  // The canvas editor's writes against the notes table, in the shape
+  // lib/note's save sequence takes. The mutations invalidate the list
+  // on success, so a save lands everywhere the note shows; a failure
+  // resolves false (or null) and the sequence decides what it means.
+  const drawnWrites: DrawnNoteWrites = {
+    create: async (strokes) => {
+      try {
+        const note = await createNote.mutateAsync({ content: "", kind: "drawn", strokes });
+        return note.id;
+      } catch {
+        return null;
       }
-      setDrawSession(null);
-      return true;
-    } catch {
-      toast.error(drawSession?.noteId ? t("toastUpdateFailed") : t("toastCreateFailed"));
+    },
+    replaceStrokes: async (id, strokes) => {
+      try {
+        await updateNote.mutateAsync({ id, strokes });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    setPinned: async (id, pinned) => {
+      try {
+        await updateNote.mutateAsync({ id, pinned });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+
+  // The canvas editor's save: the strokes become a new drawn record
+  // or replace the strokes of the one being edited — saveDrawnNote
+  // validates them on the way in, the same caps the parser enforces —
+  // and the editor closes on the list it just changed.
+  const handleDrawSave = async (strokes: NoteStroke[]): Promise<boolean> => {
+    const wasNew = !drawSession?.noteId;
+    const result = await saveDrawnNote(drawnWrites, drawSession?.noteId ?? null, strokes);
+    if (!result.ok) {
+      if (strokes.length > 0) {
+        toast.error(wasNew ? t("toastCreateFailed") : t("toastUpdateFailed"));
+      }
       return false;
     }
+    toast.success(wasNew ? t("toastCreated") : t("toastUpdated"));
+    setDrawSession(null);
+    return true;
+  };
+
+  // The canvas editor's pin: save the drawing first, then move the
+  // pin — the sequence is saveAndSetDrawnNotePinned's, so a pin never
+  // points at unwritten strokes and an unpin never discards edits.
+  // The editor stays open on the note: a note drawn in this session
+  // is now the record the save made, wearing its new pin.
+  const handleDrawTogglePin = async (strokes: NoteStroke[]): Promise<boolean> => {
+    if (!drawSession) return false;
+    const target = !drawSession.pinned;
+    const result = await saveAndSetDrawnNotePinned(drawnWrites, drawSession.noteId, strokes, target);
+    if (!result.ok) {
+      if (result.stage === "pin") {
+        toast.error(t("toastPinFailed"));
+      } else if (strokes.length > 0) {
+        toast.error(drawSession.noteId ? t("toastUpdateFailed") : t("toastCreateFailed"));
+      }
+      return false;
+    }
+    setDrawSession({ noteId: result.id, initial: result.strokes, pinned: target });
+    toast.success(target ? t("toastPinned") : t("toastUnpinned"));
+    return true;
   };
 
   const handleConfirmDelete = async () => {
@@ -354,7 +406,9 @@ export default function NotesPage() {
                   <NoteEditor
                     initialStrokes={drawSession.initial}
                     paperColor={paperColor}
+                    pinned={drawSession.pinned}
                     onSave={handleDrawSave}
+                    onTogglePin={handleDrawTogglePin}
                     onCancel={() => setDrawSession(null)}
                   />
                 </Card>
@@ -386,7 +440,7 @@ export default function NotesPage() {
                         setIsAdding(false);
                         setNewContent("");
                         setNewAuthor("none");
-                        setDrawSession({ noteId: null, initial: [] });
+                        setDrawSession({ noteId: null, initial: [], pinned: false });
                       }}
                     >
                       <PenLine className="size-4" />

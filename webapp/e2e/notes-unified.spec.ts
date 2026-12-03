@@ -10,6 +10,9 @@ import {
   noteRecordHasContent,
   parseNoteStrokes,
   pinnedWallNote,
+  saveAndSetDrawnNotePinned,
+  saveDrawnNote,
+  type DrawnNoteWrites,
   type NoteRecordLike,
 } from "../src/lib/note";
 
@@ -149,6 +152,108 @@ test.describe("the wall pick", () => {
   });
 });
 
+test.describe("the editor's pin", () => {
+  // A recording fake for the notes-table writes: every call lands in
+  // `calls`, in order, and each write can be made to fail.
+  const fakeWrites = (
+    fail: Partial<Record<"create" | "replaceStrokes" | "setPinned", boolean>> = {},
+  ) => {
+    const calls: string[] = [];
+    const writes: DrawnNoteWrites = {
+      create: async (strokes) => {
+        calls.push(`create:${strokes.length}`);
+        return fail.create ? null : "new-note-id";
+      },
+      replaceStrokes: async (id, strokes) => {
+        calls.push(`replace:${id}:${strokes.length}`);
+        return !fail.replaceStrokes;
+      },
+      setPinned: async (id, pinned) => {
+        calls.push(`pin:${id}:${pinned}`);
+        return !fail.setPinned;
+      },
+    };
+    return { calls, writes };
+  };
+
+  test("pinning from the editor saves the drawing first, then sets the pin", async () => {
+    const { calls, writes } = fakeWrites();
+    const result = await saveAndSetDrawnNotePinned(writes, "note-1", INK, true);
+    expect(result).toEqual({ ok: true, id: "note-1", strokes: INK });
+    expect(calls).toEqual(["replace:note-1:1", "pin:note-1:true"]);
+  });
+
+  test("unpinning from the editor saves the drawing first, then lets go", async () => {
+    const { calls, writes } = fakeWrites();
+    const result = await saveAndSetDrawnNotePinned(writes, "note-1", INK, false);
+    expect(result).toEqual({ ok: true, id: "note-1", strokes: INK });
+    expect(calls).toEqual(["replace:note-1:1", "pin:note-1:false"]);
+  });
+
+  test("pinning a note drawn in this session creates it, then pins the new record", async () => {
+    const { calls, writes } = fakeWrites();
+    const result = await saveAndSetDrawnNotePinned(writes, null, INK, true);
+    expect(result).toEqual({ ok: true, id: "new-note-id", strokes: INK });
+    expect(calls).toEqual(["create:1", "pin:new-note-id:true"]);
+  });
+
+  test("a failed save never touches the pin", async () => {
+    const existing = fakeWrites({ replaceStrokes: true });
+    expect(await saveAndSetDrawnNotePinned(existing.writes, "note-1", INK, true)).toEqual({
+      ok: false,
+      stage: "save",
+    });
+    expect(existing.calls).toEqual(["replace:note-1:1"]);
+    const fresh = fakeWrites({ create: true });
+    expect(await saveAndSetDrawnNotePinned(fresh.writes, null, INK, true)).toEqual({
+      ok: false,
+      stage: "save",
+    });
+    expect(fresh.calls).toEqual(["create:1"]);
+  });
+
+  test("a failed pin write is its own stage: the strokes are saved, the pin unmoved", async () => {
+    const { calls, writes } = fakeWrites({ setPinned: true });
+    expect(await saveAndSetDrawnNotePinned(writes, "note-1", INK, true)).toEqual({
+      ok: false,
+      stage: "pin",
+    });
+    expect(calls).toEqual(["replace:note-1:1", "pin:note-1:true"]);
+  });
+
+  test("an empty sheet saves nothing, whichever button asks", async () => {
+    const { calls, writes } = fakeWrites();
+    expect(await saveDrawnNote(writes, "note-1", [])).toEqual({ ok: false, stage: "save" });
+    expect(await saveAndSetDrawnNotePinned(writes, null, [], true)).toEqual({
+      ok: false,
+      stage: "save",
+    });
+    expect(calls).toEqual([]);
+  });
+
+  test("the note the editor just pinned is the wall's pick", () => {
+    // The record as it stands once the editor's pin lands: drawn,
+    // pinned, and — its save having just stamped it — the freshest
+    // thing on the board.
+    const justPinned = drawn({ pinned: true, updated_at: "2026-12-03T09:00:00.000Z" });
+    const olderPinned = typed({ pinned: true, updated_at: "2026-12-01T09:00:00.000Z" });
+    expect(pinnedWallNote([olderPinned, justPinned])).toBe(justPinned);
+  });
+
+  test("the editor carries the pin, wired to the save-then-pin sequence", () => {
+    const editor = read(join(SRC, "components", "note-editor.tsx"));
+    expect(editor).toContain('pinned ? t("unpin") : t("pin")');
+    expect(editor).toContain("onTogglePin(strokes)");
+    const page = read(join(SRC, "app", "notes", "page.tsx"));
+    expect(page).toContain("saveAndSetDrawnNotePinned");
+    expect(page).toContain("pinned={drawSession.pinned}");
+    expect(page).toContain("onTogglePin={handleDrawTogglePin}");
+    // The toggle writes the pin through the same update the list's
+    // pin uses — one pin, one mechanism.
+    expect(page).toContain("updateNote.mutateAsync({ id, pinned })");
+  });
+});
+
 test.describe("the unified wiring", () => {
   test("the Notes page offers write and draw, and drawn notes live in the same list", () => {
     const page = read(join(SRC, "app", "notes", "page.tsx"));
@@ -159,8 +264,11 @@ test.describe("the unified wiring", () => {
     // Drawing mounts the one editor; saving creates a drawn record.
     expect(page).toContain("NoteEditor");
     expect(page).toContain('kind: "drawn"');
-    // The editor's strokes are re-validated before they are written.
-    expect(page).toContain("parseNoteStrokes");
+    // The editor's strokes are re-validated before they are written:
+    // the page saves through the lib's save, which parses them first.
+    expect(page).toContain("saveDrawnNote");
+    const lib = read(join(SRC, "lib", "note.ts"));
+    expect(lib).toMatch(/saveDrawnNote[\s\S]*parseNoteStrokes/);
     // Drawn rows render their ink in the list, on the family's paper.
     expect(page).toContain("NoteView");
     expect(page).toContain("drawnStrokesOf");
