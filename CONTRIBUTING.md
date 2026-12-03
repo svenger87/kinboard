@@ -95,6 +95,7 @@ Skip the changelog entry for: CI/lockfile-only changes, pure internal refactors 
 5. New strings: add `en`, `de`, and `fr` translations.
 6. Update `CHANGELOG.md` if the change is user-visible.
 7. Commit message follows Conventional Commits (see above).
+8. Every commit is signed off: `git commit -s` (see [Sign your commits](#sign-your-commits-dco)).
 
 ## Plugins
 
@@ -116,6 +117,40 @@ English automatically — so you can open a PR at 30% and fill in over time. The
 easiest start is to copy `en.json` and translate top-down; untranslated keys can
 stay in English (or be omitted). Only `en` and `de` are held to full parity in
 CI; additional locales just report their coverage.
+
+## Sign your commits (DCO)
+
+Every commit in a pull request needs a `Signed-off-by` line with your name and
+the email the commit is authored with:
+
+```text
+feat(weather): show the wind direction
+
+Signed-off-by: Random J Developer <random@developer.example.org>
+```
+
+`git commit -s` (`--signoff`) adds it for you. With it you certify the
+[Developer Certificate of Origin 1.1](https://developercertificate.org/): that
+you wrote the change, or otherwise have the right to submit it under the
+project's license, and that the contribution and your sign-off are public and
+kept with the project's history. It is a statement about where the code comes
+from, not a signature: no GPG or SSH key is involved.
+
+The `DCO sign-off` check on your pull request tells you when a commit is
+missing the line, or carries one whose email isn't the commit author's. To
+sign off every commit on your branch at once:
+
+```bash
+git rebase --signoff origin/main
+git push --force-with-lease
+```
+
+For only the last commit: `git commit --amend --signoff --no-edit`. Merge
+commits don't need one, and neither do fix-ups the maintainer pushes onto your
+branch. When a pull request is squash-merged, the sign-offs go into the squash
+commit's message, so they stay in `main`'s history.
+
+The sign-off is in addition to the license grant below, not instead of it.
 
 ## Licensing of contributions
 

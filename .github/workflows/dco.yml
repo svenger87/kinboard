@@ -1,0 +1,62 @@
+name: DCO
+
+# Every commit a contributor adds to a pull request carries a Signed-off-by
+# line (Developer Certificate of Origin; CONTRIBUTING.md → "Sign your
+# commits"). This checks it, without a third-party action or app: the token
+# is read-only, and the only step that runs code runs the checker as it is on
+# the base branch, so a pull request cannot loosen the check by editing
+# scripts/ci/check-dco.mjs. (It can edit this file; that shows in its diff.)
+#
+# Exempt, as with the DCO GitHub App's `require.members: false`: merge
+# commits, commits GitHub attributes to a bot account, and the repository
+# owner's own commits, including fix-ups he pushes onto a contributor's branch.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dco:
+    name: DCO sign-off
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the checker from the base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: scripts/ci/check-dco.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: List the pull request's commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api --paginate "repos/$REPO/pulls/$PR/commits" > "$RUNNER_TEMP/commits.json"
+
+      - name: Require a sign-off on every commit
+        env:
+          OWNER: ${{ github.repository_owner }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # Until the checker reaches main, the base branch has none; only the
+          # pull request that adds it runs its own copy.
+          if [ ! -f scripts/ci/check-dco.mjs ]; then
+            git fetch --depth=1 origin "refs/pull/$PR/head"
+            git checkout FETCH_HEAD -- scripts/ci/check-dco.mjs
+          fi
+          node scripts/ci/check-dco.mjs --commits "$RUNNER_TEMP/commits.json" --exempt-login "$OWNER"
