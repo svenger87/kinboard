@@ -91,11 +91,19 @@ shown in Settings.
 
 ## Cadence
 
-There's no fixed release cadence. Cut a release when:
+Since 15 December 2026 a stable release comes out **every second Tuesday**
+(15 Dec, 29 Dec, 12 Jan, …).
 
-- A meaningful chunk of `[Unreleased]` has accumulated (5+ entries, or one big feature), **or**
-- A security fix needs to ship, **or**
-- It's been ~6 weeks since the last release and there are queued items
+- It is cut from the newest release candidate that has run on the
+  maintainer's household for at least three days. A candidate that is
+  younger, or that showed a problem there, waits for the next date.
+- If nothing user-visible landed since the last stable release, that date is
+  skipped.
+- Between two dates, a stable **patch** release (`X.Y.Z+1`) comes out only for
+  a security fix or a regression in the current stable release; see the
+  hotfix workflow below.
+- Release candidates go to `next` whenever they're ready, independent of the
+  dates. Each one runs on the household before it is tagged.
 
 Don't cut a release for a single typo fix unless it's user-visible enough to matter.
 
