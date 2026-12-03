@@ -192,7 +192,7 @@ export function useWeekOverview(shared?: WeekOverviewSource) {
     const first = h.startKey < startStr ? today : keyToDate(h.startKey);
     const firstLabel = isSameDay(first, today) ? t("today") : format(first, "EE", { locale: dateLocale });
     if (h.endKey <= h.startKey) return firstLabel;
-    return t("holidaySpan", { from: firstLabel, to: formatDay(keyToDate(h.endKey), intlLocale, "weekdayDayMonth") });
+    return t("holidaySpan", { from: firstLabel, to: formatDay(keyToDate(h.endKey), intlLocale, "weekdayDayMonthCompact") });
   };
   const maxItems = Math.max(...weekDays.map((d) => d.totalItems), 1);
 

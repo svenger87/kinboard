@@ -228,7 +228,7 @@ export function useScheduleDay(propPersonId: string | undefined, shared?: Schedu
     : next.date === addDays(todayKey, 1)
       ? t("nextSchoolDay")
       : t("nextSchoolDayOn", {
-          date: formatDay(keyToDate(next.date), intlLocale, "weekdayDayMonth"),
+          date: formatDay(keyToDate(next.date), intlLocale, "weekdayDayMonthCompact"),
         });
 
   // Find schedule for today

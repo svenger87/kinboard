@@ -101,7 +101,7 @@ export function UpcomingEvents({
         title: [
           h.emoji ? `${h.emoji} ${h.title}` : h.title,
           h.endKey > h.startKey
-            ? t("holidayUntil", { date: formatDay(keyToDate(h.endKey), intlLocale, "weekdayDayMonth") })
+            ? t("holidayUntil", { date: formatDay(keyToDate(h.endKey), intlLocale, "weekdayDayMonthCompact") })
             : null,
         ]
           .filter(Boolean)

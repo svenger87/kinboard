@@ -25,8 +25,18 @@ export const DAY_STYLES = {
   fullDate: { weekday: "long", day: "numeric", month: "long", year: "numeric" },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
-export type DayStyle = keyof typeof DAY_STYLES;
+export type DayStyle = keyof typeof DAY_STYLES | "weekdayDayMonthCompact";
 
+/**
+ * `weekdayDayMonthCompact` is `weekdayDayMonth` where German keeps the form
+ * its date lines always had without a comma after the weekday ("bis Mi.
+ * 7. Okt.", "Für Di. 27. Okt. einpacken"): the end of a break, the next
+ * school day, a turn's day. Every other language reads as `weekdayDayMonth`.
+ */
 export function formatDay(date: Date, intlLocale: string, style: DayStyle): string {
+  if (style === "weekdayDayMonthCompact") {
+    const text = date.toLocaleDateString(intlLocale, DAY_STYLES.weekdayDayMonth);
+    return /^de\b/i.test(intlLocale) ? text.replace(/^([^\s,]+), /, "$1 ") : text;
+  }
   return date.toLocaleDateString(intlLocale, DAY_STYLES[style]);
 }

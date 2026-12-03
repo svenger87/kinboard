@@ -155,7 +155,7 @@ export function TurnStrip({
       {days.map(({ day, status, personId }) => {
         const person = personId ? byId.get(personId) : undefined;
         const [y, m, d] = day.split("-").map(Number);
-        const label = [formatDay(new Date(y, m - 1, d), intlLocale, "weekdayDayMonth"), statusLabel(status), person?.name]
+        const label = [formatDay(new Date(y, m - 1, d), intlLocale, "weekdayDayMonthCompact"), statusLabel(status), person?.name]
           .filter(Boolean)
           .join(" · ");
         return (

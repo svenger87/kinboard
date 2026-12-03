@@ -547,7 +547,7 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
       personColor: null as string | null,
       personAvatar: null as string | null,
       holiday: h.kind,
-      until: h.endKey > h.startKey ? formatDay(keyToDate(h.endKey), intlLocale, "weekdayDayMonth") : null,
+      until: h.endKey > h.startKey ? formatDay(keyToDate(h.endKey), intlLocale, "weekdayDayMonthCompact") : null,
     }));
     const eventItems = (events ?? [])
       .map((event) => {

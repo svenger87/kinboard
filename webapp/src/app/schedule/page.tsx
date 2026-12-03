@@ -357,7 +357,7 @@ export default function SchedulePage() {
         ? "tomorrow"
         : "date";
   const nextDateLabel = next
-    ? formatDay(keyToDate(next.date), intlLocale, "weekdayDayMonth")
+    ? formatDay(keyToDate(next.date), intlLocale, "weekdayDayMonthCompact")
     : "";
   // Grid column of that day (0 = Monday); -1 when there is none in sight.
   const reminderTargetDay = next ? dayOfWeekOf(next.date) - 1 : -1;
