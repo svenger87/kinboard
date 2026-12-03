@@ -14,6 +14,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - **The desktop app brings the board back from a site left open.** A site opened from the board (a streaming service from Videos, a link in a note) shows in the app's sheet under a bar with a large ✕. When nobody has touched it for ten minutes and nothing in it is playing, the sheet now closes by itself, so a wall screen doesn't stay on a streaming service's menu; a film that is playing keeps it open however long. On Windows and Linux; on macOS the sheet stays until its ✕. The app also tells the page whether this screen opens other sites at all, so Videos can say so instead of a tap that does nothing.
+- **A handwritten note for the board.** The Note plugin adds a *Note* button to the navigation: a page with one big sheet of paper and MS Paint's worth of tools — colours, three brush sizes, an eraser, undo, clear, save — drawn with a finger or a stylus. One note per family, kept as strokes rather than as a picture, so reopening the page draws the same note back ready to be added to, and a *Save as PNG* button exports it at full size. Pin the note and it also appears as a card on the home page and takes a turn in the screensaver's photo rotation. It ships switched off; a family turns it on under Settings → Plugins. In English, German, French and Chinese.
 
 ### Fixed
 

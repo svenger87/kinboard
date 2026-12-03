@@ -499,6 +499,7 @@
     "media": "Medien",
     "games": "Spiele",
     "videos": "Videos",
+    "note": "Notiz",
     "rewards": "Belohnungen"
   },
   "cameras": {
@@ -1160,6 +1161,8 @@
     "itemGamesDescription": "Die in Tiedenwerk eingebauten Spiele",
     "itemVideosLabel": "Videos",
     "itemVideosDescription": "Die Streamingdienste, die die Videos-Schaltfläche öffnet",
+    "itemNoteLabel": "Notiz",
+    "itemNoteDescription": "Die handschriftliche Notiz, die die Notiz-Schaltfläche öffnet",
     "itemPocketMoneyLabel": "Taschengeld",
     "itemPocketMoneyDescription": "Kinderkonten, Taschengelder und Zinsen verwalten",
     "itemCreaturesLabel": "Kreaturen & Belohnungen",
@@ -3030,7 +3033,8 @@
         "photos": "Fotos",
         "media": "Medien",
         "games": "Spiele",
-        "videos": "Videos"
+        "videos": "Videos",
+        "note": "Notiz"
       },
       "description": {
         "vehicles": "Fahrzeuge im Haushalt über Home-Assistant-Entitäten verfolgen. Tesla- und Generic-EV-Treiber sind im Kern enthalten.",
@@ -3041,7 +3045,8 @@
         "photos": "Die Fotomediathek auf dem Board selbst durchsehen, nicht nur auf dem Ruhebildschirm. Nutzt die verbundene Quelle — Immich, einen DLNA-Medienserver oder ein geteiltes iCloud-Album.",
         "media": "Steuere Lautsprecher und Bildschirme, die Home Assistant bereits kennt, direkt vom Board aus.",
         "games": "In Tiedenwerk eingebaute Spiele — Puzzle, Minesweeper, Sudoku, Wortraten, Quiz und Solitär, direkt auf dem Board gespielt.",
-        "videos": "Streamingdienste am Board: YouTube, Netflix und die anderen Dienste der Familie, einen Fingertipp entfernt."
+        "videos": "Streamingdienste am Board: YouTube, Netflix und die anderen Dienste der Familie, einen Fingertipp entfernt.",
+        "note": "Eine handschriftliche Notiz für die Wand: auf der Notizseite malen und an Startseite und Bildschirmschoner anheften."
       }
     },
     "games": {
@@ -3066,6 +3071,12 @@
       "saveButton": "Speichern",
       "saved": "Gespeichert",
       "saveFailed": "Speichern fehlgeschlagen — bitte erneut versuchen"
+    },
+    "note": {
+      "title": "Notiz",
+      "description": "Die handschriftliche Notiz, die die Notiz-Schaltfläche öffnet",
+      "intro": "Die Notiz-Schaltfläche in der Navigation öffnet eine Seite mit einem großen Blatt Papier. Male darauf mit dem Finger oder einem Stift; eine angeheftete Notiz erscheint auch auf der Startseite und im Bildschirmschoner.",
+      "openNote": "Notizseite öffnen"
     },
     "stonks": {
       "title": "Aktien & Watchlist",
@@ -3982,6 +3993,7 @@
       "stonks": "Aktien, Watchlist, Anlagen, Börse, ETF, Depot",
       "games": "Spiele, spielen, Puzzle, Minesweeper, Sudoku, Wortraten, Worträtsel, Quiz, Solitär",
       "videos": "Videos, Streaming, schauen, TV, Netflix, YouTube, Hulu, Disney",
+      "note": "Notiz, malen, zeichnen, Handschrift, handschriftlich, anheften, Whiteboard",
       "pocket-money": "Taschengeld, Kinder, Sparen, Zinsen, Geld, Konto, Punkte, Belohnungen, Aufgabenpunkte",
       "media-players": "Medien, Musik, Lautsprecher, Sonos, Fernseher, TV, Player",
       "google": "Google, Google Kalender, Konto, synchronisieren",
@@ -6288,6 +6300,25 @@
     "blockedStrict": "Dieser Bildschirm öffnet keine anderen Websites: „Strenge Links“ ist im Menü der Desktop-App eingeschaltet. Schalte es dort aus, um hier einen Dienst zu öffnen.",
     "empty": "Für diese Familie sind noch keine Videodienste eingeschaltet.",
     "settingsLink": "Videos-Einstellungen"
+  },
+  "note": {
+    "title": "Notiz",
+    "intro": "Male eine Notiz mit dem Finger oder einem Stift. Speichere sie, und sie bleibt auf dieser Seite — hefte sie an, und sie erscheint auch auf der Startseite und im Bildschirmschoner.",
+    "penColour": "Stiftfarbe",
+    "brushSize": "Pinselstärke",
+    "eraser": "Radierer",
+    "undo": "Rückgängig",
+    "clear": "Leeren",
+    "save": "Speichern",
+    "saving": "Speichern…",
+    "saved": "Gespeichert",
+    "saveFailed": "Speichern fehlgeschlagen — bitte erneut versuchen",
+    "unsaved": "Nicht gespeicherte Änderungen",
+    "pin": "Anheften",
+    "unpin": "Lösen",
+    "exportPng": "Als PNG speichern",
+    "empty": "Noch nichts gemalt — das Blatt ist leer.",
+    "cardTitle": "Angeheftete Notiz"
   },
   "media": {
     "title": "Medien",

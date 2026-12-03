@@ -8,6 +8,7 @@ import { photosPlugin } from "./photos";
 import { mediaPlugin } from "./media";
 import { gamesPlugin } from "./games";
 import { videosPlugin } from "./videos";
+import { notePlugin } from "./note";
 
 /**
  * The single registration point for surface plugins. Order here is the
@@ -26,6 +27,7 @@ export const PLUGINS: readonly SurfacePlugin[] = [
   mediaPlugin,
   gamesPlugin,
   videosPlugin,
+  notePlugin,
 ];
 
 /** Look up by id; returns undefined if not registered. */

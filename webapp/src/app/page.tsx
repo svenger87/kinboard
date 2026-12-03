@@ -19,6 +19,7 @@ import { TimerWidget } from "@/components/widgets/timer-widget";
 import { CountdownWidget } from "@/components/widgets/countdown-widget";
 import { MediaPlayerWidget } from "@/components/widgets/media-player-widget";
 import { MessagesWidget } from "@/components/widgets/messages-widget";
+import { PinnedNoteCard } from "@/components/pinned-note-card";
 import { MessageTakeover } from "@/components/message-takeover";
 import { NotesWidget } from "@/components/widgets/notes-widget";
 import { TasksWidget } from "@/components/widgets/tasks-widget";
@@ -196,6 +197,14 @@ function BuiltInHome() {
         <GettingStartedChecklist />
         <ShoppingInstallPrompt />
         <HomeClockBlock layout={homeLayout} showSeconds={showSeconds} />
+
+        {/* The family's pinned handwritten note, above the widget grid:
+            it renders nothing at all unless the Note plugin is on and a
+            note is pinned, so it costs no space on a quiet day. Gated on
+            the pin rather than on a widget-visibility flag — the pin is
+            the family's "put this on the wall" switch, set on the Note
+            page itself. */}
+        <PinnedNoteCard />
 
         {/* Widget grid — 2 columns on a portrait kiosk, up to 6 on a wide one.
             `max-w-7xl` capped this at 1280px regardless of panel size: on a

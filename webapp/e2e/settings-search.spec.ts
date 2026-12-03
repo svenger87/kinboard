@@ -151,7 +151,7 @@ test.describe("the settings menu comes from the registry", () => {
     const approved: Record<string, string[]> = {
       family: ["/settings/people", "/settings/schedule", "/settings/creatures", "/settings/pocket-money"],
       calendars: ["/settings/calendar", "/settings/holidays"],
-      board: ["/settings/widgets", "/settings/weather", "/settings/news", "/settings/photos", "/settings/hints", "/settings/plugins"],
+      board: ["/settings/widgets", "/settings/weather", "/settings/news", "/settings/photos", "/settings/hints", "/settings/plugins", "/settings/note"],
       screens: ["/settings/devices", "/settings/layouts", "/settings/screensaver", "/settings/navigation", "/settings/notifications"],
       look: ["/settings/theme", "/settings/language"],
       connections: [
@@ -186,7 +186,7 @@ test.describe("the settings menu comes from the registry", () => {
       "/settings/notifications", "/settings/language", "/settings/news", "/settings/plugins", "/settings/calendar",
       "/settings/bring", "/settings/photos", "/settings/homeassistant", "/settings/integrations", "/settings/vehicles",
       "/settings/energy", "/settings/cameras", "/settings/stonks", "/settings/pocket-money", "/settings/media-players",
-      "/settings/games", "/settings/videos",
+      "/settings/games", "/settings/videos", "/settings/note",
     ];
     expect(Object.values(after).flat().sort()).toEqual([...before].sort());
   });

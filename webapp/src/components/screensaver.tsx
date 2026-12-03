@@ -31,9 +31,16 @@ import { ScreensaverLessons } from "@/components/screensaver-lessons";
 import { ScreensaverTrivia } from "@/components/screensaver-trivia";
 import { CreaturesOnIdle } from "@/components/creatures-on-home";
 import { useFitToWidth, useMediaQuery } from "@/hooks/use-fit-to-width";
+import { useSetting } from "@/hooks/use-supabase-queries";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { noteHasContent, parseFamilyNote } from "@/lib/note";
+import { NoteView } from "@/components/note-canvas";
 
 /** Auto-close news modal after this much inactivity (ms) */
 const MODAL_INACTIVITY_TIMEOUT = 5 * 60 * 1000;
+
+/** The pinned note takes every Nth slot of the photo rotation. */
+const NOTE_SLIDE_EVERY = 5;
 
 /**
  * Burn-in mitigation for the overlays.
@@ -155,6 +162,35 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
     photoUrls, photoIndex: currentPhotoIndex, previousPhotoIndex,
     currentBlobUrl, previousBlobUrl, aspectAt, currentPhotoMetadata,
   } = data;
+
+  // The family's pinned handwritten note takes a turn in the rotation:
+  // every NOTE_SLIDE_EVERY-th photo slot is the note's for one interval
+  // (phase "in"), and on the next change it is the outgoing layer while
+  // the new photo fades in over it (phase "out") — the same two-layer
+  // crossfade the photos use, with the note rendered from its strokes
+  // (NoteView) instead of from a blob. The photo rotation itself is
+  // untouched: the hook keeps advancing underneath, and the note simply
+  // stands in for the current photo on its turns. At night the rotation
+  // stops and the dim-clock branch above renders instead, so the note
+  // never appears there.
+  const { data: savedNote } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
+  const pinnedNote = useMemo(() => {
+    const note = parseFamilyNote(savedNote);
+    return noteHasContent(note) && note.pinned ? note : null;
+  }, [savedNote]);
+  const [noteSlide, setNoteSlide] = useState<"off" | "in" | "out">("off");
+  const photoSlots = useRef(0);
+  useEffect(() => {
+    if (currentPhotoIndex < 0) return;
+    photoSlots.current += 1;
+    if (!pinnedNote) {
+      setNoteSlide("off");
+      return;
+    }
+    setNoteSlide((prev) =>
+      prev === "in" ? "out" : photoSlots.current % NOTE_SLIDE_EVERY === 0 ? "in" : "off",
+    );
+  }, [currentPhotoIndex, pinnedNote]);
   // The screen's own shape, which decides whether a photo is cropped or
   // letterboxed. Tiedenwerk runs on portrait wall panels as well as landscape
   // ones, and a tablet gets rotated, so this is measured rather than assumed.
@@ -486,8 +522,8 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
       >
         {/* Background Photo - Only render current and previous for performance */}
         <div className="absolute inset-0">
-          {/* Previous photo (fading out) */}
-          {previousBlobUrl && previousPhotoIndex !== currentPhotoIndex && (
+          {/* Previous photo (fading out) — unless the note is the outgoing layer */}
+          {noteSlide !== "out" && previousBlobUrl && previousPhotoIndex !== currentPhotoIndex && (
             <ScreensaverPhotoLayer
               key={`prev-${previousPhotoIndex}`}
               src={previousBlobUrl}
@@ -496,8 +532,17 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
               className="screensaver-photo screensaver-photo-out"
             />
           )}
-          {/* Current photo (fading in) */}
-          {currentBlobUrl && (
+          {/* The pinned note, outgoing (fading out under the new photo) */}
+          {pinnedNote && noteSlide === "out" && (
+            <div
+              key={`note-out-${currentPhotoIndex}`}
+              className="screensaver-photo screensaver-photo-out absolute inset-0"
+            >
+              <NoteView strokes={pinnedNote.strokes} className="size-full object-contain" />
+            </div>
+          )}
+          {/* Current photo (fading in) — unless the note holds this slot */}
+          {noteSlide !== "in" && currentBlobUrl && (
             <ScreensaverPhotoLayer
               key={`curr-${currentPhotoIndex}`}
               src={currentBlobUrl}
@@ -506,9 +551,25 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
               className="screensaver-photo screensaver-photo-in"
             />
           )}
+          {/* The pinned note, holding this slot (fading in over the previous photo) */}
+          {pinnedNote && noteSlide === "in" && (
+            <div
+              key={`note-in-${currentPhotoIndex}`}
+              className="screensaver-photo screensaver-photo-in absolute inset-0"
+            >
+              <NoteView strokes={pinnedNote.strokes} className="size-full object-contain" />
+            </div>
+          )}
+          {/* No photos at all: a pinned note is the background. */}
+          {photoUrls.length === 0 && pinnedNote && (
+            <div className="absolute inset-0">
+              <NoteView strokes={pinnedNote.strokes} className="size-full object-contain" />
+            </div>
+          )}
 
-          {/* Gradient overlay for readability */}
-          {currentBlobUrl && (
+          {/* Gradient overlay for readability — not over the note: the
+              paper is meant to be read as paper. */}
+          {currentBlobUrl && noteSlide !== "in" && (
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/40" />
           )}
         </div>

@@ -499,6 +499,7 @@
     "media": "Média",
     "games": "Jeux",
     "videos": "Vidéos",
+    "note": "Note",
     "rewards": "Récompenses"
   },
   "cameras": {
@@ -1160,6 +1161,8 @@
     "itemGamesDescription": "Les jeux intégrés à Tiedenwerk",
     "itemVideosLabel": "Vidéos",
     "itemVideosDescription": "Les services de streaming qu'ouvre le bouton Vidéos",
+    "itemNoteLabel": "Note",
+    "itemNoteDescription": "La note manuscrite qu'ouvre le bouton Note",
     "itemPocketMoneyLabel": "Argent de poche",
     "itemPocketMoneyDescription": "Gérer les comptes des enfants, l'argent de poche et les intérêts",
     "itemCreaturesLabel": "Créatures et récompenses",
@@ -3030,7 +3033,8 @@
         "photos": "Photos",
         "media": "Média",
         "games": "Jeux",
-        "videos": "Vidéos"
+        "videos": "Vidéos",
+        "note": "Note"
       },
       "description": {
         "vehicles": "Suivez les voitures de votre foyer via les entités Home Assistant. Les pilotes Tesla et VE générique sont inclus.",
@@ -3041,7 +3045,8 @@
         "photos": "Parcourez la photothèque sur le tableau lui-même, pas seulement sur l'écran de veille. Utilise la source que vous avez connectée — Immich, un serveur multimédia DLNA ou un album partagé iCloud.",
         "media": "Contrôlez depuis le tableau les enceintes et écrans que Home Assistant connaît déjà.",
         "games": "Des jeux intégrés à Tiedenwerk — puzzle, démineur, sudoku, mot mystère, quiz et solitaire, joués directement sur le tableau.",
-        "videos": "Les services de streaming sur le tableau : YouTube, Netflix et les autres services de la famille, à un toucher."
+        "videos": "Les services de streaming sur le tableau : YouTube, Netflix et les autres services de la famille, à un toucher.",
+        "note": "Une note manuscrite pour l'écran mural : dessinez-la sur la page Note et épinglez-la à la page d'accueil et à l'écran de veille."
       }
     },
     "games": {
@@ -3066,6 +3071,12 @@
       "saveButton": "Enregistrer",
       "saved": "Enregistré",
       "saveFailed": "Échec de l'enregistrement — veuillez réessayer"
+    },
+    "note": {
+      "title": "Note",
+      "description": "La note manuscrite qu'ouvre le bouton Note",
+      "intro": "Le bouton Note dans la navigation ouvre une page avec une grande feuille de papier. Dessinez dessus au doigt ou au stylet ; une note épinglée apparaît aussi sur la page d'accueil et dans l'écran de veille.",
+      "openNote": "Ouvrir la page Note"
     },
     "stonks": {
       "title": "Actions & Liste de suivi",
@@ -3982,6 +3993,7 @@
       "stonks": "actions, bourse, liste de suivi, investissements, ETF, portefeuille",
       "games": "jeux, jouer, puzzle, démineur, sudoku, mot mystère, jeu de mots, quiz, solitaire",
       "videos": "vidéos, streaming, regarder, tv, netflix, youtube, hulu, disney",
+      "note": "note, dessiner, dessin, manuscrit, écriture, épingler, tableau blanc",
       "pocket-money": "argent de poche, enfants, épargne, intérêts, argent, points, récompenses, points de tâches",
       "media-players": "médias, musique, enceintes, Sonos, télé, lecteurs",
       "google": "Google, Google Agenda, compte, synchroniser",
@@ -6288,6 +6300,25 @@
     "blockedStrict": "Cet écran n'ouvre pas les autres sites : « Liens stricts » est activé dans le menu de l'application de bureau. Désactivez-le pour ouvrir un service ici.",
     "empty": "Aucun service vidéo n'est encore activé pour cette famille.",
     "settingsLink": "Réglages Vidéos"
+  },
+  "note": {
+    "title": "Note",
+    "intro": "Dessinez une note au doigt ou au stylet. Enregistrez-la et elle reste sur cette page — épinglez-la et elle apparaît aussi sur la page d'accueil et dans l'écran de veille.",
+    "penColour": "Couleur du stylo",
+    "brushSize": "Épaisseur du trait",
+    "eraser": "Gomme",
+    "undo": "Annuler",
+    "clear": "Effacer",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré",
+    "saveFailed": "Échec de l'enregistrement — réessayez",
+    "unsaved": "Modifications non enregistrées",
+    "pin": "Épingler",
+    "unpin": "Détacher",
+    "exportPng": "Enregistrer en PNG",
+    "empty": "Rien de dessiné pour l'instant — la feuille est vierge.",
+    "cardTitle": "Note épinglée"
   },
   "media": {
     "title": "Média",
