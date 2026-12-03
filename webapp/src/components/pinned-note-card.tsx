@@ -17,8 +17,8 @@ import { NoteView } from "@/components/note-canvas";
  * day costs no space, like the attention card above the grid.
  *
  * The card is deliberately small — a sticky note on the wall, not a
- * second screen: at most 46rem wide (on the 1920 panel that is two
- * of the widget grid's five columns and the gap between them), with
+ * second screen: at most 40rem wide (the panel's root size makes that
+ * roughly 830px of its 1920), with
  * the note cropped to its ink inside it, so card and ink together
  * cover about a sixth of the home page and the widget grid stays on
  * the first screenful.
@@ -35,7 +35,7 @@ export function PinnedNoteCard() {
     <div className="relative z-[1] mx-auto mt-4 w-full max-w-[2200px]">
       <Link
         href="/note"
-        className="block w-[min(100%,46rem)] overflow-hidden rounded-xl border border-border bg-card elev-sm transition-colors hover:bg-accent/30"
+        className="block w-[min(100%,40rem)] overflow-hidden rounded-xl border border-border bg-card elev-sm transition-colors hover:bg-accent/30"
         aria-label={t("cardTitle")}
       >
         <div className="flex items-center gap-2 px-4 pt-3 text-sm font-medium text-muted-foreground">

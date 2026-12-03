@@ -215,7 +215,7 @@ test.describe("the note plugin's wiring", () => {
     expect(card).toContain("note.pinned");
     expect(card).toContain("SETTINGS_KEYS.familyNote");
     // The card is capped at sticky-note size, not the full column width.
-    expect(card).toContain("46rem");
+    expect(card).toContain("40rem");
     const saver = read(join(SRC, "components", "screensaver.tsx"));
     expect(saver).toContain("SETTINGS_KEYS.familyNote");
     expect(saver).toContain("NoteView");
