@@ -15,6 +15,10 @@ import { DB_CONTAINER, SKIP_WITHOUT_DATABASE, dbContainer } from "./whole-databa
  * inside that transaction (both columns gone), writes rows the old
  * way, then applies the file TWICE and checks the typed rows are
  * exactly as they were and the drawn note exists exactly once.
+ * The last one probes the write side: the two CHECKs the migration
+ * adds refuse a kind nobody knows and a stroke list past the size
+ * cap, at the table, where a write through the REST API cannot slip
+ * past the caps lib/note.ts applies on the way back out.
  */
 
 test.skip(SKIP_WITHOUT_DATABASE, "no database container reachable, and no FAMILY_CODE promising a stack");
@@ -102,4 +106,66 @@ test("a drawn note written the new way round-trips its strokes", () => {
     SELECT 'row:' || kind || '|' || pinned::text || '|' || (strokes = '${STROKES}'::jsonb)::text
       FROM notes WHERE family_id = '${FAMILY}';`);
   expect(out).toContain("row:drawn|true|true");
+});
+
+test("the checks refuse a kind nobody knows and strokes past the size cap, and take the biggest note the screens allow", () => {
+  const out = psql(`
+    ALTER TABLE public.notes DROP COLUMN IF EXISTS kind;
+    ALTER TABLE public.notes DROP COLUMN IF EXISTS strokes;
+    ${MIGRATION}
+    ${family}
+    SELECT 'checks:' || string_agg(conname || ':' || convalidated::text, ',' ORDER BY conname)
+      FROM pg_constraint
+     WHERE conrelid = 'public.notes'::regclass AND conname IN ('notes_kind_check', 'notes_strokes_check');
+    CREATE TEMP TABLE verdicts (probe text, outcome text) ON COMMIT DROP;
+    -- The oversize payload: the check measures size, not shape, so one
+    -- long incompressible string is the honest probe. Random hex barely
+    -- compresses, so the size Postgres keeps tracks the text size and
+    -- lands well past the cap either way.
+    CREATE TEMP TABLE big_strokes ON COMMIT DROP AS
+      SELECT jsonb_build_array(jsonb_build_object('blob',
+        (SELECT string_agg(md5(random()::text || i::text), '') FROM generate_series(1, 200000) AS i))) AS strokes;
+    SELECT 'payload:' || (pg_column_size(strokes) > 2097152)::text FROM big_strokes;
+    DO $$
+    DECLARE refused text := 'accepted';
+    BEGIN
+      BEGIN
+        INSERT INTO notes (family_id, content, kind) VALUES ('${FAMILY}', 'Ink?', 'bogus');
+      EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS refused = CONSTRAINT_NAME;
+      END;
+      INSERT INTO verdicts VALUES ('kind', refused);
+    END $$;
+    DO $$
+    DECLARE refused text := 'accepted';
+    BEGIN
+      BEGIN
+        INSERT INTO notes (family_id, content, kind, strokes)
+          SELECT '${FAMILY}', '', 'drawn', strokes FROM big_strokes;
+      EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS refused = CONSTRAINT_NAME;
+      END;
+      INSERT INTO verdicts VALUES ('toobig', refused);
+    END $$;
+    SELECT 'verdict:' || probe || '=' || outcome FROM verdicts ORDER BY probe;
+    -- The biggest note the screens allow: 40,000 points, the cap in
+    -- lib/note.ts, in a single stroke. It has to fit under the wall.
+    INSERT INTO notes (family_id, content, kind, strokes, pinned)
+    SELECT '${FAMILY}', '', 'drawn',
+      jsonb_build_array(jsonb_build_object('color', '#1F2937', 'size', 14,
+        'points', (SELECT jsonb_agg(jsonb_build_object('x', i % 1920, 'y', i % 1200))
+                     FROM generate_series(1, 40000) AS i))), true;
+    SELECT 'bigpoints:' || jsonb_array_length(strokes -> 0 -> 'points') || ':' || (pg_column_size(strokes) <= 2097152)::text
+      FROM notes WHERE family_id = '${FAMILY}' AND kind = 'drawn';
+    INSERT INTO notes (family_id, content, kind) VALUES ('${FAMILY}', 'Typed, no strokes', 'typed');
+    SELECT 'typed:' || count(*) FROM notes WHERE family_id = '${FAMILY}' AND kind = 'typed' AND strokes IS NULL;`);
+  // Both checks are on the table and validated.
+  expect(out).toContain("checks:notes_kind_check:true,notes_strokes_check:true");
+  // The probe payload really is past the cap, so the refusal below is
+  // the size check doing it and not some other failure.
+  expect(out).toContain("payload:true");
+  expect(out).toContain("verdict:kind=notes_kind_check");
+  expect(out).toContain("verdict:toobig=notes_strokes_check");
+  expect(out).toContain("bigpoints:40000:true");
+  expect(out).toContain("typed:1");
 });

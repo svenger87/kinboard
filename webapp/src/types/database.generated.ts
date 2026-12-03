@@ -1736,7 +1736,7 @@ export type Database = {
           deleted_at: string | null
           family_id: string
           id: string
-          kind: string
+          kind: "typed" | "drawn"
           person_id: string | null
           pinned: boolean | null
           strokes: Json | null
@@ -1748,7 +1748,7 @@ export type Database = {
           deleted_at?: string | null
           family_id: string
           id?: string
-          kind?: string
+          kind?: "typed" | "drawn"
           person_id?: string | null
           pinned?: boolean | null
           strokes?: Json | null
@@ -1760,7 +1760,7 @@ export type Database = {
           deleted_at?: string | null
           family_id?: string
           id?: string
-          kind?: string
+          kind?: "typed" | "drawn"
           person_id?: string | null
           pinned?: boolean | null
           strokes?: Json | null
