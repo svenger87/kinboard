@@ -44,6 +44,7 @@ import {
   Users,
   Video,
   Zap,
+  HousePlug,
 } from "lucide-react";
 
 /**
@@ -174,6 +175,7 @@ const calendar = page({ id: "calendar", href: "/settings/calendar", category: "c
 const bring = page({ id: "bring", href: "/settings/bring", category: "connections", labelKey: "settings.itemBringLabel", descriptionKey: "settings.itemBringDescription", icon: ShoppingCart, menu: true });
 const photos = page({ id: "photos", href: "/settings/photos", category: "board", labelKey: "settings.itemPhotosLabel", descriptionKey: "settings.itemPhotosDescription", icon: Camera, menu: true });
 const homeassistant = page({ id: "homeassistant", href: "/settings/homeassistant", category: "connections", labelKey: "settings.itemHomeAssistantLabel", descriptionKey: "settings.itemHomeAssistantDescription", icon: Home, menu: true });
+const openhab = page({ id: "openhab", href: "/settings/openhab", category: "connections", labelKey: "settings.itemOpenhabLabel", descriptionKey: "settings.itemOpenhabDescription", icon: HousePlug, menu: true });
 const integrations = page({ id: "integrations", href: "/settings/integrations", category: "connections", labelKey: "settings.itemIntegrationTokensLabel", descriptionKey: "settings.itemIntegrationTokensDescription", icon: KeyRound, menu: true });
 const vehicles = page({ id: "vehicles", href: "/settings/vehicles", category: "connections", labelKey: "settings.itemVehiclesLabel", descriptionKey: "settings.itemVehiclesDescription", icon: Car, menu: true, visibility: { plugin: "vehicles" } });
 const energy = page({ id: "energy", href: "/settings/energy", category: "connections", labelKey: "settings.itemEnergyLabel", descriptionKey: "settings.itemEnergyDescription", icon: Zap, menu: true, visibility: { plugin: "energy" } });
@@ -228,6 +230,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   language,
 
   homeassistant,
+  openhab,
   catalogue,
   bring,
   integrations,

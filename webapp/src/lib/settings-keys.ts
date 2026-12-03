@@ -55,6 +55,13 @@ export const SETTINGS_KEYS = {
   photoSource: "photo_source",
   settingsPin: "settings_pin",
   homeAssistant: "home_assistant",
+  // RFC-013: the openHAB connection, { url, api_token (secret), username,
+  // password (secret) } — types/openhab.ts.
+  openhab: "openhab",
+  // RFC-013 §5: which smart home the family's screens use, "ha" or "openhab";
+  // absent means Home Assistant. Validated, and behind the settings PIN, in
+  // /api/settings: it decides where a tap on a tile is sent.
+  homeProvider: "home_provider",
   googleCalendar: "google_calendar",
   // #625: the Google Contacts birthday sync. The family's choice, and how the
   // last run went (written by the sync only). Both through /api/google/contacts.

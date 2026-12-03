@@ -3964,6 +3964,57 @@
     "insecureTransport": {
       "title": "Ouvert en http non chiffré depuis Internet",
       "body": "Cette page est arrivée par une connexion non chiffrée depuis l'extérieur de votre réseau domestique. Tout ce qui est envoyé peut être lu en chemin, donc les connexions et les jetons d'accès sont refusés depuis ici. Placez le serveur derrière un proxy inverse https, ou utilisez-le depuis le réseau de la maison."
+    },
+    "itemOpenhabLabel": "openHAB",
+    "itemOpenhabDescription": "Votre maison connectée openHAB à la place de Home Assistant",
+    "openhab": {
+      "title": "openHAB",
+      "subtitle": "Connectez votre openHAB pour que ses appareils puissent apparaître sur le tableau",
+      "loading": "Chargement des réglages openHAB…",
+      "notConfiguredTitle": "openHAB n'est pas connecté",
+      "notConfiguredDescription": "Il vous faut l'adresse de votre openHAB et un jeton d'API. Créez le jeton dans l'interface principale d'openHAB : cliquez sur votre nom d'utilisateur en bas à gauche, puis « Create new API token ».",
+      "docsLabel": "Guide d'installation",
+      "connectedLabel": "Connecté",
+      "versionLabel": "Version",
+      "itemsLabel": "Items",
+      "statusLabel": "État",
+      "checking": "Vérification…",
+      "connectButton": "Connecter openHAB",
+      "disconnectButton": "Déconnecter",
+      "reauthTitle": "openHAB a refusé le jeton",
+      "reauthBody": "Le jeton ou le mot de passe enregistré ne fonctionne plus — il a peut-être été supprimé dans openHAB. Reconnectez-vous avec un nouveau.",
+      "statusHeading": "Non connecté",
+      "statusNotConnected": "Connectez openHAB avec son adresse et un jeton d'API.",
+      "openWarningTitle": "openHAB répond aussi sans jeton",
+      "openWarningBody": "N'importe qui sur votre réseau peut commander les appareils de cette maison, avec ou sans Tiedenwerk. openHAB l'autorise par défaut. Pour fermer cet accès, désactivez « Implicit user role » dans openHAB sous Paramètres → API Security ; Tiedenwerk continue de fonctionner avec son jeton.",
+      "openWarningShort": "openHAB a aussi répondu sans le jeton : n'importe qui sur votre réseau peut commander ses appareils. Après l'enregistrement, cette page indique comment fermer cet accès.",
+      "connectDialogTitle": "Connecter openHAB",
+      "urlLabel": "Adresse d'openHAB",
+      "urlHint": "Telle que vous ouvrez openHAB dans un navigateur sur votre réseau, par ex. http://openhab.local:8080. Le serveur Tiedenwerk doit pouvoir l'atteindre.",
+      "tokenLabel": "Jeton d'API",
+      "tokenHint": "Commence par « oh. ». Reste sur le serveur Tiedenwerk ; les écrans ne le reçoivent jamais.",
+      "usernameLabel": "Nom d'utilisateur openHAB",
+      "passwordLabel": "Mot de passe",
+      "passwordHint": "Ne fonctionne que si openHAB autorise l'authentification Basic (« Allow Basic Authentication » sous API Security). Un jeton est le meilleur choix.",
+      "showSecret": "Afficher",
+      "hideSecret": "Masquer",
+      "useTokenInstead": "Utiliser plutôt un jeton d'API",
+      "useLoginInstead": "Utiliser plutôt un nom d'utilisateur et un mot de passe",
+      "testOk": "openHAB {version} a répondu avec {items} items.",
+      "testing": "Test en cours…",
+      "testButton": "Tester",
+      "saving": "Enregistrement…",
+      "saveButton": "Tester et enregistrer",
+      "savedToast": "openHAB connecté",
+      "saveFailed": "La connexion n'a pas pu être enregistrée.",
+      "disconnectFailed": "openHAB n'a pas pu être déconnecté.",
+      "errors": {
+        "bad_url": "Tiedenwerk ne peut pas utiliser cette adresse. Utilisez http:// ou https:// sans nom d'utilisateur ni mot de passe.",
+        "no_credentials": "Saisissez un jeton d'API, ou un nom d'utilisateur et un mot de passe.",
+        "unreachable": "openHAB est injoignable à cette adresse.",
+        "unauthorized": "openHAB a refusé le jeton ou le mot de passe.",
+        "not_openhab": "Quelque chose a répondu à cette adresse, mais cela ne ressemble pas à openHAB."
+      }
     }
   },
   "settingsSearch": {
@@ -5513,7 +5564,10 @@
       "ok": "Connecté à {locationName}",
       "fail": "Impossible d'atteindre cette URL avec ce jeton. Vérifiez les deux.",
       "hideToken": "Masquer le jeton",
-      "showToken": "Afficher le jeton"
+      "showToken": "Afficher le jeton",
+      "choiceLabel": "Quelle maison connectée utilisez-vous ?",
+      "choiceHa": "Home Assistant",
+      "choiceOpenhab": "openHAB"
     },
     "weather": {
       "title": "Définir votre emplacement",
@@ -5563,6 +5617,20 @@
       "saved": "Code PIN défini",
       "already": "Cette famille a déjà un code PIN. Vous pouvez le modifier dans Paramètres → Données & sécurité.",
       "saveError": "Impossible de définir le code PIN. Réessayez."
+    },
+    "openhab": {
+      "title": "Connecter openHAB",
+      "description": "Facultatif. Collez l'adresse de votre openHAB et un jeton d'API (interface principale d'openHAB → votre nom d'utilisateur → Create new API token). Vous pourrez le connecter plus tard dans les Réglages.",
+      "urlLabel": "Adresse d'openHAB",
+      "tokenLabel": "Jeton d'API",
+      "tokenHelp": "Commence par « oh. ».",
+      "showToken": "Afficher le jeton",
+      "hideToken": "Masquer le jeton",
+      "test": "Tester la connexion",
+      "testing": "Test en cours…",
+      "ok": "Connecté à openHAB {version} ({items} items)",
+      "openWarning": "openHAB a aussi répondu sans le jeton : n'importe qui sur votre réseau peut donc commander ses appareils. Réglages → openHAB explique comment fermer cet accès.",
+      "fail": "Impossible d'enregistrer la connexion openHAB."
     }
   },
   "einkaufen": {

@@ -3964,6 +3964,57 @@
     "insecureTransport": {
       "title": "从互联网通过未加密的 http 打开",
       "body": "此页面是通过来自家庭网络之外的未加密连接传来的。发送的内容在途中可能被他人读取，因此来自这里的登录和访问令牌会被拒绝。请将服务器放在 https 反向代理之后，或在家庭网络中使用。"
+    },
+    "itemOpenhabLabel": "openHAB",
+    "itemOpenhabDescription": "用 openHAB 智能家居代替 Home Assistant",
+    "openhab": {
+      "title": "openHAB",
+      "subtitle": "连接你的 openHAB，让它的设备显示在面板上",
+      "loading": "正在加载 openHAB 设置…",
+      "notConfiguredTitle": "openHAB 尚未连接",
+      "notConfiguredDescription": "你需要 openHAB 的地址和一个 API 令牌。在 openHAB 主界面中创建令牌：点击左下角的用户名，然后选择“Create new API token”。",
+      "docsLabel": "设置指南",
+      "connectedLabel": "已连接",
+      "versionLabel": "版本",
+      "itemsLabel": "项目数",
+      "statusLabel": "状态",
+      "checking": "正在检查…",
+      "connectButton": "连接 openHAB",
+      "disconnectButton": "断开连接",
+      "reauthTitle": "openHAB 拒绝了该令牌",
+      "reauthBody": "已保存的令牌或密码不再有效——可能已在 openHAB 中被删除。请用新的重新连接。",
+      "statusHeading": "未连接",
+      "statusNotConnected": "使用 openHAB 的地址和 API 令牌进行连接。",
+      "openWarningTitle": "openHAB 在没有令牌时也会响应",
+      "openWarningBody": "你网络中的任何人都可以控制这个家的设备，无论是否通过 Tiedenwerk。openHAB 默认允许这样做。要关闭它，请在 openHAB 的“设置 → API Security”中关闭“Implicit user role”；Tiedenwerk 会继续使用它的令牌工作。",
+      "openWarningShort": "openHAB 在没有令牌时也做出了响应：你网络中的任何人都可以控制它的设备。保存后，本页会说明如何关闭。",
+      "connectDialogTitle": "连接 openHAB",
+      "urlLabel": "openHAB 地址",
+      "urlHint": "即你在网络中用浏览器打开 openHAB 的地址，例如 http://openhab.local:8080。Tiedenwerk 服务器必须能访问它。",
+      "tokenLabel": "API 令牌",
+      "tokenHint": "以“oh.”开头。只保存在 Tiedenwerk 服务器上，屏幕永远不会收到它。",
+      "usernameLabel": "openHAB 用户名",
+      "passwordLabel": "密码",
+      "passwordHint": "仅在 openHAB 允许 Basic 认证时有效（API Security 下的“Allow Basic Authentication”）。使用令牌是更好的选择。",
+      "showSecret": "显示",
+      "hideSecret": "隐藏",
+      "useTokenInstead": "改用 API 令牌",
+      "useLoginInstead": "改用用户名和密码",
+      "testOk": "openHAB {version} 已响应，共 {items} 个项目。",
+      "testing": "正在测试…",
+      "testButton": "测试",
+      "saving": "正在保存…",
+      "saveButton": "测试并保存",
+      "savedToast": "openHAB 已连接",
+      "saveFailed": "无法保存连接。",
+      "disconnectFailed": "无法断开 openHAB。",
+      "errors": {
+        "bad_url": "Tiedenwerk 无法使用这个地址。请使用 http:// 或 https://，且不要包含用户名或密码。",
+        "no_credentials": "请输入 API 令牌，或用户名和密码。",
+        "unreachable": "无法通过该地址访问 openHAB。",
+        "unauthorized": "openHAB 拒绝了令牌或密码。",
+        "not_openhab": "该地址有响应，但看起来不是 openHAB。"
+      }
     }
   },
   "settingsSearch": {
@@ -5513,7 +5564,10 @@
       "ok": "已连接到 {locationName}",
       "fail": "无法使用该令牌访问该 URL。仔细检查两者。",
       "hideToken": "隐藏令牌",
-      "showToken": "显示令牌"
+      "showToken": "显示令牌",
+      "choiceLabel": "你们使用哪种智能家居？",
+      "choiceHa": "Home Assistant",
+      "choiceOpenhab": "openHAB"
     },
     "weather": {
       "title": "设置你的位置",
@@ -5563,6 +5617,20 @@
       "saved": "PIN 已设置",
       "already": "这个家庭已经有 PIN 码。你可以在“设置 → 数据与安全”中修改。",
       "saveError": "无法设置 PIN 码。请重试。"
+    },
+    "openhab": {
+      "title": "连接 openHAB",
+      "description": "可选。粘贴你的 openHAB 地址和一个 API 令牌（openHAB 主界面 → 你的用户名 → Create new API token）。你也可以稍后在设置中连接。",
+      "urlLabel": "openHAB 地址",
+      "tokenLabel": "API 令牌",
+      "tokenHelp": "以“oh.”开头。",
+      "showToken": "显示令牌",
+      "hideToken": "隐藏令牌",
+      "test": "测试连接",
+      "testing": "正在测试…",
+      "ok": "已连接到 openHAB {version}（{items} 个项目）",
+      "openWarning": "openHAB 在没有令牌时也做出了响应，因此你网络中的任何人都可以控制它的设备。“设置 → openHAB”中说明了如何关闭。",
+      "fail": "无法保存 openHAB 连接。"
     }
   },
   "einkaufen": {

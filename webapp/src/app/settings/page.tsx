@@ -42,6 +42,7 @@ import { useKeyboardShortcuts, useSwipeNavigation, useIsOnline, useDeleteDevice,
 } from "@/hooks";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVersionCheck } from "@/hooks/use-version-check";
+import { OpenhabTestFailure, openhabConfigured, useOpenhabConnectionCheck, useOpenhabStatus } from "@/hooks/use-openhab";
 import { useUpdateHold, useUpdatePull, useUpdateStatus } from "@/hooks/use-update-status";
 import { UpdateStatusNotice } from "@/components/settings/update-status-notice";
 import { UpdatePullNotice } from "@/components/settings/update-pull-notice";
@@ -145,6 +146,11 @@ export default function SettingsPage() {
   const haConnected = !!haStatus?.url && !!haStatus?.access_token;
   const { data: haConn } = useHomeAssistantConnectionCheck(haConnected);
   const haNeedsReauth = haConnected && haConn === "unauthorized";
+  const { data: openhabStatus } = useOpenhabStatus();
+  const openhabConnected = openhabConfigured(openhabStatus);
+  const { error: openhabCheckError } = useOpenhabConnectionCheck(openhabConnected);
+  const openhabNeedsReauth =
+    openhabConnected && openhabCheckError instanceof OpenhabTestFailure && openhabCheckError.kind === "unauthorized";
   const { data: googleStatus } = useGoogleCalendarStatus();
   const googleConnected = !!googleStatus?.access_token;
   const googleNeedsReauth = googleConnected && !!googleStatus?.needs_reauth;
@@ -458,6 +464,7 @@ export default function SettingsPage() {
     "/settings/bring": { connected: bringConnected, needsReauth: false },
     "/settings/photos": { connected: photosConnected, needsReauth: false },
     "/settings/homeassistant": { connected: haConnected, needsReauth: haNeedsReauth },
+    "/settings/openhab": { connected: openhabConnected, needsReauth: openhabNeedsReauth },
   };
 
   // A page's link in its category, from the registry: the same rule (and
@@ -881,6 +888,12 @@ export default function SettingsPage() {
         return (
           <>
             {diagRow(t("itemHomeAssistantLabel"), ha.node, ha.right)}
+            {/* Only for a family that set openHAB up: every other family's list is unchanged. */}
+            {openhabConnected &&
+              (() => {
+                const openhab = integrationStatus(openhabConnected, openhabNeedsReauth);
+                return diagRow(t("itemOpenhabLabel"), openhab.node, openhab.right);
+              })()}
             {diagRow(t("itemCalendarLabel"), google.node, google.right)}
             {diagRow(t("itemBringLabel"), bring.node, bring.right)}
             {diagRow(t("itemPhotosLabel"), photos.node, photos.right)}

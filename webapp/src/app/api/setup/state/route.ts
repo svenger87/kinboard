@@ -4,6 +4,9 @@ import { getMergedSetting } from "@/lib/integration-secrets";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { parseRegionSetting } from "@/lib/holidays/region";
 import { familyHasPin } from "@/lib/settings-pin";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { openhabConnectionFrom } from "@/lib/openhab/client";
+import type { OpenhabSettings } from "@/types/openhab";
 
 // Reports how far through setup a family is — which reveals whether a family
 // exists at that id, whether it has people and calendars, and whether Home
@@ -61,6 +64,9 @@ export async function GET(request: NextRequest) {
   const wx = settingsRows.find((s) => s.key === "weather_location")?.value as { city?: string; lat?: number; lon?: number } | undefined;
   const region = parseRegionSetting(settingsRows.find((s) => s.key === "holiday_region")?.value);
   const ha = await getMergedSetting<{ url?: string; access_token?: string }>(familyId, "home_assistant");
+  // RFC-013: the step asks "which smart home"; openHAB set up answers it too.
+  const openhab = await getMergedSetting<OpenhabSettings>(familyId, SETTINGS_KEYS.openhab);
+  const openhabReady = openhabConnectionFrom(openhab) !== null;
   // The settings PIN step (RFC-024 §8). Unknown on a failed read: treated as
   // set, so a wizard never sends anyone to set a PIN that may already exist.
   const hasPin = await familyHasPin(familyId).catch((err) => {
@@ -74,7 +80,7 @@ export async function GET(request: NextRequest) {
     has_holiday_region: region?.chosen === true,
     has_people: (peopleR.count ?? 0) > 0,
     has_calendar: (calendarsR.count ?? 0) > 0,
-    has_home_assistant: !!(ha?.url && ha?.access_token),
+    has_home_assistant: !!(ha?.url && ha?.access_token) || openhabReady,
     // != null (not truthiness): lat/lon 0 are valid coordinates
     // (equator / prime meridian) now that the wizard can save them.
     has_weather_location: !!(wx?.city || (wx?.lat != null && wx?.lon != null)),

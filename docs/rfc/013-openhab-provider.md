@@ -557,3 +557,44 @@ Source (`github.com/openhab/openhab-core`, `main`): `core.semantics/model/Semant
 (`oh.` prefix, `allowBasicAuth`, `implicitUserRole`); `CorsFilter.java`;
 `RuleResource.java` (`runnow`); `PersistenceResource.java`. Demo config:
 `openhab-distro/distributions/openhab-demo`.
+
+---
+
+## 14. Implementation decisions
+
+Recorded as each part lands. Where the RFC left a choice, the simplest one
+consistent with how Home Assistant is integrated was taken.
+
+### Part 1 — the seam, the connection and the token (PR "openHAB can be connected")
+
+- **The common shape is Home Assistant's, not a new `HomeDevice`.** `lib/home/provider.ts`
+  defines `HomeProvider` with §4.1's operations, but a provider answers with
+  `HaState`s (`entity_id` as `<domain>.<id>`, HA attribute names) and takes
+  `domain`/`service` calls. For Home Assistant that is the identity, which is
+  what keeps its wire calls byte for byte unchanged; the openHAB adapter
+  translates into it (§6.1). This is §4.2's `raw` path taken for every card at
+  once: cards, the danger gate (RFC-008) and the assistant policy (RFC-011)
+  work unchanged for both providers. Moving cards onto neutral kinds and
+  `capabilities` (§4.3) stays possible one card at a time; it is not done here
+  because it is the 10–14 days of §9 and changes nothing a household sees.
+- **The session routes keep their paths.** `/api/homeassistant/*` dispatch on
+  the family's provider in the later parts; `/api/home/*` aliases (§4.3) are
+  not added, since nothing would call them.
+- **`home_provider` setting** (`"ha"` | `"openhab"`, absent = Home Assistant)
+  records §5's one-at-a-time choice. `/api/settings` refuses any other value
+  and guards it with the settings PIN like a secret-bearing key: it decides
+  which credential a tap is sent with.
+- **`catalogue_items.provider`** exactly as §4.4 (`migrations/110_home_provider.sql`);
+  the server sets it on insert from `home_provider`, never from the request.
+- **A credential is required.** openHAB with `implicitUserRole` on would work
+  without one, but Tiedenwerk stores and sends a token (or Basic login) and
+  *warns* when openHAB also answers anonymously (§11's open question: warn,
+  not refuse). The probe is an anonymous `GET /rest/items?fields=name`; a 200
+  with a list means open (openHAB 4.3.11 answers 404 there once the role is
+  off, 401 on single items).
+- **The Test does not reuse a stored secret.** `POST /api/openhab` tests only
+  what the request carries; pairing a stored token with an address from the
+  request would send the family's token wherever the request says.
+- **Setup** keeps its step id (`homeassistant`) and adds the question
+  "Which smart home do you use?"; choosing openHAB and continuing saves the
+  connection and sets `home_provider` to `openhab`.

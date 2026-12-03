@@ -11,6 +11,8 @@ export const SECRET_SENTINEL = "__secret_stored__";
 // never reach the browser. Secrets rows store the SAME nested shape.
 export const SECRET_FIELDS: Record<string, string[]> = {
   [SETTINGS_KEYS.homeAssistant]: ["access_token"],
+  // RFC-013: an openHAB API token, or the password of a Basic-auth login.
+  [SETTINGS_KEYS.openhab]: ["api_token", "password"],
   [SETTINGS_KEYS.immich]: ["api_key"],
   [SETTINGS_KEYS.unsplash]: ["access_key"],
   [SETTINGS_KEYS.googleCalendar]: ["access_token", "refresh_token"],

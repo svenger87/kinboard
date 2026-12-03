@@ -169,16 +169,13 @@ export async function getHaState(familyId: string, entityId: string, io: HaIo = 
 }
 
 /**
- * The current state of the given entities, from one `GET /api/states` —
- * the same request the screens make, filtered here so nothing outside
- * `entityIds` leaves this function. An entity Home Assistant does not report
- * is simply absent from the map. For listing the catalogue; one device is
- * read with `getHaState`. The answer is read up to HA_STATES_MAX_BYTES.
+ * Every entity's state, from one `GET /api/states`, read up to
+ * HA_STATES_MAX_BYTES. Entries that are not a state are skipped.
  *
  * Throws `HomeUnavailable` (not connected) or `HomeUpstreamError` (asked and
  * no usable answer).
  */
-export async function getHaStates(familyId: string, entityIds: readonly string[], io: HaIo = {}): Promise<Map<string, HaState>> {
+export async function listHaStates(familyId: string, io: HaIo = {}): Promise<HaState[]> {
   const response = await haGet(familyId, haStatesUrl, io);
   if (!response.ok) {
     await response.body?.cancel().catch(() => undefined);
@@ -192,15 +189,61 @@ export async function getHaStates(familyId: string, entityIds: readonly string[]
     throw new HomeUpstreamError("Home Assistant returned an unexpected answer");
   }
   if (!Array.isArray(body)) throw new HomeUpstreamError("Home Assistant returned an unexpected answer");
-
-  const wanted = new Set(entityIds);
-  const found = new Map<string, HaState>();
+  const out: HaState[] = [];
   for (const item of body) {
     const state = toState(item);
-    if (state && wanted.has(state.entity_id)) found.set(state.entity_id, state);
+    if (state) out.push(state);
+  }
+  return out;
+}
+
+/**
+ * The current state of the given entities, from one `GET /api/states` —
+ * the same request the screens make, filtered here so nothing outside
+ * `entityIds` leaves this function. An entity Home Assistant does not report
+ * is simply absent from the map. For listing the catalogue; one device is
+ * read with `getHaState`. The answer is read up to HA_STATES_MAX_BYTES.
+ *
+ * Throws `HomeUnavailable` (not connected) or `HomeUpstreamError` (asked and
+ * no usable answer).
+ */
+export async function getHaStates(familyId: string, entityIds: readonly string[], io: HaIo = {}): Promise<Map<string, HaState>> {
+  const wanted = new Set(entityIds);
+  const found = new Map<string, HaState>();
+  for (const state of await listHaStates(familyId, io)) {
+    if (wanted.has(state.entity_id)) found.set(state.entity_id, state);
   }
   // In the order asked for, not Home Assistant's.
   return new Map(entityIds.filter((id) => found.has(id)).map((id) => [id, found.get(id)!]));
+}
+
+/**
+ * Who Home Assistant says it is, from `GET /api/config`. Never throws: a
+ * missing connection, an unreachable server and a refused token are each an
+ * `ok: false` with no URL or token in it.
+ */
+export async function getHaConfig(
+  familyId: string,
+  io: HaIo = {},
+): Promise<{ ok: true; name: string; version: string } | { ok: false; error: string; status?: number }> {
+  let response: Response;
+  try {
+    response = await haGet(familyId, (base) => haUrl(base, "/api/config"), io);
+  } catch (err) {
+    return { ok: false, error: err instanceof HomeUnavailable ? "not_connected" : "unreachable" };
+  }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    return { ok: false, error: response.status === 401 ? "unauthorized" : "upstream", status: response.status };
+  }
+  try {
+    const body = (await readJsonAtMost(response, HA_STATE_MAX_BYTES)) as Record<string, unknown> | null;
+    const name = typeof body?.location_name === "string" ? body.location_name : "Home Assistant";
+    const version = typeof body?.version === "string" ? body.version : "";
+    return { ok: true, name, version };
+  } catch {
+    return { ok: false, error: "upstream" };
+  }
 }
 
 /**

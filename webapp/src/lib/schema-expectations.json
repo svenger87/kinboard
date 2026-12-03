@@ -114,6 +114,7 @@
     "kind",
     "name",
     "position",
+    "provider",
     "room",
     "room_id",
     "updated_at"

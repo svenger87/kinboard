@@ -3964,6 +3964,57 @@
     "insecureTransport": {
       "title": "Über unverschlüsseltes http aus dem Internet geöffnet",
       "body": "Diese Seite kam über eine unverschlüsselte Verbindung von außerhalb deines Heimnetzes. Alles, was gesendet wird, kann unterwegs mitgelesen werden, deshalb werden Anmeldungen und Zugangstokens von hier abgelehnt. Stell den Server hinter einen https-Reverse-Proxy oder nutze ihn im Heimnetz."
+    },
+    "itemOpenhabLabel": "openHAB",
+    "itemOpenhabDescription": "Dein openHAB-Smart-Home statt Home Assistant",
+    "openhab": {
+      "title": "openHAB",
+      "subtitle": "Verbinde dein openHAB, damit seine Geräte auf dem Board erscheinen können",
+      "loading": "openHAB-Einstellungen werden geladen…",
+      "notConfiguredTitle": "openHAB ist nicht verbunden",
+      "notConfiguredDescription": "Du brauchst die Adresse deines openHAB und ein API-Token. Das Token erstellst du in der openHAB-Oberfläche: unten links auf deinen Benutzernamen klicken, dann „Create new API token“.",
+      "docsLabel": "Anleitung",
+      "connectedLabel": "Verbunden",
+      "versionLabel": "Version",
+      "itemsLabel": "Items",
+      "statusLabel": "Status",
+      "checking": "Wird geprüft…",
+      "connectButton": "openHAB verbinden",
+      "disconnectButton": "Trennen",
+      "reauthTitle": "openHAB hat das Token abgelehnt",
+      "reauthBody": "Das gespeicherte Token oder Passwort funktioniert nicht mehr – vielleicht wurde es in openHAB gelöscht. Verbinde dich mit einem neuen.",
+      "statusHeading": "Nicht verbunden",
+      "statusNotConnected": "Verbinde openHAB mit seiner Adresse und einem API-Token.",
+      "openWarningTitle": "openHAB antwortet auch ohne Token",
+      "openWarningBody": "Jeder in deinem Netzwerk kann die Geräte dieses Hauses schalten, mit oder ohne Tiedenwerk. openHAB erlaubt das standardmäßig. Um es zu schließen, schalte in openHAB unter Einstellungen → API Security die „Implicit user role“ aus; Tiedenwerk funktioniert mit seinem Token weiter.",
+      "openWarningShort": "openHAB hat auch ohne Token geantwortet: Jeder in deinem Netzwerk kann seine Geräte schalten. Nach dem Speichern steht auf dieser Seite, wie du das schließt.",
+      "connectDialogTitle": "openHAB verbinden",
+      "urlLabel": "openHAB-Adresse",
+      "urlHint": "So, wie du openHAB im Browser in deinem Netzwerk öffnest, z. B. http://openhab.local:8080. Der Tiedenwerk-Server muss es erreichen können.",
+      "tokenLabel": "API-Token",
+      "tokenHint": "Beginnt mit „oh.“. Bleibt auf dem Tiedenwerk-Server; Bildschirme bekommen es nie.",
+      "usernameLabel": "openHAB-Benutzername",
+      "passwordLabel": "Passwort",
+      "passwordHint": "Funktioniert nur, wenn openHAB Basic-Authentifizierung erlaubt („Allow Basic Authentication“ unter API Security). Ein Token ist die bessere Wahl.",
+      "showSecret": "Anzeigen",
+      "hideSecret": "Verbergen",
+      "useTokenInstead": "Stattdessen ein API-Token verwenden",
+      "useLoginInstead": "Stattdessen Benutzername und Passwort verwenden",
+      "testOk": "openHAB {version} hat mit {items} Items geantwortet.",
+      "testing": "Wird getestet…",
+      "testButton": "Testen",
+      "saving": "Wird gespeichert…",
+      "saveButton": "Testen und speichern",
+      "savedToast": "openHAB verbunden",
+      "saveFailed": "Die Verbindung konnte nicht gespeichert werden.",
+      "disconnectFailed": "openHAB konnte nicht getrennt werden.",
+      "errors": {
+        "bad_url": "Diese Adresse kann Tiedenwerk nicht verwenden. Nimm http:// oder https:// ohne Benutzername oder Passwort darin.",
+        "no_credentials": "Gib ein API-Token oder Benutzername und Passwort ein.",
+        "unreachable": "openHAB war unter dieser Adresse nicht erreichbar.",
+        "unauthorized": "openHAB hat das Token oder Passwort abgelehnt.",
+        "not_openhab": "Unter dieser Adresse hat etwas geantwortet, aber es sieht nicht nach openHAB aus."
+      }
     }
   },
   "settingsSearch": {
@@ -5513,7 +5564,10 @@
       "ok": "Verbunden mit {locationName}",
       "fail": "Diese URL mit diesem Token nicht erreichbar. Bitte beides prüfen.",
       "hideToken": "Token verbergen",
-      "showToken": "Token anzeigen"
+      "showToken": "Token anzeigen",
+      "choiceLabel": "Welches Smart Home nutzt ihr?",
+      "choiceHa": "Home Assistant",
+      "choiceOpenhab": "openHAB"
     },
     "weather": {
       "title": "Standort festlegen",
@@ -5563,6 +5617,20 @@
       "saved": "PIN gesetzt",
       "already": "Diese Familie hat schon eine PIN. Du kannst sie unter Einstellungen → Daten & Sicherheit ändern.",
       "saveError": "Die PIN konnte nicht gesetzt werden. Versuch es noch einmal."
+    },
+    "openhab": {
+      "title": "openHAB verbinden",
+      "description": "Optional. Füge die Adresse deines openHAB und ein API-Token ein (openHAB-Oberfläche → dein Benutzername → Create new API token). Du kannst es auch später in den Einstellungen verbinden.",
+      "urlLabel": "openHAB-Adresse",
+      "tokenLabel": "API-Token",
+      "tokenHelp": "Beginnt mit „oh.“.",
+      "showToken": "Token anzeigen",
+      "hideToken": "Token verbergen",
+      "test": "Verbindung testen",
+      "testing": "Wird getestet…",
+      "ok": "Mit openHAB {version} verbunden ({items} Items)",
+      "openWarning": "openHAB hat auch ohne Token geantwortet, also kann jeder in deinem Netzwerk seine Geräte schalten. Einstellungen → openHAB erklärt, wie du das schließt.",
+      "fail": "Die openHAB-Verbindung konnte nicht gespeichert werden."
     }
   },
   "einkaufen": {

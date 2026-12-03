@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { familyIdFrom, rowInFamily } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import type { CatalogueItemInsert } from "@/types/database";
+import { readHomeProvider } from "@/lib/home/provider-server";
 
 export const dynamic = "force-dynamic";
 
@@ -141,9 +142,23 @@ export async function POST(request: NextRequest) {
 
   const nextPosition = (maxRow?.position ?? -1) + 1;
 
+  // A device belongs to the smart home the family uses now (RFC-013 §4.4);
+  // the server decides, never the request. A built-in tile has no provider
+  // and keeps the column's default.
+  let provider: "ha" | "openhab" = "ha";
+  if (kind === "ha_entity") {
+    try {
+      provider = await readHomeProvider(familyId);
+    } catch (err) {
+      console.error("[catalogue] provider read error:", err);
+      return NextResponse.json({ error: "settings unavailable" }, { status: 500 });
+    }
+  }
+
   const insert: CatalogueItemInsert = {
     family_id: familyId,
     kind,
+    provider,
     entity_id: kind === "ha_entity" ? entityId : null,
     builtin_key: kind === "builtin" ? builtinKey : null,
     name,

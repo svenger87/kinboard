@@ -1,0 +1,23 @@
+{
+  "version": "8",
+  "locale": "en_US",
+  "measurementSystem": "SI",
+  "runtimeInfo": {
+    "version": "4.3.11",
+    "buildString": "Release Build"
+  },
+  "links": [
+    {
+      "type": "things",
+      "url": "http://openhab.local:8080/rest/things"
+    },
+    {
+      "type": "inbox",
+      "url": "http://openhab.local:8080/rest/inbox"
+    },
+    {
+      "type": "audio",
+      "url": "http://openhab.local:8080/rest/audio"
+    }
+  ]
+}

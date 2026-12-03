@@ -19,6 +19,8 @@ import { isFamilyTimeZone } from "@/lib/integration-event-input";
 import { checkCameraDoorbells } from "@/lib/camera-takeover";
 import { isCalendarSyncRangeDays, CALENDAR_SYNC_RANGE_DAYS } from "@/lib/calendar-sync-range";
 import { MAX_TIMER_PRESETS, MAX_TIMER_PRESET_MINUTES, isTimerWidgetSettings } from "@/lib/timer-presets";
+import { isHomeProviderId } from "@/lib/home/provider";
+import { openhabBase } from "@/lib/openhab/client";
 
 // Every verb here reads or writes one family's settings row, and the family
 // was picked entirely by the caller. That covered integration config — Home
@@ -75,7 +77,9 @@ async function requireUnlockForSecrets(
   session: Parameters<typeof requireSettingsUnlock>[0],
   key: unknown,
 ): Promise<NextResponse | null> {
-  if (typeof key !== "string" || !SECRET_FIELDS[key]) return null;
+  // The home provider holds no secret, but it decides which credential every
+  // tap on a tile is sent with (RFC-013 §5), so it is guarded like one.
+  if (typeof key !== "string" || (!SECRET_FIELDS[key] && key !== SETTINGS_KEYS.homeProvider)) return null;
   return requireSettingsUnlock(session);
 }
 
@@ -187,6 +191,25 @@ export async function PUT(request: NextRequest) {
     if ("embedded_dashboards" in value) {
       value = { ...value, embedded_dashboards: embeddedDashboards(value) };
     }
+  }
+
+  // RFC-013 §5: "ha" or "openhab", nothing else — a stray value would be
+  // read as Home Assistant everywhere while the page showed something else.
+  if (key === SETTINGS_KEYS.homeProvider && !isHomeProviderId(value)) {
+    return NextResponse.json(
+      { error: "home_provider must be \"ha\" or \"openhab\"" },
+      { status: 400 }
+    );
+  }
+
+  // The openHAB address is where its token is sent: http(s), with no
+  // username, password, query or fragment in it (the same rule as Home
+  // Assistant's, lib/openhab/client.ts).
+  if (key === SETTINGS_KEYS.openhab && (!value || typeof value !== "object" || !openhabBase(value.url))) {
+    return NextResponse.json(
+      { error: "openhab.url must be an http(s) address without a username, password, query or fragment" },
+      { status: 400 }
+    );
   }
 
   // The family's time zone decides when its day starts and ends, in the

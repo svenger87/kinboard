@@ -470,6 +470,7 @@ export type Database = {
           kind: "ha_entity" | "builtin"
           name: string
           position: number
+          provider: "ha" | "openhab"
           room: string | null
           room_id: string | null
           updated_at: string
@@ -484,6 +485,7 @@ export type Database = {
           kind: "ha_entity" | "builtin"
           name: string
           position?: number
+          provider?: "ha" | "openhab"
           room?: string | null
           room_id?: string | null
           updated_at?: string
@@ -498,6 +500,7 @@ export type Database = {
           kind?: "ha_entity" | "builtin"
           name?: string
           position?: number
+          provider?: "ha" | "openhab"
           room?: string | null
           room_id?: string | null
           updated_at?: string

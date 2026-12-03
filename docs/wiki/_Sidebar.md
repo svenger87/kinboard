@@ -18,6 +18,7 @@
 **Integrations**
 - [[Google Calendar|Google-Calendar]]
 - [[Home Assistant|Home-Assistant]]
+- [[openHAB]]
 - [[Immich photos|Immich]]
 - [[Bring! shopping|Bring]]
 - [[OpenWeatherMap|OpenWeatherMap]]
