@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Implemented: shipped in 1.13.0 — step 1 #370 (rc.14), step 2 #371 (rc.15), the shop (step 3) #375 (rc.16), mood (step 4) #369 (rc.14); prices and stage thresholds per family #480 (1.16.0). Step 5 (dropping the old `pocket_money_accounts` columns) prepared: the app stops reading and writing them after 1.52.0-rc.2 (#PR); the drop itself waits until that is the oldest release a rollback can land on, §7 |
+| **Status** | Implemented: shipped in 1.13.0 — step 1 #370 (rc.14), step 2 #371 (rc.15), the shop (step 3) #375 (rc.16), mood (step 4) #369 (rc.14); prices and stage thresholds per family #480 (1.16.0). Step 5 (dropping the old `pocket_money_accounts` columns) prepared: the app stops reading and writing them after 1.52.0-rc.2 (#686); the drop itself waits until that is the oldest release a rollback can land on, §7 |
 | **Depends on** | RFC-016 (drawn creatures), #353 (points mode, rewards), #361 (server-only writes) |
 | **Decisions taken** | 2026-10-06 by the maintainer, §2 |
 
@@ -146,7 +146,7 @@ and only owned items can be worn.
 
    **The order.** First a release whose import takes the columns off the
    account rows and derives an old backup's creatures itself, before
-   anything is written, and whose demo seed writes `creatures` (#PR, the
+   anything is written, and whose demo seed writes `creatures` (#686, the
    first release after 1.52.0-rc.2). Then, once that release is the stable and the oldest image a
    rollback can land on, a migration drops the list above, `IF EXISTS`
    throughout, with `schema-expectations.json` and `database.generated.ts`
