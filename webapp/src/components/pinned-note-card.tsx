@@ -18,9 +18,10 @@ import { NoteView } from "@/components/note-canvas";
  * Two placements, one note. On the classic Home it stands in the
  * header, in the empty space to the left of the clock
  * (`placement="header"`; the clock block positions it there, out of
- * the flow, so the clock never moves). The compact Home has no such
- * space, so there it keeps a card of its own under the clock block
- * (`placement="card"`).
+ * the flow, and steps its own column to the right while a note is
+ * pinned, so the card and the clock keep a clear gap). The compact
+ * Home has no such space, so there it keeps a card of its own under
+ * the clock block (`placement="card"`).
  *
  * Either way the note is deliberately small — a sticky note on the
  * wall, not a second screen: at most 40rem wide, with the note cropped

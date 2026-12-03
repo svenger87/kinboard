@@ -225,6 +225,13 @@ test.describe("the note plugin's wiring", () => {
     const clockBlock = read(join(SRC, "components", "widgets", "home-clock-block.tsx"));
     expect(clockBlock).toContain("note?: ReactNode");
     expect(clockBlock).toContain("absolute inset-y-0 left-0");
+    // While a note is pinned the clock column steps right by a fixed
+    // shift — the slot is as wide as the space the centred clock leaves,
+    // so without the step the card's edge lands on the clock's first
+    // digit. Unpinned days hand the block no note and nothing shifts.
+    expect(clockBlock).toContain("NOTE_CLOCK_SHIFT_PX = 110");
+    expect(clockBlock).toContain("x: clockShift");
+    expect(clockBlock).toContain("translateX(${clockShift}px)");
     expect(card).toContain('placement?: "header" | "card"');
     const saver = read(join(SRC, "components", "screensaver.tsx"));
     expect(saver).toContain("SETTINGS_KEYS.familyNote");

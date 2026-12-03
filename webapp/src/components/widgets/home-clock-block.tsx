@@ -20,6 +20,14 @@ interface HomeClockBlockProps {
 }
 
 /**
+ * How far the clock column steps to the right, in pixels, while a note is
+ * pinned beside it — enough that the note's card and the clock's first
+ * digit keep a clear gap (measured on the 1920x1200 panel: the card ends
+ * around x=735 and the shifted clock's first digit starts around x=850).
+ */
+const NOTE_CLOCK_SHIFT_PX = 110;
+
+/**
  * The block at the top of the built-in Home: clock, date and week, greeting,
  * family members and today strip (RFC-022 §3.2).
  *
@@ -30,14 +38,23 @@ interface HomeClockBlockProps {
  *
  * The classic arrangement also takes the family's pinned note as a prop and
  * stands it in the empty space to the left of the clock. The slot is
- * absolutely positioned inside this section, so the clock keeps the exact
- * centre it has always had, with the note or without it — and a day with no
- * pinned note renders this block exactly as before. The compact arrangement
- * has no such space beside its clock and never receives the note.
+ * absolutely positioned inside this section, out of the flow — but the slot
+ * is as wide as the space the centred clock leaves on its left, so the
+ * card's edge would land on the clock's first digit. While a note is
+ * pinned, the clock column therefore steps to the right by
+ * NOTE_CLOCK_SHIFT_PX, leaving a clear band of air between the note and
+ * the clock; the clock sits off-centre on those days, which is the trade
+ * the family asked for. A day with no pinned note renders this block
+ * exactly as before, the clock at its exact centre. The compact
+ * arrangement has no such space beside its clock and never receives
+ * the note.
  */
 export function HomeClockBlock({ layout, showSeconds, note }: HomeClockBlockProps) {
   const t = useTranslations("dashboard");
   const compact = layout === "compact";
+  // The step described above: only the classic arrangement ever receives
+  // a note, and only a pinned one shifts the column.
+  const clockShift = !compact && note ? NOTE_CLOCK_SHIFT_PX : 0;
 
   return (
     // Top Section - Clock.
@@ -59,8 +76,8 @@ export function HomeClockBlock({ layout, showSeconds, note }: HomeClockBlockProp
         {/* One tick for the clock, the date and the greeting. */}
         <ClockProvider showSeconds={showSeconds}>
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, y: 20, x: clockShift }}
+            animate={{ opacity: 1, y: 0, x: clockShift }}
             transition={{ duration: 0.32, ease: "easeOut" }}
             role="timer"
             // NOT a live region. This value changes every 60s — every second when
@@ -79,7 +96,12 @@ export function HomeClockBlock({ layout, showSeconds, note }: HomeClockBlockProp
         </ClockProvider>
       </div>
       <div className={compact ? "min-w-0" : "contents"}>
-        <div className={compact ? "" : "mt-6 lg:mt-10"}>
+        {/* The members stand in the clock's column, so they take the same
+            step right while a note is pinned. */}
+        <div
+          className={compact ? "" : "mt-6 lg:mt-10"}
+          style={clockShift ? { transform: `translateX(${clockShift}px)` } : undefined}
+        >
           <FamilyMembers className={compact ? "flex-wrap" : ""} />
         </div>
         <div className="mt-4 mb-4 w-full lg:mb-6">
@@ -88,9 +110,10 @@ export function HomeClockBlock({ layout, showSeconds, note }: HomeClockBlockProp
       </div>
       {!compact && note ? (
         // The pinned note's slot: out of the flow, on the left, centred
-        // against the clock column, so nothing above moves when a note
-        // is pinned or unpinned. The slot itself is click-through; only
-        // the card takes taps.
+        // against the clock column. The column's step right is a
+        // transform, so nothing reflows when a note is pinned or
+        // unpinned. The slot itself is click-through; only the card
+        // takes taps.
         <div className="pointer-events-none absolute inset-y-0 left-0 z-[2] flex w-[min(38%,46rem)] items-center">
           {note}
         </div>
