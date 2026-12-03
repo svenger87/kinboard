@@ -14,6 +14,10 @@ const bank = JSON.parse(readFileSync("src/lib/trivia/bank.json", "utf8")) as {
   cats: string[];
   qs: unknown[][];
 };
+const bankFr = JSON.parse(readFileSync("src/lib/trivia/bank.fr.json", "utf8")) as {
+  cats: string[];
+  qs: unknown[][];
+};
 const route = readFileSync("src/app/api/trivia/route.ts", "utf8");
 const component = readFileSync("src/components/screensaver-trivia.tsx", "utf8");
 
@@ -31,6 +35,34 @@ test("every bank question carries three wrong answers beside the correct one", (
     expect(new Set(wrong).size).toBe(3);
     expect(wrong).not.toContain(a);
   }
+});
+
+test("every French bank question passes the same integrity checks", () => {
+  expect(bankFr.qs.length).toBeGreaterThan(4000);
+  const seen = new Set<string>();
+  for (const row of bankFr.qs) {
+    expect(row).toHaveLength(7);
+    const [cat, difficulty, q, a, w1, w2, w3] = row as [number, number, string, string, string, string, string];
+    expect(bankFr.cats[cat]).toBeTruthy();
+    expect([0, 1, 2]).toContain(difficulty);
+    expect(q.length).toBeGreaterThan(0);
+    expect(a.length).toBeGreaterThan(0);
+    const wrong = [w1, w2, w3];
+    for (const w of wrong) expect(w.length).toBeGreaterThan(0);
+    expect(new Set(wrong).size).toBe(3);
+    expect(wrong).not.toContain(a);
+    // The builder drops repeats; a duplicate question in the packed
+    // bank would show the same question twice on the board.
+    const key = q.toLowerCase();
+    expect(seen.has(key)).toBe(false);
+    seen.add(key);
+  }
+});
+
+test("the French bank's source and licence are noted beside it", () => {
+  const notice = readFileSync("src/lib/trivia/NOTICE.md", "utf8");
+  expect(notice).toContain("OpenQuizzDB");
+  expect(existsSync("src/plugins/games/trivia/bank.fr.json")).toBe(false);
 });
 
 test("the trivia API returns the full choice set", () => {
