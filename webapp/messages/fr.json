@@ -499,7 +499,6 @@
     "media": "Média",
     "games": "Jeux",
     "videos": "Vidéos",
-    "note": "Note",
     "rewards": "Récompenses"
   },
   "cameras": {
@@ -548,7 +547,10 @@
     "toastPinFailed": "Échec du changement d'épingle",
     "fabAria": "Nouvelle note",
     "authorLabel": "Auteur",
-    "authorNone": "Personne"
+    "authorNone": "Personne",
+    "modeLabel": "Écrire ou dessiner",
+    "modeWrite": "Écrire",
+    "modeDraw": "Dessiner"
   },
   "schedule": {
     "title": "Emploi du temps",
@@ -1161,8 +1163,8 @@
     "itemGamesDescription": "Les jeux intégrés à Tiedenwerk",
     "itemVideosLabel": "Vidéos",
     "itemVideosDescription": "Les services de streaming qu'ouvre le bouton Vidéos",
-    "itemNoteLabel": "Note",
-    "itemNoteDescription": "La note manuscrite qu'ouvre le bouton Note",
+    "itemNoteLabel": "Notes",
+    "itemNoteDescription": "L'apparence des notes manuscrites de la famille",
     "itemPocketMoneyLabel": "Argent de poche",
     "itemPocketMoneyDescription": "Gérer les comptes des enfants, l'argent de poche et les intérêts",
     "itemCreaturesLabel": "Créatures et récompenses",
@@ -3034,7 +3036,7 @@
         "media": "Média",
         "games": "Jeux",
         "videos": "Vidéos",
-        "note": "Note"
+        "notes": "Notes"
       },
       "description": {
         "vehicles": "Suivez les voitures de votre foyer via les entités Home Assistant. Les pilotes Tesla et VE générique sont inclus.",
@@ -3046,7 +3048,7 @@
         "media": "Contrôlez depuis le tableau les enceintes et écrans que Home Assistant connaît déjà.",
         "games": "Des jeux intégrés à Tiedenwerk — puzzle, démineur, sudoku, mot mystère, quiz et solitaire, joués directement sur le tableau.",
         "videos": "Les services de streaming sur le tableau : YouTube, Netflix et les autres services de la famille, à un toucher.",
-        "note": "Une note manuscrite pour l'écran mural : dessinez-la sur la page Note et épinglez-la à la page d'accueil et à l'écran de veille."
+        "notes": "Les notes de la famille, tapées ou manuscrites : épinglez-en une à côté de l'horloge, dans l'écran de veille et sur la page d'accueil."
       }
     },
     "games": {
@@ -3072,12 +3074,12 @@
       "saved": "Enregistré",
       "saveFailed": "Échec de l'enregistrement — veuillez réessayer"
     },
-    "note": {
-      "title": "Note",
-      "description": "La note manuscrite qu'ouvre le bouton Note",
-      "intro": "Le bouton Note dans la navigation ouvre une page avec une grande feuille de papier. Dessinez dessus au doigt ou au stylet ; une note épinglée apparaît aussi sur la page d'accueil et dans l'écran de veille.",
-      "openNote": "Ouvrir la page Note",
-      "styleTitle": "L'apparence de la note",
+    "notes": {
+      "title": "Notes",
+      "description": "L'apparence des notes manuscrites de la famille",
+      "intro": "Les notes peuvent être tapées ou dessinées à la main sur la page Notes. Ces réglages habillent les notes dessinées — et toute note épinglée au mur : note adhésive ou papier simple, et la couleur du papier.",
+      "openNotes": "Ouvrir la page Notes",
+      "styleTitle": "L'apparence des notes dessinées",
       "styleSticky": "Note adhésive",
       "stylePlain": "Papier simple",
       "paperTitle": "Couleur du papier",
@@ -4004,9 +4006,9 @@
       "stonks": "actions, bourse, liste de suivi, investissements, ETF, portefeuille",
       "games": "jeux, jouer, puzzle, démineur, sudoku, mot mystère, jeu de mots, quiz, solitaire",
       "videos": "vidéos, streaming, regarder, tv, netflix, youtube, hulu, disney",
-      "note": "note, dessiner, dessin, manuscrit, écriture, épingler, tableau blanc, note adhésive, style, couleur du papier, arrière-plan",
-      "note_style": "note adhésive, papier simple, style, apparence",
-      "note_paper": "couleur du papier, arrière-plan, jaune, rose, menthe, bleu ciel, crème",
+      "notes": "note, dessiner, dessin, manuscrit, écriture, épingler, tableau blanc, note adhésive, style, couleur du papier, arrière-plan",
+      "notes_style": "note adhésive, papier simple, style, apparence",
+      "notes_paper": "couleur du papier, arrière-plan, jaune, rose, menthe, bleu ciel, crème",
       "pocket-money": "argent de poche, enfants, épargne, intérêts, argent, points, récompenses, points de tâches",
       "media-players": "médias, musique, enceintes, Sonos, télé, lecteurs",
       "google": "Google, Google Agenda, compte, synchroniser",
@@ -5325,7 +5327,8 @@
     "toastDeleteFailed": "Échec de la suppression de la note",
     "emptyAction": "Créer votre première note",
     "showLess": "Afficher moins",
-    "moreCount": "+{count} autres"
+    "moreCount": "+{count} autres",
+    "drawnNote": "Note manuscrite"
   },
   "wasteCollectionWidget": {
     "loadingAria": "Chargement du calendrier des déchets",

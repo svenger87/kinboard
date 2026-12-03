@@ -16,7 +16,6 @@ import {
   GraduationCap,
   Gamepad2,
   Clapperboard,
-  PenLine,
   History,
   Home,
   Info,
@@ -40,6 +39,7 @@ import {
   ShieldCheck,
   Sparkles,
   ShoppingCart,
+  StickyNote,
   Ticket,
   Trash2,
   Users,
@@ -184,7 +184,7 @@ const pocketMoney = page({ id: "pocket-money", href: "/settings/pocket-money", c
 const mediaPlayers = page({ id: "media-players", href: "/settings/media-players", category: "connections", labelKey: "media.settingsTitle", descriptionKey: "media.settingsDescription", icon: Music, menu: true, visibility: { plugin: "media" } });
 const games = page({ id: "games", href: "/settings/games", category: "connections", labelKey: "settings.itemGamesLabel", descriptionKey: "settings.itemGamesDescription", icon: Gamepad2, menu: true, visibility: { plugin: "games" } });
 const videos = page({ id: "videos", href: "/settings/videos", category: "connections", labelKey: "settings.itemVideosLabel", descriptionKey: "settings.itemVideosDescription", icon: Clapperboard, menu: true, visibility: { plugin: "videos" } });
-const note = page({ id: "note", href: "/settings/note", category: "board", labelKey: "settings.itemNoteLabel", descriptionKey: "settings.itemNoteDescription", icon: PenLine, menu: true, visibility: { plugin: "note" } });
+const note = page({ id: "notes", href: "/settings/notes", category: "board", labelKey: "settings.itemNoteLabel", descriptionKey: "settings.itemNoteDescription", icon: StickyNote, menu: true, visibility: { plugin: "notes" } });
 
 // Reached from another settings page rather than the menu.
 const google = page({ id: "google", href: "/settings/google", category: "calendars", labelKey: "settings.itemGoogleLabel", descriptionKey: "settings.itemGoogleDescription", icon: Calendar });
@@ -371,8 +371,8 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     { anchor: "custom", labelKey: "settings.videos.customHeading" },
   ]),
   ...sectionsOf(note, [
-    { anchor: "style", labelKey: "settings.note.styleTitle" },
-    { anchor: "paper", labelKey: "settings.note.paperTitle" },
+    { anchor: "style", labelKey: "settings.notes.styleTitle" },
+    { anchor: "paper", labelKey: "settings.notes.paperTitle" },
   ]),
   ...sectionsOf(pocketMoney, [
     { anchor: "currency", labelKey: "settings.pocketMoney.currencyLabel" },

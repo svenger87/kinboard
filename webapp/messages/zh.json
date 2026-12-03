@@ -499,8 +499,7 @@
     "media": "媒体",
     "rewards": "奖励",
     "games": "游戏",
-    "videos": "视频",
-    "note": "手写便签"
+    "videos": "视频"
   },
   "cameras": {
     "title": "摄像头",
@@ -548,7 +547,10 @@
     "toastPinFailed": "更改置顶状态失败",
     "fabAria": "新建笔记",
     "authorLabel": "作者",
-    "authorNone": "无"
+    "authorNone": "无",
+    "modeLabel": "打字或手写",
+    "modeWrite": "打字",
+    "modeDraw": "手写"
   },
   "schedule": {
     "title": "课程表",
@@ -1161,8 +1163,8 @@
     "itemGamesDescription": "Tiedenwerk 内置的游戏",
     "itemVideosLabel": "视频",
     "itemVideosDescription": "视频按钮打开的流媒体服务",
-    "itemNoteLabel": "手写便签",
-    "itemNoteDescription": "手写便签按钮打开的手写便签",
+    "itemNoteLabel": "笔记",
+    "itemNoteDescription": "家人手写笔记的外观",
     "itemPocketMoneyLabel": "零花钱",
     "itemPocketMoneyDescription": "管理孩子的账户、零花钱和利息",
     "itemCreaturesLabel": "小伙伴与奖励",
@@ -3034,7 +3036,7 @@
         "media": "媒体",
         "games": "游戏",
         "videos": "视频",
-        "note": "手写便签"
+        "notes": "笔记"
       },
       "description": {
         "vehicles": "通过 Home Assistant 实体跟踪你家里的汽车。Tesla 和通用电动车驱动程序随核心一起提供。",
@@ -3046,7 +3048,7 @@
         "media": "直接在看板上控制 Home Assistant 已经知道的扬声器和屏幕。",
         "games": "Tiedenwerk 内置的游戏 — 拼图、扫雷、数独、猜成语、知识问答和纸牌，直接在看板上玩。",
         "videos": "看板上的流媒体服务：YouTube、Netflix 和家里的其他服务，只需点击一次。",
-        "note": "给墙上看板的手写便签：在便签页面上画，并固定到主页和屏保。"
+        "notes": "家人的笔记，可打字可手写：把一条固定到时钟旁、屏保和主页上。"
       }
     },
     "games": {
@@ -3072,12 +3074,12 @@
       "saved": "已保存",
       "saveFailed": "无法保存 — 请重试"
     },
-    "note": {
-      "title": "手写便签",
-      "description": "手写便签按钮打开的手写便签",
-      "intro": "导航中的手写便签按钮打开一个页面，上面有一张大纸。用手指或触控笔在上面画；固定后的便签还会显示在主页和屏保上。",
-      "openNote": "打开便签页面",
-      "styleTitle": "便签外观",
+    "notes": {
+      "title": "笔记",
+      "description": "家人手写笔记的外观",
+      "intro": "笔记可以在笔记页面上打字或手写。这些设置决定手写笔记——以及固定到墙上的任何笔记——的外观：便利贴或普通纸张，以及纸张颜色。",
+      "openNotes": "打开笔记页面",
+      "styleTitle": "手写笔记外观",
       "styleSticky": "便利贴",
       "stylePlain": "普通纸张",
       "paperTitle": "纸张颜色",
@@ -4075,9 +4077,9 @@
       "stonks_watchlist": "观察列表，股票，股份，移除，昵称",
       "games_library": "游戏，游戏库，内置，拼图，扫雷，数独，猜成语，问答，纸牌",
       "videos": "视频，流媒体，观看，电视，netflix，youtube，hulu，disney",
-      "note": "便签，手写，画画，涂鸦，固定，白板，便利贴，样式，纸张颜色，背景",
-      "note_style": "便利贴，普通纸张，样式，外观",
-      "note_paper": "纸张颜色，背景，黄色，粉色，薄荷绿，天蓝色，米白色",
+      "notes": "便签，手写，画画，涂鸦，固定，白板，便利贴，样式，纸张颜色，背景",
+      "notes_style": "便利贴，普通纸张，样式，外观",
+      "notes_paper": "纸张颜色，背景，黄色，粉色，薄荷绿，天蓝色，米白色",
       "videos_services": "服务，youtube，netflix，prime video，hulu，disney+，流媒体",
       "videos_custom": "自己的服务，添加服务，自定义，链接，地址",
       "pocket-money_currency": "货币，欧元，美元，英镑，钱",
@@ -5325,7 +5327,8 @@
     "toastDeleteFailed": "删除便签失败",
     "emptyAction": "创建你的第一条便签",
     "showLess": "显示更少",
-    "moreCount": "还有 {count} 条"
+    "moreCount": "还有 {count} 条",
+    "drawnNote": "手写笔记"
   },
   "wasteCollectionWidget": {
     "loadingAria": "正在加载垃圾回收日程",

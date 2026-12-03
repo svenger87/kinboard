@@ -405,8 +405,10 @@
     "deleted_at",
     "family_id",
     "id",
+    "kind",
     "person_id",
     "pinned",
+    "strokes",
     "updated_at"
   ],
   "notification_logs": [

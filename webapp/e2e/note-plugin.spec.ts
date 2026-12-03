@@ -24,17 +24,20 @@ import {
 } from "../src/lib/note";
 
 /**
- * The handwritten note, as data and as wiring.
+ * Handwritten notes, as data and as wiring.
  *
- * The note is strokes in a settings row, rendered by one function
- * (drawNoteStrokes in lib/note.ts) on every surface that shows it —
- * the editor, the home card, the screensaver (in the trivia block's
- * place) and the PNG export. A regression in that arrangement (a second renderer, a
- * stroke the parser drops, the plugin registered but not in the nav)
- * would not fail a render test, because every surface would still
- * draw *something*. So the bank of behaviour is pinned here: the
- * parse/serialize round-trip, the validation that keeps a damaged
- * value from breaking a surface, and the source-level wiring.
+ * A drawn note is strokes on a notes-table record, rendered by one
+ * function (drawNoteStrokes in lib/note.ts) on every surface that
+ * shows it — the editor, the list, the home card, the screensaver (in
+ * the trivia block's place) and the PNG export. A regression in that
+ * arrangement (a second renderer, a stroke the parser drops, the
+ * plugin registered but not in the nav) would not fail a render test,
+ * because every surface would still draw *something*. So the bank of
+ * behaviour is pinned here: the parse/serialize round-trip, the
+ * validation that keeps a damaged value from breaking a surface, and
+ * the source-level wiring. (parseFamilyNote still reads the
+ * pre-unification settings note — the dress lives in that row, and
+ * migration 108 reads the old note out of it.)
  */
 
 const WEBAPP = join(__dirname, "..");
@@ -234,24 +237,34 @@ test.describe("the note's content crop", () => {
   });
 });
 
-test.describe("the note plugin's wiring", () => {
-  test("the plugin keeps its identity and ships switched off", () => {
-    const manifest = read(join(SRC, "plugins", "note", "index.ts"));
-    expect(manifest).toContain('id: "note"');
-    expect(manifest).toContain("defaultEnabled: false");
-    expect(manifest).toContain('href: "/note"');
-    expect(manifest).toContain('i18nNamespace: "note"');
+test.describe("the notes plugin's wiring", () => {
+  test("the plugin is the unified Notes plugin and ships switched on", () => {
+    const manifest = read(join(SRC, "plugins", "notes", "index.ts"));
+    expect(manifest).toContain('id: "notes"');
+    // Notes are the board's own page, not an extra: no opt-in default.
+    expect(manifest).not.toContain("defaultEnabled: false");
+    expect(manifest).toContain('href: "/notes"');
+    expect(manifest).toContain('href: "/settings/notes"');
+    expect(manifest).toContain('i18nNamespace: "notes"');
     const registry = read(join(SRC, "plugins", "registry.ts"));
-    expect(registry).toContain("notePlugin");
+    expect(registry).toContain("notesPlugin");
+    expect(registry).not.toContain("notePlugin");
+    // One navigation entry: the unified Notes. The old /note entry is gone.
     const constants = read(join(SRC, "lib", "constants.ts"));
-    expect(constants).toContain('{ href: "/note", icon: PenLine, labelKey: "note" }');
+    expect(constants).toContain('{ href: "/notes", icon: StickyNote, labelKey: "notes" },');
+    expect(constants).not.toContain('href: "/note"');
+    // The dress still lives in the family's settings row.
     const keys = read(join(SRC, "lib", "settings-keys.ts"));
     expect(keys).toContain('familyNote: "family_note"');
   });
 
-  test("both routes exist", () => {
-    expect(existsSync(join(SRC, "app", "note", "page.tsx")), "route /note").toBe(true);
-    expect(existsSync(join(SRC, "app", "settings", "note", "page.tsx")), "route /settings/note").toBe(true);
+  test("the unified routes exist, and the old addresses redirect to them", () => {
+    expect(existsSync(join(SRC, "app", "notes", "page.tsx")), "route /notes").toBe(true);
+    expect(existsSync(join(SRC, "app", "settings", "notes", "page.tsx")), "route /settings/notes").toBe(true);
+    const notePage = read(join(SRC, "app", "note", "page.tsx"));
+    expect(notePage).toContain('redirect("/notes")');
+    const noteSettings = read(join(SRC, "app", "settings", "note", "page.tsx"));
+    expect(noteSettings).toContain('redirect("/settings/notes")');
   });
 
   test("one renderer: editor, views and the PNG export all paint through drawNoteStrokes", () => {
@@ -262,11 +275,14 @@ test.describe("the note plugin's wiring", () => {
     expect(lib).toMatch(/renderNoteCanvas[\s\S]*drawNoteStrokes\(ctx, strokes, w, h, box, paperColor\)/);
     const canvas = read(join(SRC, "components", "note-canvas.tsx"));
     expect(canvas).toContain("drawNoteStrokes");
-    const notePage = read(join(SRC, "app", "note", "page.tsx"));
-    expect(notePage).toContain("notePngBlob");
-    expect(notePage).toContain("noteExportFilename");
+    // The drawing tools live in the editor component the Notes page mounts.
+    const editor = read(join(SRC, "components", "note-editor.tsx"));
+    expect(editor).toContain("notePngBlob");
+    expect(editor).toContain("noteExportFilename");
+    const notesPage = read(join(SRC, "app", "notes", "page.tsx"));
+    expect(notesPage).toContain("NoteEditor");
     // Nothing frames or fetches: the note is drawn on the device.
-    for (const file of [notePage, canvas]) {
+    for (const file of [editor, canvas]) {
       expect(file).not.toContain("<iframe");
       expect(file).not.toMatch(/fetch\(\s*["'`]https?:/);
     }
@@ -275,21 +291,22 @@ test.describe("the note plugin's wiring", () => {
   test("the pin reaches the home page and the screensaver", () => {
     const home = read(join(SRC, "app", "page.tsx"));
     expect(home).toContain("PinnedNoteCard");
+    expect(home).toContain("pinnedWallNote");
     const card = read(join(SRC, "components", "pinned-note-card.tsx"));
-    expect(card).toContain('useIsPluginEnabled("note", false)');
-    expect(card).toContain("note.pinned");
-    expect(card).toContain("SETTINGS_KEYS.familyNote");
-    // The card is capped at sticky-note size, not the full column width.
-    expect(card).toContain("40rem");
+    expect(card).toContain('useIsPluginEnabled("notes", true)');
+    // The wall pick comes from the notes table now, not the settings row.
+    expect(card).toContain("pinnedWallNote");
+    expect(card).toContain('href="/notes"');
     // On the classic Home the note stands in the header, to the left of
     // the clock: the page hands it to the clock block as a prop and the
-    // block positions it out of the flow. It no longer stands as a card
-    // above the widget grid; the compact Home keeps that card.
+    // block positions it out of the flow. The compact Home keeps the
+    // card placement under its clock block.
     expect(home).toContain('<PinnedNoteCard placement="header"');
     expect(home).toContain('<PinnedNoteCard placement="card"');
     const clockBlock = read(join(SRC, "components", "widgets", "home-clock-block.tsx"));
     expect(clockBlock).toContain("note?: ReactNode");
     expect(clockBlock).toContain("absolute inset-y-0 left-0");
+    expect(clockBlock).toContain("min(38%,46rem)");
     // While a note is pinned the clock column steps right by a fixed
     // shift — the slot is as wide as the space the centred clock leaves,
     // so without the step the card's edge lands on the clock's first
@@ -297,9 +314,9 @@ test.describe("the note plugin's wiring", () => {
     expect(clockBlock).toContain("NOTE_CLOCK_SHIFT_PX = 110");
     expect(clockBlock).toContain("x: clockShift");
     expect(clockBlock).toContain("translateX(${clockShift}px)");
-    expect(card).toContain('placement?: "header" | "card"');
+    expect(card).toContain('placement: "header" | "card"');
     const saver = read(join(SRC, "components", "screensaver.tsx"));
-    expect(saver).toContain("SETTINGS_KEYS.familyNote");
+    expect(saver).toContain("pinnedWallNote");
     expect(saver).toContain("NoteView");
     expect(saver).toContain("NOTE_SLIDE_EVERY");
     // In the screensaver the note stands in the trivia block's place —
@@ -316,32 +333,35 @@ test.describe("the note plugin's wiring", () => {
     expect(card).toContain("noteStyle");
     expect(card).toContain("notePaperColor");
     expect(card).toContain("-rotate-1");
-    expect(card).toContain("paperColor={paperColor}");
+    expect(card).toContain("paperColor={paper}");
     // The ✕ is a sibling of the link, not a passenger inside it: it
-    // unpins through the same settings write the Note page's Unpin
+    // unpins through the same notes-table write the Notes page's unpin
     // makes, and it never navigates.
     expect(card).toContain('data-testid="pinned-note-dismiss"');
     expect(card).toContain('aria-label={t("dismiss")}');
-    expect(card).toContain("useUpdateSetting");
+    expect(card).toContain("useUpdateNote");
     expect(card).toContain("pinned: false");
     expect(card.indexOf("</Link>")).toBeLessThan(card.indexOf('data-testid="pinned-note-dismiss"'));
     // The editor writes on the same paper the displays show, and the
     // PNG export is printed on it too.
-    const notePage = read(join(SRC, "app", "note", "page.tsx"));
-    expect(notePage).toContain("notePaperColor");
-    expect(notePage).toContain("notePngBlob(strokes, paperColor)");
-    expect(notePage).toContain("paperColor={paperColor}");
-    // The dress is picked in Settings → Note, from the lib's lists.
-    const settings = read(join(SRC, "app", "settings", "note", "page.tsx"));
+    const editor = read(join(SRC, "components", "note-editor.tsx"));
+    expect(editor).toContain("notePngBlob(strokes, paperColor)");
+    const notesPage = read(join(SRC, "app", "notes", "page.tsx"));
+    expect(notesPage).toContain("notePaperColor");
+    expect(notesPage).toContain("paperColor={paperColor}");
+    // The dress is picked in Settings → Notes, from the lib's lists,
+    // merged onto the stored settings value fetched fresh.
+    const settings = read(join(SRC, "app", "settings", "notes", "page.tsx"));
     expect(settings).toContain("NOTE_STYLES");
     expect(settings).toContain("NOTE_PAPERS");
-    expect(settings).toContain("useUpdateSetting");
+    expect(settings).toContain("fetchSetting");
     // Its two sections are real settings-search sections: anchored on
     // the page and registered, so search can land on them.
     expect(settings).toContain('data-setting="style"');
     expect(settings).toContain('data-setting="paper"');
     const searchRegistry = read(join(SRC, "lib", "settings-search", "registry.ts"));
     expect(searchRegistry).toContain("sectionsOf(note");
+    expect(searchRegistry).toContain('visibility: { plugin: "notes" }');
     // The screensaver dresses the note too — and stays a passive
     // display: the dismiss lives on Home only.
     const saver = read(join(SRC, "components", "screensaver.tsx"));
@@ -356,34 +376,38 @@ test.describe("the note plugin's wiring", () => {
     expect(home).toContain("!hasPinnedNote ? undefined");
   });
 
-  test("every string the note shows exists in all four languages", () => {
+  test("every string the notes show exists in all four languages", () => {
     const paths = [
-      "nav.note",
+      "nav.notes",
       ...[
         "title", "intro", "penColour", "brushSize", "eraser", "undo", "clear",
         "save", "saving", "saved", "saveFailed", "unsaved", "pin", "unpin",
         "exportPng", "empty", "cardTitle", "dismiss",
       ].map((k) => `note.${k}`),
-      "settings.note.title",
-      "settings.note.description",
-      "settings.note.intro",
-      "settings.note.openNote",
-      "settings.note.styleTitle",
-      "settings.note.styleSticky",
-      "settings.note.stylePlain",
-      "settings.note.paperTitle",
-      "settings.note.paper.yellow",
-      "settings.note.paper.pink",
-      "settings.note.paper.mint",
-      "settings.note.paper.sky",
-      "settings.note.paper.cream",
+      "notes.modeLabel",
+      "notes.modeWrite",
+      "notes.modeDraw",
+      "notesWidget.drawnNote",
+      "settings.notes.title",
+      "settings.notes.description",
+      "settings.notes.intro",
+      "settings.notes.openNotes",
+      "settings.notes.styleTitle",
+      "settings.notes.styleSticky",
+      "settings.notes.stylePlain",
+      "settings.notes.paperTitle",
+      "settings.notes.paper.yellow",
+      "settings.notes.paper.pink",
+      "settings.notes.paper.mint",
+      "settings.notes.paper.sky",
+      "settings.notes.paper.cream",
       "settings.itemNoteLabel",
       "settings.itemNoteDescription",
-      "settingsSearch.keywords.note",
-      "settingsSearch.keywords.note_style",
-      "settingsSearch.keywords.note_paper",
-      "settings.plugins.label.note",
-      "settings.plugins.description.note",
+      "settingsSearch.keywords.notes",
+      "settingsSearch.keywords.notes_style",
+      "settingsSearch.keywords.notes_paper",
+      "settings.plugins.label.notes",
+      "settings.plugins.description.notes",
     ];
     for (const locale of LOCALES) {
       const bundle = JSON.parse(read(join(MESSAGES, `${locale}.json`)));

@@ -1,26 +1,28 @@
 /**
- * The family's handwritten note (the Note plugin): one note per family,
- * drawn with a finger or a stylus on the board's Note page and kept as
+ * Handwritten notes: a note drawn with a finger or a stylus, kept as
  * strokes — the list of polylines the hand actually made, each with its
  * colour and brush size — rather than as a picture of them.
  *
  * Strokes are the source of truth because they stay editable (reopening
- * the page draws the same strokes back onto the canvas, ready to be
+ * the note draws the same strokes back onto the canvas, ready to be
  * added to), they are resolution-independent (the home card, the
  * screensaver slide and the PNG export all render the same strokes at
  * their own size), and they are small: a page of handwriting is a few
  * kilobytes of points, where a raster of it is a megabyte.
  *
- * The note lives in the family's settings under `family_note`
- * (SETTINGS_KEYS.familyNote), the same family-scoped store the Videos
- * plugin keeps its service list in — no table of its own. Coordinates
- * are in a fixed 1920×1200 space (the wall panel's own shape), so a
- * note looks the same on every screen that renders it.
- *
- * The same row also carries how the note is dressed — its style
- * (sticky note or plain paper) and its paper colour, both picked in
- * Settings → Note. The dress is not part of the drawing: the strokes
- * stay what they are, and every surface dresses them the same way.
+ * A drawn note is a row of the family's notes (the `notes` table, kind
+ * 'drawn', its strokes in the row's `strokes` column), next to the typed
+ * notes it shares the Notes page, the pin and the wall displays with —
+ * so a family can keep as many drawn notes as typed ones. Before the
+ * unification the plugin kept its one note in the family's settings
+ * under `family_note` (SETTINGS_KEYS.familyNote); migration 108 turned
+ * that note into a drawn record, and the settings row now carries only
+ * how the family's drawn notes are dressed — their style (sticky note
+ * or plain paper) and paper colour, both picked in Settings → Notes.
+ * The dress is not part of the drawing: the strokes stay what they are,
+ * and every surface dresses them the same way. Coordinates are in a
+ * fixed 1920×1200 space (the wall panel's own shape), so a note looks
+ * the same on every screen that renders it.
  *
  * The eraser is not a mode of the data: an eraser stroke is a stroke in
  * the paper colour, painted over what is already there. Renderers
@@ -46,7 +48,7 @@ export interface FamilyNote {
   strokes: NoteStroke[];
   /** Pinned notes also show on the home page and in the screensaver rotation. */
   pinned: boolean;
-  /** How the note is dressed where it shows; absent reads as the default style. */
+  /** How drawn notes are dressed where they show; absent reads as the default style. */
   style?: NoteStyle;
   /** The paper's id from NOTE_PAPERS; absent reads as the default paper. */
   paper?: NotePaperId;
@@ -145,56 +147,157 @@ function parseStroke(raw: unknown): NoteStroke | null {
 }
 
 /**
- * The saved value as a note, or null when there is no usable note.
- * Anything that is not a note at all (nothing saved yet, a hand-edited
- * value) reads as null; inside a note, strokes that are not strokes are
- * dropped and points are clamped to the paper, so a damaged value can
- * never break a surface that renders it — at worst it shows less ink.
+ * A raw stroke list as validated strokes — the one validation every
+ * store of strokes goes through: the old settings note (below) and a
+ * drawn note record's `strokes` column alike. Strokes that are not
+ * strokes are dropped and points are clamped to the paper, so a damaged
+ * value can never break a surface that renders it — at worst it shows
+ * less ink. A value that is not a list at all reads as no strokes.
  */
-export function parseFamilyNote(saved: unknown): FamilyNote | null {
-  if (typeof saved !== "object" || saved === null) return null;
-  const { strokes, pinned, style, paper, updatedAt } = saved as {
-    strokes?: unknown;
-    pinned?: unknown;
-    style?: unknown;
-    paper?: unknown;
-    updatedAt?: unknown;
-  };
-  if (!Array.isArray(strokes)) return null;
+export function parseNoteStrokes(raw: unknown): NoteStroke[] {
+  if (!Array.isArray(raw)) return [];
   const out: NoteStroke[] = [];
   let total = 0;
-  for (const raw of strokes.slice(0, MAX_NOTE_STROKES)) {
-    const stroke = parseStroke(raw);
+  for (const item of raw.slice(0, MAX_NOTE_STROKES)) {
+    const stroke = parseStroke(item);
     if (!stroke) continue;
     total += stroke.points.length;
     if (total > MAX_NOTE_POINTS) break;
     out.push(stroke);
   }
+  return out;
+}
+
+/**
+ * How the family's drawn notes are dressed — the fields of the
+ * `family_note` settings row that outlived the unification. The dress
+ * is a property of the family, not of any one note, so it stayed in
+ * settings when the strokes moved onto the note records.
+ */
+export interface NoteDress {
+  /** How drawn notes are dressed where they show; absent reads as the default style. */
+  style?: NoteStyle;
+  /** The paper's id from NOTE_PAPERS; absent reads as the default paper. */
+  paper?: NotePaperId;
+}
+
+/**
+ * The dress out of a saved settings value, validated like the strokes
+ * are: a style or paper outside the lists is dropped, never honoured,
+ * and the readers below stand the defaults in for absent fields. The
+ * dress is read on its own — a settings row that carries only the
+ * dress (the only kind the unified app writes) parses fine, where
+ * parseFamilyNote, which expects a whole pre-unification note, reads
+ * the same row as no note.
+ */
+export function parseNoteDress(saved: unknown): NoteDress {
+  if (typeof saved !== "object" || saved === null) return {};
+  const { style, paper } = saved as { style?: unknown; paper?: unknown };
+  return {
+    ...(typeof style === "string" && STYLE_SET.has(style) ? { style: style as NoteStyle } : {}),
+    ...(typeof paper === "string" && PAPER_COLORS.has(paper) ? { paper: paper as NotePaperId } : {}),
+  };
+}
+
+/**
+ * The saved settings value as a note, or null when there is no usable
+ * note. Anything that is not a note at all (nothing saved yet, a
+ * hand-edited value) reads as null; inside a note, the strokes go
+ * through parseNoteStrokes like every other store of them.
+ *
+ * Since the unification this row carries the family's dress (style and
+ * paper) and, for an install that has not run migration 108 yet, the
+ * pre-unification note itself; the strokes and pin here are read only
+ * by the migration and by older images, never by the unified surfaces.
+ */
+export function parseFamilyNote(saved: unknown): FamilyNote | null {
+  if (typeof saved !== "object" || saved === null) return null;
+  const { strokes, pinned, updatedAt } = saved as {
+    strokes?: unknown;
+    pinned?: unknown;
+    updatedAt?: unknown;
+  };
+  if (!Array.isArray(strokes)) return null;
+  const out = parseNoteStrokes(strokes);
   return {
     strokes: out,
     pinned: pinned === true,
     // The dress is validated like the strokes are: a style or paper
-    // outside the lists is dropped, never honoured, and the reader
-    // below stands the default in for the absent field.
-    ...(typeof style === "string" && STYLE_SET.has(style) ? { style: style as NoteStyle } : {}),
-    ...(typeof paper === "string" && PAPER_COLORS.has(paper) ? { paper: paper as NotePaperId } : {}),
+    // outside the lists is dropped, never honoured, and the readers
+    // below stand the defaults in for the absent fields.
+    ...parseNoteDress(saved),
     ...(typeof updatedAt === "string" ? { updatedAt } : {}),
   };
 }
 
 /** The note's style, the default standing in for an absent one. */
-export function noteStyle(note: FamilyNote | null): NoteStyle {
+export function noteStyle(note: NoteDress | null): NoteStyle {
   return note?.style ?? DEFAULT_NOTE_STYLE;
 }
 
 /** The note's paper colour, the default paper standing in for an absent one. */
-export function notePaperColor(note: FamilyNote | null): string {
+export function notePaperColor(note: NoteDress | null): string {
   return (note?.paper && PAPER_COLORS.get(note.paper)) || PAPER_COLORS.get(DEFAULT_NOTE_PAPER_ID)!;
 }
 
 /** Whether the note has any ink worth showing anywhere. */
 export function noteHasContent(note: FamilyNote | null): note is FamilyNote {
   return !!note && note.strokes.length > 0;
+}
+
+/** The two kinds of note a family's notes list holds (migration 108). */
+export type NoteKind = "typed" | "drawn";
+
+/**
+ * The shape of a notes-table row as the wall surfaces read it — kept
+ * structural so this lib does not depend on the generated DB types.
+ * `strokes` is the row's raw JSONB, validated on the way out by
+ * parseNoteStrokes, never trusted as stored.
+ */
+export interface NoteRecordLike {
+  kind?: string | null;
+  content?: string | null;
+  strokes?: unknown;
+  pinned?: boolean | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+/** A record is a drawn note when its kind says so — its text is empty by construction. */
+export function isDrawnNote(note: NoteRecordLike): boolean {
+  return note.kind === "drawn";
+}
+
+/** A drawn note record's strokes, validated; a typed record has none. */
+export function drawnStrokesOf(note: NoteRecordLike): NoteStroke[] {
+  return isDrawnNote(note) ? parseNoteStrokes(note.strokes) : [];
+}
+
+/** Whether a record has anything to show: ink for a drawn note, words for a typed one. */
+export function noteRecordHasContent(note: NoteRecordLike): boolean {
+  return isDrawnNote(note)
+    ? drawnStrokesOf(note).length > 0
+    : (note.content ?? "").trim().length > 0;
+}
+
+/**
+ * The note the wall shows: beside the clock on Home and in the
+ * screensaver's turn, there is room for one note, while the pin itself
+ * belongs to as many notes as the family pins. The pick is the most
+ * recently updated pinned note that has anything to show — pinning a
+ * note is what puts it on the wall, and pinning another moves the wall
+ * to that one. Every pinned note still stands pinned in the list and
+ * the widgets; only the two wall spots take this single pick. Both
+ * wall surfaces share this helper so they can never disagree.
+ */
+export function pinnedWallNote<T extends NoteRecordLike>(notes: readonly T[] | null | undefined): T | null {
+  if (!notes) return null;
+  const stamp = (n: NoteRecordLike) => n.updated_at ?? n.created_at ?? "";
+  return (
+    notes
+      .filter((n) => n.pinned === true && noteRecordHasContent(n))
+      .sort((a, b) => stamp(b).localeCompare(stamp(a)))[0] ?? null
+  );
 }
 
 /** A rectangle of the note's 1920×1200 space, in view-box units. */

@@ -11,7 +11,8 @@ import { BirthdayRow, EnergyRows, EventRow, NewsCard, SaverMoreLine, SectionLabe
 import { useMoreLabel } from "@/components/layouts/saver-widgets/shared";
 import { saverListMaxCut, saverListPlan } from "@/lib/screensaver-fit";
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type CSSProperties } from "react";
-import { type NewsItem } from "@/hooks";
+import { type NewsItem, useNotes } from "@/hooks";
+import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { useScreensaverSettings } from "@/hooks/use-screensaver-settings";
 import {
   SCREENSAVER_PANEL_ACCENT_RGB,
@@ -33,7 +34,7 @@ import { CreaturesOnIdle } from "@/components/creatures-on-home";
 import { useFitToWidth, useMediaQuery } from "@/hooks/use-fit-to-width";
 import { useSetting } from "@/hooks/use-supabase-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
-import { NOTE_PAPER_COLOR, noteHasContent, notePaperColor, noteStyle, parseFamilyNote } from "@/lib/note";
+import { NOTE_PAPER_COLOR, drawnStrokesOf, isDrawnNote, notePaperColor, noteStyle, parseNoteDress, pinnedWallNote } from "@/lib/note";
 import { NoteView } from "@/components/note-canvas";
 
 /** Auto-close news modal after this much inactivity (ms) */
@@ -164,7 +165,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
     currentBlobUrl, previousBlobUrl, aspectAt, currentPhotoMetadata,
   } = data;
 
-  // The family's pinned handwritten note takes a turn in the top-left
+  // The family's pinned note takes a turn in the top-left
   // column: every NOTE_SLIDE_EVERY-th photo change it stands in the
   // trivia block's place for one interval — same column, same width,
   // the note on its paper, cropped to its ink — and the trivia comes
@@ -172,18 +173,28 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   // photos keep crossfading underneath as always, and the clock and
   // the other panels are never covered. At night the rotation stops
   // and the dim-clock branch above renders instead, so the note never
-  // appears there.
+  // appears there. The pick is the wall pick (pinnedWallNote) — the
+  // same one Home makes, so the two never show different notes.
   const { data: savedNote } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
-  const pinnedNote = useMemo(() => {
-    const note = parseFamilyNote(savedNote);
-    return noteHasContent(note) && note.pinned ? note : null;
-  }, [savedNote]);
-  // The note wears the family's dress here too (Settings → Note): the
-  // sticky tilt and paper, or the plain card. A passive display — no
-  // dismiss control; taking the note down is the home page's ✕ or the
-  // Note page's Unpin.
-  const pinnedNoteSticky = pinnedNote ? noteStyle(pinnedNote) === "sticky" : false;
-  const pinnedNotePaper = pinnedNote ? notePaperColor(pinnedNote) : NOTE_PAPER_COLOR;
+  const { data: wallNotes } = useNotes();
+  const notesEnabled = useIsPluginEnabled("notes", true);
+  const pinnedNote = useMemo(
+    () => (notesEnabled ? pinnedWallNote(wallNotes) : null),
+    [notesEnabled, wallNotes],
+  );
+  const pinnedStrokes = useMemo(
+    () => (pinnedNote ? drawnStrokesOf(pinnedNote) : []),
+    [pinnedNote],
+  );
+  const pinnedDrawn = pinnedNote ? isDrawnNote(pinnedNote) : false;
+  // The note wears the family's dress here too (Settings → Notes): the
+  // sticky tilt and paper, or the plain card. The dress stayed in the
+  // family_note settings row when the notes unified. A passive
+  // display — no dismiss control; taking the note down is the home
+  // page's ✕ or the Notes page's unpin.
+  const dress = parseNoteDress(savedNote);
+  const pinnedNoteSticky = pinnedNote ? noteStyle(dress) === "sticky" : false;
+  const pinnedNotePaper = pinnedNote ? notePaperColor(dress) : NOTE_PAPER_COLOR;
   const [noteTurn, setNoteTurn] = useState(false);
   const photoSlots = useRef(0);
   useEffect(() => {
@@ -607,7 +618,17 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
                   }
                   style={pinnedNoteSticky ? { backgroundColor: pinnedNotePaper } : undefined}
                 >
-                  <NoteView strokes={pinnedNote.strokes} paperColor={pinnedNotePaper} className="block h-auto w-full" />
+                  {pinnedDrawn ? (
+                    <NoteView strokes={pinnedStrokes} paperColor={pinnedNotePaper} className="block h-auto w-full" />
+                  ) : (
+                    <p
+                      className={`p-4 text-xl leading-snug font-medium whitespace-pre-line line-clamp-[8] ${
+                        pinnedNoteSticky ? "text-stone-800" : "bg-black/45 text-white"
+                      }`}
+                    >
+                      {pinnedNote.content}
+                    </p>
+                  )}
                 </div>
               </div>
             )}

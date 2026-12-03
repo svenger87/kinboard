@@ -3,119 +3,127 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Pin, X } from "lucide-react";
-import { useSetting, useUpdateSetting } from "@/hooks/use-supabase-queries";
+import { useNotes, useUpdateNote } from "@/hooks";
+import { useSetting } from "@/hooks/use-supabase-queries";
 import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import {
-  noteHasContent,
+  drawnStrokesOf,
+  isDrawnNote,
   notePaperColor,
   noteStyle,
-  parseFamilyNote,
-  type FamilyNote,
+  parseNoteDress,
+  pinnedWallNote,
 } from "@/lib/note";
 import { NoteView } from "@/components/note-canvas";
 
 /**
- * The family's pinned note, drawn from its strokes, a tap opening the
- * Note page where it can be added to. Renders nothing at all unless
- * the Note plugin is on for the family and the note is pinned and has
- * ink — a quiet day costs no space, in either placement.
+ * The pinned note where Home shows it: a note the family pinned on the
+ * Notes page, standing in the family's dress — a sticky note (its
+ * paper, a slight tilt) or a plain sheet (a bordered card like every
+ * other widget) — under Settings → Notes. A drawn note shows its
+ * strokes, cropped to the ink; a typed note shows its words on the
+ * same paper.
  *
- * Two placements, one note. On the classic Home it stands in the
- * header, in the empty space to the left of the clock
- * (`placement="header"`; the clock block positions it there, out of
- * the flow, and steps its own column to the right while a note is
- * pinned, so the card and the clock keep a clear gap). The compact
- * Home has no such space, so there it keeps a card of its own under
- * the clock block (`placement="card"`).
+ * The pin belongs to as many notes as the family pins; the wall has
+ * room for one, and pinnedWallNote makes the pick (the most recently
+ * updated pinned note) — the screensaver takes the same pick, so the
+ * two never show different notes. The ✕ in the corner unpins that
+ * note, the same write the Notes page's unpin makes; it is a sibling
+ * of the card's link rather than nested inside it, because a button
+ * inside a link is not a button. The card itself opens the Notes page.
  *
- * Either way the note is deliberately small — a sticky note on the
- * wall, not a second screen: at most 40rem wide, with the note cropped
- * to its ink inside it, so card and ink together cover about a sixth
- * of the home page. In the header the canvas is also height-capped,
- * letterboxed rather than squashed, so a tall note stays inside the
- * header instead of spilling over the widget grid.
- *
- * The dress is the family's choice (Settings → Note): by default the
- * note is a sticky note — its paper in the picked colour, a slight
- * tilt, a soft shadow — or, if they prefer, a plain sheet standing in
- * the card it has always stood in. The strokes and the crop are the
- * same either way; only the chrome around the render changes.
- *
- * The ✕ in the corner takes the note down without opening the Note
- * page: it makes the same write the page's Unpin makes — the strokes
- * and the dress stay, only the pin comes out — and the header goes
- * back to its unpinned shape, clock at its centre.
+ * Two placements, one card: beside the clock in the Classic header
+ * (placement="header" — the header slot sizes it) and a normal grid
+ * card for the Compact layout, which has no room beside its clock.
+ * Renders nothing when the Notes plugin is off, nothing is pinned, or
+ * the pinned notes are all empty.
  */
-export function PinnedNoteCard({ placement = "card" }: { placement?: "header" | "card" }) {
+export function PinnedNoteCard({ placement }: { placement: "header" | "card" }) {
   const t = useTranslations("note");
-  const pluginEnabled = useIsPluginEnabled("note", false);
-  const { data: saved } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
-  const updateSetting = useUpdateSetting<FamilyNote | null>();
-  const note = parseFamilyNote(saved);
+  const { data: notes } = useNotes();
+  const updateNote = useUpdateNote();
+  const notesEnabled = useIsPluginEnabled("notes", true);
+  const { data: savedDress } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
 
-  if (!pluginEnabled || !noteHasContent(note) || !note.pinned) return null;
+  const pick = notesEnabled ? pinnedWallNote(notes) : null;
+  if (!pick) return null;
 
-  const sticky = noteStyle(note) === "sticky";
-  const paperColor = notePaperColor(note);
+  const dress = parseNoteDress(savedDress);
+  const style = noteStyle(dress);
+  const paper = notePaperColor(dress);
+  const sticky = style === "sticky";
+  const drawn = isDrawnNote(pick);
+  const strokes = drawnStrokesOf(pick);
 
-  const dismiss = () => {
-    updateSetting.mutate({
-      key: SETTINGS_KEYS.familyNote,
-      value: { ...note, pinned: false, updatedAt: new Date().toISOString() },
-    });
-  };
+  const dismiss = () => updateNote.mutate({ id: pick.id, pinned: false });
 
-  const body = (
-    <div className={`relative w-[min(100%,40rem)] ${sticky ? "-rotate-1" : ""}`}>
-      <Link
-        href="/note"
-        className={
-          sticky
-            ? "pointer-events-auto block overflow-hidden rounded-md elev-md"
-            : "pointer-events-auto block overflow-hidden rounded-xl border border-border bg-card elev-sm transition-colors hover:bg-accent/30"
-        }
-        style={sticky ? { backgroundColor: paperColor } : undefined}
-        aria-label={t("cardTitle")}
-      >
-        <div
-          className={`flex items-center gap-2 px-4 pt-3 text-sm font-medium ${
-            sticky ? "text-stone-700" : "text-muted-foreground"
-          }`}
+  const content = drawn ? (
+    <NoteView
+      strokes={strokes}
+      paperColor={paper}
+      className={
+        placement === "header"
+          ? "block h-auto max-h-[23rem] w-full object-contain"
+          : "block h-auto w-full"
+      }
+    />
+  ) : (
+    <p
+      className={`whitespace-pre-line leading-snug ${
+        placement === "header" ? "text-2xl" : "text-lg"
+      } font-medium line-clamp-[10] ${sticky ? "text-stone-800" : "text-foreground"}`}
+    >
+      {pick.content}
+    </p>
+  );
+
+  if (!sticky) {
+    return (
+      <div className="group relative h-full">
+        <Link
+          href="/notes"
+          className="block h-full rounded-xl border border-border bg-card p-4 elev-sm transition-shadow hover:elev-md"
         >
-          <Pin className="size-4" aria-hidden="true" />
-          {t("cardTitle")}
-        </div>
-        <div className="p-3">
-          <NoteView
-            strokes={note.strokes}
-            paperColor={paperColor}
-            className={
-              placement === "header"
-                ? `block h-auto max-h-[23rem] w-full object-contain ${sticky ? "rounded-sm" : "rounded-lg"}`
-                : `block h-auto w-full ${sticky ? "rounded-sm" : "rounded-lg"}`
-            }
-          />
-        </div>
+          <span className="mb-2 flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            <Pin className="size-3.5" aria-hidden="true" />
+            {t("cardTitle")}
+          </span>
+          {content}
+        </Link>
+        <button
+          type="button"
+          data-testid="pinned-note-dismiss"
+          aria-label={t("dismiss")}
+          title={t("dismiss")}
+          onClick={dismiss}
+          className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full text-muted-foreground opacity-70 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+        >
+          <X className="size-5" aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="group relative h-full -rotate-1">
+      <Link
+        href="/notes"
+        className="block h-full rounded-md p-4 elev-lg transition-shadow hover:elev-xl"
+        style={{ backgroundColor: paper }}
+      >
+        {content}
       </Link>
       <button
         type="button"
-        onClick={dismiss}
-        disabled={updateSetting.isPending}
-        aria-label={t("dismiss")}
         data-testid="pinned-note-dismiss"
-        className="pointer-events-auto absolute -top-2 -right-2 z-10 flex size-11 items-center justify-center rounded-full bg-white/90 text-stone-800 elev-sm transition-colors hover:bg-white"
+        aria-label={t("dismiss")}
+        title={t("dismiss")}
+        onClick={dismiss}
+        className="absolute top-1 right-1 flex size-11 items-center justify-center rounded-full text-stone-700/80 opacity-70 transition-opacity hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
       >
         <X className="size-5" aria-hidden="true" />
       </button>
-    </div>
-  );
-
-  if (placement === "header") return body;
-
-  return (
-    <div className="relative z-[1] mx-auto mt-4 w-full max-w-[2200px]">
-      {body}
     </div>
   );
 }

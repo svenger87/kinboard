@@ -171,6 +171,8 @@ CREATE TABLE IF NOT EXISTS public.notes (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     family_id UUID NOT NULL REFERENCES public.families(id) ON DELETE CASCADE,
     content TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'typed',
+    strokes JSONB,
     pinned BOOLEAN DEFAULT false,
     person_id UUID REFERENCES public.people(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW(),

@@ -20,7 +20,7 @@ import { CountdownWidget } from "@/components/widgets/countdown-widget";
 import { MediaPlayerWidget } from "@/components/widgets/media-player-widget";
 import { MessagesWidget } from "@/components/widgets/messages-widget";
 import { PinnedNoteCard } from "@/components/pinned-note-card";
-import { noteHasContent, parseFamilyNote } from "@/lib/note";
+import { pinnedWallNote } from "@/lib/note";
 import { MessageTakeover } from "@/components/message-takeover";
 import { NotesWidget } from "@/components/widgets/notes-widget";
 import { TasksWidget } from "@/components/widgets/tasks-widget";
@@ -42,6 +42,7 @@ import {
   useSetting,
   usePeople,
   useSchedules,
+  useNotes,
 } from "@/hooks";
 import { timetabledChildren } from "@/lib/timetabled-children";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
@@ -129,12 +130,12 @@ function BuiltInHome() {
   // steps its column aside only while a note is really pinned, so the
   // block is handed the card only then — a React element would read as
   // "a note" even on the days the card itself renders nothing, and the
-  // clock would sit off-centre on every day, pinned or not.
-  const { data: savedFamilyNote } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
-  const notePluginEnabled = useIsPluginEnabled("note", false);
-  const familyNote = parseFamilyNote(savedFamilyNote);
-  const hasPinnedNote =
-    notePluginEnabled && noteHasContent(familyNote) && familyNote.pinned;
+  // clock would sit off-centre on every day, pinned or not. The pick is
+  // the wall pick (pinnedWallNote): the most recently updated pinned
+  // note, typed or drawn.
+  const { data: wallNotes } = useNotes();
+  const notesPluginEnabled = useIsPluginEnabled("notes", true);
+  const hasPinnedNote = notesPluginEnabled && pinnedWallNote(wallNotes) !== null;
   const pmPerChild =
     w.pocketMoney &&
     pmPluginEnabled &&
@@ -216,7 +217,7 @@ function BuiltInHome() {
             is really pinned, so it costs no space — and the clock keeps
             its centre — on a quiet day. Gated on the pin rather than on
             a widget-visibility flag — the pin is the family's "put this
-            on the wall" switch, set on the Note page itself. */}
+            on the wall" switch, set on the Notes page itself. */}
         <HomeClockBlock
           layout={homeLayout}
           showSeconds={showSeconds}

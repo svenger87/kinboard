@@ -499,7 +499,6 @@
     "media": "Media",
     "games": "Games",
     "videos": "Videos",
-    "note": "Note",
     "rewards": "Rewards"
   },
   "cameras": {
@@ -548,7 +547,10 @@
     "toastPinFailed": "Failed to change pin status",
     "fabAria": "New note",
     "authorLabel": "Author",
-    "authorNone": "No one"
+    "authorNone": "No one",
+    "modeLabel": "Write or draw",
+    "modeWrite": "Write",
+    "modeDraw": "Draw"
   },
   "schedule": {
     "title": "Schedule",
@@ -1161,8 +1163,8 @@
     "itemGamesDescription": "The games built into Tiedenwerk",
     "itemVideosLabel": "Videos",
     "itemVideosDescription": "The streaming services the Videos button opens",
-    "itemNoteLabel": "Note",
-    "itemNoteDescription": "The handwritten note the Note button opens",
+    "itemNoteLabel": "Notes",
+    "itemNoteDescription": "How the family's drawn notes are dressed",
     "itemPocketMoneyLabel": "Pocket Money",
     "itemPocketMoneyDescription": "Manage kids' accounts, allowances, and interest",
     "itemCreaturesLabel": "Creatures & rewards",
@@ -3034,7 +3036,7 @@
         "media": "Media",
         "games": "Games",
         "videos": "Videos",
-        "note": "Note"
+        "notes": "Notes"
       },
       "description": {
         "vehicles": "Track cars in your household via Home Assistant entities. Tesla and Generic-EV drivers ship in core.",
@@ -3046,7 +3048,7 @@
         "media": "Control speakers and screens Home Assistant already knows about, right from the board.",
         "games": "Games built into Tiedenwerk — jigsaw, minesweeper, sudoku, a word game, trivia and solitaire, played right on the board.",
         "videos": "Streaming services on the board: YouTube, Netflix and the family's other services, one tap away.",
-        "note": "A handwritten note for the board: draw it on the Note page, pin it to the home page and the screensaver."
+        "notes": "The family's notes, typed or handwritten: pin one beside the clock, in the screensaver and on the home page."
       }
     },
     "games": {
@@ -3072,12 +3074,12 @@
       "saved": "Saved",
       "saveFailed": "Couldn't save — please try again"
     },
-    "note": {
-      "title": "Note",
-      "description": "The handwritten note the Note button opens",
-      "intro": "The Note button in the navigation opens a page with one big sheet of paper. Draw on it with a finger or a stylus; a pinned note also shows on the home page and in the screensaver.",
-      "openNote": "Open the note page",
-      "styleTitle": "How the note looks",
+    "notes": {
+      "title": "Notes",
+      "description": "How the family's drawn notes are dressed",
+      "intro": "Notes can be typed or drawn by hand on the Notes page. These settings dress the drawn ones — and any note pinned to the wall: a sticky note or a plain sheet, and the paper colour.",
+      "openNotes": "Open the Notes page",
+      "styleTitle": "How drawn notes look",
       "styleSticky": "Sticky note",
       "stylePlain": "Plain paper",
       "paperTitle": "Paper colour",
@@ -4004,9 +4006,9 @@
       "stonks": "stocks, shares, watchlist, investments, ETF, portfolio",
       "games": "games, play, jigsaw, minesweeper, sudoku, word game, guess the word, trivia, solitaire",
       "videos": "videos, streaming, watch, tv, netflix, youtube, hulu, disney",
-      "note": "note, draw, drawing, handwriting, handwritten, paint, scribble, pin, whiteboard, sticky note, post-it, style, paper colour, background",
-      "note_style": "sticky note, post-it, plain paper, style, look, dress",
-      "note_paper": "paper colour, background, yellow, pink, mint, sky blue, cream",
+      "notes": "note, draw, drawing, handwriting, handwritten, paint, scribble, pin, whiteboard, sticky note, post-it, style, paper colour, background",
+      "notes_style": "sticky note, post-it, plain paper, style, look, dress",
+      "notes_paper": "paper colour, background, yellow, pink, mint, sky blue, cream",
       "pocket-money": "pocket money, allowance, kids, savings, interest, money, points, rewards, task points",
       "media-players": "media, music, speakers, Sonos, TV, players, cast",
       "google": "Google, Google Calendar, Gmail, sync, account",
@@ -5325,7 +5327,8 @@
     "toastDeleteFailed": "Failed to delete note",
     "emptyAction": "Create your first note",
     "showLess": "Show less",
-    "moreCount": "+{count} more"
+    "moreCount": "+{count} more",
+    "drawnNote": "Handwritten note"
   },
   "wasteCollectionWidget": {
     "loadingAria": "Loading waste schedule",

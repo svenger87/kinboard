@@ -2347,11 +2347,22 @@ export function useCreateNote() {
   const { family } = useFamilyStore();
 
   return useMutation({
-    mutationFn: async (input: { content: string; person_id?: string | null }) => {
+    mutationFn: async (input: {
+      content: string;
+      person_id?: string | null;
+      kind?: string;
+      strokes?: unknown;
+    }) => {
 
       const { data, error } = await (supabase as any)
         .from("notes")
-        .insert({ content: input.content, person_id: input.person_id ?? null, family_id: requireFamilyId(family) })
+        .insert({
+          content: input.content,
+          person_id: input.person_id ?? null,
+          kind: input.kind ?? "typed",
+          strokes: input.strokes ?? null,
+          family_id: requireFamilyId(family),
+        })
         .select()
         .single();
 
@@ -2370,11 +2381,12 @@ export function useUpdateNote() {
   const { family } = useFamilyStore();
 
   return useMutation({
-    mutationFn: async ({ id, content, pinned, person_id }: { id: string; content?: string; pinned?: boolean; person_id?: string | null }) => {
+    mutationFn: async ({ id, content, pinned, person_id, strokes }: { id: string; content?: string; pinned?: boolean; person_id?: string | null; strokes?: unknown }) => {
       const updates: Record<string, unknown> = {};
       if (content !== undefined) updates.content = content;
       if (pinned !== undefined) updates.pinned = pinned;
       if (person_id !== undefined) updates.person_id = person_id;
+      if (strokes !== undefined) updates.strokes = strokes;
        
       const { data, error } = await (supabase as any)
         .from("notes")

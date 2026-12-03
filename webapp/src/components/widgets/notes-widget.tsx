@@ -34,6 +34,10 @@ import {
 import { toast } from "sonner";
 import Link from "next/link";
 import { useNotes, useCreateNote, useDeleteNote } from "@/hooks";
+import { useSetting } from "@/hooks/use-supabase-queries";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { drawnStrokesOf, isDrawnNote, notePaperColor, parseNoteDress } from "@/lib/note";
+import { NoteView } from "@/components/note-canvas";
 import { formatDistanceToNow } from "date-fns";
 import { getDateFnsLocale } from "@/lib/date-fns-locale";
 
@@ -137,6 +141,9 @@ export function NotesWidget({
   const dateLocale = getDateFnsLocale(locale);
   const { data: notes, isLoading, isError } = useNotes();
   const { createNote, deleteNote, addNote, deleteNoteId, setDeleteNoteId, deleteDialog } = useNoteActions();
+  // Drawn notes show their ink here, on the family's paper (Settings → Notes).
+  const { data: savedDress } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
+  const paperColor = notePaperColor(parseNoteDress(savedDress));
 
   const [isAdding, setIsAdding] = useState(false);
   const [newContent, setNewContent] = useState("");
@@ -330,13 +337,21 @@ export function NotesWidget({
                     tabIndex={0}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setExpandedNoteId(isExpanded ? null : note.id); } }}
                     aria-expanded={isExpanded}
-                    aria-label={t("noteContentAria", { snippet: note.content.slice(0, 50) })}
+                    aria-label={t("noteContentAria", { snippet: isDrawnNote(note) ? t("drawnNote") : note.content.slice(0, 50) })}
                   >
                     <div className={`w-1 rounded-full bg-primary/30 shrink-0 mt-0.5 transition-all ${isExpanded ? "h-full min-h-[1.5rem]" : "h-6"}`} />
                     <div className="flex-1 min-w-0">
-                      <p className={`text-sm leading-relaxed whitespace-pre-line ${isExpanded ? "" : "line-clamp-2"}`}>
-                        {note.content}
-                      </p>
+                      {isDrawnNote(note) ? (
+                        <NoteView
+                          strokes={drawnStrokesOf(note)}
+                          paperColor={paperColor}
+                          className="block h-auto w-full max-w-56 rounded-sm"
+                        />
+                      ) : (
+                        <p className={`text-sm leading-relaxed whitespace-pre-line ${isExpanded ? "" : "line-clamp-2"}`}>
+                          {note.content}
+                        </p>
+                      )}
                       <p className="text-2xs text-muted-foreground/60 mt-0.5">
                         {note.created_at && formatDistanceToNow(new Date(note.created_at), {
                           addSuffix: true,
