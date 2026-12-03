@@ -326,6 +326,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     { anchor: "quiet-hours", labelKey: "settings.notifications.quietHoursHeading" },
   ]),
   ...sectionsOf(language, [
+    { anchor: "family-language", labelKey: "settings.language.familyLanguageLabel", descriptionKey: "settings.language.familyLanguageDescription" },
     { anchor: "week-start", labelKey: "settings.language.weekStartLabel", descriptionKey: "settings.language.weekStartDescription" },
     { anchor: "time-zone", labelKey: "settings.language.timeZoneLabel", descriptionKey: "settings.language.timeZoneDescription" },
   ]),

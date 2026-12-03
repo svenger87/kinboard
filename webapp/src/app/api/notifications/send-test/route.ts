@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { sendPushNotification, isVapidConfigured, type DatabaseSubscription } from "@/lib/push-sender";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { requestServerLocale } from "@/lib/family-locale";
+import { getPushTranslator } from "@/lib/notifications/messages";
 
 export const dynamic = "force-dynamic";
 
@@ -52,10 +54,14 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // In the language the family's pushes come in, else this device's
+    // (RFC-015 §4.1). It was German for everyone.
+    const t = getPushTranslator(await requestServerLocale(request, familyId, supabase));
+
     // Send actual push notification via web-push
     const result = await sendPushNotification(subscription as DatabaseSubscription, {
-      title: "Test-Benachrichtigung",
-      body: "Push-Benachrichtigungen funktionieren!",
+      title: t("testTitle"),
+      body: t("testBody"),
       tag: "test",
       url: "/settings/notifications",
     });

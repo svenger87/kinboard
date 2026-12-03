@@ -14,6 +14,9 @@
  * resolves for its family (Settings first, then the server's environment).
  */
 
+import { DEFAULT_LOCALE, isSupportedLocale, type Locale } from "@/i18n/locales";
+import { localeData } from "@/i18n/locale-data";
+import { getTranslator } from "@/lib/notifications/messages";
 import type { UnitSystem } from "@/lib/weather-units";
 
 export type OpenWeatherKind = "weather" | "forecast";
@@ -24,11 +27,9 @@ export const OPENWEATHER_REVALIDATE: Record<OpenWeatherKind, number> = {
   forecast: 1800, // 5-day / 3-hour forecast: 30 minutes
 };
 
-/** The languages condition labels exist for; anything else is asked for in English. */
-export const WEATHER_LANGS = ["de", "en", "fr"] as const;
-
-export function weatherLang(raw: unknown): string {
-  return typeof raw === "string" && (WEATHER_LANGS as readonly string[]).includes(raw) ? raw : "en";
+/** Every language Tiedenwerk ships (src/i18n/locales.ts); anything else is asked for in English. */
+export function weatherLang(raw: unknown): Locale {
+  return isSupportedLocale(raw) ? raw : DEFAULT_LOCALE;
 }
 
 export function openWeatherBaseUrl(): string {
@@ -70,7 +71,8 @@ export function openWeatherUrl(
   const where = "city" in place
     ? `q=${encodeURIComponent(place.city)}`
     : `lat=${place.lat}&lon=${place.lon}`;
-  return `${openWeatherBaseUrl()}/${kind}?${where}&units=${units}&lang=${lang}&appid=${encodeURIComponent(apiKey)}`;
+  // OpenWeatherMap's own code for the language (zh -> zh_cn, src/i18n/locale-data.ts).
+  return `${openWeatherBaseUrl()}/${kind}?${where}&units=${units}&lang=${localeData(lang).openWeather}&appid=${encodeURIComponent(apiKey)}`;
 }
 
 export class OpenWeatherError extends Error {
@@ -129,14 +131,15 @@ export interface OpenWeatherForecast {
 
 // ── Conditions ──────────────────────────────────────────────────────────
 
-const CONDITION_LABELS: Record<string, Record<string, string>> = {
-  de: { Clear: "Klar", Clouds: "Bewölkt", Rain: "Regen", Drizzle: "Nieselregen", Thunderstorm: "Gewitter", Snow: "Schnee", Mist: "Nebel", Fog: "Nebel", Haze: "Dunst" },
-  en: { Clear: "Clear", Clouds: "Cloudy", Rain: "Rain", Drizzle: "Drizzle", Thunderstorm: "Thunderstorm", Snow: "Snow", Mist: "Mist", Fog: "Fog", Haze: "Haze" },
-  fr: { Clear: "Dégagé", Clouds: "Nuageux", Rain: "Pluie", Drizzle: "Bruine", Thunderstorm: "Orage", Snow: "Neige", Mist: "Brume", Fog: "Brouillard", Haze: "Brume sèche" },
-};
-
+/**
+ * OpenWeatherMap's condition group (`weather[0].main`) as a label in `lang`,
+ * from `weather.condition` in messages/*.json. A group without a label
+ * (Smoke, Dust, Tornado…) reads as OpenWeatherMap names it. Until RFC-015
+ * these labels lived here for de/en/fr only, and anything else got German.
+ */
 export function mapCondition(weatherMain: string, lang: string): string {
-  return CONDITION_LABELS[lang]?.[weatherMain] ?? CONDITION_LABELS.de[weatherMain] ?? weatherMain;
+  const t = getTranslator(lang, "weather.condition", () => {});
+  return t.has(weatherMain as never) ? t(weatherMain as never) : weatherMain;
 }
 
 // ── Days ────────────────────────────────────────────────────────────────

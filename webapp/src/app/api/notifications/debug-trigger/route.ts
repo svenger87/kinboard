@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getFamilyLocale } from "@/lib/family-locale";
+import { getPushTranslator } from "@/lib/notifications/messages";
 import { createAdminClient } from "@/lib/db/server";
 import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription } from "@/lib/push-sender";
 import type { PushSubscription } from "@/types/database";
@@ -190,17 +192,19 @@ export async function POST(request: NextRequest) {
       }
 
       case "insert-test": {
-        // Insert a test notification into the queue (will be picked up by cron)
+        // Insert a test notification into the queue (will be picked up by cron),
+        // its item named in the family's language like the push that renders it.
+        const itemName = getPushTranslator(await getFamilyLocale(familyId, supabase))("debugItemName");
         const { data: inserted, error: insertError } = await supabase
           .from("scheduled_notifications")
           .insert({
             family_id: familyId,
             notification_type: "shopping_collaborative",
             scheduled_for: new Date().toISOString(),
-            title: "Test-Artikel",
-            body: "Debug-Testartikel",
+            title: itemName,
+            body: itemName,
             data: {
-              item_name: "Debug-Testartikel",
+              item_name: itemName,
               source_device_id: deviceId || "",
             },
             related_entity_type: "debug",

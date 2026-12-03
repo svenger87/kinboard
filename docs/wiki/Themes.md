@@ -73,7 +73,12 @@ Tiedenwerk ships **English (en)**, **German (de)**, **French (fr)** and **Simpli
 
 ### Switching locale
 
-**Settings → Language** has a picker — no browser console needed. It sets a `NEXT_LOCALE` cookie for the current device (so each device can run its own language) and also saves a family-level default, used only when a server-side process without a request cookie needs a language — push notification text and cron-generated messages.
+**Settings → Language** has two choices — no browser console needed:
+
+- **This screen** sets a `NEXT_LOCALE` cookie for the current device, so each device can run its own language. If the family has no language yet, it becomes the family's too.
+- **Family language** is what the server speaks on the family's behalf, with no screen to ask: push notifications, cron messages, assistant texts and holiday names. Switching a screen never changes it.
+
+When the family has no saved language, the server uses its holiday region's language (German for DE/AT/CH/LI, French for FR/BE/LU/MC), then English.
 
 Public holidays have their own page, **Settings → Holidays**, independent of the UI locale: a German-speaking family can live in Vienna or Zürich. See [Calendar → Holidays](Calendar#holidays).
 

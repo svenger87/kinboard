@@ -2,6 +2,7 @@
 
 import { toLocalDateKey } from "@/lib/local-date";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/db/client";
 import { useFamilyStore } from "@/stores/family-store";
 import { queryKeys, requireFamilyId } from "./use-supabase-queries";
@@ -396,6 +397,8 @@ export function useGenerateShoppingFromMealPlan() {
   const supabase = createClient();
   const queryClient = useQueryClient();
   const { family, device } = useFamilyStore();
+  // The item's note in this screen's language; it was German for everyone.
+  const tMeals = useTranslations("meals");
 
   return useMutation({
     mutationFn: async ({
@@ -526,7 +529,7 @@ export function useGenerateShoppingFromMealPlan() {
           category: catalogMatch?.category || ing.category || "sonstiges",
           image_url: catalogMatch?.thumbnail_url || catalogMatch?.image_url || null,
           catalog_item_id: catalogMatch?.id || null,
-          notes: `Für ${ing.recipeIds.size} Rezept${ing.recipeIds.size > 1 ? "e" : ""}`,
+          notes: tMeals("shoppingNoteForRecipes", { count: ing.recipeIds.size }),
           source_device_id: device?.id || null,
         };
       });

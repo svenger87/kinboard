@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getFamilyLocale } from "@/lib/family-locale";
 import { withIntegrationAuth } from "@/lib/integration-route";
 import { logApiError } from "@/lib/api-error";
 import { getTranslator } from "@/lib/notifications/messages";
@@ -33,7 +34,9 @@ export async function GET(
         { store: liveActionStore },
       );
       if (!row) return NextResponse.json({ error: "No such action request", code: "not_found" }, { status: 404 });
-      const t = getTranslator("en", "assistantActions") as unknown as ActionTranslator;
+      // In the family's language, the words the family was asked in (the push
+      // and the PIN dialog); this answered in English (RFC-015 §4.1).
+      const t = getTranslator(await getFamilyLocale(context.familyId), "assistantActions") as unknown as ActionTranslator;
       return NextResponse.json({ action: toAssistantStatus(row, t) });
     } catch (err) {
       await logApiError("integration/actions", err);

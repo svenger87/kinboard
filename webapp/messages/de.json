@@ -96,7 +96,8 @@
     "theme": {
       "light": "Hell",
       "dark": "Dunkel",
-      "system": "System"
+      "system": "System",
+      "toggle": "Design wechseln"
     },
     "imageCropper": {
       "title": "Bild zuschneiden",
@@ -297,7 +298,11 @@
     "rewardApprovedBody": "Ein Erwachsener hat Ja gesagt. Viel Spaß!",
     "rewardDeniedTitle": "Diesmal nicht: {reward}",
     "rewardDeniedBody": "Deine {cost} ⭐ gehören weiter dir.",
-    "rewardDecidedMany": "{count} Antworten auf deine Belohnungswünsche"
+    "rewardDecidedMany": "{count} Antworten auf deine Belohnungswünsche",
+    "todoDueTitle": "{count, plural, one {Aufgabe fällig} other {# Aufgaben fällig}}",
+    "testTitle": "Test-Benachrichtigung",
+    "testBody": "Push-Benachrichtigungen funktionieren!",
+    "debugItemName": "Debug-Testartikel"
   },
   "join": {
     "title": "Tiedenwerk",
@@ -896,7 +901,8 @@
       "lunch": "Mittagessen",
       "dinner": "Abendessen",
       "snack": "Snack"
-    }
+    },
+    "shoppingNoteForRecipes": "{count, plural, one {Für # Rezept} other {Für # Rezepte}}"
   },
   "recipes": {
     "title": "Rezepte",
@@ -2014,7 +2020,9 @@
       "roleParent": "Elternteil",
       "roleChild": "Kind",
       "ageYears": "{count, plural, one {# Jahr} other {# Jahre}}",
-      "birthDateLabel": "Geburtsdatum"
+      "birthDateLabel": "Geburtsdatum",
+      "avatarUploaded": "Hochgeladener Avatar",
+      "avatarPreview": "Avatar-Vorschau"
     },
     "homeassistant": {
       "title": "Home Assistant",
@@ -2827,7 +2835,13 @@
       "timeZoneAutomatic": "Automatisch ({zone})",
       "timeZoneAutomaticLoading": "Automatisch",
       "timeZoneSearch": "Suchen, z. B. Berlin, New York oder UTC+1",
-      "timeZoneNone": "Keine Zeitzone passt zu „{query}“"
+      "timeZoneNone": "Keine Zeitzone passt zu „{query}“",
+      "deviceLanguageLabel": "Dieser Bildschirm",
+      "deviceLanguageDescription": "Die Sprache, die dieser Bildschirm zeigt. Jeder Bildschirm kann seine eigene haben.",
+      "familyLanguageLabel": "Sprache der Familie",
+      "familyLanguageDescription": "Benachrichtigungen, Assistenten und Feiertagsnamen nutzen diese Sprache – egal, welche Sprache ein Bildschirm zeigt.",
+      "familyLanguageUnset": "Noch nicht gewählt",
+      "familyLanguageError": "Die Sprache der Familie konnte nicht gespeichert werden."
     },
     "ics": {
       "title": "iCalendar-Feeds",
@@ -4083,6 +4097,7 @@
       "notifications_birthdays": "Geburtstage, Geburtstagserinnerung, Essensvorbereitung, Kochen",
       "notifications_rewards": "Belohnungswünsche, Belohnungen, einlösen, Punkte, erlauben, Kinder",
       "notifications_quiet-hours": "Ruhezeiten, nicht stören, Nacht, Ruhe, stumm, schlafen",
+      "language_family-language": "Familiensprache, Benachrichtigungen, Push, Assistent, Feiertage",
       "language_week-start": "Wochenbeginn, erster Wochentag, Montag, Sonntag",
       "language_time-zone": "Zeitzone, Uhrzeit, Ortszeit, UTC, Region, Sommerzeit",
       "news_own-feeds": "eigene Feeds, eigener Feed, RSS, Feed hinzufügen, URL",
@@ -4347,6 +4362,17 @@
       "waterproofShoes": "Wasserfeste Schuhe anziehen",
       "sunglasses": "Sonnenbrille & Sonnencreme",
       "windproof": "Winddichte Kleidung empfohlen"
+    },
+    "condition": {
+      "Clear": "Klar",
+      "Clouds": "Bewölkt",
+      "Rain": "Regen",
+      "Drizzle": "Nieselregen",
+      "Thunderstorm": "Gewitter",
+      "Snow": "Schnee",
+      "Mist": "Nebel",
+      "Fog": "Nebel",
+      "Haze": "Dunst"
     }
   },
   "homeAutomation": {
@@ -4488,7 +4514,8 @@
         "pauseAria": "Pause",
         "playAria": "Abspielen",
         "muteAria": "Stummschalten",
-        "unmuteAria": "Ton einschalten"
+        "unmuteAria": "Ton einschalten",
+        "albumArt": "Albumcover"
       },
       "vacuum": {
         "start": "Start",
