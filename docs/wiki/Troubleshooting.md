@@ -249,7 +249,7 @@ docker compose -f docker-compose.yml -f docker-compose.traefik.yml -f docker-com
 ### Dashboard slow to load on the kiosk
 
 - First load fetches a lot of state (events for the next month, todos, shopping items, weather, HA entity states, etc.). Subsequent loads are cached. If chronically slow, profile via the browser dev tools.
-- The Mele 4C runs Tiedenwerk fine. Cheaper boxes (Raspberry Pi 4 with browser kiosk) may struggle — the bottleneck is Chromium's React runtime, not the network.
+- The Mele 4C runs Tiedenwerk fine, and so does a Raspberry Pi in a browser kiosk ([Wall screen → Raspberry Pi](Wall-Screen#raspberry-pi-in-the-browser)). If a smaller box stutters, the bottleneck is the browser's rendering, not the network: set **Animations** to *Reduced* or *Off* for that device under Settings → Design.
 
 ### Edge eats RAM on the kiosk
 

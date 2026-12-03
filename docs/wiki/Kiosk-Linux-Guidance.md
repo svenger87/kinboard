@@ -3,9 +3,11 @@
 > **The [desktop app](Desktop-App) is the supported Linux wall screen**: the
 > app under Cage, with display power, the radar and updates built in. See
 > [Wall screen → Linux](Wall-Screen#linux). This page is for a browser kiosk
-> without the app.
+> without the app, which is also the way to use a Raspberry Pi as a wall
+> screen ([Wall screen → Raspberry Pi](Wall-Screen#raspberry-pi-in-the-browser)):
+> the app has no build for Linux on ARM.
 
-The maintainer's reference deployment runs Windows 11 (see [Kiosk-Windows-11-Mele-4C](Kiosk-Windows-11-Mele-4C)) — primarily for the auto-popping on-screen keyboard. A browser kiosk on Linux is **untested as a shipped product**, but plenty of self-hosters prefer Linux. This page documents the moving pieces so you can roll your own.
+The maintainer's reference deployment runs Windows 11 (see [Kiosk-Windows-11-Mele-4C](Kiosk-Windows-11-Mele-4C)) — primarily for the auto-popping on-screen keyboard. A browser kiosk on Linux is **untested as a shipped product** (except Chromium on a Raspberry Pi, which runs day to day), but plenty of self-hosters prefer Linux. This page documents the moving pieces so you can roll your own.
 
 > ⚠ This page is **guidance**, not a step-by-step recipe. Earlier versions of this repo shipped six bash launch variants; they're gone now because nobody dogfoods them. If you build a working Linux kiosk on top of this guidance and want to upstream the docs back, PRs welcome.
 

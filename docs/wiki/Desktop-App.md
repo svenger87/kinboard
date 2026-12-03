@@ -19,8 +19,9 @@ On Linux, live camera views over WebRTC don't play yet (the system's web
 engine, WebKitGTK, is built without WebRTC on Ubuntu); the rest of the
 dashboard is the same as on Windows.
 
-A Raspberry Pi is not supported: the dashboard is too heavy for it. A cheap
-x86 mini PC is the better wall-screen computer.
+The app doesn't run on a Raspberry Pi (it has no build for Linux on ARM), but a
+Pi works as a wall screen in the browser: see
+[Wall screen → Raspberry Pi](Wall-Screen#raspberry-pi-in-the-browser).
 
 You need a Tiedenwerk server already running (see [Quick-start](Quick-start))
 and the family's join code, which any signed-in device shows in **Settings**.
