@@ -72,6 +72,15 @@ test("no frame for an address a browser can't open, or a path that would point a
     expect(dashboardFrameUrl("https://ha.example", { path, hide_sidebar: false, hide_header: false }), path).toBeNull();
   }
   expect(cleanDashboardPath("  /dashboard-kitchen/garden/ ")).toBe("dashboard-kitchen/garden");
+  // A long run of slashes inside the path is refused at once, not after a
+  // scan that grows with the square of the run.
+  const slashes = `a${"/".repeat(200_000)}b`;
+  const started = Date.now();
+  expect(cleanDashboardPath(slashes)).toBeNull();
+  expect(dashboardFrameUrl(`https://ha.example${"/".repeat(200_000)}x`, ok)).toBe(
+    `https://ha.example${"/".repeat(200_000)}x/dashboard-kitchen/0?kiosk`,
+  );
+  expect(Date.now() - started).toBeLessThan(1_000);
   // No username or password in the address the frame opens.
   expect(dashboardFrameUrl("https://someone@ha.example", ok)).toBeNull();
   expect(dashboardFrameUrl("https://someone:secret@ha.example", ok)).toBeNull();

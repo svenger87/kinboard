@@ -38,6 +38,11 @@ concurrency:
   group: rigs-${{ github.ref }}
   cancel-in-progress: false
 
+# The rigs only check out the repository and build locally; nothing they do
+# writes to it, its packages or its issues.
+permissions:
+  contents: read
+
 jobs:
   # The matrix is built here rather than filtered in the job below, because the
   # `matrix` context is not available to a job-level `if` — a condition there
