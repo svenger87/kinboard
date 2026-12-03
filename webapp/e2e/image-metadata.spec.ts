@@ -189,6 +189,24 @@ test.describe("kinboard-updater, published beside the webapp (RFC-023 §4.11.3)"
     // Git installs keep the webhook as the entrypoint (kinboard-webhook, the same file).
     expect(df).toMatch(/^ENTRYPOINT \["\/usr\/local\/bin\/webhook"\]$/m);
   });
+
+  test("built from the `updater` stage, which starts tiedenwerk-updater, so a container needs no --entrypoint", () => {
+    expect(step("docker/build-push-action@")?.with?.target).toBe("updater");
+    const df = read("webapp/docker/Dockerfile.webhook");
+    const stage = (name: string) => {
+      const at = df.search(new RegExp(`^FROM \\S+ AS ${name}$`, "m"));
+      expect(at, `a stage ${name}`).toBeGreaterThan(-1);
+      const rest = df.slice(at + 1);
+      const next = rest.search(/^FROM /m);
+      return next === -1 ? rest : rest.slice(0, next);
+    };
+    expect(df).toMatch(/^FROM common AS updater$/m);
+    expect(stage("updater")).toMatch(/^ENTRYPOINT \["\/usr\/local\/bin\/tiedenwerk-updater"\]$/m);
+    expect(stage("webhook")).toMatch(/^ENTRYPOINT \["\/usr\/local\/bin\/webhook"\]$/m);
+    // The webhook stays last: a build without a target (docker-compose.webhook-build.yml) gets it, as before.
+    expect(df.split("\n").filter((l) => l.startsWith("FROM ")).pop()).toBe("FROM common AS webhook");
+    expect(workflow.jobs.webhook.steps.find((s) => s.uses?.startsWith("docker/build-push-action@"))?.with?.target).toBe("webhook");
+  });
 });
 
 /**
@@ -780,12 +798,15 @@ test.describe("kinboard-aio, the all-in-one image (RFC-024 §4.5, phase 5)", () 
     expect(String(check?.env?.SBOM_EXPECT).split(/\s+/).sort()).toEqual(["linux/amd64=!libc6", "linux/arm64=libc6", "linux/arm64=libpq5"]);
   });
 
-  test("`next`, `main`, sha and version tags, but no `latest`, `X` or `X.Y` until phase 5's gates are met", () => {
+  test("`latest` from stable tags only, `next`, `main`, sha and version tags, but no `X` or `X.Y`", () => {
     const tags = workflow.env.AIO_IMAGE_TAGS;
     expect(tags).toContain("type=raw,value=next,");
     expect(tags).toContain("type=ref,event=branch");
     expect(tags).toContain("type=semver,pattern={{version}}");
-    expect(tags).not.toContain("latest");
+    // The webapp's own stable condition, word for word: never on a tag with a prerelease part.
+    const latest = tags.split("\n").filter((l) => l.includes("latest"));
+    expect(latest).toEqual(workflow.env.IMAGE_TAGS.split("\n").filter((l) => l.includes("latest")));
+    expect(latest[0]).toContain("!contains(github.ref, '-')");
     expect(tags).not.toContain("{{major}}");
     for (const job of [build, merge]) {
       const meta = step(job, "docker/metadata-action@");
@@ -886,9 +907,9 @@ const WANT: Record<string, Record<string, string[]>> = {
     rc: ["17-1.18.0-rc.1", "17-next", "17-sha-abcdef1"],
     main: ["17-main", "17-sha-abcdef1"],
   },
-  // No stable channel until phase 5's gates are met: no `latest`, no `1`, no `1.18`.
+  // `latest` for stable releases only, never on a release candidate; no `1`, no `1.18`.
   "kinboard-aio": {
-    stable: ["1.18.0", "sha-abcdef1"],
+    stable: ["1.18.0", "latest", "sha-abcdef1"],
     rc: ["1.18.0-rc.1", "next", "sha-abcdef1"],
     main: ["main", "sha-abcdef1"],
   },
@@ -930,7 +951,7 @@ function tagProblems(wf: Workflow): string[] {
 }
 
 test.describe("every image's tags, per channel (RFC-024 §4.5, §9)", () => {
-  test("each image publishes exactly its channel's tags: latest only for kinboard, kinboard-updater and kinboard-webhook", () => {
+  test("each image publishes exactly its channel's tags: latest only from a stable tag, and never for kinboard-postgres", () => {
     expect(tagProblems(workflow)).toEqual([]);
   });
 
@@ -940,16 +961,33 @@ test.describe("every image's tags, per channel (RFC-024 §4.5, §9)", () => {
     expect(metadataTags("type=semver,pattern={{version}},prefix=17-", "latest=false", REFS.stable)).toEqual(["17-1.18.0"]);
   });
 
-  test("red: the flavor taken off kinboard-postgres's or kinboard-aio's steps publishes latest, and fails", () => {
+  test("red: the flavor taken off kinboard-postgres's or kinboard-aio's steps fails (postgres would publish latest)", () => {
     for (const [jobs, image] of [[["postgres-build", "postgres-merge"], "kinboard-postgres"], [["aio-build", "aio-merge"], "kinboard-aio"]] as const) {
       const wf = structuredClone(workflow);
       for (const j of jobs) for (const s of wf.jobs[j].steps) if (s.uses?.startsWith("docker/metadata-action@") && s.with) delete s.with.flavor;
       const problems = tagProblems(wf);
       for (const j of jobs) {
-        expect(problems, image).toContain(`${j}: ${image} would publish the unintended tag latest on v1.18.0`);
+        if (image === "kinboard-postgres") expect(problems, image).toContain(`${j}: ${image} would publish the unintended tag latest on v1.18.0`);
         expect(problems, image).toContain(`${j}: ${image}'s metadata step does not set flavor: latest=false`);
       }
     }
+  });
+
+  test("red: kinboard-aio's `latest` on a release candidate, or gone from a stable release, fails", () => {
+    const line = workflow.env.AIO_IMAGE_TAGS.split("\n").find((l) => l.includes("value=latest"))!;
+    // Enabled on every version tag: v1.18.0-rc.1 would move `latest`, and a household on it would get a release candidate.
+    const everyTag = structuredClone(workflow);
+    everyTag.env.AIO_IMAGE_TAGS = everyTag.env.AIO_IMAGE_TAGS.replace(line, line.replace(" && !contains(github.ref, '-')", ""));
+    expect(everyTag.env.AIO_IMAGE_TAGS).not.toBe(workflow.env.AIO_IMAGE_TAGS);
+    for (const j of ["aio-build", "aio-merge"]) expect(tagProblems(everyTag)).toContain(`${j}: kinboard-aio would publish the unintended tag latest on v1.18.0-rc.1`);
+    // Always on: a push to main would move it too.
+    const always = structuredClone(workflow);
+    always.env.AIO_IMAGE_TAGS = always.env.AIO_IMAGE_TAGS.replace(line, "    type=raw,value=latest");
+    expect(tagProblems(always)).toContain("aio-merge: kinboard-aio would publish the unintended tag latest on main");
+    // Gone: the Unraid and Portainer listings' default tag would never be published.
+    const gone = structuredClone(workflow);
+    gone.env.AIO_IMAGE_TAGS = gone.env.AIO_IMAGE_TAGS.replace(`${line}\n`, "");
+    expect(tagProblems(gone)).toContain("aio-merge: kinboard-aio would not publish latest on v1.18.0");
   });
 
   test("red: an intended tag gone (the database's stable 17, the webapp's latest) fails", () => {
@@ -976,10 +1014,11 @@ test.describe("every image's tags, per channel (RFC-024 §4.5, §9)", () => {
     expect(tagProblems(gone)).toContain("no metadata step publishes kinboard-webhook");
     const aio = structuredClone(workflow);
     for (const s of aio.jobs.webhook.steps) if (s.uses?.startsWith("docker/metadata-action@") && s.with) s.with.tags = "${{ env.AIO_IMAGE_TAGS }}";
-    expect(tagProblems(aio)).toContain("webhook: kinboard-webhook would not publish latest on v1.18.0");
+    // AIO_IMAGE_TAGS has `latest` too, but none of the `1` and `1.18` aliases a git install's webhook is pulled under.
+    expect(tagProblems(aio)).toContain("webhook: kinboard-webhook would not publish 1.18 on v1.18.0");
   });
 
-  test("red: a stable alias added to kinboard-aio before its gates fails", () => {
+  test("red: a stable alias (`1`) added to kinboard-aio fails", () => {
     const wf = structuredClone(workflow);
     wf.env.AIO_IMAGE_TAGS += "type=semver,pattern={{major}}\n";
     expect(tagProblems(wf)).toContain("aio-merge: kinboard-aio would publish the unintended tag 1 on v1.18.0");

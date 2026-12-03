@@ -12,7 +12,7 @@
         "Home"
       ],
       "platform": "linux",
-      "logo": "https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/kinboard-logo-icon-512.png",
+      "logo": "https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/tiedenwerk-icon-512.png",
       "repository": {
         "url": "https://github.com/svenger87/tiedenwerk",
         "stackfile": "dist/portainer/compose.yml"
@@ -103,7 +103,7 @@
         "Home"
       ],
       "platform": "linux",
-      "logo": "https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/kinboard-logo-icon-512.png",
+      "logo": "https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/tiedenwerk-icon-512.png",
       "repository": {
         "url": "https://github.com/svenger87/tiedenwerk",
         "stackfile": "dist/portainer/compose.yml"
@@ -186,7 +186,7 @@
     {
       "id": 3,
       "type": 1,
-      "title": "Tiedenwerk (all-in-one, release candidates)",
+      "title": "Tiedenwerk (all-in-one)",
       "description": "Self-hosted family dashboard for kitchen wall displays: calendars, shopping, weather, photos, smart home, energy and daily life in one screen. One container with its database inside.",
       "note": "Everything runs in this one container: the app, its PostgreSQL database and the scheduled jobs. Give it one folder for its data; back up that folder, and keep the backups private. go2rtc is not included: snapshot and MJPEG cameras work without it, and RTSP cameras need a separate go2rtc container (set GO2RTC_URL). Open the app and create your family; every other device joins with the family's code. The passwords and keys create themselves on the first start and are kept in the data folder. Under Advanced, set the stop timeout to 60 seconds if your Portainer offers it, so the database always shuts down cleanly. Documentation: https://github.com/svenger87/tiedenwerk/wiki",
       "categories": [
@@ -194,8 +194,8 @@
         "Home"
       ],
       "platform": "linux",
-      "logo": "https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/kinboard-logo-icon-512.png",
-      "image": "ghcr.io/svenger87/tiedenwerk-aio:next",
+      "logo": "https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/tiedenwerk-icon-512.png",
+      "image": "ghcr.io/svenger87/tiedenwerk-aio:latest",
       "restart_policy": "unless-stopped",
       "ports": [
         "3001:3000/tcp"

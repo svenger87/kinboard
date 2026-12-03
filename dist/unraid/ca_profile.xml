@@ -2,6 +2,6 @@
 <!-- Generated from dist/tiedenwerk.yaml by scripts/stores/build-store-listings.mjs. Do not edit by hand. -->
 <CommunityApplications>
   <Profile>Tiedenwerk: Your family&apos;s day, on one screen. Self-hosted family dashboard for kitchen wall displays: calendars, shopping, weather, photos, smart home, energy and daily life in one screen. Support: https://github.com/svenger87/tiedenwerk/discussions. Source and documentation: https://github.com/svenger87/tiedenwerk.</Profile>
-  <Icon>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/kinboard-logo-icon-512.png</Icon>
+  <Icon>https://raw.githubusercontent.com/svenger87/tiedenwerk/main/assets/logos/tiedenwerk-icon-512.png</Icon>
   <WebPage>https://tiedenwerk.com</WebPage>
 </CommunityApplications>

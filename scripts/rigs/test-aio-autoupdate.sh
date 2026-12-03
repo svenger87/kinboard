@@ -197,7 +197,7 @@ if [ -n "${UPD_FROM:-}" ]; then
   have_or_pull "$UPD_FROM" && docker tag "$UPD_FROM" "$UPD_IMAGE" || { red "cannot pull $UPD_FROM"; exit 1; }
   step "updater: $UPD_FROM (published), not this checkout's"
 else
-  "${SLOT[@]}" docker build -q -f "$REPO_ROOT/webapp/docker/Dockerfile.webhook" -t "$UPD_IMAGE" "$REPO_ROOT/webapp/docker" >/dev/null || { red "updater build failed"; exit 1; }
+  "${SLOT[@]}" docker build -q --target updater -f "$REPO_ROOT/webapp/docker/Dockerfile.webhook" -t "$UPD_IMAGE" "$REPO_ROOT/webapp/docker" >/dev/null || { red "updater build failed"; exit 1; }
 fi
 aio_build() {  # aio_build <tag> [build args...]
   local tag="$1"; shift
