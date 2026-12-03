@@ -77,6 +77,9 @@ test.beforeAll(() => {
     join(dir, "lib", "peer-stamp.js"),
     'import http from "node:http";\nexport function installPeerStamp() { return http; }\n',
   );
+  // The legacy Kong notice (lib/db/legacy-kong.ts) needs nothing from Node, but sits in the same branch.
+  mkdirSync(join(dir, "lib", "db"), { recursive: true });
+  writeFileSync(join(dir, "lib", "db", "legacy-kong.js"), "export function announceLegacyKong() { return false; }\n");
 });
 
 test.afterAll(() => {

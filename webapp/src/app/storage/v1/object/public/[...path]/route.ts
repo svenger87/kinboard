@@ -37,6 +37,7 @@ export const HEAD = GET;
  * container. Its images are streamed from there, through Kong's internal
  * address, exactly as before, so nothing breaks until the compose file is
  * updated — at which point the entrypoint moves the files across.
+ * Deprecated with the rest of the legacy Kong path: 2.0 removes it (#631).
  */
 
 // Forwarded both ways: conditional requests and ranges for the browser's

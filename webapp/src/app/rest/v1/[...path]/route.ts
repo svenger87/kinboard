@@ -66,7 +66,7 @@ async function forward(
  * A compose file from before 1.15 sets SUPABASE_URL (Kong) and no
  * POSTGREST_URL. Kong's PostgREST routes sit under /rest/v1 and want the anon
  * key, so that is where this goes, with the key, until the compose file is
- * updated (lib/db/legacy-kong.ts).
+ * updated (lib/db/legacy-kong.ts). Deprecated: 2.0 removes it (#631).
  */
 function legacyBase(): string | null {
   const kong = legacyKongUrl();
