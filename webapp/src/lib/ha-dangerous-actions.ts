@@ -28,13 +28,13 @@
  * new dangerous control against this list; do not assume the mechanism has
  * already thought about it.
  *
- * **Rows for actions that do not exist yet.** `siren`, `button`,
- * `input_button`, `update` and `lawn_mower` are not implemented in this branch
- * — RFC-008 §4.5 puts them in the long tail. Their rows are here anyway, with
- * their copy, so that the branch which adds those controls cannot ship them
- * bare: the moment it writes `run({ domain: "siren", service: "turn_on", … })`
- * the confirmation is already in front of it. Registering a row costs one line
- * and forgetting one costs a household its front door.
+ * **Rows registered before their controls.** `siren`, `button`,
+ * `input_button`, `update` and `lawn_mower` were put here by the first branch
+ * of RFC-008 §4.5, before any of those controls existed, so that the long-tail
+ * branch could not ship them bare. It did not: each of them now has a control
+ * that states one of these services, and the confirmation arrived from the
+ * lookup. Registering a row costs one line and forgetting one costs a
+ * household its front door.
  *
  * What is deliberately *not* here is as much of the decision as what is:
  * `vacuum.start` and `cover.open_cover` on a garage move real machinery, but
@@ -61,6 +61,16 @@ export interface DangerousAction {
    * `entityDetail.disarmButton` — instead of growing a synonym beside it.
    */
   confirmLabelKey: string;
+  /**
+   * The row applies only to an entity whose attributes match every pair here.
+   *
+   * RFC-008 §6 asks for a confirmation on `valve.open_valve` **only** for
+   * `device_class: gas` — a water valve needs none, and asking every time
+   * someone waters the garden is friction §6 refused. Without the entity's
+   * attributes (a caller that has none to give) the row is treated as
+   * applying: asking once too often is the safe side of not knowing.
+   */
+  onlyFor?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -105,6 +115,18 @@ export const DANGEROUS_ACTIONS: Readonly<Record<string, DangerousAction>> = {
     copy: "startMowing",
     confirmLabelKey: "entityDetail.confirm.startMowing.action",
   },
+  // §6's seventh row. Setting a gas valve to any position is opening it, so
+  // the slider asks the same question as the Open button.
+  "valve.open_valve": {
+    copy: "openGasValve",
+    confirmLabelKey: "open",
+    onlyFor: { device_class: "gas" },
+  },
+  "valve.set_valve_position": {
+    copy: "openGasValve",
+    confirmLabelKey: "open",
+    onlyFor: { device_class: "gas" },
+  },
 };
 
 /**
@@ -125,15 +147,24 @@ export const DANGEROUS_ACTIONS: Readonly<Record<string, DangerousAction>> = {
  * case the second lookup repeats the first, or names the generic pair, in which
  * case the second lookup is the only one that can be right.
  */
-export function dangerousAction(call: {
-  domain: string;
-  service: string;
-  entity_id?: string;
-}): DangerousAction | undefined {
+export function dangerousAction(
+  call: {
+    domain: string;
+    service: string;
+    entity_id?: string;
+  },
+  attributes?: Record<string, unknown>,
+): DangerousAction | undefined {
+  const applies = (row: DangerousAction | undefined) => {
+    if (!row?.onlyFor || !attributes) return row;
+    const matches = Object.entries(row.onlyFor).every(([key, value]) => attributes[key] === value);
+    return matches ? row : undefined;
+  };
+
   const declared = DANGEROUS_ACTIONS[`${call.domain}.${call.service}`];
-  if (declared) return declared;
+  if (declared) return applies(declared);
 
   const target = call.entity_id?.split(".")[0];
   if (!target || target === call.domain) return undefined;
-  return DANGEROUS_ACTIONS[`${target}.${call.service}`];
+  return applies(DANGEROUS_ACTIONS[`${target}.${call.service}`]);
 }

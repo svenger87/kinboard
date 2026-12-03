@@ -39,9 +39,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslations } from "next-intl";
 import {
   Loader2, Play, Pause, Square, SkipBack, SkipForward, Volume2, VolumeX,
-  Minus, Plus, ChevronUp, ChevronDown, Home, MapPin, Shuffle,
+  Minus, Plus, ChevronUp, ChevronDown, Home, MapPin, Shuffle, RotateCcw, Pencil,
+  Download, ExternalLink, BellRing, BellOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -56,11 +60,16 @@ import {
 */
 import { DangerousActionGate, useRunAction } from "./dangerous-action-gate";
 import {
-  ALARM_FEATURE, CLIMATE_FEATURE, COVER_FEATURE, FAN_FEATURE, HUMIDIFIER_FEATURE,
-  LIGHT_FEATURE, LOCK_FEATURE, MEDIA_PLAYER_FEATURE, VACUUM_FEATURE,
+  ALARM_FEATURE, CAMERA_FEATURE, CLIMATE_FEATURE, COVER_FEATURE, FAN_FEATURE,
+  HUMIDIFIER_FEATURE, LAWN_MOWER_FEATURE, LIGHT_FEATURE, LOCK_FEATURE, MEDIA_PLAYER_FEATURE,
+  REMOTE_FEATURE, SIREN_FEATURE, UPDATE_FEATURE, VACUUM_FEATURE, VALVE_FEATURE,
+  WATER_HEATER_FEATURE,
   fanPowerButtons, optionList, supportsBrightness, supportsColorTemp, supportsFeature,
 } from "@/lib/ha-features";
-import { classifyEntityState, isRestingUnknown } from "@/lib/ha-entity-display";
+import {
+  WATER_HEATER_OPERATIONS, classifyEntityState, inputDatetimeData, isRestingUnknown,
+  isSecretText, numberControlKind, textValueAllowed, withSeconds,
+} from "@/lib/ha-entity-display";
 import { OPTIMISTIC_SETTLE_MS } from "@/lib/home-assistant-optimism";
 import type { HAEntity } from "@/types/home-assistant";
 
@@ -1515,6 +1524,798 @@ function AutomationActions({ entity }: DomainProps) {
   );
 }
 
+// ── RFC-008 §4.5, second branch: the long tail ────────────────────────────
+//
+// Every component below follows the same three rules as the ones above, and
+// reuses their pieces rather than growing new ones: an option list is an
+// `OptionRow`, a number a household drags is a `CommitSlider`, a number it
+// nudges is a `Stepper` stepping from `usePendingNumber`.
+
+/** How many decimals a `step` implies, so 0.1 + 0.2 reaches HA as 0.3. */
+function decimalsOf(step: number): number {
+  const [, fraction = ""] = String(step).split(".");
+  return fraction.length;
+}
+
+// ── button, input_button ─────────────────────────────────────────────────
+
+function ButtonActions({ entity }: DomainProps) {
+  const t = useTranslations("homeAutomation.entityDetail");
+  const { run, isPending: busy } = useRunAction();
+  const domain = entity.entity_id.split(".")[0];
+  /*
+    One button, and a question in front of it (RFC-008 §6): the domain carries
+    no meaning at all, so the confirmation quotes the entity's own name. It
+    comes from `button.press` / `input_button.press` being in the table — this
+    component asks for nothing.
+  */
+  return (
+    <ActionsSection busy={busy}>
+      <Button
+        onClick={() => run({ domain, service: "press", entity_id: entity.entity_id })}
+        disabled={busy}
+      >
+        {t("pressButton")}
+      </Button>
+    </ActionsSection>
+  );
+}
+
+// ── number, input_number ─────────────────────────────────────────────────
+
+function NumberActions({ entity }: DomainProps) {
+  const t = useTranslations("homeAutomation.entityDetail");
+  const { run, isPending: busy } = useRunAction();
+  const domain = entity.entity_id.split(".")[0];
+  const id = entity.entity_id;
+  const attrs = entity.attributes;
+
+  const min = num(attrs.min) ?? 0;
+  const max = num(attrs.max) ?? 100;
+  const rawStep = num(attrs.step);
+  const step = rawStep && rawStep > 0 ? rawStep : 1;
+  const decimals = decimalsOf(step);
+  const unit = text(attrs.unit_of_measurement);
+  const shape = classifyEntityState(entity.state);
+  const current = shape.kind === "number" ? shape.value : undefined;
+
+  const format = (value: number) => `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
+  const setValue = (value: number) =>
+    run({ domain, service: "set_value", entity_id: id, service_data: { value } });
+
+  const [shown, setShown] = usePendingNumber(current);
+
+  return (
+    <ActionsSection busy={busy}>
+      {numberControlKind(attrs) === "slider" ? (
+        <CommitSlider
+          label={t("setValue")}
+          value={current ?? min}
+          format={format}
+          min={min}
+          max={max}
+          step={step}
+          onCommit={(next) => setValue(Number(next.toFixed(decimals)))}
+          disabled={busy}
+        />
+      ) : (
+        <Stepper
+          label={t("setValue")}
+          display={shown === undefined ? "–" : format(shown)}
+          disabled={busy}
+          onStep={async (direction) => {
+            // A `number` that has never been set (RFC-008 R1) steps from its
+            // minimum, which is the one value it is guaranteed to accept.
+            const base = shown ?? min;
+            const next = Number(Math.min(Math.max(base + direction * step, min), max).toFixed(decimals));
+            setShown(next);
+            if (!(await setValue(next))) setShown(null);
+          }}
+        />
+      )}
+    </ActionsSection>
+  );
+}
+
+// ── select, input_select ─────────────────────────────────────────────────
+
+function SelectActions({ entity }: DomainProps) {
+  const t = useTranslations("homeAutomation.entityDetail");
+  const { run, isPending: busy } = useRunAction();
+  const domain = entity.entity_id.split(".")[0];
+  const options = optionList(entity.attributes.options);
+  if (options.length === 0) return null;
+
+  // The options are author-defined text, already human — shown verbatim.
+  return (
+    <ActionsSection busy={busy}>
+      <OptionRow
+        label={t("selectOption")}
+        options={options}
+        current={entity.state}
+        disabled={busy}
+        onSelect={(option) =>
+          run({ domain, service: "select_option", entity_id: entity.entity_id, service_data: { option } })
+        }
+      />
+    </ActionsSection>
+  );
+}
+
+// ── counter ──────────────────────────────────────────────────────────────
+
+function CounterActions({ entity }: DomainProps) {
+  const t = useTranslations("homeAutomation.entityDetail");
+  const { run, isPending: busy } = useRunAction();
+  const id = entity.entity_id;
+  const attrs = entity.attributes;
+  const shape = classifyEntityState(entity.state);
+  const [shown, setShown] = usePendingNumber(shape.kind === "number" ? shape.value : undefined);
+  const rawStep = num(attrs.step);
+  const step = rawStep && rawStep > 0 ? rawStep : 1;
+  const minimum = num(attrs.minimum);
+  const maximum = num(attrs.maximum);
+
+  return (
+    <ActionsSection busy={busy}>
+      <Stepper
+        label={t("counterValue")}
+        display={shown === undefined ? "–" : String(shown)}
+        disabled={busy}
+        onStep={async (direction) => {
+          /*
+            `increment` / `decrement` rather than `set_value`: they are relative,
+            so two panels tapping at once both count. The pending number is only
+            what the screen shows until the poll catches up, clamped the way HA
+            clamps the counter itself.
+          */
+          if (shown !== undefined) {
+            let next = shown + direction * step;
+            if (minimum !== undefined) next = Math.max(next, minimum);
+            if (maximum !== undefined) next = Math.min(next, maximum);
+            setShown(next);
+          }
+          const ok = await run({
+            domain: "counter",
+            service: direction > 0 ? "increment" : "decrement",
+            entity_id: id,
+          });
+          if (!ok) setShown(null);
+        }}
+      />
+      <Button
+        variant="outline"
+        onClick={() => run({ domain: "counter", service: "reset", entity_id: id })}
+        disabled={busy}
+      >
+        <RotateCcw />
+        {t("reset")}
+      </Button>
+    </ActionsSection>
+  );
+}
+
+// ── timer ────────────────────────────────────────────────────────────────
+
+function TimerActions({ entity }: DomainProps) {
+  const t = useTranslations("homeAutomation.entityDetail");
+  const { run, isPending: busy } = useRunAction();
+  const id = entity.entity_id;
+  const call = (service: string) => run({ domain: "timer", service, entity_id: id });
+  const state = entity.state;
+  const running = state === "active";
+  const paused = state === "paused";
+
+  // `timer.start` on a paused timer resumes it — HA's own semantics — so one
+  // service carries both labels.
+  return (
+    <ActionsSection busy={busy}>
+      <div className="flex gap-2">
+        {!running && (
+          <Button className="flex-1" onClick={() => call("start")} disabled={busy}>
+            <Play />
+            {paused ? t("timerResume") : t("timerStart")}
+          </Button>
+        )}
+        {running && (
+          <Button className="flex-1" variant="outline" onClick={() => call("pause")} disabled={busy}>
+            <Pause />
+            {t("timerPause")}
+          </Button>
+        )}
+        {(running || paused) && (
+          <Button className="flex-1" variant="outline" onClick={() => call("cancel")} disabled={busy}>
+            <Square />
+            {t("timerCancel")}
+          </Button>
+        )}
+      </div>
+      {(running || paused) && (
+        <Button variant="outline" onClick={() => call("finish")} disabled={busy}>
+          {t("timerFinish")}
+        </Button>
+      )}
+    </ActionsSection>
+  );
+}
+
+// ── date, time, datetime, input_datetime ─────────────────────────────────
+
+/** `Date` → the `YYYY-MM-DD` / `HH:MM` an `<input>` wants, in local time. */
+function localParts(date: Date): { date: string; time: string } {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+    time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+  };
+}
+
+/** Which halves of the picker a date/time domain needs. */
+function pickerParts(domain: string, attrs: Record<string, unknown>) {
+  switch (domain) {
+    case "date":
+      return { wantsDate: true, wantsTime: false };
+    case "time":
+      return { wantsDate: false, wantsTime: true };
+    case "datetime":
+      return { wantsDate: true, wantsTime: true };
+    default:
+      // `input_datetime`: whichever of `has_date` / `has_time` the helper has.
+      return { wantsDate: attrs.has_date !== false, wantsTime: attrs.has_time === true };
+  }
+}
+
+/**
+ * One picker for all four date/time domains — RFC-008 §4.2.
+ *
+ * Native inputs rather than a calendar popover: on a wall panel the platform's
+ * own picker is the one with thumb-sized targets, and it already speaks the
+ * household's locale. Mounted with `key={entity.state}` by the dispatcher, so a
+ * value that changes elsewhere replaces the draft instead of fighting it.
+ */
+function DateTimeActions({ entity }: DomainProps) {
+  const t = useTranslations("homeAutomation.entityDetail");
+  const { run, isPending: busy } = useRunAction();
+  const domain = entity.entity_id.split(".")[0];
+  const id = entity.entity_id;
+  const attrs = entity.attributes;
+
+  const { wantsDate, wantsTime } = pickerParts(domain, attrs);
+
+  const initial = (() => {
+    const shape = classifyEntityState(entity.state);
+    if (shape.kind !== "datetime") return { date: "", time: "" };
+    const parts = localParts(shape.date);
+    return {
+      date: shape.parts === "time" ? "" : parts.date,
+      time: shape.parts === "date" ? "" : parts.time,
+    };
+  })();
+  const [date, setDate] = useState(initial.date);
+  const [time, setTime] = useState(initial.time);
+
+  const submit = () => {
+    switch (domain) {
+      case "date":
+        return run({ domain, service: "set_value", entity_id: id, service_data: { date } });
+      case "time":
+        return run({ domain, service: "set_value", entity_id: id, service_data: { time: withSeconds(time) } });
+      case "datetime":
+        // Sent with its offset, so Home Assistant does not read the
+        // household's 18:00 in its own configured zone.
+        return run({
+          domain,
+          service: "set_value",
+          entity_id: id,
+          service_data: { datetime: new Date(`${date}T${time}`).toISOString() },
+        });
+      default: {
+        const data = inputDatetimeData(attrs, date, time);
+        if (!data) return Promise.resolve(false);
+        return run({ domain: "input_datetime", service: "set_datetime", entity_id: id, service_data: data });
+      }
+    }
+  };
+
+  const ready = (!wantsDate || date !== "") && (!wantsTime || time !== "");
+
+  return (
+    <ActionsSection busy={busy}>
+      <div className="flex flex-wrap gap-2">
+        {wantsDate && (
+          <Input
+            type="date"
+            aria-label={t("dateLabel")}
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+            className="flex-1 min-w-36"
+            disabled={busy}
+          />
+        )}
+        {wantsTime && (
+          <Input
+            type="time"
+            aria-label={t("timeLabel")}
+            value={time}
+            onChange={(event) => setTime(event.target.value)}
+            className="flex-1 min-w-28"
+            disabled={busy}
+          />
+        )}
+      </div>
+      <Button onClick={() => void submit()} disabled={busy || !ready}>
+        {t("setValue")}
+      </Button>
+    </ActionsSection>
+  );
+}
+
+// ── text, input_text ─────────────────────────────────────────────────────
+
+/**
+ * RFC-008 §4.2, partial on purpose: the value is shown in the state card, and
+ * editing sits behind an explicit Edit — a wall panel has no comfortable
+ * keyboard, and a text field that grabs focus on open puts one on screen.
+ * A `mode: password` entity offers nothing here at all: an editor would have
+ * to be pre-filled with the secret, and an empty one would be a way to
+ * overwrite it blind.
+ */
+function TextActions({ entity }: DomainProps) {
+  const t = useTranslations("homeAutomation.entityDetail");
+  const { run, isPending: busy } = useRunAction();
+  const domain = entity.entity_id.split(".")[0];
+  const attrs = entity.attributes;
+  const [draft, setDraft] = useState<string | null>(null);
+
+  if (isSecretText(domain, attrs)) return null;
+
+  const current = classifyEntityState(entity.state).kind === "unavailable" ? "" : entity.state;
+  const allowed = draft !== null && textValueAllowed(draft, attrs);
+
+  return (
+    <ActionsSection busy={busy}>
+      {draft === null ? (
+        <Button variant="outline" onClick={() => setDraft(current)} disabled={busy}>
+          <Pencil />
+          {t("editValue")}
+        </Button>
+      ) : (
+        <>
+          <Input
+            aria-label={t("editValue")}
+            value={draft}
+            maxLength={num(attrs.max)}
+            onChange={(event) => setDraft(event.target.value)}
+            aria-invalid={!allowed}
+            disabled={busy}
+          />
+          <div className="flex gap-2">
+            <Button
+              className="flex-1"
+              onClick={async () => {
+                const ok = await run({
+                  domain,
+                  service: "set_value",
+                  entity_id: entity.entity_id,
+                  service_data: { value: draft },
+                });
+                if (ok) setDraft(null);
+              }}
+              disabled={busy || !allowed}
+            >
+              {t("save")}
+            </Button>
+            <Button className="flex-1" variant="outline" onClick={() => setDraft(null)} disabled={busy}>
+              {t("cancel")}
+            </Button>
+          </div>
+        </>
+      )}
+    </ActionsSection>
+  );
+}
+
+// ── update ───────────────────────────────────────────────────────────────
+
+function UpdateActions({ entity }: DomainProps) {
+  const t = useTranslations("homeAutomation.entityDetail");
+  const { run, isPending: busy } = useRunAction();
+  const id = entity.entity_id;
+  const attrs = entity.attributes;
+
+  const installing = attrs.in_progress === true || typeof attrs.in_progress === "number";
+  const available = entity.state === "on" && !installing;
+  const canInstall = supportsFeature(attrs, UPDATE_FEATURE.INSTALL);
+  const canBackup = supportsFeature(attrs, UPDATE_FEATURE.BACKUP);
+  const canShowProgress = supportsFeature(attrs, UPDATE_FEATURE.PROGRESS);
+  const percent = num(attrs.update_percentage) ?? num(attrs.in_progress);
+  const skipped = text(attrs.skipped_version);
+  const releaseUrl = text(attrs.release_url);
+  /*
+    RFC-008 §6: "pre-ticking `backup` when `BACKUP = 8` is set". Pre-ticked,
+    not forced — and only *sent* when the bit is there, because Home Assistant
+    rejects `backup` on an entity that does not support it.
+  */
+  const [backup, setBackup] = useState(true);
+
+  if (!available && !installing && !skipped && !releaseUrl) return null;
+
+  return (
+    <ActionsSection busy={busy}>
+      {installing && canShowProgress && percent !== undefined && (
+        <Progress value={percent} aria-label={t("installing")} />
+      )}
+      {available && canInstall && (
+        <>
+          {canBackup && (
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={backup}
+                onCheckedChange={(checked) => setBackup(checked === true)}
+                disabled={busy}
+              />
+              {t("backupFirst")}
+            </label>
+          )}
+          <Button
+            onClick={() =>
+              run({
+                domain: "update",
+                service: "install",
+                entity_id: id,
+                service_data: canBackup ? { backup } : undefined,
+              })
+            }
+            disabled={busy}
+          >
+            <Download />
+            {t("confirm.install.action")}
+          </Button>
+        </>
+      )}
+      {available && (
+        <Button
+          variant="outline"
+          onClick={() => run({ domain: "update", service: "skip", entity_id: id })}
+          disabled={busy}
+        >
+          {t("skipVersion")}
+        </Button>
+      )}
+      {skipped && !available && !installing && (
+        <Button
+          variant="outline"
+          onClick={() => run({ domain: "update", service: "clear_skipped", entity_id: id })}
+          disabled={busy}
+        >
+          {t("clearSkipped")}
+        </Button>
+      )}
+      {releaseUrl && (
+        // `RELEASE_NOTES` is a WebSocket command the proxy cannot reach; the
+        // vendor's own page is the honest substitute (§4.2).
+        <a
+          href={releaseUrl}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4"
+        >
+          {t("releaseNotes")}
+          <ExternalLink className="size-3.5" />
+        </a>
+      )}
+    </ActionsSection>
+  );
+}
+
+// ── siren ────────────────────────────────────────────────────────────────
+
+function SirenActions({ entity }: DomainProps) {
+  const t = useTranslations("homeAutomation.entityDetail");
+  const { run, isPending: busy } = useRunAction();
+  const id = entity.entity_id;
+  const canOn = supportsFeature(entity.attributes, SIREN_FEATURE.TURN_ON);
+  const canOff = supportsFeature(entity.attributes, SIREN_FEATURE.TURN_OFF);
+  if (!canOn && !canOff) return null;
+  const isOn = entity.state === "on";
+
+  // Sounding asks first (§6, `siren.turn_on` in the table); silencing never
+  // does — a confirmation between a household and quiet is the wrong way round.
+  return (
+    <ActionsSection busy={busy}>
+      <div className="flex gap-2">
+        {canOn && (
+          <Button
+            className="flex-1"
+            variant={isOn ? "default" : "outline"}
+            onClick={() => run({ domain: "siren", service: "turn_on", entity_id: id })}
+            disabled={busy}
+          >
+            <BellRing />
+            {t("sirenOn")}
+          </Button>
+        )}
+        {canOff && (
+          <Button
+            className="flex-1"
+            variant={!isOn ? "default" : "outline"}
+            onClick={() => run({ domain: "siren", service: "turn_off", entity_id: id })}
+            disabled={busy}
+          >
+            <BellOff />
+            {t("sirenOff")}
+          </Button>
+        )}
+      </div>
+    </ActionsSection>
+  );
+}
+
+// ── remote ───────────────────────────────────────────────────────────────
+
+function RemoteActions({ entity }: DomainProps) {
+  const tAttr = useTranslations("homeAutomation.entityDetail.attributes");
+  const { run, isPending: busy } = useRunAction();
+  const id = entity.entity_id;
+  const attrs = entity.attributes;
+  const activities = optionList(attrs.activity_list);
+  const canActivity = supportsFeature(attrs, REMOTE_FEATURE.ACTIVITY) && activities.length > 0;
+
+  // `send_command` / `learn_command` / `delete_command` are excluded (§4.1):
+  // free-text IR payloads belong in Home Assistant, not on a hallway screen.
+  return (
+    <ActionsSection busy={busy}>
+      <OnOffRow
+        isOn={entity.state === "on"}
+        onTurnOn={() => run({ domain: "remote", service: "turn_on", entity_id: id })}
+        onTurnOff={() => run({ domain: "remote", service: "turn_off", entity_id: id })}
+        disabled={busy}
+      />
+      {canActivity && (
+        <OptionRow
+          label={tAttr("current_activity")}
+          options={activities}
+          current={text(attrs.current_activity)}
+          disabled={busy}
+          onSelect={(activity) =>
+            run({ domain: "remote", service: "turn_on", entity_id: id, service_data: { activity } })
+          }
+        />
+      )}
+    </ActionsSection>
+  );
+}
+
+// ── valve ────────────────────────────────────────────────────────────────
+
+function ValveActions({ entity }: DomainProps) {
+  const t = useTranslations("homeAutomation.entityDetail");
+  const tHome = useTranslations("homeAutomation");
+  const tAttr = useTranslations("homeAutomation.entityDetail.attributes");
+  const { run, isPending: busy } = useRunAction();
+  const id = entity.entity_id;
+  const attrs = entity.attributes;
+
+  const canOpen = supportsFeature(attrs, VALVE_FEATURE.OPEN);
+  const canClose = supportsFeature(attrs, VALVE_FEATURE.CLOSE);
+  const canStop = supportsFeature(attrs, VALVE_FEATURE.STOP);
+  const canSetPosition = supportsFeature(attrs, VALVE_FEATURE.SET_POSITION);
+  if (!canOpen && !canClose && !canStop && !canSetPosition) return null;
+
+  /*
+    A gas valve asks before it opens — by Open or by the slider — and a water
+    valve does not (RFC-008 §6). Nothing here says so: the rows in
+    `DANGEROUS_ACTIONS` carry `onlyFor: { device_class: "gas" }`, and the gate
+    reads this entity's attributes.
+  */
+  return (
+    <ActionsSection busy={busy}>
+      {(canOpen || canClose || canStop) && (
+        <div className="flex gap-2">
+          {canOpen && (
+            <Button
+              className="flex-1"
+              variant="outline"
+              disabled={busy}
+              onClick={() => run({ domain: "valve", service: "open_valve", entity_id: id })}
+            >
+              <ChevronUp />
+              {tHome("open")}
+            </Button>
+          )}
+          {canStop && (
+            <Button
+              className="flex-1"
+              variant="outline"
+              disabled={busy}
+              onClick={() => run({ domain: "valve", service: "stop_valve", entity_id: id })}
+            >
+              <Square />
+              {t("stopButton")}
+            </Button>
+          )}
+          {canClose && (
+            <Button
+              className="flex-1"
+              variant="outline"
+              disabled={busy}
+              onClick={() => run({ domain: "valve", service: "close_valve", entity_id: id })}
+            >
+              <ChevronDown />
+              {tHome("close")}
+            </Button>
+          )}
+        </div>
+      )}
+      {canSetPosition && (
+        <CommitSlider
+          label={tAttr("current_position")}
+          value={num(attrs.current_position) ?? 0}
+          format={(next) => `${Math.round(next)}%`}
+          step={5}
+          onCommit={(position) =>
+            run({
+              domain: "valve",
+              service: "set_valve_position",
+              entity_id: id,
+              service_data: { position },
+            })
+          }
+          disabled={busy}
+        />
+      )}
+    </ActionsSection>
+  );
+}
+
+// ── lawn_mower ───────────────────────────────────────────────────────────
+
+function LawnMowerActions({ entity }: DomainProps) {
+  const t = useTranslations("homeAutomation.entityDetail");
+  const { run, isPending: busy } = useRunAction();
+  const id = entity.entity_id;
+  const attrs = entity.attributes;
+  const canStart = supportsFeature(attrs, LAWN_MOWER_FEATURE.START_MOWING);
+  const canPause = supportsFeature(attrs, LAWN_MOWER_FEATURE.PAUSE);
+  const canDock = supportsFeature(attrs, LAWN_MOWER_FEATURE.DOCK);
+  if (!canStart && !canPause && !canDock) return null;
+
+  // Starting asks first — blades, a garden, maybe a child (§6). Pausing and
+  // docking are how you stop it, and never ask.
+  return (
+    <ActionsSection busy={busy}>
+      <div className="flex gap-2">
+        {canStart && (
+          <Button
+            className="flex-1"
+            variant="outline"
+            disabled={busy}
+            onClick={() => run({ domain: "lawn_mower", service: "start_mowing", entity_id: id })}
+          >
+            <Play />
+            {t("confirm.startMowing.action")}
+          </Button>
+        )}
+        {canPause && (
+          <Button
+            className="flex-1"
+            variant="outline"
+            disabled={busy}
+            onClick={() => run({ domain: "lawn_mower", service: "pause", entity_id: id })}
+          >
+            <Pause />
+            {t("vacuumPause")}
+          </Button>
+        )}
+        {canDock && (
+          <Button
+            className="flex-1"
+            variant="outline"
+            disabled={busy}
+            onClick={() => run({ domain: "lawn_mower", service: "dock", entity_id: id })}
+          >
+            <Home />
+            {t("mowerDock")}
+          </Button>
+        )}
+      </div>
+    </ActionsSection>
+  );
+}
+
+// ── water_heater ─────────────────────────────────────────────────────────
+
+function WaterHeaterActions({ entity }: DomainProps) {
+  const t = useTranslations("homeAutomation.entityDetail");
+  const tAttr = useTranslations("homeAutomation.entityDetail.attributes");
+  const tOperation = useTranslations("homeAutomation.waterHeaterOperation");
+  const { run, isPending: busy } = useRunAction();
+  const id = entity.entity_id;
+  const attrs = entity.attributes;
+  const call = (service: string, service_data?: Record<string, unknown>) =>
+    run({ domain: "water_heater", service, entity_id: id, service_data });
+
+  const canTemp = supportsFeature(attrs, WATER_HEATER_FEATURE.TARGET_TEMPERATURE);
+  const operations = optionList(attrs.operation_list);
+  const canOperation = supportsFeature(attrs, WATER_HEATER_FEATURE.OPERATION_MODE) && operations.length > 0;
+  const canAway = supportsFeature(attrs, WATER_HEATER_FEATURE.AWAY_MODE);
+  const canOnOff = supportsFeature(attrs, WATER_HEATER_FEATURE.ON_OFF);
+
+  const unit = text(attrs.unit_of_measurement) ?? "°";
+  const minTemp = num(attrs.min_temp) ?? 30;
+  const maxTemp = num(attrs.max_temp) ?? 70;
+  const step = num(attrs.target_temp_step) ?? 1;
+  // Stepped from a pending value, for the reason the thermostat's is.
+  const [target, setTarget] = usePendingNumber(num(attrs.temperature));
+  const away = attrs.away_mode === "on";
+
+  if (!canTemp && !canOperation && !canAway && !canOnOff) return null;
+
+  return (
+    <ActionsSection busy={busy}>
+      {canOnOff && (
+        <OnOffRow
+          isOn={entity.state !== "off"}
+          onTurnOn={() => call("turn_on")}
+          onTurnOff={() => call("turn_off")}
+          disabled={busy}
+        />
+      )}
+      {canTemp && target !== undefined && (
+        <Stepper
+          label={tAttr("temperature")}
+          display={`${target}${unit}`}
+          disabled={busy}
+          onStep={async (direction) => {
+            const next = Math.round(Math.min(Math.max(target + direction * step, minTemp), maxTemp) * 100) / 100;
+            setTarget(next);
+            if (!(await call("set_temperature", { temperature: next }))) setTarget(null);
+          }}
+        />
+      )}
+      {canOperation && (
+        <OptionRow
+          label={tAttr("operation_mode")}
+          options={operations}
+          current={entity.state}
+          disabled={busy}
+          translate={(mode) => (WATER_HEATER_OPERATIONS.includes(mode) ? tOperation(mode) : mode)}
+          onSelect={(operation_mode) => call("set_operation_mode", { operation_mode })}
+        />
+      )}
+      {canAway && (
+        <Button
+          variant={away ? "default" : "outline"}
+          onClick={() => call("set_away_mode", { away_mode: !away })}
+          disabled={busy}
+        >
+          {t("awayMode")}
+        </Button>
+      )}
+    </ActionsSection>
+  );
+}
+
+// ── camera ───────────────────────────────────────────────────────────────
+
+function CameraActions({ entity }: DomainProps) {
+  const { run, isPending: busy } = useRunAction();
+  const id = entity.entity_id;
+  // RFC-008 §4.3: on/off only, behind `ON_OFF`. The live view is `/cameras`,
+  // which the sheet links to itself.
+  if (!supportsFeature(entity.attributes, CAMERA_FEATURE.ON_OFF)) return null;
+  return (
+    <ActionsSection busy={busy}>
+      <OnOffRow
+        isOn={entity.state !== "off"}
+        onTurnOn={() => run({ domain: "camera", service: "turn_on", entity_id: id })}
+        onTurnOff={() => run({ domain: "camera", service: "turn_off", entity_id: id })}
+        disabled={busy}
+      />
+    </ActionsSection>
+  );
+}
+
 // ── the domain nobody wrote a case for ────────────────────────────────────
 
 function FallbackActions({ entity }: DomainProps) {
@@ -1532,13 +2333,13 @@ function FallbackActions({ entity }: DomainProps) {
     neither on nor off has no such semantics, so it gets nothing rather than a
     button that fails.
 
-    This is also the branch most §6 domains take today: `siren`, `lawn_mower`
-    and the rest have no case of their own until the long-tail branch, so a
-    siren in the house arrives here. The descriptor says `homeassistant`, and
-    Home Assistant forwards it to `siren.turn_on` — which is why
-    `dangerousAction` resolves the entity's own domain as well as the literal
-    one. Nothing here opts into that; it happens in the gate, so any future
-    caller of the generic pair inherits it.
+    Every §6 domain has a case of its own since the long-tail branch, so none
+    of them lands here today. A custom integration's siren-like domain still
+    could, and the generic pair is what reaches it: the descriptor says
+    `homeassistant`, Home Assistant forwards it to the entity's own domain,
+    and `dangerousAction` resolves that domain as well as the literal one.
+    Nothing here opts into that; it happens in the gate, so any future caller
+    of the generic pair inherits it.
   */
   const shape = classifyEntityState(entity.state);
   if (shape.kind !== "toggle") return null;
@@ -1653,10 +2454,67 @@ function domainControls(domain: string, entity: HAEntity): ReactNode {
       return <SceneActions entity={entity} />;
     case "automation":
       return <AutomationActions entity={entity} />;
-    // RFC-008 §4.3 — read-only. The value of the sheet here is the reading,
-    // the attributes and the graph, not a button.
+    // RFC-008 §4.2 — helpers and "one thing happens" domains.
+    case "button":
+    case "input_button":
+      return <ButtonActions entity={entity} />;
+    case "number":
+    case "input_number":
+      return <NumberActions entity={entity} />;
+    case "select":
+    case "input_select":
+      return <SelectActions entity={entity} />;
+    case "counter":
+      return <CounterActions entity={entity} />;
+    case "timer":
+      return <TimerActions entity={entity} />;
+    case "date":
+    case "time":
+    case "datetime":
+    case "input_datetime":
+      // Keyed on the state so a value set elsewhere replaces the draft.
+      return <DateTimeActions key={entity.state} entity={entity} />;
+    case "text":
+    case "input_text":
+      return <TextActions entity={entity} />;
+    case "update":
+      return <UpdateActions entity={entity} />;
+    // RFC-008 §4.1 — the rest of the controllable devices.
+    case "siren":
+      return <SirenActions entity={entity} />;
+    case "remote":
+      return <RemoteActions entity={entity} />;
+    case "valve":
+      return <ValveActions entity={entity} />;
+    case "lawn_mower":
+      return <LawnMowerActions entity={entity} />;
+    case "water_heater":
+      return <WaterHeaterActions entity={entity} />;
+    case "camera":
+      return <CameraActions entity={entity} />;
+    /*
+      RFC-008 §4.3 — read-only. The value of the sheet here is the reading,
+      the attributes and the graph, not a button.
+
+      Listed rather than left to the default: `schedule` and `calendar` report
+      `on`/`off`, and the fallback would hand them a `homeassistant.turn_on`
+      that HA answers with an error — a schedule is switched by its own
+      timetable, not from a hallway. `todo` is §4.4's: a count and a link.
+      `group` is *not* here: its on/off is exactly the fallback's generic pair.
+    */
     case "sensor":
     case "binary_sensor":
+    case "person":
+    case "device_tracker":
+    case "weather":
+    case "sun":
+    case "calendar":
+    case "event":
+    case "image":
+    case "zone":
+    case "schedule":
+    case "air_quality":
+    case "todo":
       return null;
     default:
       return <FallbackActions entity={entity} />;

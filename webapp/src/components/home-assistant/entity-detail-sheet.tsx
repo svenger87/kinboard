@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Dialog,
   DialogContent,
@@ -20,11 +21,13 @@ import {
   Activity,
   RefreshCw,
   Loader2,
+  ArrowRight,
 } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { getIntlLocale } from "@/i18n/intl-locale";
 import { useEntityHistory } from "@/hooks";
 import { MiniChart } from "./mini-chart";
+import { mmss } from "@/components/widgets/timer-widget";
 import { EntityActions } from "./entity-actions";
 import {
   classifyAttributeValue,
@@ -35,13 +38,17 @@ import {
   binarySensorStateKey,
   humanizeAttributeKey,
   isPlumbingAttribute,
+  isSecretText,
+  longTailStateWord,
+  personNameFromEntityId,
+  timerSecondsLeft,
 } from "@/lib/ha-entity-display";
 import type { HAEntity } from "@/types/home-assistant";
 
 type DeviceClassKey =
   | "battery" | "temperature" | "humidity" | "power" | "energy" | "voltage"
   | "current" | "pressure" | "illuminance" | "motion" | "door" | "window"
-  | "occupancy" | "plug" | "outlet" | "switch";
+  | "occupancy" | "plug" | "outlet" | "switch" | "water" | "gas";
 
 /**
  * Attribute keys that have a hand-written label in `entityDetail.attributes`.
@@ -62,12 +69,26 @@ const ATTRIBUTE_KEYS: readonly string[] = [
   "battery_level", "status", "fan_speed", "fan_speed_list", "volume_level",
   "is_volume_muted", "source", "source_list", "sound_mode", "shuffle",
   "repeat", "media_title", "media_artist",
+  // RFC-008 §4.5, second branch
+  "operation_list", "operation_mode", "away_mode", "available_tones",
+  "current_activity", "activity_list", "installed_version", "latest_version",
+  "title", "release_summary", "in_progress", "update_percentage", "auto_update",
+  "skipped_version", "min", "max", "step", "options", "duration", "remaining",
+  "finishes_at", "initial", "minimum", "maximum", "has_date", "has_time",
+  "pattern", "entity_id", "source_type", "device_trackers", "ip", "mac",
+  "host_name", "apparent_temperature", "pressure", "wind_speed", "wind_bearing",
+  "visibility", "uv_index", "next_dawn", "next_dusk", "next_rising",
+  "next_setting", "next_noon", "next_midnight", "azimuth", "elevation", "rising",
+  "message", "start_time", "end_time", "all_day", "description", "location",
+  "event_type", "event_types", "persons", "radius", "passive", "next_event",
+  "particulate_matter_2_5", "particulate_matter_10", "carbon_dioxide",
+  "carbon_monoxide", "ozone", "nitrogen_dioxide", "motion_detection",
 ];
 
 const DEVICE_CLASS_KEYS: readonly string[] = [
   "battery", "temperature", "humidity", "power", "energy", "voltage",
   "current", "pressure", "illuminance", "motion", "door", "window",
-  "occupancy", "plug", "outlet", "switch",
+  "occupancy", "plug", "outlet", "switch", "water", "gas",
 ];
 
 interface EntityDetailModalProps {
@@ -165,7 +186,111 @@ const IMPORTANT_ATTRIBUTES: Record<string, string[]> = {
     "current_humidity", "humidity", "mode", "available_modes", "min_humidity",
     "max_humidity",
   ],
+  // ── RFC-008 §4.5, second branch ─────────────────────────────────────────
+  water_heater: [
+    "current_temperature", "temperature", "operation_list", "away_mode", "min_temp",
+    "max_temp",
+  ],
+  valve: ["current_position", "device_class"],
+  lawn_mower: [],
+  siren: ["available_tones"],
+  remote: ["current_activity", "activity_list"],
+  // `release_url` is the link under the actions, not a row of URL text.
+  update: [
+    "title", "installed_version", "latest_version", "release_summary",
+    "update_percentage", "auto_update", "skipped_version",
+  ],
+  button: ["device_class"],
+  input_button: [],
+  number: ["min", "max", "step", "mode", "device_class"],
+  input_number: ["min", "max", "step", "mode"],
+  select: ["options"],
+  input_select: ["options"],
+  counter: ["initial", "step", "minimum", "maximum"],
+  // Not `remaining`: Home Assistant only refreshes it on pause, so on a
+  // running timer it reads 0:05:00 under a countdown at 3:43.
+  timer: ["duration", "finishes_at"],
+  date: [],
+  time: [],
+  datetime: [],
+  input_datetime: ["has_date", "has_time"],
+  text: ["min", "max", "pattern", "mode"],
+  input_text: ["min", "max", "pattern", "mode"],
+  group: ["entity_id"],
+  // No coordinates: a wall panel in a hallway is not where a household's
+  // whereabouts are printed to four decimal places (§4.3).
+  person: ["source", "device_trackers"],
+  device_tracker: ["source_type", "battery_level", "ip", "mac", "host_name"],
+  weather: [
+    "temperature", "apparent_temperature", "humidity", "pressure", "wind_speed",
+    "wind_bearing", "visibility", "uv_index",
+  ],
+  sun: [
+    "next_rising", "next_setting", "next_dawn", "next_dusk", "next_noon",
+    "next_midnight", "elevation", "azimuth", "rising",
+  ],
+  calendar: ["message", "start_time", "end_time", "all_day", "location", "description"],
+  event: ["event_type", "event_types", "device_class"],
+  // `access_token` is the one attribute `image` and `camera` carry that must
+  // never be printed; a curated list is how it stays off the screen.
+  image: [],
+  camera: ["motion_detection"],
+  zone: ["persons", "radius", "passive"],
+  schedule: ["next_event"],
+  air_quality: [
+    "particulate_matter_2_5", "particulate_matter_10", "carbon_dioxide",
+    "carbon_monoxide", "ozone", "nitrogen_dioxide",
+  ],
+  todo: [],
 };
+
+/*
+  Kinboard screens that already own what a domain is about — RFC-008 §7: link,
+  do not reimplement. Two list UIs over different data that disagree with each
+  other would be worse than either.
+*/
+const RELATED_PAGES: Record<string, { href: string; labelKey: string }> = {
+  calendar: { href: "/calendar", labelKey: "openInCalendar" },
+  todo: { href: "/todos", labelKey: "openInTodos" },
+  camera: { href: "/cameras", labelKey: "openInCameras" },
+};
+
+/*
+  Weather attributes are bare numbers whose unit lives in a sibling attribute
+  (`temperature_unit`, `wind_speed_unit`…). A pressure of "1013" with no "hPa"
+  is a number nobody can read.
+*/
+const WEATHER_UNIT_ATTRIBUTE: Record<string, string> = {
+  temperature: "temperature_unit",
+  apparent_temperature: "temperature_unit",
+  pressure: "pressure_unit",
+  wind_speed: "wind_speed_unit",
+  visibility: "visibility_unit",
+};
+
+/**
+ * A timer's countdown, ticking once a second while it runs.
+ *
+ * The format is the timer widget's own (RFC-008 §4.2: "reuse its countdown, do
+ * not write a second one"); the arithmetic is `timerSecondsLeft`, which reads
+ * `finishes_at` for a running timer and `remaining` for a paused one.
+ */
+function TimerCountdown({ entity }: { entity: HAEntity }) {
+  const [now, setNow] = useState(() => new Date());
+  const running = entity.state === "active";
+  useEffect(() => {
+    if (!running) return;
+    const tick = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(tick);
+  }, [running]);
+  const left = timerSecondsLeft(entity.state, entity.attributes, now);
+  if (left === undefined) return null;
+  return (
+    <p className="mt-2 text-center text-4xl font-semibold tabular-nums" data-testid="timer-countdown">
+      {mmss(left)}
+    </p>
+  );
+}
 
 /*
   Device classes the header already spends.
@@ -241,6 +366,13 @@ export function EntityDetailSheet({
   const locale = useLocale();
   const intlLocale = getIntlLocale(locale);
 
+  /** A moment, as a household reads it: "18:42" today, with the date otherwise. */
+  const formatWhen = (date: Date): string => {
+    const time = date.toLocaleTimeString(intlLocale, { hour: "numeric", minute: "2-digit" });
+    if (date.toDateString() === new Date().toDateString()) return time;
+    return `${date.toLocaleDateString(intlLocale)} ${time}`;
+  };
+
   /*
     Which image url failed, not whether one did.
 
@@ -260,6 +392,17 @@ export function EntityDetailSheet({
     if (typeof value === "number") return value.toLocaleString(intlLocale);
     if (Array.isArray(value)) return value.map(formatAttributeValue).join(", ");
     if (typeof value === "object") return JSON.stringify(value);
+    /*
+      `next_rising`, `finishes_at`, `start_time`… are ISO strings, and an ISO
+      string is not something a household reads. Times without a date
+      ("0:05:00" durations, "18:42:00") are left alone: a duration that happens
+      to look like a clock time is not one.
+    */
+    const shape = classifyEntityState(String(value));
+    if (shape.kind === "datetime" && shape.parts === "datetime") return formatWhen(shape.date);
+    if (shape.kind === "datetime" && shape.parts === "date") {
+      return shape.date.toLocaleDateString(intlLocale);
+    }
     return String(value);
   };
 
@@ -343,8 +486,20 @@ export function EntityDetailSheet({
         return entity.state === "on" || entity.state === "off"
           ? tBinarySensorState(binarySensorStateKey(deviceClass, entity.state))
           : null;
-      default:
-        return null;
+      default: {
+        /*
+          The long tail of RFC-008 §4.5 — one table in `ha-entity-display.ts`
+          rather than another fifteen cases here, so the mapping can be tested
+          without a browser. `null` leaves the shape reading in charge: a
+          `person` in a zone called "Office" reads "Office".
+        */
+        const word = longTailStateWord(domain, entity.state, entity.attributes);
+        if (!word) return null;
+        return tHomeAutomation(word.key, {
+          time: word.time ? formatWhen(word.time) : "",
+          count: word.count ?? 0,
+        });
+      }
     }
   })();
 
@@ -406,6 +561,75 @@ export function EntityDetailSheet({
         if (!title) return null;
         return artist ? `${title} — ${artist}` : title;
       }
+      case "water_heater": {
+        const current = numberAttribute(entity.attributes.current_temperature);
+        const target = numberAttribute(entity.attributes.temperature);
+        const parts: string[] = [];
+        if (current !== undefined) {
+          parts.push(`${tAttr("current_temperature")} ${current.toLocaleString(intlLocale)}°`);
+        }
+        if (target !== undefined) {
+          parts.push(`${tAttr("temperature")} ${target.toLocaleString(intlLocale)}°`);
+        }
+        if (entity.attributes.away_mode === "on") parts.push(t("awayMode"));
+        return parts.length > 0 ? parts.join(" · ") : null;
+      }
+      case "remote":
+        return stringAttribute(entity.attributes.current_activity) ?? null;
+      case "update": {
+        const installed = stringAttribute(entity.attributes.installed_version);
+        const latest = stringAttribute(entity.attributes.latest_version);
+        const percent = numberAttribute(entity.attributes.update_percentage);
+        const versions =
+          installed && latest && installed !== latest
+            ? t("versionChange", { installed, latest })
+            : installed ?? null;
+        return percent !== undefined && versions
+          ? `${versions} · ${percent.toLocaleString(intlLocale)}%`
+          : versions;
+      }
+      case "weather": {
+        const temperature = numberAttribute(entity.attributes.temperature);
+        if (temperature === undefined) return null;
+        const unit = stringAttribute(entity.attributes.temperature_unit) ?? "°";
+        return `${temperature.toLocaleString(intlLocale)} ${unit}`;
+      }
+      case "sun": {
+        const rising = classifyEntityState(stringAttribute(entity.attributes.next_rising));
+        const setting = classifyEntityState(stringAttribute(entity.attributes.next_setting));
+        const parts: string[] = [];
+        if (rising.kind === "datetime") parts.push(t("sunRises", { time: formatWhen(rising.date) }));
+        if (setting.kind === "datetime") parts.push(t("sunSets", { time: formatWhen(setting.date) }));
+        return parts.length > 0 ? parts.join(" · ") : null;
+      }
+      case "zone": {
+        const persons = Array.isArray(entity.attributes.persons)
+          ? entity.attributes.persons.filter((p): p is string => typeof p === "string")
+          : [];
+        return persons.length > 0 ? persons.map(personNameFromEntityId).join(", ") : null;
+      }
+      case "schedule": {
+        const next = classifyEntityState(stringAttribute(entity.attributes.next_event));
+        return next.kind === "datetime" ? t("nextChange", { time: formatWhen(next.date) }) : null;
+      }
+      case "calendar": {
+        // HA puts the current-or-next event in the attributes — free, and the
+        // one thing worth reading here (§4.3).
+        const message = stringAttribute(entity.attributes.message);
+        if (!message) return null;
+        const start = classifyEntityState(stringAttribute(entity.attributes.start_time));
+        return start.kind === "datetime" ? `${message} · ${formatWhen(start.date)}` : message;
+      }
+      case "event": {
+        const type = stringAttribute(entity.attributes.event_type);
+        return type ? humanizeAttributeKey(type) : null;
+      }
+      case "group": {
+        const members = Array.isArray(entity.attributes.entity_id)
+          ? entity.attributes.entity_id.length
+          : 0;
+        return members > 0 ? t("memberCount", { count: members }) : null;
+      }
       default:
         return null;
     }
@@ -440,7 +664,13 @@ export function EntityDetailSheet({
   */
   const curatedKeys = IMPORTANT_ATTRIBUTES[domain];
   const attributeKeys = curatedKeys
-    ? curatedKeys.filter((key) => entity.attributes[key] !== undefined)
+    ? // `null` and an empty string are HA's "nothing here" (an update's
+      // `skipped_version`, a calendar event's blank `description`); a row
+      // with a label and a dash reads as broken.
+      curatedKeys.filter((key) => {
+        const value = entity.attributes[key];
+        return value !== undefined && value !== null && value !== "";
+      })
     : Object.keys(entity.attributes).filter((key) => {
         if (entity.attributes[key] === undefined) return false;
         if (isPlumbingAttribute(key)) return false;
@@ -488,6 +718,24 @@ export function EntityDetailSheet({
     if (key === "repeat" && rawValue === "one") return t("repeatOne");
     if (key === "direction" && rawValue === "forward") return t("directionForward");
     if (key === "direction" && rawValue === "reverse") return t("directionReverse");
+    if (domain === "weather" && typeof rawValue === "number" && WEATHER_UNIT_ATTRIBUTE[key]) {
+      const unitOf = stringAttribute(entity.attributes[WEATHER_UNIT_ATTRIBUTE[key]]);
+      return `${rawValue.toLocaleString(intlLocale)}${unitOf ? ` ${unitOf}` : ""}`;
+    }
+    if (key === "persons" && Array.isArray(rawValue)) {
+      return rawValue.filter((p): p is string => typeof p === "string").map(personNameFromEntityId).join(", ");
+    }
+    if (key === "operation_list" && Array.isArray(rawValue)) {
+      return rawValue
+        .map((mode) => {
+          const word = typeof mode === "string" ? longTailStateWord("water_heater", mode) : null;
+          return word ? tHomeAutomation(word.key) : String(mode);
+        })
+        .join(", ");
+    }
+    if (key === "away_mode" && (rawValue === "on" || rawValue === "off")) {
+      return rawValue === "on" ? t("yes") : t("no");
+    }
     return null;
   };
 
@@ -519,11 +767,25 @@ export function EntityDetailSheet({
     otherwise draw a flat line at zero that reads exactly like a reading.
   */
   const historyKind = classifyEntityHistory(domain, entity.state, entity.attributes);
+  const relatedPage = RELATED_PAGES[domain];
   const showHistory = historyKind !== "none";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[85vh] p-0">
+      <DialogContent
+        className="sm:max-w-lg max-h-[85vh] p-0"
+        /*
+          Focus the sheet itself, not its first control. Radix would otherwise
+          land on whatever is focusable first — for a date or time entity that
+          is the native picker, which on a phone or a wall panel throws a
+          keyboard or a wheel over the sheet the moment it opens (RFC-008 §8:
+          there is no keyboard in a hallway). The focus trap is unchanged.
+        */
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement | null)?.focus();
+        }}
+      >
         <DialogHeader className="p-6 pb-0">
           <div className="flex items-center gap-3">
             {imageUrl && !imageFailed ? (
@@ -569,6 +831,7 @@ export function EntityDetailSheet({
               {stateDetail && (
                 <p className="text-sm text-muted-foreground mt-1 text-right">{stateDetail}</p>
               )}
+              {domain === "timer" && <TimerCountdown entity={entity} />}
               {/*
                 Omitted rather than guessed. A caller that has never had a
                 reading for this entity — the automation page opening a tile
@@ -589,6 +852,15 @@ export function EntityDetailSheet({
               a device whose every feature gate came back false.
             */}
             <EntityActions entity={entity} displayName={label} />
+
+            {relatedPage && (
+              <Button asChild variant="outline" className="justify-between">
+                <Link href={relatedPage.href}>
+                  {t(relatedPage.labelKey)}
+                  <ArrowRight />
+                </Link>
+              </Button>
+            )}
 
             {/* History Chart */}
             {showHistory && (

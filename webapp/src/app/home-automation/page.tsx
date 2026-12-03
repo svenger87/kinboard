@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Home,
   Settings,
@@ -50,7 +50,10 @@ import { EmptyState } from "@/components/empty-state";
 import { iconFor } from "@/components/home-assistant/room-icon";
 import { EntityDetailSheet } from "@/components/home-assistant/entity-detail-sheet";
 import { useDangerousActionRunner } from "@/components/home-assistant/dangerous-action-gate";
-import { isRestingUnknown, restingUnknownCopyKey } from "@/lib/ha-entity-display";
+import {
+  isRestingUnknown, isSecretText, longTailStateWord, restingUnknownCopyKey,
+} from "@/lib/ha-entity-display";
+import { getIntlLocale } from "@/i18n/intl-locale";
 import { dangerousAction } from "@/lib/ha-dangerous-actions";
 /*
   The optimistic-settle rule now lives in `lib/home-assistant-optimism.ts`:
@@ -169,6 +172,7 @@ export default function HausautomationPage() {
   const tVacuum = useTranslations("homeAutomation.vacuumStatus");
   const tHvac = useTranslations("homeAutomation.hvacMode");
   const tDetail = useTranslations("homeAutomation.entityDetail");
+  const intlLocale = getIntlLocale(useLocale());
 
   const {
     data: settings,
@@ -437,17 +441,35 @@ export default function HausautomationPage() {
         }
         return t("unavailable");
       }
+      // RFC-008 §4.2: a password-mode text is never printed, on the tile as
+      // in the sheet — the value is in the poll, so every surface must stop it.
+      if (isSecretText(domain, entity?.attributes)) return tDetail("hiddenValue");
       if (domain === "cover" && COVER_STATES.has(state)) return tCover(state);
       if (domain === "lock" && LOCK_STATES.has(state)) return tLock(state);
       if (domain === "media_player" && MEDIA_STATES.has(state)) return tMedia(state);
       if (domain === "vacuum" && VACUUM_STATES.has(state)) return tVacuum(state);
       if (domain === "climate" && HVAC_MODES.has(state)) return tHvac(state);
+      /*
+        RFC-008 §4.5's long tail, from the same table the detail sheet reads —
+        a mower is "In its station" on both, never `docked` on one of them.
+      */
+      const word = longTailStateWord(domain, state, entity?.attributes);
+      if (word) {
+        // "18:42" today, with the date otherwise — the sheet's own rule.
+        const clock = word.time?.toLocaleTimeString(intlLocale, { hour: "numeric", minute: "2-digit" });
+        const time = !word.time
+          ? ""
+          : word.time.toDateString() === new Date().toDateString()
+            ? clock!
+            : `${word.time.toLocaleDateString(intlLocale)} ${clock}`;
+        return t(word.key, { time, count: word.count ?? 0 });
+      }
       if (state === "on") return tState("on");
       if (state === "off") return tState("off");
       const unit = entity?.attributes?.unit_of_measurement;
       return unit ? `${state} ${unit}` : state;
     },
-    [t, tDetail, tState, tCover, tLock, tMedia, tVacuum, tHvac]
+    [t, tDetail, tState, tCover, tLock, tMedia, tVacuum, tHvac, intlLocale]
   );
 
   /**

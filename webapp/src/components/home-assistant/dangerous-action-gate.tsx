@@ -114,10 +114,14 @@ export function useDangerousActionRunner(defaults?: {
   );
 
   const fallbackName = defaults?.displayName || defaults?.entity?.name || "";
+  // A row like the gas valve's asks only for some entities of its domain; the
+  // sheet names its entity at mount, so its attributes decide. The tiles name
+  // none, and an `onlyFor` row then asks regardless — see the table.
+  const attributes = defaults?.entity?.attributes;
 
   const run = useCallback<RunAction>(
     (call, via, displayName) => {
-      const action = dangerousAction(call);
+      const action = dangerousAction(call, attributes);
       const name = displayName || fallbackName || call.entity_id || "";
       if (!action) return fire(call, via);
       return new Promise<boolean>((settle) => {
@@ -125,7 +129,7 @@ export function useDangerousActionRunner(defaults?: {
         setPending({ action, name });
       });
     },
-    [fire, fallbackName],
+    [fire, fallbackName, attributes],
   );
 
   /** Take the pending question, so only one of the two handlers can answer it. */

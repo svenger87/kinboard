@@ -119,6 +119,68 @@ export const HUMIDIFIER_FEATURE = {
 } as const;
 
 /**
+ * `WaterHeaterEntityFeature`. The operation list itself is `operation_list`;
+ * the bit says whether the heater accepts a change of mode at all.
+ */
+export const WATER_HEATER_FEATURE = {
+  TARGET_TEMPERATURE: 1,
+  OPERATION_MODE: 2,
+  AWAY_MODE: 4,
+  ON_OFF: 8,
+} as const;
+
+/** `ValveEntityFeature` — the cover table's first four bits, and nothing else. */
+export const VALVE_FEATURE = {
+  OPEN: 1,
+  CLOSE: 2,
+  SET_POSITION: 4,
+  STOP: 8,
+} as const;
+
+/** `LawnMowerEntityFeature`. */
+export const LAWN_MOWER_FEATURE = {
+  START_MOWING: 1,
+  PAUSE: 2,
+  DOCK: 4,
+} as const;
+
+/**
+ * `SirenEntityFeature`. `TONES = 4`, `VOLUME_SET = 8` and `DURATION = 16` are
+ * absent on purpose (RFC-008 §4.1): a wall panel is not a siren console.
+ */
+export const SIREN_FEATURE = {
+  TURN_ON: 1,
+  TURN_OFF: 2,
+} as const;
+
+/**
+ * `RemoteEntityFeature`. `LEARN_COMMAND = 1` and `DELETE_COMMAND = 2` are
+ * absent: free-text IR payloads belong in Home Assistant, not on a hallway
+ * screen. `turn_on` / `turn_off` are ungated.
+ */
+export const REMOTE_FEATURE = {
+  ACTIVITY: 4,
+} as const;
+
+/**
+ * `UpdateEntityFeature`. `RELEASE_NOTES = 16` is served by a WebSocket command,
+ * not a REST service, so the proxy cannot reach it; the sheet shows
+ * `release_summary` and links `release_url` instead. `SPECIFIC_VERSION = 2` is
+ * absent: there is no version picker on a wall, so the sheet always installs
+ * `latest_version`.
+ */
+export const UPDATE_FEATURE = {
+  INSTALL: 1,
+  PROGRESS: 4,
+  BACKUP: 8,
+} as const;
+
+/** `CameraEntityFeature`. `STREAM = 2` is excluded — live view lives on `/cameras`. */
+export const CAMERA_FEATURE = {
+  ON_OFF: 1,
+} as const;
+
+/**
  * Does this entity report the given bit?
  *
  * The bit must come from the constant table for the entity's *own* domain.
