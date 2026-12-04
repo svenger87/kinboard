@@ -37,6 +37,7 @@ import {
 import { getMergedSetting } from "@/lib/integration-secrets";
 import type { ServerBringSettings } from "@/lib/bring-server";
 import { syncRecipeTags } from "@/lib/recipe-tags";
+import { isUuid } from "@/lib/uuid";
 
 const defaultLoadBringSettings = (familyId: string) =>
   getMergedSetting<ServerBringSettings>(familyId, "bring_settings");
@@ -57,8 +58,7 @@ const MAX_SCANNED = 1000;
 /** How long the catalogue may take before the items are added without pictures. */
 const CATALOG_TIMEOUT_MS = 4_000;
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const isUuid = (value: unknown): value is string => typeof value === "string" && UUID_RE.test(value);
+export { isUuid };
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 

@@ -14,11 +14,11 @@ import type { createAdminClient } from "@/lib/db/server";
 import { parseRecurrence } from "@/lib/todo-recurrence";
 import { todoIcon } from "@/lib/todo-icons";
 import { itemDue, itemSummary } from "@/lib/integration-lists";
+import { isUuid } from "@/lib/uuid";
 
 export type TaskDb = ReturnType<typeof createAdminClient>;
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const isUuid = (value: unknown): value is string => typeof value === "string" && UUID_RE.test(value);
+export { isUuid };
 
 export const TASK_PRIORITIES = ["high", "medium", "low"] as const;
 export const MAX_TASK_POINTS = 10_000;
