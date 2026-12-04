@@ -28,6 +28,10 @@ export interface FamilyPhoto {
   width: number | null;
   height: number | null;
   takenAt: string | null;
+  /** The camera clock's UTC offset, when the photo said; null otherwise. */
+  takenAtUtcOffsetSec: number | null;
+  /** Where it was taken, as a name — only when the family shows photo information. */
+  locationName: string | null;
   uploadedAt: string;
   byteSize: number;
 }
@@ -65,8 +69,11 @@ export async function uploadFamilyPhoto(familyId: string, file: File, type: stri
 
   const res = await fetch("/api/photos/upload", { method: "POST", body });
   if (res.ok) return { kind: "done" };
-  const payload = (await res.json().catch(() => ({}))) as { error?: unknown };
-  if (res.status === 409 && payload.error === "duplicate") return { kind: "duplicate" };
+  const payload = (await res.json().catch(() => ({}))) as { error?: unknown; filled?: unknown };
+  if (res.status === 409 && payload.error === "duplicate") {
+    // A photo already in the library that this file gave a date or place.
+    return { kind: "duplicate", filled: Array.isArray(payload.filled) && payload.filled.length > 0 };
+  }
   if (res.status === 415 && isRejectReason(payload.error)) return { kind: "rejected", reason: payload.error };
   throw new Error(typeof payload.error === "string" ? payload.error : `http_${res.status}`);
 }

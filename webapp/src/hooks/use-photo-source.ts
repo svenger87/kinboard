@@ -107,11 +107,15 @@ export function usePhotoSource(): {
           width: photo.width,
           height: photo.height,
           takenAt: photo.takenAt,
-          // The upload route stores the camera's own clock reading as if it
-          // were UTC (EXIF DateTimeOriginal has no zone). Reading it back at
-          // offset 0 gives the day on the camera; the wall's zone would move
-          // an evening photo to the next day.
-          takenAtUtcOffsetSec: 0,
+          // The day on the camera, whichever way the upload route stored it:
+          // with the photo's own offset (EXIF OffsetTimeOriginal), the real
+          // instant, read back at that offset; without one, the camera's
+          // clock reading stored as if it were UTC, read back at offset 0.
+          // The wall's zone would move an evening photo to the next day.
+          takenAtUtcOffsetSec: photo.takenAtUtcOffsetSec ?? 0,
+          // The place, already a name: /api/photos resolves it on the
+          // server and sends no coordinates.
+          metadata: { location: photo.locationName ?? null },
         }));
     }
 

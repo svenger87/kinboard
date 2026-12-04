@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { getLocale } from "next-intl/server";
 import { signedObjectUrl } from "@/lib/files/signed";
+import {
+  FAMILY_PHOTO_LIST_COLUMNS,
+  placeNamesFor,
+  toClientPhotos,
+  type FamilyPhotoRow,
+} from "@/lib/photo-facts";
 
 export const dynamic = "force-dynamic";
 
@@ -17,19 +24,16 @@ const BUCKET = "family-photos" as const;
  */
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
 
-interface PhotoRow {
-  id: string;
-  storage_path: string;
-  thumbnail_path: string | null;
-  mime_type: string;
-  byte_size: number;
-  width: number | null;
-  height: number | null;
-  taken_at: string | null;
-  uploaded_at: string;
-}
-
-/** The family's uploaded library, newest first, with signed URLs attached. */
+/**
+ * The family's uploaded library, newest first, with signed URLs attached,
+ * and — when the family shows photo information on the screensaver — the
+ * place each photo was taken, as a name.
+ *
+ * The positions are read here and stay here: they are resolved to "town,
+ * country" in the language this request negotiated (lib/photo-place.ts,
+ * the same resolver the iCloud route uses) and the response carries the
+ * name alone (lib/photo-facts.ts builds every photo from named fields).
+ */
 export async function GET(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
@@ -45,10 +49,9 @@ export async function GET(request: NextRequest) {
 
   const supabase = createAdminClient();
 
-   
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("family_photos")
-    .select("*")
+    .select(FAMILY_PHOTO_LIST_COLUMNS)
     .eq("family_id", familyId)
     // Capture date where the camera gave one, upload order otherwise — the
     // same ordering the index is built for.
@@ -61,33 +64,28 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "list_failed" }, { status: 500 });
   }
 
-  const rows = (data ?? []) as PhotoRow[];
+  const rows = (data ?? []) as unknown as FamilyPhotoRow[];
   if (rows.length === 0) return NextResponse.json({ photos: [], totalBytes: 0 });
+
+  // Whether this family shows photo information (Settings -> Screensaver;
+  // on unless switched off). A family that will not see the names does not
+  // have its photos' positions sent to a geocoder for nothing.
+  const { data: saverData } = await supabase
+    .from("settings")
+    .select("value")
+    .eq("family_id", familyId)
+    .eq("key", "screensaver")
+    .maybeSingle();
+  const saverSettings = (saverData as { value: { showPhotoInfo?: boolean } | null } | null)?.value ?? null;
+  const showPhotoInfo = saverSettings?.showPhotoInfo !== false;
+
+  // Names in the language this screen is reading, as the iCloud route does.
+  const names = await placeNamesFor(rows, showPhotoInfo, () => getLocale());
 
   // Signed here, by the server, for an hour: the bucket is private, and the
   // page loads these as plain <img> sources (lib/files/signed.ts).
   const sign = (path: string) => signedObjectUrl(BUCKET, path, SIGNED_URL_TTL_SECONDS);
-  const urlByPath = new Map<string, string>();
-  for (const row of rows) {
-    urlByPath.set(row.storage_path, sign(row.storage_path));
-    if (row.thumbnail_path) urlByPath.set(row.thumbnail_path, sign(row.thumbnail_path));
-  }
-
-  const photos = rows.map((row) => ({
-    id: row.id,
-    url: urlByPath.get(row.storage_path) ?? null,
-    // Falls back to the original when the thumbnail failed to store — a
-    // heavier image beats a broken one.
-    thumbnailUrl:
-      (row.thumbnail_path ? urlByPath.get(row.thumbnail_path) : null) ??
-      urlByPath.get(row.storage_path) ??
-      null,
-    width: row.width,
-    height: row.height,
-    takenAt: row.taken_at,
-    uploadedAt: row.uploaded_at,
-    byteSize: row.byte_size,
-  }));
+  const photos = toClientPhotos(rows, sign, names);
 
   return NextResponse.json({
     photos,

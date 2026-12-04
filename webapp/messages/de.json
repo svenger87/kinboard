@@ -2444,6 +2444,7 @@
           "uploading": "Wird hochgeladen…",
           "done": "Hinzugefügt",
           "duplicate": "Schon in der Bibliothek — übersprungen",
+          "duplicateFilled": "Schon in der Bibliothek — fehlendes Datum oder fehlender Ort ergänzt",
           "failed": "Fehlgeschlagen",
           "heic": "HEIC wird noch nicht unterstützt",
           "size": "Größer als {max}",

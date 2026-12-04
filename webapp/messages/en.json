@@ -2444,6 +2444,7 @@
           "uploading": "Uploading…",
           "done": "Added",
           "duplicate": "Already in your library — skipped",
+          "duplicateFilled": "Already in your library — missing date or place added",
           "failed": "Failed",
           "heic": "HEIC isn't supported yet",
           "size": "Larger than {max}",

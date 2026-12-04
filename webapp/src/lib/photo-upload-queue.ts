@@ -6,7 +6,9 @@
  *
  *   done       uploaded.
  *   duplicate  the library already has these exact bytes (or an earlier file
- *              in this same drop had them) — skipped, and said so.
+ *              in this same drop had them) — skipped, and said so. When
+ *              the photo was in the library without a date or place and
+ *              this file supplied them, its reason is "filled".
  *   rejected   the library can't take it (HEIC, too large, not a format it
  *              reads). Retrying would give the same answer, so it isn't
  *              offered.
@@ -38,7 +40,7 @@ export interface QueueItem<F = File> {
 /** What the server said about one upload. Anything else is thrown. */
 export type UploadOutcome =
   | { kind: "done" }
-  | { kind: "duplicate" }
+  | { kind: "duplicate"; filled?: boolean }
   | { kind: "rejected"; reason: RejectReason };
 
 export interface QueueDeps<F> {
@@ -208,7 +210,7 @@ export class PhotoUploadQueue<F extends { size: number } = File> {
       const outcome = await this.deps.upload(item.file, item.type, hash);
       if (hash && outcome.kind !== "rejected") this.seen.add(hash);
       if (outcome.kind === "done") return { status: "done" };
-      if (outcome.kind === "duplicate") return { status: "duplicate" };
+      if (outcome.kind === "duplicate") return outcome.filled ? { status: "duplicate", reason: "filled" } : { status: "duplicate" };
       return { status: "rejected", reason: outcome.reason };
     } catch (err) {
       return { status: "failed", reason: err instanceof Error && err.message ? err.message : "upload_failed" };

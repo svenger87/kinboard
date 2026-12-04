@@ -1041,12 +1041,16 @@ export type Database = {
           byte_size: number
           content_sha256: string | null
           created_at: string
+          exif_read_at: string | null
           family_id: string
           height: number | null
           id: string
           mime_type: string
           storage_path: string
           taken_at: string | null
+          taken_at_utc_offset_sec: number | null
+          taken_latitude: number | null
+          taken_longitude: number | null
           thumbnail_path: string | null
           updated_at: string
           uploaded_at: string
@@ -1056,12 +1060,16 @@ export type Database = {
           byte_size: number
           content_sha256?: string | null
           created_at?: string
+          exif_read_at?: string | null
           family_id: string
           height?: number | null
           id?: string
           mime_type: string
           storage_path: string
           taken_at?: string | null
+          taken_at_utc_offset_sec?: number | null
+          taken_latitude?: number | null
+          taken_longitude?: number | null
           thumbnail_path?: string | null
           updated_at?: string
           uploaded_at?: string
@@ -1071,12 +1079,16 @@ export type Database = {
           byte_size?: number
           content_sha256?: string | null
           created_at?: string
+          exif_read_at?: string | null
           family_id?: string
           height?: number | null
           id?: string
           mime_type?: string
           storage_path?: string
           taken_at?: string | null
+          taken_at_utc_offset_sec?: number | null
+          taken_latitude?: number | null
+          taken_longitude?: number | null
           thumbnail_path?: string | null
           updated_at?: string
           uploaded_at?: string

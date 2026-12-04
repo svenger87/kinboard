@@ -3,9 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomString } from "@/lib/secure-random";
 import sharp from "sharp";
 import { createAdminClient } from "@/lib/db/server";
-import { FilesNotConfiguredError, putObject, removeObjects } from "@/lib/files/store";
+import { readFile } from "node:fs/promises";
+import { FilesNotConfiguredError, filesRoot, objectFile, putObject, removeObjects } from "@/lib/files/store";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { checkPhotoUpload } from "@/lib/photo-upload-rules";
+import { readPhotoExif, type PhotoExif } from "@/lib/photo-exif";
+import { FAMILY_PHOTO_PUBLIC_COLUMNS, factsToFill } from "@/lib/photo-facts";
 
 export const dynamic = "force-dynamic";
 
@@ -21,18 +24,89 @@ const EXTENSION: Record<string, string> = {
   "image/avif": "avif",
 };
 
+type Db = ReturnType<typeof createAdminClient>;
+
+/** The facts the photo's own EXIF holds; never throws (lib/photo-exif.ts). */
+async function exifFacts(input: Buffer): Promise<PhotoExif> {
+  try {
+    const { exif } = await sharp(input).metadata();
+    return readPhotoExif(exif ?? null);
+  } catch {
+    return readPhotoExif(null);
+  }
+}
+
 /**
- * EXIF DateTimeOriginal, which is "YYYY:MM:DD HH:MM:SS" — not something
- * `new Date()` parses. Returned as an ISO string, or null when the camera
- * said nothing or said something unusable.
+ * A photo the library already holds was uploaded again: add the date and
+ * place its row is missing, from this upload's EXIF, and nothing else.
+ * Each column is written only while it is still NULL (the `.is` filters),
+ * so a value already there — or one a second upload at the same moment
+ * wrote first — is never replaced. Returns which facts were added.
  */
-function exifTakenAt(raw: string | undefined): string | null {
-  if (!raw) return null;
-  const m = raw.match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
-  if (!m) return null;
-  const [, y, mo, d, h, mi, s] = m;
-  const date = new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}Z`);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+async function fillMissingFacts(db: Db, id: string, input: Buffer): Promise<("date" | "place")[]> {
+  const { data: row } = await db
+    .from("family_photos")
+    .select("taken_at, taken_latitude")
+    .eq("id", id)
+    .maybeSingle();
+  if (!row) return [];
+  const fill = factsToFill(row, await exifFacts(input));
+  const filled: ("date" | "place")[] = [];
+  if (fill.date) {
+    const { data } = await db.from("family_photos").update(fill.date).eq("id", id).is("taken_at", null).select("id");
+    if (data?.length) filled.push("date");
+  }
+  if (fill.place) {
+    const { data } = await db.from("family_photos").update(fill.place).eq("id", id).is("taken_latitude", null).select("id");
+    if (data?.length) filled.push("place");
+  }
+  await db.from("family_photos").update({ exif_read_at: new Date().toISOString() }).eq("id", id);
+  return filled;
+}
+
+/**
+ * A photo uploaded before migrations/109 has no content hash, so the
+ * lookup by hash cannot recognise it. Its stored file is what this
+ * route made of the upload — the same bytes in give the same bytes out —
+ * so a row with no hash, the same size and the same dimensions whose
+ * stored file is byte for byte the image just made is that photo. It is
+ * given this upload's hash, so the next drop recognises it without the
+ * comparison. A sharp that encodes differently since then finds no
+ * match, and the photo is stored as a new one, as before this existed.
+ */
+async function adoptUnhashed(
+  db: Db,
+  familyId: string,
+  normalised: Buffer,
+  width: number | null,
+  height: number | null,
+  contentSha256: string,
+): Promise<string | null> {
+  const root = filesRoot();
+  if (!root || width === null || height === null) return null;
+  const { data: candidates } = await db
+    .from("family_photos")
+    .select("id, storage_path")
+    .eq("family_id", familyId)
+    .is("content_sha256", null)
+    .eq("byte_size", normalised.byteLength)
+    .eq("width", width)
+    .eq("height", height)
+    .limit(5);
+  for (const candidate of candidates ?? []) {
+    const file = objectFile(BUCKET, candidate.storage_path, root);
+    if (!file) continue;
+    const stored = await readFile(file).catch(() => null);
+    if (!stored || !stored.equals(normalised)) continue;
+    const { data } = await db
+      .from("family_photos")
+      .update({ content_sha256: contentSha256 })
+      .eq("id", candidate.id)
+      .is("content_sha256", null)
+      .select("id");
+    if (data?.length) return candidate.id;
+  }
+  return null;
 }
 
 /**
@@ -86,18 +160,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "lookup_failed" }, { status: 500 });
   }
   if (existing) {
-    return NextResponse.json({ error: "duplicate", photoId: existing.id }, { status: 409 });
+    // Still a duplicate — no second file is stored — but the upload may
+    // know what the row does not: a photo uploaded before this route read
+    // positions, dropped again, gains its place (and its date, if it had
+    // none) here.
+    const filled = await fillMissingFacts(db, existing.id, input);
+    return NextResponse.json({ error: "duplicate", photoId: existing.id, filled }, { status: 409 });
   }
 
   let normalised: Buffer;
   let thumbnail: Buffer;
   let width: number | null = null;
   let height: number | null = null;
-  let takenAt: string | null = null;
+  let facts: PhotoExif;
 
   try {
     const source = sharp(input, { failOn: "error" });
     const metadata = await source.metadata();
+    // Read before anything else touches the image: the re-encode below
+    // keeps no metadata at all, so the stored file has no EXIF left.
+    facts = readPhotoExif(metadata.exif ?? null);
 
     // `.rotate()` with no argument applies the EXIF orientation flag and drops
     // it, so the stored pixels are upright. This is done before measuring: a
@@ -115,17 +197,15 @@ export async function POST(request: NextRequest) {
       .webp({ quality: 80 })
       .toBuffer();
 
-    takenAt = exifTakenAt(
-      (metadata as { exif?: Buffer }).exif
-        ? // sharp exposes raw EXIF as a Buffer; the tag is plain ASCII inside it.
-          Buffer.from((metadata as unknown as { exif: Buffer }).exif)
-            .toString("latin1")
-            .match(/\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}/)?.[0]
-        : undefined,
-    );
   } catch (err) {
     console.error("[photos/upload] decode failed:", err);
     return NextResponse.json({ error: "undecodable" }, { status: 415 });
+  }
+
+  const adopted = await adoptUnhashed(db, familyId, normalised, width, height, contentSha256);
+  if (adopted) {
+    const filled = await fillMissingFacts(db, adopted, input);
+    return NextResponse.json({ error: "duplicate", photoId: adopted, filled }, { status: 409 });
   }
 
   const stamp = `${Date.now()}-${randomString(6)}`;
@@ -163,10 +243,16 @@ export async function POST(request: NextRequest) {
       byte_size: normalised.byteLength,
       width,
       height,
-      taken_at: takenAt,
+      taken_at: facts.takenAt,
+      taken_at_utc_offset_sec: facts.takenAtUtcOffsetSec,
+      // Already rounded to ~100 m by readPhotoExif; never logged, and the
+      // answer below names its columns so it does not carry them either.
+      taken_latitude: facts.position?.lat ?? null,
+      taken_longitude: facts.position?.lng ?? null,
+      exif_read_at: new Date().toISOString(),
       content_sha256: contentSha256,
     })
-    .select("*")
+    .select(FAMILY_PHOTO_PUBLIC_COLUMNS)
     .single();
 
   if (error) {
