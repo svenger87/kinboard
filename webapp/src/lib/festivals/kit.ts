@@ -62,6 +62,13 @@ export interface DressingSelectors {
   cards: string;
   /** The cards, at one stage. */
   cardsAt: (name: string) => string;
+  /**
+   * The cards with padding round their content, which dressing may hang a
+   * few pixels over (Christmas's icicles): all of `cards` but the full-bleed
+   * ones, a picture or a control from their first pixel row, which say so
+   * with `data-full-bleed`.
+   */
+  padded: string;
   /** The Tasks card alone. */
   tasks: string;
   /** The Tasks card, at one stage. */
@@ -138,6 +145,7 @@ export function dressingSelectors(id: FestivalId, art: FestivalId = id): Dressin
     stage,
     cards: `${root} ${CARDS}`,
     cardsAt: (name) => `${stage(name)} ${CARDS}`,
+    padded: `${root} ${CARDS}:not([data-full-bleed])`,
     tasks: `${root} .festival-tasks`,
     tasksAt: (name) => `${stage(name)} .festival-tasks`,
     art: (name) => `url("/festivals/${art}/${name}.svg")`,

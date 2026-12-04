@@ -50,12 +50,15 @@ async function dressingOverContent(page: Page) {
     // ends on its last (a camera, a photo). CI's demo has one and the devbox
     // families do not, so three decorations passed here and failed there,
     // one CI round each. This one card makes every stack the strictest case.
+    // It says so (`data-full-bleed`), as the real ones do, so dressing that
+    // hangs over a card's face (Christmas's icicles) leaves it out.
     const grid = document.querySelector<HTMLElement>(".festival-grid");
     const model = grid?.firstElementChild as HTMLElement | null;
     if (grid && model && !grid.querySelector("[data-test-full-bleed]")) {
       const card = document.createElement("div");
       card.className = model.className;
       card.setAttribute("data-test-full-bleed", "");
+      card.setAttribute("data-full-bleed", "");
       card.style.padding = "0";
       card.style.overflow = "hidden";
       card.innerHTML = '<img alt="" style="display:block;width:100%;height:220px;margin:0" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">';
@@ -97,6 +100,82 @@ async function dressingOverContent(page: Page) {
       }
     }
     return { pieces, hits };
+  });
+}
+
+/**
+ * Where Christmas's snow lies on each card, in CSS px from the card's top
+ * edge (its border's outer line; positive is down, over the card): the
+ * underside of the band of snow, and the icicles' top and tips. Measured
+ * from the drawings themselves, drawn on a canvas at the size the card's
+ * pseudo-elements draw them: the band's underside is the median of each
+ * pixel column's lowest opaque row (an icicle is a few columns), the
+ * icicles' top and tip the highest and lowest opaque rows of their layer.
+ * For a full-bleed card, also how far any snow reaches over its picture.
+ */
+async function snowOnCards(page: Page) {
+  return page.evaluate(async () => {
+    const SCALE = 4;
+    const opaque = async (url: string, w: number, h: number) => {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(w * SCALE);
+      canvas.height = Math.round(h * SCALE);
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      // Per column: the lowest and highest opaque row, in CSS px from the layer's top.
+      const lows: number[] = [];
+      const highs: number[] = [];
+      for (let x = 0; x < canvas.width; x++) {
+        let low = -1;
+        let high = -1;
+        for (let y = 0; y < canvas.height; y++) {
+          if (data[(y * canvas.width + x) * 4 + 3] > 127) {
+            if (high < 0) high = y;
+            low = y + 1;
+          }
+        }
+        if (low >= 0) {
+          lows.push(low / SCALE);
+          highs.push(high / SCALE);
+        }
+      }
+      lows.sort((a, b) => a - b);
+      return { median: lows[Math.floor(lows.length / 2)], bottom: lows[lows.length - 1], top: Math.min(...highs) };
+    };
+    const out: Array<{ card: string; fullBleed: boolean; base: number | null; icicles: { top: number; tip: number } | null; overPicture: number | null }> = [];
+    for (const card of Array.from(document.querySelectorAll<HTMLElement>(".festival-grid > *"))) {
+      const box = card.getBoundingClientRect();
+      if (box.height === 0) continue;
+      const cs = getComputedStyle(card);
+      const bt = parseFloat(cs.borderTopWidth);
+      // Each pseudo-element's drawing: its top in px from the card's top edge, and its rows.
+      const layers: Array<{ pseudo: string; at: number; rows: { median: number; bottom: number; top: number } }> = [];
+      for (const pseudo of ["::before", "::after"]) {
+        const st = getComputedStyle(card, pseudo);
+        const url = /url\("?([^")]+)"?\)/.exec(st.backgroundImage)?.[1];
+        if (st.content === "none" || !url || !url.includes("/festivals/christmas/") || st.position !== "absolute") continue;
+        const [w, h] = st.backgroundSize.split(" ").map(parseFloat);
+        const at = bt + parseFloat(st.top) + (parseFloat(st.backgroundPositionY) || 0);
+        layers.push({ pseudo, at, rows: await opaque(url, w, h || parseFloat(st.height)) });
+      }
+      if (!layers.length) continue;
+      const band = layers[0];
+      const icicles = layers[1];
+      const lowest = Math.max(...layers.map((l) => l.at + l.rows.bottom));
+      const picture = card.querySelector("img")?.getBoundingClientRect();
+      out.push({
+        card: (card.getAttribute("data-testid") ?? card.className).slice(0, 48),
+        fullBleed: card.hasAttribute("data-full-bleed"),
+        base: Math.round((band.at + band.rows.median) * 100) / 100,
+        icicles: icicles ? { top: Math.round((icicles.at + icicles.rows.top) * 100) / 100, tip: Math.round((icicles.at + icicles.rows.bottom) * 100) / 100 } : null,
+        overPicture: picture ? Math.round((box.top + lowest - picture.top) * 100) / 100 : null,
+      });
+    }
+    return out;
   });
 }
 
@@ -208,6 +287,50 @@ test.describe("festivals on Home", () => {
       await expect(page.locator("html")).not.toHaveAttribute("data-festival", /.*/);
       // The wash is the month's.
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--festival-top").trim())).toBe("");
+    } finally {
+      await deleteThrowawayFamily(page, familyId, familyName);
+    }
+  });
+
+  test("Christmas's snow rests on every card: the band on its top edge, icicles over a padded card's face, none over a picture", async ({ page, baseURL }) => {
+    const familyName = `probe-family-festivals-snow-${Date.now()}`;
+    await page.context().addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL ?? "http://localhost:3000" }]);
+    await page.goto("/join", { waitUntil: "domcontentloaded" });
+    const familyId = await createThrowawayFamily(page, familyName);
+    try {
+      await page.evaluate(() => localStorage.setItem("tiedenwerk_motion", "reduced"));
+      // A portrait wall, a landscape wall and a phone.
+      for (const viewport of [{ width: 1080, height: 1920 }, { width: 1920, height: 1080 }, { width: 390, height: 844 }]) {
+        await page.setViewportSize(viewport);
+        await gotoAfterJoin(page, "/?festival-preview=christmas");
+        await expect(page.locator("html")).toHaveAttribute("data-festival", "christmas", { timeout: 30_000 });
+        await expect(page.locator(".festival-grid > div").first()).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByText("Loading today")).toHaveCount(0, { timeout: 30_000 });
+        await page.waitForTimeout(1_500);
+        // The full-bleed card, beside the family's own.
+        await dressingOverContent(page);
+        const cards = await snowOnCards(page);
+        const at = `${viewport.width}x${viewport.height}`;
+        expect(cards.filter((c) => c.fullBleed).length, at).toBe(1);
+        expect(cards.filter((c) => !c.fullBleed).length, at).toBeGreaterThan(2);
+        for (const c of cards) {
+          const name = `${at} ${c.card}: ${JSON.stringify(c)}`;
+          // The band's underside on the card's edge: within the border's own pixel, not hovering over it.
+          expect.soft(Math.abs(c.base ?? 99), name).toBeLessThanOrEqual(1.05);
+          if (c.fullBleed) {
+            // A plain cap: no icicles, and nothing over the picture.
+            expect.soft(c.icicles, name).toBeNull();
+            expect.soft(c.overPicture ?? 99, name).toBeLessThanOrEqual(0.5);
+          } else {
+            // Icicles hanging from the band, over the card's face (and, by the test below, over none of its content).
+            expect.soft(c.icicles, name).not.toBeNull();
+            expect.soft(c.icicles?.top ?? 99, name).toBeLessThanOrEqual((c.base ?? 0) + 0.5);
+            expect.soft(c.icicles?.tip ?? -99, name).toBeGreaterThan(3);
+          }
+        }
+        // Nothing over any card's content.
+        expect.soft((await dressingOverContent(page)).hits, at).toEqual([]);
+      }
     } finally {
       await deleteThrowawayFamily(page, familyId, familyName);
     }
