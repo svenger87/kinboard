@@ -97,6 +97,27 @@ function isLocalMidnight(iso: string, timeZone: string): boolean {
   return get("hour") === "00" && get("minute") === "00" && get("second") === "00";
 }
 
+/**
+ * An all-day event's first day as `YYYY-MM-DD`, read in the family's zone —
+ * the DTSTART buildVEventLines writes, for providers that take dashed dates
+ * (Google, /api/google/events).
+ */
+export function allDayStartDate(startAt: string, timeZone: string): string {
+  const { y, m, d } = localDayParts(startAt, timeZone);
+  return `${y}-${pad(m)}-${pad(d)}`;
+}
+
+/**
+ * An all-day event's exclusive end as `YYYY-MM-DD` — the DTEND
+ * buildVEventLines writes, with the same three storage conventions.
+ */
+export function allDayEndExclusiveDate(endAt: string, timeZone: string): string {
+  const compact = isLocalMidnight(endAt, timeZone)
+    ? icsDate(endAt, true, timeZone)
+    : localDayPlusOne(endAt, timeZone);
+  return `${compact.slice(0, 4)}-${compact.slice(4, 6)}-${compact.slice(6, 8)}`;
+}
+
 // RFC 5545 §3.1: fold at 75 octets (of the UTF-8 encoding, not chars) by
 // inserting CRLF + a single leading space before the continuation. The
 // leading space itself counts against the 75-octet budget of the

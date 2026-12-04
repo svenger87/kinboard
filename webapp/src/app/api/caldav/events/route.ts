@@ -17,6 +17,7 @@ import {
   newCaldavUid,
 } from "@/lib/caldav-serialize";
 import { getCaldavCredentials } from "@/lib/caldav-credentials";
+import { familyTimeZone } from "@/lib/family-time";
 import type { ExportEvent } from "@/lib/ics-export";
 
 export const runtime = "nodejs";
@@ -39,7 +40,9 @@ export const dynamic = "force-dynamic";
  * than trusting the caller to send every field.
  */
 
-const TIME_ZONE = process.env.TZ ?? "Europe/Berlin";
+// All-day dates are read in the family's zone (familyTimeZone), as the
+// outbound feed and the Integration API read them. The server's zone made
+// a London family's all-day event two days long on its CalDAV server.
 
 interface CalendarContext {
   familyId: string;
@@ -176,7 +179,7 @@ async function createOnServer(
   }
 
   const uid = newCaldavUid();
-  const iCalString = buildCaldavCalendarObject(toExportEvent(row as EventRow), uid, TIME_ZONE);
+  const iCalString = buildCaldavCalendarObject(toExportEvent(row as EventRow), uid, await familyTimeZone(familyId, supabase));
 
   try {
     const client = await connect(ctx);
@@ -278,7 +281,7 @@ export async function PATCH(request: NextRequest) {
     return createOnServer(familyId, eventId, row.calendar_id);
   }
 
-  const iCalString = buildCaldavCalendarObject(toExportEvent(row as EventRow), uid, TIME_ZONE);
+  const iCalString = buildCaldavCalendarObject(toExportEvent(row as EventRow), uid, await familyTimeZone(familyId, supabase));
 
   try {
     const client = await connect(ctx);

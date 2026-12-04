@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { VISIBLE_CALENDARS } from "@/lib/google-calendar-reconcile";
 import { getStoredSecrets, upsertSecrets } from "@/lib/integration-secrets";
 import { buildIcsCalendar, ExportEvent } from "@/lib/ics-export";
+import { familyTimeZone } from "@/lib/family-time";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 
 // Outbound ICS calendar feed (Milestone C Task 2). GET deliberately takes no
@@ -60,7 +61,9 @@ export async function GET(request: NextRequest) {
     all_day: !!row.all_day,
   }));
 
-  const timeZone = process.env.TZ ?? "Europe/Berlin";
+  // The family's zone: an all-day event's dates are the family's, not the
+  // server container's (a Tokyo family's started a day early).
+  const timeZone = await familyTimeZone(familyId, db);
   const ics = buildIcsCalendar(events, (family?.name as string | undefined) ?? "Tiedenwerk", timeZone);
 
   return new NextResponse(ics, {

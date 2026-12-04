@@ -3,6 +3,8 @@ import type { PersonMappingRule } from "@/lib/calendar-person-matcher";
 import { familyMembers, familyPersonIds, syncedEventPersonId } from "@/lib/google-sync-person";
 import { orphanedEventIds, prunableCalendars, type CalendarFetch } from "@/lib/google-sync-prune";
 import { eventRowChanged, syncedColumns } from "@/lib/event-sync-write";
+import { familyTimeZone } from "@/lib/family-time";
+import { googleAllDayRow } from "@/lib/google-event-times";
 
 /**
  * Google Calendar → Tiedenwerk, for one family. Shared by:
@@ -59,10 +61,13 @@ export async function syncGoogleCalendarEvents(args: {
   logTag: string;
   /** Injected by tests; the sync window is measured from it. */
   now?: () => number;
+  /** The family's zone; looked up (familyTimeZone) when not given. */
+  timeZone?: string;
 }): Promise<GoogleEventsSyncResult> {
   const { calendar, familyId, enabledCalendars, mappingRules, logTag } = args;
   const supabase = args.supabase as any;
   const now = args.now ?? Date.now;
+  const timeZone = args.timeZone ?? (await familyTimeZone(familyId, supabase));
 
   // Get calendars from database
   const { data: dbCalendars } = await supabase
@@ -198,15 +203,9 @@ export async function syncGoogleCalendarEvents(args: {
 
           if (!startDate || !endDate) continue;
 
-          // Subtract 1 day from end since Google uses exclusive end dates
-          const endDateObj = new Date(`${endDate}T12:00:00Z`);
-          endDateObj.setDate(endDateObj.getDate() - 1);
-          const actualEndDate = `${endDateObj.getFullYear()}-${String(endDateObj.getMonth() + 1).padStart(2, '0')}-${String(endDateObj.getDate()).padStart(2, '0')}`;
-
-          // Store as noon UTC - this avoids timezone issues where midnight UTC
-          // becomes previous/next day in local timezones
-          startAt = `${startDate}T12:00:00Z`;
-          endAt = `${actualEndDate}T12:00:00Z`;
+          // Noon UTC on each day, as ICS stores them, except where that is
+          // already the next day in the family's zone (lib/google-event-times.ts).
+          ({ startAt, endAt } = googleAllDayRow(startDate, endDate, timeZone));
         } else {
           // Timed events: use the dateTime directly (includes timezone info)
           const start = event.start?.dateTime;

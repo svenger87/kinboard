@@ -55,8 +55,9 @@ export async function syncCreatedCalendarEvent(
   familyId: string,
   calendar: WritableCalendar,
   event: CreatedCalendarEvent,
-  allDayDates?: { start: string; endExclusive: string },
-  timeZone = process.env.TZ ?? "Europe/Berlin",
+  allDayDates: { start: string; endExclusive: string } | undefined,
+  /** The family's zone (familyTimeZone): CalDAV reads all-day dates in it. */
+  timeZone: string,
   deps: WriteThroughDeps = defaultWriteThroughDeps,
 ): Promise<{ provider: "local" | "google" | "caldav"; synced: boolean; reason?: string }> {
   const mode = calendarWriteMode(calendar);
