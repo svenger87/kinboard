@@ -393,6 +393,8 @@ export default function PhotoSettingsPage() {
               onDisconnect={immichConnected ? handleImmichDisconnect : undefined}
               connectLabel={t("immichConnectButton")}
               disconnectLabel={t("immichDisconnectButton")}
+              disconnectDialogTitle={t("immichDisconnectDialogTitle")}
+              disconnectDialogDescription={t("immichDisconnectDialogDescription")}
               disconnectedTitle={t("immichConnectionTitle")}
               disconnectedBody={t("immichNotConnected")}
             />
@@ -595,6 +597,8 @@ export default function PhotoSettingsPage() {
               onDisconnect={unsplashConnected ? handleUnsplashDisconnect : undefined}
               connectLabel={t("unsplashConnectButton")}
               disconnectLabel={t("unsplashDisconnectButton")}
+              disconnectDialogTitle={t("unsplashDisconnectDialogTitle")}
+              disconnectDialogDescription={t("unsplashDisconnectDialogDescription")}
               disconnectedTitle={t("unsplashConnectionTitle")}
               disconnectedBody={t("unsplashNotConnected")}
             />

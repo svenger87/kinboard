@@ -81,7 +81,12 @@ export default function BringSettingsPage() {
   };
 
   const handleDisconnect = async () => {
-    await logoutMutation.mutateAsync();
+    try {
+      await logoutMutation.mutateAsync();
+    } catch (err) {
+      console.error("Bring disconnect failed", err);
+      toast.error(t("disconnectFailed"));
+    }
   };
 
   const handleSync = async () => {
@@ -155,6 +160,8 @@ export default function BringSettingsPage() {
             onDisconnect={isConnected ? handleDisconnect : undefined}
             connectLabel={t("loginButton")}
             disconnectLabel={t("disconnectButton")}
+            disconnectDialogTitle={t("disconnectDialogTitle")}
+            disconnectDialogDescription={t("disconnectDialogDescription")}
             disconnectedTitle={t("notConnectedTitle")}
             disconnectedBody={t("notConnectedDescription")}
             className="mb-6"

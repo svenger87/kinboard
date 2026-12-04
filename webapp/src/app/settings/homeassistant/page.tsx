@@ -307,6 +307,8 @@ function HomeAssistantSettingsContent() {
           onDisconnect={isConnected && !needsReauth ? handleDisconnect : undefined}
           connectLabel={t("connectButton")}
           disconnectLabel={t("disconnectButton")}
+          disconnectDialogTitle={t("disconnectDialogTitle")}
+          disconnectDialogDescription={t("disconnectDialogDescription")}
           reauthTitle={t("reauthTitle")}
           reauthBody={t("reauthBody")}
           disconnectedTitle={t("statusHeading")}

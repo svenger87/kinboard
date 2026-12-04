@@ -1792,6 +1792,7 @@
       "disconnectDialogDescription": "Voulez-vous vraiment vous déconnecter de Bring! ? Votre liste de courses locale reste, mais elle ne sera plus synchronisée.",
       "disconnectCancel": "Annuler",
       "disconnecting": "Déconnexion…",
+      "disconnectFailed": "Échec de la déconnexion",
       "loginButton": "Se connecter",
       "loginDialogTitle": "Se connecter à Bring!",
       "emailLabel": "E-mail",
