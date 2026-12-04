@@ -162,6 +162,19 @@ export function CameraViewer({
     return /^rtsps?:\/\//i.test(direct ?? "") ? null : direct;
   }, [family?.id, cameraId, snapshot_url, stream_url]);
 
+  // The MJPEG stream URL, built once per mount (and per retry). The `t=`
+  // stamp is what keeps the browser from reusing a finished response; taken
+  // during render, every re-render of the tile — a parent's clock tick, a
+  // loading flag — gave the <img> a new src, which opened one more endless
+  // connection to the camera and dropped the last.
+  const [streamAttempt, setStreamAttempt] = useState(0);
+  const mjpegUrl = useMemo(
+    () => getStreamUrl("stream"),
+    // streamAttempt is the point: a retry wants a fresh connection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [getStreamUrl, streamAttempt],
+  );
+
   // Where to send the SDP offer, or null for a camera that isn't played over
   // WebRTC at all.
   //
@@ -478,6 +491,7 @@ export function CameraViewer({
             if (stream_type !== "webrtc") {
               setIsLoading(true);
               setError(null);
+              setStreamAttempt((n) => n + 1);
               // Force re-render of image
               if (imgRef.current) {
                 const url = new URL(imgRef.current.src);
@@ -523,7 +537,7 @@ export function CameraViewer({
             )}
             <img
               ref={imgRef}
-              src={getStreamUrl("stream") ?? undefined}
+              src={mjpegUrl ?? undefined}
               alt={name}
               className="size-full object-contain"
               onLoad={handleImageLoaded}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getMergedSetting } from "@/lib/integration-secrets";
 import type { HomeAssistantSettings } from "@/types/home-assistant";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { connectTimeout } from "@/lib/connect-timeout";
 
 // GET: Proxy camera image/stream from Home Assistant
 // Proxies the household's own Home Assistant with the token stored for that
@@ -63,17 +64,18 @@ export async function GET(request: NextRequest) {
 
     const isStream = type === "stream";
 
+    // A snapshot must not hang forever on a camera that is powered off
+    // but still answers. A stream, by definition, never completes — so for
+    // one the timeout applies only to getting the response headers back,
+    // and afterwards the upstream is aborted when the viewer goes away.
+    // (AbortSignal.timeout here used to abort the body as well, which cut
+    // every live stream after 15 s.)
+    const deadline = connectTimeout(isStream ? 15_000 : 10_000, request.signal);
     const response = await fetch(endpoint, {
       headers: {
         Authorization: `Bearer ${haSettings.access_token}`,
       },
-      // A snapshot must not hang forever on a camera that is powered off
-      // but still answers. A stream, by definition, never completes — so
-      // the timeout applies only to getting the response headers back for
-      // one, and the body is passed through rather than awaited.
-      signal: isStream
-        ? AbortSignal.timeout(15_000)
-        : AbortSignal.timeout(10_000),
+      signal: deadline.signal,
     });
 
     if (!response.ok) {
@@ -93,6 +95,7 @@ export async function GET(request: NextRequest) {
     // not stop the download. Streams are piped straight through, which is
     // what the sibling /api/cameras proxy already does for MJPEG.
     if (isStream) {
+      deadline.connected();
       return new NextResponse(response.body, {
         headers: {
           "Content-Type": contentType,

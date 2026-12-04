@@ -9,6 +9,7 @@ import {
   isRtspUrl,
   withRtspCredentials,
 } from "@/lib/go2rtc";
+import { connectTimeout } from "@/lib/connect-timeout";
 import { createHash } from "crypto";
 import type { CameraSettings, CameraConfig } from "@/types/home-assistant";
 
@@ -180,7 +181,14 @@ export async function GET(request: NextRequest) {
     // The thumbnail refreshes every 10s (2s fullscreen), so hung requests
     // accumulated faster than they retired. `fetchWithDigestAuth` has
     // taken a signal all along; nothing ever passed one.
-    const signal = AbortSignal.timeout(10_000);
+    //
+    // The limit covers connecting, not the body: an MJPEG stream never
+    // ends, and a plain AbortSignal.timeout cut every live view after 10 s.
+    // For snapshots the clock keeps running until the frame is read; for a
+    // stream it stops when the headers arrive, and from then on the signal
+    // follows the viewer — closing the tile closes the camera connection.
+    const deadline = connectTimeout(10_000, request.signal);
+    const signal = deadline.signal;
 
     // An rtsp:// URL is not something fetch() can open — it threw here, and
     // the tile said "Snapshot could not be loaded" for every correctly
@@ -277,6 +285,7 @@ export async function GET(request: NextRequest) {
 
     // For MJPEG streams, we need to stream the response
     if (type === "stream" && camera.stream_type === "mjpeg") {
+      deadline.connected();
       const headers = new Headers();
       const contentType = response.headers.get("content-type");
       if (contentType) {
