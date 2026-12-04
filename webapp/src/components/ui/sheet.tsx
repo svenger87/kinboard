@@ -6,6 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { CloseLabel } from "./close-label"
 
 const Sheet = SheetPrimitive.Root
 
@@ -85,7 +86,7 @@ const SheetContent = React.forwardRef<
       {/* 44px minimum touch target — see the matching note in dialog.tsx. */}
       <SheetPrimitive.Close className="absolute right-2.5 top-2.5 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg opacity-70 ring-offset-background transition-all hover:opacity-100 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
         <X className="h-5 w-5" />
-        <span className="sr-only">Close</span>
+        <CloseLabel />
       </SheetPrimitive.Close>
       {children}
     </SheetPrimitive.Content>

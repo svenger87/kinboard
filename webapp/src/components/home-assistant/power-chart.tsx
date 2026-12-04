@@ -16,6 +16,7 @@ import { useTimeFormat } from "@/hooks/use-time-format";
 import { cn } from "@/lib/utils";
 import type { EntityHistory } from "@/types/home-assistant";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatNumber } from "@/i18n/format-number";
 
 // Chart line configuration
 interface ChartLine {
@@ -45,14 +46,14 @@ interface PowerChartProps {
 }
 
 // Format power values
-const formatPower = (value: number, unitKw?: boolean): string => {
+const formatPower = (value: number, locale: string, unitKw?: boolean): string => {
   if (unitKw) {
-    return `${value.toFixed(1)} kW`;
+    return `${formatNumber(value, locale, 1)} kW`;
   }
   if (Math.abs(value) >= 1000) {
-    return `${(value / 1000).toFixed(1)} kW`;
+    return `${formatNumber(value / 1000, locale, 1)} kW`;
   }
-  return `${Math.round(value)} W`;
+  return `${formatNumber(Math.round(value), locale)} W`;
 };
 
 export function PowerChart({
@@ -267,7 +268,7 @@ export function PowerChart({
                   <span className="text-sm">{config.label}</span>
                 </div>
                 <span className="text-sm font-medium tabular-nums">
-                  {formatPower(entry.value, unitKw)}
+                  {formatPower(entry.value, intlLocale, unitKw)}
                 </span>
               </div>
             );

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildIcsCalendar } from "../src/lib/ics-export";
+import { mainManifest, shoppingManifest } from "../src/lib/pwa-manifest";
 
 /**
  * The product's visible name changes; these identifiers must not. Each one is
@@ -86,15 +87,17 @@ test("the docs name the Home Assistant integration's tiedenwerk ids, not the old
 });
 
 test("the PWA keeps its identity", () => {
-  const manifest = JSON.parse(read("public/manifest.json"));
+  // Served per language (lib/pwa-manifest.ts); German is what the files said.
+  const de = JSON.parse(read("messages/de.json")).pwaManifest;
+  const manifest = mainManifest((k) => de[k], "de-DE");
   expect([manifest.id, manifest.scope, manifest.start_url]).toEqual(["/", "/", "/"]);
-  const shopping = JSON.parse(read("public/manifest-shopping.json"));
+  const shopping = shoppingManifest((k) => de[k], "de-DE");
   expect([shopping.id, shopping.scope, shopping.start_url]).toEqual(["/einkaufen", "/einkaufen", "/einkaufen"]);
   // The long name is for install prompts; the home-screen label is short_name
   // (Android) and the Apple web-app title (iOS), both one short word.
   expect(shopping.name).toBe("Tiedenwerk · Einkaufsliste");
   expect(shopping.short_name).toBe("Einkauf");
-  expect(read("src/app/einkaufen/layout.tsx")).toContain('title: "Einkauf",');
+  expect(read("src/app/einkaufen/layout.tsx")).toContain('title: t("shoppingAppShortName"),');
   // Its icons keep their paths, so an installed shopping app updates in place.
   expect(shopping.icons.map((i: { src: string }) => i.src)).toEqual([
     "/icons/icon-shopping-192.png", "/icons/icon-shopping-512.png",

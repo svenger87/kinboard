@@ -36,9 +36,11 @@ import {
   type PickedFile,
 } from "@/lib/photo-folder";
 import { countQueue, type QueueCounts, type QueueItem, type QueueSnapshot } from "@/lib/photo-upload-queue";
+import { formatNumber } from "@/i18n/format-number";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
+function formatBytes(bytes: number, locale: string): string {
+  if (bytes < 1024) return `${formatNumber(bytes, locale)} B`;
   const units = ["KB", "MB", "GB"];
   let value = bytes / 1024;
   let unit = 0;
@@ -46,7 +48,7 @@ function formatBytes(bytes: number): string {
     value /= 1024;
     unit++;
   }
-  return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
+  return `${formatNumber(value, locale, value < 10 ? 1 : 0)} ${units[unit]}`;
 }
 
 /**
@@ -61,6 +63,7 @@ function formatBytes(bytes: number): string {
  */
 export function UploadSection() {
   const t = useTranslations("settings.photos.upload");
+  const intlLocale = useIntlLocale();
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -189,7 +192,7 @@ export function UploadSection() {
           told what the library costs them. */}
       {photos.length > 0 && (
         <p className="mt-3 text-xs text-muted-foreground">
-          {t("summary", { count: photos.length, size: formatBytes(data?.totalBytes ?? 0) })}
+          {t("summary", { count: photos.length, size: formatBytes(data?.totalBytes ?? 0, intlLocale) })}
         </p>
       )}
 
@@ -294,6 +297,7 @@ function UploadProgress({
   onClear: () => void;
 }) {
   const t = useTranslations("settings.photos.upload");
+  const intlLocale = useIntlLocale();
   const percent = counts.total ? Math.round((counts.finished / counts.total) * 100) : 100;
   const anyHeic = snapshot.items.some((i) => i.status === "rejected" && i.reason === "heic");
 
@@ -314,7 +318,7 @@ function UploadProgress({
           case "heic":
             return t("status.heic");
           case "size":
-            return t("status.size", { max: formatBytes(MAX_PHOTO_BYTES) });
+            return t("status.size", { max: formatBytes(MAX_PHOTO_BYTES, intlLocale) });
           case "empty":
             return t("status.empty");
           case "undecodable":

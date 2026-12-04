@@ -20,7 +20,7 @@ const OFFLINE_URL = '/offline';
 const PRECACHE_ASSETS = [
   '/',
   // The standalone shopping app is a separate installable PWA
-  // (public/manifest-shopping.json, start_url and scope /einkaufen). It was
+  // (/manifest-shopping.json, start_url and scope /einkaufen). It was
   // missing here, so it had nothing of its own to fall back to and landed in
   // the main app instead — see SHOPPING_SCOPE below.
   '/einkaufen',

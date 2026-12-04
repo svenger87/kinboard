@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { CandleChart } from "@/components/stonks/candle-chart";
 import type { StonksDriver } from "./types";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatNumber } from "@/i18n/format-number";
 
 const TIMEFRAMES: Timeframe[] = ["1d", "1w", "1m", "3m", "1y", "max"];
 
@@ -30,7 +31,7 @@ export function formatPrice(n: number, currency: string | null, locale?: string)
   } catch {
     // Yahoo sometimes returns non-ISO codes (e.g. "GBp" for LSE pence).
     // Fall back to decimal + the raw code so the user still sees a price.
-    return `${n.toFixed(2)} ${currency ?? ""}`.trim();
+    return `${formatNumber(n, locale, 2)} ${currency ?? ""}`.trim();
   }
 }
 

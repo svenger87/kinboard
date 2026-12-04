@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { safeNextPath } from "../src/components/auth-guard";
+import { mainManifest, shoppingManifest } from "../src/lib/pwa-manifest";
 
 /**
  * "Shopping PWA routes to main PWA."
@@ -20,8 +21,6 @@ import { safeNextPath } from "../src/components/auth-guard";
  */
 
 const sw = readFileSync(join(__dirname, "..", "public", "sw.js"), "utf8");
-const manifest = (f: string) =>
-  JSON.parse(readFileSync(join(__dirname, "..", "public", f), "utf8"));
 
 test.describe("service worker fallback", () => {
   // Mirrors navigationFallbackFor.
@@ -84,8 +83,8 @@ test.describe("where joining sends you", () => {
 });
 
 test("the two apps have distinct identities", () => {
-  const main = manifest("manifest.json");
-  const shopping = manifest("manifest-shopping.json");
+  const main = mainManifest((k) => k, "en-US");
+  const shopping = shoppingManifest((k) => k, "en-US");
   expect(main.id).toBe("/");
   expect(shopping.id).toBe("/einkaufen");
   expect(main.id).not.toBe(shopping.id);

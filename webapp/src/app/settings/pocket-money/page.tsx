@@ -47,6 +47,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatNumber } from "@/i18n/format-number";
 
 // Locale-aware short weekday names indexed 0=Sun..6=Sat. Built once
 // per locale via Intl.DateTimeFormat off a known Sunday so we don't
@@ -210,7 +211,7 @@ export default function PocketMoneySettingsPage() {
                   </h3>
                   <p className="text-sm text-muted-foreground">
                     {formatCents(acct.balance_cents, acct.currency, intlLocale)} ·{" "}
-                    {t("aprSummaryLabel", { pct: (acct.apr_bps / 100).toFixed(1) })} ·{" "}
+                    {t("aprSummaryLabel", { pct: formatNumber(acct.apr_bps / 100, intlLocale, 1) })} ·{" "}
                     {t("allowancePerInterval", {
                       amount: formatCents(acct.weekly_allowance_cents, acct.currency, intlLocale),
                       days: acct.allowance_interval_days ?? 7,
@@ -277,7 +278,7 @@ export default function PocketMoneySettingsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label>
-                    {t("aprLabel")} ({(acct.apr_bps / 100).toFixed(1)}%)
+                    {t("aprLabel")} ({formatNumber(acct.apr_bps / 100, intlLocale, 1)}%)
                   </Label>
                   <Slider
                     // Uncontrolled with `key` so the slider has internal

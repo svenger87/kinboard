@@ -29,7 +29,7 @@ import {
  * Paths where the bottom navigation should not be rendered.
  *
  * `/einkaufen` is the Shopping PWA's `start_url` + `scope` (see
- * `public/manifest-shopping.json`) AND the kiosk-optimized offline-first
+ * `/manifest-shopping.json`) AND the kiosk-optimized offline-first
  * shopping surface — leaner UI built on `useOfflineShopping`, intended
  * to be what users see when launching the installed Shopping PWA.
  * That standalone-PWA experience deliberately hides the nav (kiosk

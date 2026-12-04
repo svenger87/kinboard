@@ -72,6 +72,8 @@ import { Input } from "@/components/ui/input";
 import { formatRecipeTime } from "@/lib/recipe-time";
 import { parseInstructions } from "@/lib/recipe-instructions";
 import type { RecipeInstruction, MealType } from "@/types/database";
+import { formatNumber } from "@/i18n/format-number";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 // Difficulty colors
 const DIFFICULTY_COLORS: Record<string, { bg: string; text: string }> = {
@@ -129,13 +131,14 @@ export default function RecipeDetailPage() {
   const formatTime = (m: number | null) => formatRecipeTime(t, m);
 
   // Format quantity
+  const intlLocale = useIntlLocale();
   const formatQuantity = (quantity: number | null) => {
     if (!quantity) return "";
     const scaled = quantity * multiplier;
     // Round to nice fractions
-    if (scaled % 1 === 0) return scaled.toString();
-    if (scaled % 0.5 === 0) return scaled.toFixed(1);
-    return scaled.toFixed(2).replace(/\.?0+$/, "");
+    if (scaled % 1 === 0) return formatNumber(scaled, intlLocale);
+    if (scaled % 0.5 === 0) return formatNumber(scaled, intlLocale, 1);
+    return formatNumber(scaled, intlLocale, 0, 2);
   };
 
   // Handle delete

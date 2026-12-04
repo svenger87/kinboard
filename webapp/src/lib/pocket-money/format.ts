@@ -1,3 +1,5 @@
+import { formatNumber } from "@/i18n/format-number";
+
 /**
  * Currency-formatted display string from a cents amount.
  *
@@ -17,6 +19,6 @@ export function formatCents(cents: number, currency: string, locale?: string): s
       maximumFractionDigits: 2,
     }).format(cents / 100);
   } catch {
-    return `${(cents / 100).toFixed(2)} ${currency}`;
+    return `${formatNumber(cents / 100, locale, 2)} ${currency}`;
   }
 }
