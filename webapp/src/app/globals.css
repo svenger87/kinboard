@@ -1093,6 +1093,17 @@ html[data-screensaver] nav {
   display: none !important;
 }
 
+/* The saver is a fixed overlay, but the document behind it stays
+   scrollable, and on a device that is not flagged as a kiosk its
+   scrollbar stays visible too (the suppression further up is
+   kiosk-only) — so the bar paints over the photos at the right edge
+   and the page can scroll under the saver. While the saver is up,
+   the document must not scroll at all. */
+html[data-screensaver],
+html[data-screensaver] body {
+  overflow: hidden !important;
+}
+
 /* Birthday celebration shimmer */
 @keyframes birthday-shimmer {
   0%, 100% { background-position: -200% center; }
