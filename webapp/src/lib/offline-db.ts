@@ -105,12 +105,71 @@ export async function getQueuedOperations(
   });
 }
 
+/**
+ * The rows a drain sends. "failed" rows have used up their retries and stay
+ * put until someone asks for them (the banner's Retry, which passes
+ * `retryFailed`). An automatic drain used to read them as pending and send
+ * them on every reconnect, however often they had failed.
+ */
+export function drainableOperations(
+  operations: OfflineQueueOperation[],
+  { retryFailed }: { retryFailed: boolean }
+): OfflineQueueOperation[] {
+  return operations.filter((op) => op.status === "pending" || (retryFailed && op.status === "failed"));
+}
+
 // Get pending operations that need to be synced
 export async function getPendingOperations(
-  familyId: string
+  familyId: string,
+  { retryFailed = false }: { retryFailed?: boolean } = {}
 ): Promise<OfflineQueueOperation[]> {
   const all = await getQueuedOperations(familyId);
-  return all.filter((op) => op.status === "pending" || op.status === "failed");
+  return drainableOperations(all, { retryFailed });
+}
+
+/**
+ * How long a row may stay "syncing" before it counts as abandoned. A drain
+ * marks each row just before sending it, so a live one is minutes younger
+ * than this; the margin is for a second tab draining the same queue.
+ */
+export const STALE_SYNCING_MS = 2 * 60_000;
+
+/**
+ * Rows marked "syncing" by a page that is gone: reloaded or closed mid-drain.
+ * Every read skips syncing rows and no count includes them, so such a row was
+ * never sent and never shown again. A row from before `syncStartedAt` existed
+ * has no stamp and is stale by definition.
+ */
+export function staleSyncingIds(operations: OfflineQueueOperation[], now: number): string[] {
+  return operations
+    .filter((op) => op.status === "syncing" && (op.syncStartedAt === undefined || now - op.syncStartedAt > STALE_SYNCING_MS))
+    .map((op) => op.id);
+}
+
+/** Put a family's abandoned "syncing" rows back to "pending". Returns how many. */
+export async function recoverStaleSyncing(familyId: string, now = Date.now()): Promise<number> {
+  const db = await openOfflineDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(OFFLINE_STORES.QUEUE, "readwrite");
+    const store = tx.objectStore(OFFLINE_STORES.QUEUE);
+    const request = store.index("by-family").getAll(familyId);
+    let recovered = 0;
+    request.onsuccess = () => {
+      const operations = request.result as OfflineQueueOperation[];
+      const stale = new Set(staleSyncingIds(operations, now));
+      for (const op of operations) {
+        if (!stale.has(op.id)) continue;
+        store.put({ ...op, status: "pending", syncStartedAt: undefined });
+        recovered++;
+      }
+    };
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => {
+      db.close();
+      resolve(recovered);
+    };
+    tx.onerror = () => reject(tx.error);
+  });
 }
 
 // Update an operation in the queue
@@ -180,29 +239,6 @@ export async function removeQueueOperationsForLocalId(
       cursor.continue();
     };
     request.onerror = () => reject(request.error);
-
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-// Clear all completed/synced operations for a family
-export async function clearSyncedOperations(familyId: string): Promise<void> {
-  const operations = await getQueuedOperations(familyId);
-  const db = await openOfflineDB();
-
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(OFFLINE_STORES.QUEUE, "readwrite");
-    const store = tx.objectStore(OFFLINE_STORES.QUEUE);
-
-    for (const op of operations) {
-      if (op.status === "syncing") {
-        store.delete(op.id);
-      }
-    }
 
     tx.oncomplete = () => {
       db.close();

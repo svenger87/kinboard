@@ -24,6 +24,7 @@ import {
   removeQueueOperationsForLocalId,
   cacheQueryData,
 } from "@/lib/offline-db";
+import { rollbackItem } from "@/lib/optimistic-list";
 
 /**
  * Extended shopping item with sync status metadata
@@ -180,6 +181,26 @@ export function useOfflineCreateShoppingItem() {
 }
 
 /**
+ * Undo an optimistic edit whose request failed: the item goes back to what it
+ * was, in the cache and in the offline copy (which a reload reads), and the
+ * list is fetched again for the server's version. Without this a tick or a
+ * delete that never reached the server still showed as done, and kept doing
+ * so across reloads.
+ */
+function undoOptimisticEdit(
+  queryClient: ReturnType<typeof useQueryClient>,
+  qk: readonly unknown[],
+  before: ShoppingItem[] | undefined,
+  id: string,
+): void {
+  const restored = queryClient.setQueryData<ShoppingItem[]>(qk, (current) => rollbackItem(current, before, id));
+  if (restored) {
+    cacheQueryData(JSON.stringify(qk), "shopping_items", restored).catch(() => {});
+  }
+  void queryClient.invalidateQueries({ queryKey: qk });
+}
+
+/**
  * Update shopping item with offline support
  */
 export function useOfflineUpdateShoppingItem() {
@@ -196,6 +217,8 @@ export function useOfflineUpdateShoppingItem() {
     }: Partial<ShoppingItem> & { id: string }) => {
       const familyId = requireFamilyId(family);
       const qk = queryKeys.shoppingItems(familyId);
+      const before = queryClient.getQueryData<ShoppingItem[]>(qk);
+      const undoOptimistic = () => undoOptimisticEdit(queryClient, qk, before, id);
 
       // Always optimistically update TanStack cache
       const updatedItems = queryClient.setQueryData<ShoppingItem[]>(
@@ -214,7 +237,12 @@ export function useOfflineUpdateShoppingItem() {
       }
 
       if (isOnline) {
-        return updateMutation.mutateAsync({ id, ...updates });
+        try {
+          return await updateMutation.mutateAsync({ id, ...updates });
+        } catch (err) {
+          undoOptimistic();
+          throw err;
+        }
       }
 
       // Offline: queue the update
@@ -242,6 +270,8 @@ export function useOfflineDeleteShoppingItem() {
     mutationFn: async (id: string) => {
       const familyId = requireFamilyId(family);
       const qk = queryKeys.shoppingItems(familyId);
+      const before = queryClient.getQueryData<ShoppingItem[]>(qk);
+      const undoOptimistic = () => undoOptimisticEdit(queryClient, qk, before, id);
 
       // Optimistically remove from cache
       const updatedItems = queryClient.setQueryData<ShoppingItem[]>(
@@ -267,7 +297,12 @@ export function useOfflineDeleteShoppingItem() {
       }
 
       if (isOnline) {
-        return deleteMutation.mutateAsync(id);
+        try {
+          return await deleteMutation.mutateAsync(id);
+        } catch (err) {
+          undoOptimistic();
+          throw err;
+        }
       }
 
       await addOperation("delete", "shopping_items", {
@@ -316,7 +351,8 @@ export function useOfflineShopping() {
 
   const syncNow = useCallback(async () => {
     if (isOnline && hasPendingSync) {
-      await processQueue();
+      // The banner's Sync now / Retry: rows that used up their retries go too.
+      await processQueue({ retryFailed: true });
       await refetch();
     }
   }, [isOnline, hasPendingSync, processQueue, refetch]);
