@@ -159,7 +159,11 @@ export async function addPocketMoneyService(
         response: { error: `${child.name} has no pocket money account`, code: "not_found" },
       };
     }
-    return { status: 500, response: { error: "Could not record the transaction" } };
+    // Sent, and no clear answer back: the database may have booked it and
+    // the answer got lost. A throw here keeps the Idempotency-Key reserved
+    // (withIdempotency), so a retry with it is answered rather than booked
+    // a second time; the services route answers this 500.
+    throw new Error(`The booking's outcome is not known: ${booked.message ?? "no answer"}`);
   }
 
   return {

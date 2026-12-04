@@ -9,6 +9,9 @@ import {
   storeResult,
   validateIdempotencyKey,
   withIdempotency,
+  liveIdempotencyStore,
+  type IdempotencyStore,
+  type IdempotentResult,
 } from "@/lib/integration-idempotency";
 import { hitLimit } from "@/lib/rate-limit";
 import {
@@ -66,7 +69,7 @@ type Handler = (args: {
   markExecuting?: () => void;
 }) => Promise<HandlerResult>;
 
-interface ServiceDef {
+export interface ServiceDef {
   scope: IntegrationScope;
   handle: Handler;
   /**
@@ -80,8 +83,9 @@ interface ServiceDef {
   /**
    * Take the Idempotency-Key before the work rather than looking it up and
    * storing the result after (withIdempotency): two retries of one call
-   * arriving together run it once. For a service whose double run costs
-   * something real, like booking money twice.
+   * arriving together run it once, and once its work has started a failure
+   * keeps the key (runReservedService). For a service whose double run
+   * costs something real, like booking money twice.
    */
   reserveKey?: boolean;
 }
@@ -360,6 +364,38 @@ export const SERVICE_HANDLERS: Record<string, Handler> = Object.fromEntries(
 export const IMPLEMENTED_SERVICES = Object.keys(SERVICES);
 export const DEFERRED_SERVICES = [...NOT_YET_IMPLEMENTED];
 
+/**
+ * A service that reserves its Idempotency-Key (`ServiceDef.reserveKey`), run
+ * under withIdempotency; `store` is the live table unless a spec hands in
+ * its own.
+ */
+export async function runReservedService(
+  def: ServiceDef,
+  args: {
+    familyId: string; key: string; service: string; requestHash: string;
+    body: Record<string, unknown>; assistant: boolean; db: unknown;
+    admit?: () => HandlerResult | null;
+  },
+  store: IdempotencyStore = liveIdempotencyStore,
+): Promise<IdempotentResult> {
+  const { familyId, key, service, requestHash, body, assistant, db, admit } = args;
+  return withIdempotency(
+    {
+      familyId, key, service, requestHash,
+      // What happened is remembered and replayed. So is any 5xx: for these
+      // services one may come after the work started, and giving the key
+      // back would let a retry run it twice. A 4xx is a refusal decided
+      // before anything ran; the key goes back for a corrected retry.
+      remember: (r) => r.status < 400 || r.status >= 500,
+    },
+    async (markExecuting) => {
+      const out = await def.handle({ familyId, body, assistant, db, admit, markExecuting });
+      return { status: out.status, body: out.response, headers: out.headers };
+    },
+    store,
+  );
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ service: string }> },
@@ -414,29 +450,20 @@ export async function POST(
 
     if (def.reserveKey) {
       try {
-        const result = await withIdempotency(
-          {
-            familyId: context.familyId, key: key.key, service, requestHash,
-            // As below: only work that happened is remembered.
-            remember: (r) => r.status < 400,
-          },
-          async (markExecuting) => {
-            const out = await def.handle({
-              familyId: context.familyId,
-              body,
-              assistant: context.assistant,
-              db: createAdminClient({ actor: "integration" }),
-              admit: serviceAdmission(def, context.tokenId, service),
-              markExecuting,
-            });
-            return { status: out.status, body: out.response, headers: out.headers };
-          },
-        );
+        const result = await runReservedService(def, {
+          familyId: context.familyId, key: key.key, service, requestHash, body,
+          assistant: context.assistant,
+          db: createAdminClient({ actor: "integration" }),
+          admit: serviceAdmission(def, context.tokenId, service),
+        });
         return NextResponse.json(result.body, { status: result.status, headers: result.headers });
       } catch (err) {
         await logApiError(`integration/services/${service}`, err);
         return NextResponse.json(
-          { error: "the service call failed", code: "internal_error" },
+          {
+            error: "the service call failed. If it had already started, its outcome is not known, and a retry with the same Idempotency-Key is answered 409 rather than run again; for a booking, GET /pocket-money/transactions shows whether it went through",
+            code: "internal_error",
+          },
           { status: 500 },
         );
       }
