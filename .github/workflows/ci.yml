@@ -418,10 +418,11 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          guarded="webapp/image/aio/ webapp/image/tiedenwerk-transfer.mjs webapp/image/tiedenwerk-backup.sh
-                   webapp/image/webapp-entrypoint.sh webapp/docker/migrate.sh webapp/image/tiedenwerk-init.mjs
-                   webapp/image/image-env.mjs webapp/image/tiedenwerk-db-init.sh webapp/image/stock-postgres-bootstrap.sql webapp/docker/init.sql
-                   webapp/docker/migrations/ webapp/image/Dockerfile scripts/rigs/test-aio.sh scripts/rigs/stock-postgres/
+          # All of webapp/image/, and every file the image's final stage copies
+          # from elsewhere in webapp/ (e2e/aio-image-trigger.spec.ts fails
+          # when a COPY in webapp/image/Dockerfile is not covered here).
+          guarded="webapp/image/ webapp/docker/migrate.sh webapp/docker/init.sql webapp/docker/migrations/
+                   webapp/docker/env-names.sh scripts/rigs/test-aio.sh scripts/rigs/stock-postgres/
                    webapp/e2e/rls-matrix.spec.ts .github/workflows/ci.yml"
           # The arm64 smoke builds FROM main's published webapp image, so only
           # what the all-in-one layer itself is made of: its files, compose.yml
