@@ -33,7 +33,7 @@ test.beforeEach(async () => {
 });
 test.afterEach(() => {
   try {
-    psql(`DELETE FROM school_holidays WHERE family_id = '${familyId}' AND (source = 'openholidays' OR name LIKE 'claude-%')`);
+    psql(`DELETE FROM school_holidays WHERE family_id = '${familyId}' AND (source = 'openholidays' OR name = 'claude-manual')`);
     psql(
       savedSync
         ? `UPDATE settings SET value = '${savedSync.replace(/'/g, "''")}'::jsonb WHERE family_id = '${familyId}' AND key = 'school_holiday_sync'`

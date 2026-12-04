@@ -5,6 +5,7 @@ import { execFileSync } from "child_process";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { dbContainer } from "./whole-database";
 import { MCP_SCOPES } from "../src/lib/oauth/config";
+import { createOwnFamily, deleteOwnFamilies } from "./helpers/own-family";
 
 /**
  * The whole assistant connection against a running server: DCR, authorize,
@@ -22,8 +23,12 @@ import { MCP_SCOPES } from "../src/lib/oauth/config";
  * Since the final review it also covers the server-side settings unlock (the
  * PIN guards the actions, not just the screen) and the "Allow AI assistants"
  * switch: the test switches it on for the family through /api/assistants,
- * and switching it off at the end is what cuts the assistant off. The
- * family's previous setting is restored in afterAll.
+ * and switching it off at the end is what cuts the assistant off.
+ *
+ * All of that happens in a family of its own (helpers/own-family.ts), not
+ * in FAMILY_CODE's: switching assistants off and setting the first PIN are
+ * family-wide, and the other specs running beside this one on the CI stack
+ * share DEMO01. FAMILY_CODE only says a stack is there.
  */
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 const FAMILY_CODE = process.env.FAMILY_CODE;
@@ -38,6 +43,7 @@ const psql = (sql: string) =>
 let clientId: string | null = null;
 let pinCreated = false;
 let familyId: string | null = null;
+const OWN = "e2e-mcp-oauth-flow-";
 // A throwaway second family with one writable calendar, so the cross-family
 // check below always has a target (CI has only the demo family) and its id
 // is a real random UUID (seeded ids like 00000000-…-0000000000b1 fail the
@@ -56,7 +62,7 @@ test.afterAll(() => {
       psql(`UPDATE settings SET value = '${assistantsBefore.replace(/'/g, "''")}'::jsonb WHERE family_id = '${familyId}' AND key = 'assistants_enabled'`);
     }
   }
-  psql("DELETE FROM devices WHERE hardware_id LIKE 'claude-%'");
+  psql("DELETE FROM devices WHERE hardware_id LIKE 'claude-mcp-%'");
   psql(`DELETE FROM events WHERE calendar_id IN (SELECT c.id FROM calendars c JOIN families f ON f.id = c.family_id WHERE f.name = '${FOREIGN_FAMILY}')`);
   psql(`DELETE FROM calendars WHERE family_id IN (SELECT id FROM families WHERE name = '${FOREIGN_FAMILY}')`);
   psql(`DELETE FROM families WHERE name = '${FOREIGN_FAMILY}'`);
@@ -68,17 +74,19 @@ test.afterAll(() => {
   if (pinCreated && familyId) {
     psql(`DELETE FROM integration_secrets WHERE family_id = '${familyId}' AND key = 'settings_pin'`);
   }
+  deleteOwnFamilies(OWN);
 });
 
 test("an assistant connects, uses a tool, refreshes, and is cut off by revocation", async () => {
   const api = await pwRequest.newContext({ baseURL: BASE });
+  const own = createOwnFamily(OWN);
 
   // A joined browser: the session cookie the consent API needs.
-  const join = await postJoin(api, { joinCode: FAMILY_CODE, hardwareId: `claude-mcp-${Date.now()}`, deviceName: "claude-mcp-test" });
+  const join = await postJoin(api, { joinCode: own.joinCode, hardwareId: `claude-mcp-${Date.now()}`, deviceName: "claude-mcp-test" });
   expect(join.ok(), await join.text()).toBe(true);
 
   // Never print or write down the join code or any PIN; only ids and counts.
-  familyId = psql(`SELECT id FROM families WHERE join_code = '${FAMILY_CODE!.replace(/'/g, "''")}'`);
+  familyId = own.id;
   const hasPin = psql(`SELECT count(*) FROM integration_secrets WHERE family_id = '${familyId}' AND key = 'settings_pin'`) !== "0";
   test.skip(hasPin && !process.env.SETTINGS_PIN, "family has a PIN; set SETTINGS_PIN to run");
 
@@ -114,7 +122,7 @@ test("an assistant connects, uses a tool, refreshes, and is cut off by revocatio
   // so the same request id 404s for it — a consent link pasted elsewhere
   // (chat, a shared screen) cannot be approved in someone else's browser.
   const other = await pwRequest.newContext({ baseURL: BASE });
-  const otherJoin = await postJoin(other, { joinCode: FAMILY_CODE, hardwareId: `claude-mcp-othercookie-${Date.now()}`, deviceName: "claude-mcp-test" });
+  const otherJoin = await postJoin(other, { joinCode: own.joinCode, hardwareId: `claude-mcp-othercookie-${Date.now()}`, deviceName: "claude-mcp-test" });
   expect(otherJoin.ok(), await otherJoin.text()).toBe(true);
   const otherGet = await other.get(`/api/oauth/consent?request=${requestId}`);
   expect(otherGet.status()).toBe(404);
@@ -229,7 +237,7 @@ test("an assistant connects, uses a tool, refreshes, and is cut off by revocatio
   // entered the PIN is refused — for the switch, for removing the PIN, and
   // for writing it through the generic settings route.
   const locked = await pwRequest.newContext({ baseURL: BASE });
-  const lockedJoin = await postJoin(locked, { joinCode: FAMILY_CODE, hardwareId: `claude-mcp-locked-${Date.now()}`, deviceName: "claude-mcp-test" });
+  const lockedJoin = await postJoin(locked, { joinCode: own.joinCode, hardwareId: `claude-mcp-locked-${Date.now()}`, deviceName: "claude-mcp-test" });
   expect(lockedJoin.ok(), await lockedJoin.text()).toBe(true);
   for (const [path, method, data] of [
     ["/api/assistants", "post", { enabled: false }],

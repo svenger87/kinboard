@@ -28,7 +28,7 @@ import { familyMidnight } from "../src/lib/family-time";
  * with PLAYWRIGHT_BASE_URL pointing at the server under test. It does not
  * touch that family: it makes two families of its own (`claude-cov-*`), so
  * it sets its own PIN and never reads a real one, and deletes both — rows in
- * the recycle bin included — in afterAll, with any `claude-%` device.
+ * the recycle bin included — in afterAll, with its own `claude-cov-` devices.
  */
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 test.skip(!process.env.FAMILY_CODE, "needs FAMILY_CODE and a running stack");
@@ -200,7 +200,7 @@ test.afterAll(async () => {
   if (conn?.tokenId) psql(`DELETE FROM assistant_action_requests WHERE token_id = '${conn.tokenId}'`);
   disconnectAssistant(state);
   purgeFamilies();
-  psql("DELETE FROM devices WHERE hardware_id LIKE 'claude-%'");
+  psql(`DELETE FROM devices WHERE hardware_id LIKE '${P}%'`);
   await api?.dispose();
   // Nothing of ours is left anywhere.
   expect(psql(`SELECT count(*) FROM families WHERE name LIKE '${P}%'`)).toBe("0");
