@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { exchangeAuthorizationCode, generateAuthorizationCode, grantName, refreshAccessToken, type GrantDeps } from "../src/lib/oauth/grants";
+import { REFRESH_REUSE_GRACE_MS } from "../src/lib/oauth/grants";
 import { hashIntegrationToken } from "../src/lib/integration-auth";
 import type { AuthRequest, GrantRecord, OAuthStore } from "../src/lib/oauth/types";
 
@@ -14,7 +15,7 @@ const NOW = new Date("2026-10-01T12:00:00Z");
 /** In-memory OAuthStore with the same compare-and-swap semantics as the Supabase one. */
 function memoryStore() {
   const requests = new Map<string, AuthRequest & { codeHash: string | null; replayedAt: string | null }>();
-  const grants = new Map<string, GrantRecord & { accessHash: string; refreshHash: string; name: string; requestId: string }>();
+  const grants = new Map<string, GrantRecord & { accessHash: string; refreshHash: string; name: string; requestId: string; previousRefreshHash?: string; rotatedAt?: string }>();
   let n = 0;
   const store: OAuthStore = {
     async createAuthRequest(r) { const id = `req${++n}`; requests.set(id, { ...r, id, familyId: null, grantedScopes: null, codeExpiresAt: null, usedAt: null, grantId: null, codeHash: null, replayedAt: null }); return id; },
@@ -37,9 +38,13 @@ function memoryStore() {
     async wasReplayed(requestId) { return !!requests.get(requestId)?.replayedAt; },
     async revokeGrantsForRequest(requestId, now) { for (const g of grants.values()) if (g.requestId === requestId && !g.revokedAt) g.revokedAt = now.toISOString(); },
     async findGrantByRefreshHash(h) { return [...grants.values()].find((g) => g.refreshHash === h) ?? null; },
+    async findGrantByPreviousRefreshHash(h) {
+      const g = [...grants.values()].find((x) => x.previousRefreshHash === h);
+      return g ? { ...g, rotatedAt: g.rotatedAt ?? null } : null;
+    },
     async rotateGrant(id, old, next) {
       const g = grants.get(id); if (!g || g.refreshHash !== old || g.revokedAt) return false;
-      Object.assign(g, { accessHash: next.accessHash, refreshHash: next.refreshHash, refreshExpiresAt: next.refreshExpiresAt }); return true;
+      Object.assign(g, { accessHash: next.accessHash, refreshHash: next.refreshHash, refreshExpiresAt: next.refreshExpiresAt, previousRefreshHash: old, rotatedAt: next.rotatedAt }); return true;
     },
     async revokeGrant(id, now) { const g = grants.get(id); if (g && !g.revokedAt) g.revokedAt = now.toISOString(); },
   };
@@ -191,6 +196,41 @@ test.describe("refresh", () => {
     expect(r1.body.access_token).not.toBe(tokens.access_token);
     expect(await refresh(store, tokens.refresh_token)).toMatchObject({ ok: false, body: { error: "invalid_grant" } });
     expect((await refresh(store, r1.body.refresh_token)).ok).toBe(true);
+  });
+
+  // The concurrent pair the compare-and-swap lets one of win: the loser,
+  // arriving a moment after the winner wrote, is refused but ends nothing.
+  // The test above holds that: the replay at the same instant leaves the new
+  // token working.
+  test("a rotated-out refresh token presented again later revokes the connection", async () => {
+    const { store, grants, tokens } = await connected();
+    const r1 = await refresh(store, tokens.refresh_token);
+    if (!r1.ok) throw new Error("setup");
+    const later = new Date(NOW.getTime() + 60_000);
+    // Whoever copied the old token, or the client that was copied from:
+    // either way two parties hold it, and neither keeps the connection.
+    expect(await refresh(store, tokens.refresh_token, later)).toMatchObject({ ok: false, body: { error: "invalid_grant" } });
+    expect([...grants.values()][0].revokedAt).not.toBeNull();
+    expect(await refresh(store, r1.body.refresh_token, later)).toMatchObject({ ok: false, body: { error: "invalid_grant" } });
+  });
+
+  test("within the grace after a rotation the old token is refused but ends nothing", async () => {
+    const { store, grants, tokens } = await connected();
+    const r1 = await refresh(store, tokens.refresh_token);
+    if (!r1.ok) throw new Error("setup");
+    const justAfter = new Date(NOW.getTime() + REFRESH_REUSE_GRACE_MS);
+    expect(await refresh(store, tokens.refresh_token, justAfter)).toMatchObject({ ok: false, body: { error: "invalid_grant" } });
+    expect([...grants.values()][0].revokedAt).toBeNull();
+    expect((await refresh(store, r1.body.refresh_token, justAfter)).ok).toBe(true);
+  });
+
+  test("the thief refreshing first: the household's client presenting the old token ends the thief's access too", async () => {
+    const { store, tokens } = await connected();
+    const thief = await refresh(store, tokens.refresh_token);
+    if (!thief.ok) throw new Error("setup");
+    const hourLater = new Date(NOW.getTime() + 3_600_000);
+    expect((await refresh(store, tokens.refresh_token, hourLater)).ok).toBe(false);
+    expect((await refresh(store, thief.body.refresh_token, hourLater)).ok).toBe(false);
   });
 
   test("an expired refresh token, a revoked connection or another client are refused", async () => {

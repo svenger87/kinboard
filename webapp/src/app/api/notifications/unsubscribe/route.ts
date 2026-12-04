@@ -19,6 +19,10 @@ interface UnsubscribeRequest {
  * switch their notifications off and leave them wondering why the shopping
  * list stopped nudging. The session supplies the family now, and the delete
  * is scoped to it.
+ *
+ * And to the session's device: within a family, one screen could still
+ * switch off another's notifications by naming its device id. A body
+ * `deviceId` that is not the session's own is refused.
  */
 export async function POST(request: NextRequest) {
   const auth = await requireSession(request);
@@ -35,17 +39,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!auth.session.deviceId || (deviceId && deviceId !== auth.session.deviceId)) {
+      return NextResponse.json(
+        { error: "a device can only unsubscribe itself", code: "forbidden" },
+        { status: 403 }
+      );
+    }
+
     const supabase = createAdminClient();
 
     let query = supabase
       .from("push_subscriptions")
       .delete()
-      .eq("family_id", auth.session.familyId);
+      .eq("family_id", auth.session.familyId)
+      .eq("device_id", auth.session.deviceId);
 
     if (endpoint) {
       query = query.eq("endpoint", endpoint);
-    } else if (deviceId) {
-      query = query.eq("device_id", deviceId);
     }
 
     const { error } = await query;

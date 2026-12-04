@@ -69,6 +69,20 @@ export function hitLimit(key: string, limit: number, windowMs: number): Result {
 }
 
 /**
+ * Whether a trusted `key` is already at `limit`, without counting a hit. For
+ * a cap on failures: looked at before the work, hit only after it failed, so
+ * a success never spends any of it (see the sign-in routes).
+ */
+export function peekLimit(key: string, limit: number, windowMs: number): Result {
+  const bucket = trusted.get(key);
+  if (!bucket) return { limited: false, retryAfterMs: 0 };
+  const now = nowMs();
+  const live = bucket.hits.filter((t) => now - t < windowMs);
+  if (live.length < limit) return { limited: false, retryAfterMs: 0 };
+  return { limited: true, retryAfterMs: Math.max(0, windowMs - (now - live[0])) };
+}
+
+/**
  * Register a hit against a key derived from something the client controls
  * (its address, a hardware id) and report whether it is over `limit`.
  * Anonymous traffic is kept here so it can never crowd out a trusted key.
@@ -150,6 +164,34 @@ export function clientIp(request: Pick<NextRequest, "headers"> | Pick<Request, "
   return (clientAddress(request.headers) ?? "unknown").slice(0, 128);
 }
 
+/** The eight groups of an IPv6 address, written out. */
+function ipv6Groups(ip: string): string[] {
+  const [head, tail] = ip.includes("::") ? ip.split("::") : [ip, null];
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  // An embedded IPv4 tail (::ffff:a.b.c.d is already IPv4 here) takes two groups.
+  const last = (tail === null ? left : right).at(-1) ?? "";
+  if (last.includes(".")) {
+    const [a, b, c, d] = last.split(".").map(Number);
+    const groups = [((a << 8) | b).toString(16), ((c << 8) | d).toString(16)];
+    (tail === null ? left : right).splice(-1, 1, ...groups);
+  }
+  const fill = tail === null ? [] : Array(8 - left.length - right.length).fill("0");
+  return [...left, ...fill, ...right].map((g) => (g || "0").toLowerCase().replace(/^0+(?=.)/, ""));
+}
+
+/**
+ * The key a per-client sign-in limit counts under: the client's address, and
+ * for IPv6 its /64. One household, one phone on mobile data, one server, is
+ * handed a whole /64 and can pick a new address in it for every request, so a
+ * limit per address would be no limit at all; per /64 it is one client again.
+ */
+export function clientBucket(request: Parameters<typeof clientIp>[0]): string {
+  const ip = clientIp(request);
+  if (isIP(ip) !== 6) return ip;
+  return `${ipv6Groups(ip).slice(0, 4).join(":")}::/64`;
+}
+
 /**
  * The client's address when there is a real one, else null: no forwarding
  * header at all (`unknown`), or a value that is not an IP address. A limit
@@ -175,8 +217,8 @@ function nowMs(): number {
 }
 
 /**
- * How many join, family-create and device-recognise attempts one client may
- * make per minute.
+ * How many join, family-create, device-recognise and resume attempts one
+ * client may make per minute, and the install-wide caps on failed ones.
  * `limit` is the production value; `SESSION_RATE_LIMIT_PER_MINUTE` raises it
  * for an install that needs more, which in practice is CI: the end-to-end
  * suite joins dozens of test devices from one IP and kept tripping the

@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { createSession } from "@/lib/session";
 import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
-import { hitLimit, hitAnonymousLimit, sessionAttemptLimit, clientIp } from "@/lib/rate-limit";
+import { hitLimit, hitAnonymousLimit, peekLimit, sessionAttemptLimit, clientBucket } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +27,7 @@ export const dynamic = "force-dynamic";
  * forge — unlike `tiedenwerk-family`, which is the Zustand store written
  * by document.cookie and was never a credential at all.
  */
+
 export async function POST(request: NextRequest) {
   let body: { joinCode?: string; deviceName?: string; hardwareId?: string; fingerprint?: string };
   try {
@@ -47,10 +48,19 @@ export async function POST(request: NextRequest) {
   // device and a session row. Cap attempts per client IP, and — because IP is
   // spoofable in x-forwarded-for — also cap per hardware id, which the request
   // supplies but which a single attacker cannot fan out cheaply.
-  const ip = clientIp(request);
-  const byIp = hitAnonymousLimit(`join:ip:${ip}`, sessionAttemptLimit(10), 60_000);
+  //
+  // The install-wide cap counts wrong codes only, and is looked at before
+  // the lookup but spent after it failed: a device joining with the right
+  // code never uses any of it. It bounds guessing from many addresses at
+  // once: a join code is 6 characters of 32, 32^6 = 1,073,741,824 codes, and
+  // at most 100 wrong ones a minute is 144,000 a day, so about 0.013% of the
+  // codes a day across every source together. One source can spend at most
+  // its own 10 a minute (an IPv6 client counts per /64, clientBucket), so
+  // locking the household out takes at least ten sources at once, not one.
+  const source = clientBucket(request);
+  const byIp = hitAnonymousLimit(`join:ip:${source}`, sessionAttemptLimit(10), 60_000);
   const byHw = hitAnonymousLimit(`join:hw:${hardwareId}`, sessionAttemptLimit(10), 60_000);
-  const globalLimit = hitLimit("global:join", sessionAttemptLimit(100), 60_000);
+  const globalLimit = peekLimit("global:join-failed", sessionAttemptLimit(100), 60_000);
   if (byIp.limited || byHw.limited || globalLimit.limited) {
     const retryAfter = Math.ceil(Math.max(byIp.retryAfterMs, byHw.retryAfterMs, globalLimit.retryAfterMs) / 1000);
     return NextResponse.json(
@@ -71,13 +81,19 @@ export async function POST(request: NextRequest) {
   // apart would confirm which codes exist to someone guessing.
   const rejected = NextResponse.json({ error: "invalid join code" }, { status: 401 });
 
-  if (familyError || !familyRow) return rejected;
+  // A database error is not a wrong guess and spends nothing.
+  if (familyError) return rejected;
+  if (!familyRow) {
+    hitLimit("global:join-failed", sessionAttemptLimit(100), 60_000);
+    return rejected;
+  }
 
   const family = familyRow as { id: string; join_code_expires_at: string | null };
   if (
     family.join_code_expires_at != null &&
     new Date(family.join_code_expires_at).getTime() < Date.now()
   ) {
+    hitLimit("global:join-failed", sessionAttemptLimit(100), 60_000);
     return rejected;
   }
 

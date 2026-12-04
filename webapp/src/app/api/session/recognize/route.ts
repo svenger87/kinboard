@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { hitLimit, hitAnonymousLimit, clientIp, sessionAttemptLimit } from "@/lib/rate-limit";
+import { hitLimit, hitAnonymousLimit, peekLimit, clientBucket, sessionAttemptLimit } from "@/lib/rate-limit";
 
 /**
  * "Is this device one we have seen before?" — asked by /join, before anyone is
@@ -39,9 +39,13 @@ export interface RecognizedDeviceSummary {
   match: "hardware";
 }
 
+
 export async function POST(request: NextRequest) {
-  const limited = hitAnonymousLimit(`recognize:${clientIp(request)}`, sessionAttemptLimit(20), 60_000);
-  if (limited.limited || hitLimit("global:recognize", sessionAttemptLimit(100), 60_000).limited) {
+  // Per client (an IPv6 client per /64), and install-wide on lookups that
+  // found nothing only, as joining does (api/session/join): a screen that is
+  // recognised never spends the shared budget.
+  const limited = hitAnonymousLimit(`recognize:${clientBucket(request)}`, sessionAttemptLimit(20), 60_000);
+  if (limited.limited || peekLimit("global:recognize-failed", sessionAttemptLimit(100), 60_000).limited) {
     return NextResponse.json({ error: "too many requests" }, { status: 429 });
   }
 
@@ -83,6 +87,8 @@ export async function POST(request: NextRequest) {
       };
     }
   }
+
+  if (!best) hitLimit("global:recognize-failed", sessionAttemptLimit(100), 60_000);
 
   // Still a list: the join page renders zero or one card, and a shape that can
   // say "none" without a null check is easier to be careful with.

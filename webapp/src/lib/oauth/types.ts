@@ -61,6 +61,8 @@ export interface RotatedTokens {
   accessExpiresAt: string;
   refreshHash: string;
   refreshExpiresAt: string;
+  /** When this rotation happened; kept with the hash it replaced. */
+  rotatedAt: string;
 }
 
 /** Everything the grant logic needs from storage — injected so it can be tested without a database. */
@@ -82,7 +84,12 @@ export interface OAuthStore {
   /** Revokes every connection minted from this authorization request. */
   revokeGrantsForRequest(requestId: string, now: Date): Promise<void>;
   findGrantByRefreshHash(refreshHash: string): Promise<GrantRecord | null>;
-  /** Compare-and-swap on the old refresh hash, so a replayed refresh token loses. */
+  /** The grant whose refresh token before the current one had this hash, and when it was replaced. */
+  findGrantByPreviousRefreshHash(refreshHash: string): Promise<(GrantRecord & { rotatedAt: string | null }) | null>;
+  /**
+   * Compare-and-swap on the old refresh hash, so a replayed refresh token
+   * loses. Keeps the old hash and the time as the previous refresh token.
+   */
   rotateGrant(id: string, oldRefreshHash: string, next: RotatedTokens): Promise<boolean>;
   revokeGrant(id: string, now: Date): Promise<void>;
 }
