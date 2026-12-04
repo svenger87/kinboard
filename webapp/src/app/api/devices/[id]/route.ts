@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
 import { UUID } from "@/lib/home/action-requests";
 import { parseDeviceOwner } from "@/lib/device-owner";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +55,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       .eq("family_id", familyId)
       .is("deleted_at", null)
       .maybeSingle();
-    if (personErr) return NextResponse.json({ error: personErr.message }, { status: 500 });
+    if (personErr) {
+      await logApiError("devices/owner", personErr);
+      return apiError("could not look the person up", "internal_error");
+    }
     if (!person) return NextResponse.json({ error: "unknown_person" }, { status: 404 });
   }
 
@@ -65,7 +69,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .eq("family_id", familyId)
     .select(DEVICE_SELECT)
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("devices/owner", error);
+    return apiError("could not save who this screen belongs to", "internal_error");
+  }
   if (!data) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ device: data });
 }
@@ -105,7 +112,10 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       .eq("id", id)
       .eq("family_id", auth.session.familyId)
       .maybeSingle();
-    if (ownErr) return NextResponse.json({ error: ownErr.message }, { status: 500 });
+    if (ownErr) {
+      await logApiError("devices/remove", ownErr);
+      return apiError("could not look this screen up", "internal_error");
+    }
     needsPin = own?.is_kiosk === true;
   }
   if (needsPin) {
@@ -120,7 +130,10 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     .eq("id", id)
     .eq("family_id", auth.session.familyId)
     .select("id");
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("devices/remove", error);
+    return apiError("could not remove the screen", "internal_error");
+  }
   if (!data || data.length === 0) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ removed: true });
 }
