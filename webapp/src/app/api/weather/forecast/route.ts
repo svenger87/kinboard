@@ -18,7 +18,8 @@ import {
   weatherLang,
   type OpenWeatherForecast,
 } from "@/lib/weather-provider";
-import { openWeatherKeyForRequest } from "@/lib/api-keys";
+import { resolveOpenWeatherKey } from "@/lib/api-keys";
+import { requireSession } from "@/lib/require-session";
 
 // No default locale: every caller passes one, and a default of "de-DE" meant a
 // missing parameter silently produced German day names for everybody.
@@ -36,6 +37,9 @@ function bcp47ForLang(lang: string): string {
 }
 
 export async function GET(request: NextRequest) {
+  // Only a signed-in screen: the key's quota is the household's.
+  const auth = await requireSession(request);
+  if (!auth.ok) return auth.response;
   const searchParams = request.nextUrl.searchParams;
   const lat = searchParams.get("lat");
   const lon = searchParams.get("lon");
@@ -43,7 +47,7 @@ export async function GET(request: NextRequest) {
   const lang = weatherLang(searchParams.get("lang"));
   const units = toUnitSystem(searchParams.get("units"));
   // The family's own key from Settings, else the server's (lib/api-keys.ts).
-  const apiKey = await openWeatherKeyForRequest(request);
+  const apiKey = await resolveOpenWeatherKey(auth.session.familyId);
 
   if (!apiKey) {
     return NextResponse.json({ configured: false }, { status: 200 });

@@ -12,6 +12,7 @@ import { GET as widgetForecast } from "../src/app/api/weather/forecast/route";
 import { createTiedenwerkMcpServer, registeredTools, TOOL_SCOPES } from "../src/lib/mcp/server";
 import { IntegrationCallError, type CallOptions, type RouteHandler } from "../src/lib/mcp/call-integration";
 import { codeOnly } from "./source-helpers";
+import { stubSessionAnswer, stubSessionCookie, withStubSession } from "./helpers/stub-session";
 
 /**
  * `GET /api/integration/v1/weather` and the `get_weather_forecast` tool: who
@@ -255,6 +256,8 @@ test.describe("what it returns", () => {
 // ── Quota: the widget's requests, not new ones ──────────────────────────
 
 test.describe("provider requests and cache", () => {
+  // The widget's routes answer only a signed-in screen; the session is a stub (helpers/stub-session.ts).
+  withStubSession();
   const withKey = async <T>(fn: () => Promise<T>) => {
     const before = process.env.OPENWEATHERMAP_API_KEY;
     process.env.OPENWEATHERMAP_API_KEY = KEY;
@@ -267,11 +270,13 @@ test.describe("provider requests and cache", () => {
   async function widgetRequests(query: string) {
     const { requests, fetchStub } = provider();
     const real = globalThis.fetch;
-    globalThis.fetch = fetchStub;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+      stubSessionAnswer(input, init) ?? fetchStub(input, init)) as typeof fetch;
+    const signedIn = { headers: { cookie: stubSessionCookie } };
     try {
       await withKey(async () => {
-        const forecast = await widgetForecast(new NextRequest(`https://kb.example.com/api/weather/forecast?${query}`));
-        const current = await widgetCurrent(new NextRequest(`https://kb.example.com/api/weather?${query}`));
+        const forecast = await widgetForecast(new NextRequest(`https://kb.example.com/api/weather/forecast?${query}`, signedIn));
+        const current = await widgetCurrent(new NextRequest(`https://kb.example.com/api/weather?${query}`, signedIn));
         expect(forecast.status).toBe(200);
         expect(current.status).toBe(200);
       });
