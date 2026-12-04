@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { VIDEO_SERVICE_CATALOG, videoServices, catalogService, videoLaunchMode } from "../src/lib/videos";
+import { DEFAULT_VIDEO_SITES, parseVideoSites, videoLaunchMode } from "../src/lib/videos";
 
 /**
  * The Videos plugin, as data: a launcher page of streaming-service
@@ -40,16 +40,16 @@ function lookup(bundle: unknown, path: string): unknown {
 }
 
 test.describe("videos plugin", () => {
-  test("the catalog lists exactly the five built-in services, in tile order", () => {
-    expect(VIDEO_SERVICE_CATALOG.map((s) => ({ name: s.name, url: s.url }))).toEqual(
+  test("the built-in list is exactly the five services, in tile order", () => {
+    expect(DEFAULT_VIDEO_SITES.map((s) => ({ name: s.name, url: s.url }))).toEqual(
       EXPECTED_SERVICES.map((s) => ({ ...s })),
     );
-    for (const s of VIDEO_SERVICE_CATALOG) expect(s.color).toMatch(/^#[0-9a-fA-F]{6}$/);
+    for (const s of DEFAULT_VIDEO_SITES) expect(s.color).toMatch(/^#[0-9a-fA-F]{6}$/);
   });
 
-  test("a family that never saved a list sees the whole catalog", () => {
+  test("a family that never saved a list sees all five", () => {
     for (const saved of [undefined, null, "nonsense", 42, {}]) {
-      expect(videoServices(saved).map((s) => s.name)).toEqual(EXPECTED_SERVICES.map((s) => s.name));
+      expect(parseVideoSites(saved).map((s) => s.name)).toEqual(EXPECTED_SERVICES.map((s) => s.name));
     }
   });
 
@@ -63,21 +63,21 @@ test.describe("videos plugin", () => {
       "junk",
       null,
     ];
-    const shown = videoServices(saved);
+    const shown = parseVideoSites(saved);
     expect(shown.map((s) => s.name)).toEqual(["Arte", "No colour"]);
     expect(shown[0].url).toBe("https://www.arte.tv/");
     expect(shown[0].color).toBe("#ff4f1e");
     // A colour that is not a #RRGGBB hex falls back rather than reaching the style.
     expect(shown[1].color).toMatch(/^#[0-9a-fA-F]{6}$/);
     // An empty saved list is a choice: no tiles at all.
-    expect(videoServices([])).toEqual([]);
+    expect(parseVideoSites([])).toEqual([]);
   });
 
-  test("catalogService recognises a catalog address and nothing else", () => {
-    expect(catalogService("https://www.netflix.com")?.name).toBe("Netflix");
-    expect(catalogService("https://www.youtube.com/tv")?.name).toBe("YouTube");
-    expect(catalogService("https://example.org")).toBeUndefined();
-    expect(catalogService("javascript:alert(1)")).toBeUndefined();
+  test("lib/videos.ts carries one list of services, not a second catalogue", () => {
+    const lib = read(join(SRC, "lib", "videos.ts"));
+    for (const gone of ["VIDEO_SERVICE_CATALOG", "DEFAULT_VIDEO_SERVICES", "function videoServices", "function catalogService"]) {
+      expect(lib).not.toContain(gone);
+    }
   });
 
   test("the plugin keeps its identity and ships switched off", () => {

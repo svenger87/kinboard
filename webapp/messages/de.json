@@ -2423,6 +2423,8 @@
         "summary": "{count} Fotos · {size}",
         "deleteAria": "Dieses Foto löschen",
         "deleteFailed": "Foto konnte nicht gelöscht werden",
+        "deleteConfirmTitle": "Dieses Foto löschen?",
+        "deleteConfirmBody": "Es wird endgültig aus der Bibliothek und dem Bildschirmschoner entfernt. Das lässt sich nicht rückgängig machen.",
         "heicBody": "iPhones speichern standardmäßig HEIC. Stelle in den iPhone-Einstellungen unter Kamera → Formate auf „Maximale Kompatibilität\" um, oder exportiere die Bilder als JPEG.",
         "addFolderButton": "Ordner hinzufügen",
         "dropHint": "Oder Fotos oder einen ganzen Ordner auf diese Karte ziehen.",

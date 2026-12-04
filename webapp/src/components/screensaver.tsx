@@ -159,8 +159,8 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
     upcomingEvents, upcomingBirthdays, news,
     showEnergyWidget, showTeslaWidget, solarPower, batterySoc, gridPower,
     teslaBattery, teslaRange, teslaChargingRate,
-    photoUrls, photoIndex: currentPhotoIndex, previousPhotoIndex,
-    currentBlobUrl, previousBlobUrl, aspectAt, currentPhotoMetadata, currentPhotoDateLabel,
+    photoUrls, photoIndex: currentPhotoIndex, currentPhotoKey, previousPhotoKey,
+    currentBlobUrl, previousBlobUrl, currentAspect, previousAspect, currentPhotoMetadata, currentPhotoDateLabel,
   } = data;
 
   // The family's pinned note takes a turn in the top-left
@@ -558,11 +558,11 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
         {/* Background Photo - Only render current and previous for performance */}
         <div className="absolute inset-0">
           {/* Previous photo (fading out) */}
-          {previousBlobUrl && previousPhotoIndex !== currentPhotoIndex && (
+          {previousBlobUrl && previousPhotoKey !== currentPhotoKey && (
             <ScreensaverPhotoLayer
-              key={`prev-${previousPhotoIndex}`}
+              key={`prev-${previousPhotoKey}`}
               src={previousBlobUrl}
-              photoAspect={aspectAt(previousPhotoIndex)}
+              photoAspect={previousAspect}
               viewportAspect={viewportAspect}
               className="screensaver-photo screensaver-photo-out"
             />
@@ -570,9 +570,9 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
           {/* Current photo (fading in) */}
           {currentBlobUrl && (
             <ScreensaverPhotoLayer
-              key={`curr-${currentPhotoIndex}`}
+              key={`curr-${currentPhotoKey}`}
               src={currentBlobUrl}
-              photoAspect={aspectAt(currentPhotoIndex)}
+              photoAspect={currentAspect}
               viewportAspect={viewportAspect}
               className="screensaver-photo screensaver-photo-in"
             />

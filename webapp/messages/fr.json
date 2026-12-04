@@ -2423,6 +2423,8 @@
         "summary": "{count} photos · {size}",
         "deleteAria": "Supprimer cette photo",
         "deleteFailed": "Impossible de supprimer cette photo",
+        "deleteConfirmTitle": "Supprimer cette photo ?",
+        "deleteConfirmBody": "Elle est retirée définitivement de la bibliothèque et de l’économiseur d’écran. Cette action est irréversible.",
         "heicBody": "Les iPhone enregistrent en HEIC par défaut. Dans Réglages → Appareil photo → Formats, choisissez « Plus compatible », ou exportez les images en JPEG.",
         "addFolderButton": "Ajouter un dossier",
         "dropHint": "Ou déposez des photos ou un dossier entier sur cette carte.",

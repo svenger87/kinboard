@@ -2423,6 +2423,8 @@
         "summary": "{count} 张照片 · {size}",
         "deleteAria": "删除此照片",
         "deleteFailed": "无法删除该照片",
+        "deleteConfirmTitle": "删除此照片？",
+        "deleteConfirmBody": "它将从照片库和屏保中永久移除，且无法撤销。",
         "heicBody": "iPhone 默认保存 HEIC。在你的 iPhone 上，将 相机 → 格式 设置为“兼容性最佳”，或将图片导出为 JPEG。",
         "addFolderButton": "添加文件夹",
         "dropHint": "也可以把照片或整个文件夹拖到这张卡片上。",

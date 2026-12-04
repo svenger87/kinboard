@@ -5,7 +5,6 @@ import {
   DEFAULT_VIDEO_SITES,
   MAX_VIDEO_NAME_LENGTH,
   MAX_VIDEO_SITES,
-  VIDEO_SERVICE_CATALOG,
   newVideoSiteId,
   parseVideoSites,
 } from "../src/lib/videos";
@@ -37,13 +36,9 @@ test.describe("the videos list, parsed", () => {
       const sites = parseVideoSites(saved);
       expect(sites.map((s) => s.id)).toEqual(["youtube", "netflix", "prime-video", "hulu", "disney-plus"]);
       expect(sites.map((s) => ({ name: s.name, url: s.url, color: s.color }))).toEqual(
-        VIDEO_SERVICE_CATALOG.map((s) => ({ name: s.name, url: href(s.url), color: s.color })),
+        DEFAULT_VIDEO_SITES.map((s) => ({ name: s.name, url: href(s.url), color: s.color })),
       );
     }
-    // The defaults are the catalog, service for service.
-    expect(DEFAULT_VIDEO_SITES.map((s) => ({ name: s.name, url: s.url, color: s.color }))).toEqual(
-      VIDEO_SERVICE_CATALOG.map((s) => ({ ...s })),
-    );
     // YouTube's address is the television one the board has always opened.
     expect(DEFAULT_VIDEO_SITES[0].url).toBe("https://www.youtube.com/tv");
   });

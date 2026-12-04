@@ -9,24 +9,6 @@
  * the service; how it leaves depends on the screen, so that there is
  * always a way back (see videoLaunchMode below).
  */
-export interface VideoService {
-  name: string;
-  url: string;
-  /** Brand colour as a #RRGGBB hex string, used for the tile's swatch. */
-  color: string;
-}
-
-export const VIDEO_SERVICE_CATALOG: readonly VideoService[] = [
-  { name: "YouTube", url: "https://www.youtube.com/tv", color: "#FF0000" },
-  { name: "Netflix", url: "https://www.netflix.com", color: "#E50914" },
-  { name: "Prime Video", url: "https://www.primevideo.com", color: "#00A8E1" },
-  { name: "Hulu", url: "https://www.hulu.com", color: "#1CE783" },
-  { name: "Disney+", url: "https://www.disneyplus.com", color: "#315BFF" },
-];
-
-/** What a family that never touched the setting sees: the whole catalog. */
-export const DEFAULT_VIDEO_SERVICES: readonly VideoService[] = VIDEO_SERVICE_CATALOG;
-
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const FALLBACK_COLOR = "#64748B";
 
@@ -153,26 +135,6 @@ export function parseVideoSites(saved: unknown): VideoSite[] {
     if (site) out.push(site);
   }
   return out;
-}
-
-/**
- * The service list to show: the saved value's usable entries, in the
- * saved order. Anything that is not an array at all (nothing saved yet,
- * a hand-edited value) falls back to the catalog; an array is taken at
- * face value, so a family can deliberately show few services — or none.
- * Entries without a name or an http(s) address are dropped, so a
- * `javascript:` address typed into the settings form can never become
- * a tile's link.
- */
-export function videoServices(saved: unknown): VideoService[] {
-  return parseVideoSites(saved).map((s) => ({ name: s.name, url: s.url, color: s.color }));
-}
-
-/** The catalog entry for an address, when the address is a catalog one. */
-export function catalogService(url: string): VideoService | undefined {
-  const href = httpHref(url);
-  if (!href) return undefined;
-  return VIDEO_SERVICE_CATALOG.find((s) => httpHref(s.url) === href);
 }
 
 /**

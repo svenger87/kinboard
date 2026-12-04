@@ -14,25 +14,19 @@ const hook = readFileSync("src/hooks/use-screensaver-data.ts", "utf8");
 
 test("the loader decodes a photo before handing out its URL", () => {
   expect(hook).toContain("async function decodeBlobImage");
-  const loader = hook.slice(hook.indexOf("const loadImageAsBlob"));
-  expect(loader.slice(0, 1600)).toContain("await decodeBlobImage(blobUrl)");
-  expect(loader.slice(0, 1600)).toContain("measuredAspects.current.set(index");
+  const loader = hook.slice(hook.indexOf("const loadPhotoBlob"));
+  expect(loader.slice(0, 900)).toContain("await decodeBlobImage(blobUrl)");
+  // Its measured shape is returned with it, and travels with the photo.
+  expect(loader.slice(0, 900)).toContain("aspect: aspectOf(decoded.width, decoded.height)");
 });
 
-test("every load site passes the photo's index, so its shape is remembered", () => {
-  expect(hook).toContain("loadImageAsBlob(photoUrls[initIndex], initIndex)");
-  expect(hook).toContain("loadImageAsBlob(photoUrls[nextIndex], nextIndex)");
-  expect(hook).toContain(
-    "loadImageAsBlob(photoUrls[candidateIndex], candidateIndex)",
-  );
+test("every load goes through the shared cache, which keeps the shape", () => {
+  expect(hook).toContain("new PhotoBlobCache<ScreensaverPhoto>(loadPhotoBlob");
+  expect(hook).not.toMatch(/loadPhotoBlob\(/);
+  expect((hook.match(/cache\.ensure\(photo\)/g) ?? []).length).toBe(3);
 });
 
-test("aspectAt answers from the remembered shape when the source is silent", () => {
-  const aspectAt = hook.slice(hook.indexOf("const aspectAt"));
-  expect(aspectAt.slice(0, 700)).toContain("measuredAspects.current.get(index)");
-});
-
-test("remembered shapes are pruned with the blobs they belong to", () => {
-  const cleanup = hook.slice(hook.indexOf("const cleanupOldBlobs"));
-  expect(cleanup.slice(0, 900)).toContain("measuredAspects.current.delete(index)");
+test("a layer's aspect answers from the remembered shape when the source is silent", () => {
+  const aspect = hook.slice(hook.indexOf("function loadedAspect"));
+  expect(aspect.slice(0, 400)).toContain("?? loaded.measuredAspect");
 });

@@ -2423,6 +2423,8 @@
         "summary": "{count} photos · {size}",
         "deleteAria": "Delete this photo",
         "deleteFailed": "Couldn't delete that photo",
+        "deleteConfirmTitle": "Delete this photo?",
+        "deleteConfirmBody": "It is removed from the library and the screensaver for good. This cannot be undone.",
         "heicBody": "iPhones save HEIC by default. On your iPhone, set Camera → Formats to \"Most Compatible\", or export the pictures as JPEG.",
         "addFolderButton": "Add a folder",
         "dropHint": "Or drop photos or a whole folder on this card.",
