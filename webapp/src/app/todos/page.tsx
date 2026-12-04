@@ -340,7 +340,8 @@ export default function TodosPage() {
   };
 
   const handleAddTask = async () => {
-    if (!newTaskTitle.trim()) return;
+    // Enter pressed twice made two tasks: the second keypress came before the first save returned.
+    if (!newTaskTitle.trim() || createTodo.isPending) return;
 
     try {
       const title = newTaskTitle.trim();
@@ -374,7 +375,7 @@ export default function TodosPage() {
   };
 
   const handleQuickAdd = async () => {
-    if (!quickAddTitle.trim()) return;
+    if (!quickAddTitle.trim() || createTodo.isPending) return;
     try {
       await createTodo.mutateAsync({
         title: quickAddTitle.trim(),

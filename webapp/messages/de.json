@@ -5694,6 +5694,7 @@
     "skipStep": "Vorerst überspringen",
     "continue": "Weiter",
     "back": "Zurück",
+    "stateLoadFailed": "Die Einrichtung konnte nicht geladen werden. Bitte Verbindung prüfen und erneut versuchen.",
     "stepLabel": "Schritt {current} von {total}",
     "checklist": {
       "title": "Tiedenwerk-Einrichtung abschließen",

@@ -5694,6 +5694,7 @@
     "skipStep": "Skip for now",
     "continue": "Continue",
     "back": "Back",
+    "stateLoadFailed": "Setup could not be loaded. Check the connection and try again.",
     "stepLabel": "Step {current} of {total}",
     "checklist": {
       "title": "Finish setting up Tiedenwerk",

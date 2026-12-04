@@ -5694,6 +5694,7 @@
     "skipStep": "暂时跳过",
     "continue": "继续",
     "back": "返回",
+    "stateLoadFailed": "无法加载设置向导。请检查网络连接后重试。",
     "stepLabel": "第 {current} 步，共 {total} 步",
     "checklist": {
       "title": "完成 Tiedenwerk 的设置",
