@@ -11,13 +11,14 @@ import { isRecurringTaskDue } from "../src/lib/todo-recurrence";
 /**
  * migrations/117_todo_plain_tick.sql against a real database. A weekly chore
  * worth points could be ticked every day and paid each time. Now any tick
- * counts as done, and a tick pays only when the task has come round since
- * its last PAID tick -- a week after it, for a weekly one -- so the points
- * come once per period, counted from the awards, which the browser cannot
- * write. Tasks that take turns or track, and one-offs, are as before. The
- * rule the database uses to say "due" is the screens' (lib/todo-recurrence.ts),
- * checked here case by case. Ticks and edits run as a screen does: the
- * browser's role, with its family claim.
+ * counts as done, and a tick pays only when a full period has passed since
+ * the task's last PAID tick -- a week, for a weekly one -- measured from the
+ * awards, which the browser cannot write, and on the family's today, never a
+ * day a screen sent. Tasks that take turns or track, and one-offs, are as
+ * before. A family that ticks whenever the list says the task is due is paid
+ * each time; that is checked case by case against lib/todo-recurrence.ts.
+ * Ticks and edits run as a screen does: the browser's role, with its family
+ * claim.
  */
 
 function psql(sql: string): string {
@@ -188,16 +189,19 @@ test("an early tick records who did it, and pays nobody", () => {
   expect(psql(`SELECT string_agg((SELECT name FROM people WHERE id = person_id), ',') FROM todo_point_awards WHERE todo_id = '${todo}';`)).toBe("Jonas");
 });
 
-test("picked weekdays: a tick before the day counts and pays nothing; on the day it pays once", () => {
+test("picked weekdays: after a paid tick, a tick before the next picked day counts and pays nothing", () => {
   const f = makeFamily();
   const code = (offset: number) =>
     psql(`SELECT (ARRAY['SU','MO','TU','WE','TH','FR','SA'])[extract(dow FROM (now() AT TIME ZONE 'UTC')::date + ${offset})::int + 1];`);
-  // Only the weekday three days from now, made today: not due yet.
+  // Only the weekday three days from now. Never paid: the first tick pays.
   const later = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Piano', 'days:${code(3)}', '${f.mira}', 4) RETURNING id;`);
   tick(later);
+  passDay(later);
+  tick(later); // no picked day since yesterday's pay
   expect(lastDoneDaysAgo(later)).toBe("0");
-  expect(awards(later)).toBe(0);
-  // Today's weekday: due, paid once.
+  expect(awardedDaysAgo(later)).toBe("1");
+  // Today's weekday: paid once today, however often ticked. (A later week's
+  // day pays again: "the pay rule, case by case".)
   const today = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Swim', 'days:${code(0)}', '${f.mira}', 4) RETURNING id;`);
   tick(today);
   tick(today);
@@ -276,7 +280,13 @@ test("a tick in the same write as a change to how the task repeats is refused", 
   const f = makeFamily();
   const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Hoover', 'weekly', '${f.mira}', 5) RETURNING id;`);
   tick(todo);
-  for (const change of ["recurrence = 'daily'", "track_completion = true", `rotation_person_ids = ARRAY['${f.mira}', '${f.jonas}']::uuid[]`]) {
+  for (const change of [
+    "recurrence = 'daily'",
+    "track_completion = true",
+    `rotation_person_ids = ARRAY['${f.mira}', '${f.jonas}']::uuid[]`,
+    "due_date = (now() AT TIME ZONE 'UTC')::date",
+    "created_at = now() - INTERVAL '3 days'",
+  ]) {
     const write = asScreen(f.id, `UPDATE todos SET ${change}, last_completed = now() + INTERVAL '1 second',
       last_completed_day = (now() AT TIME ZONE 'UTC')::date + 3 WHERE id = '${todo}';`);
     expect(write.ok, change).toBe(false);
@@ -319,33 +329,145 @@ test("a screen cannot move the day of a task that takes turns, either, without a
   expect(awardedDaysAgo(todo)).toBe("0");
 });
 
-test("the database's \"due\" is the screens' for every kind of repetition", () => {
-  // [recurrence, last done, made, due date, today]
-  const cases: [string, string | null, string, string | null, string][] = [];
+test("a backdated tick sent with a day still to come takes no award and keeps the day", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Bed', 'daily', '${f.mira}', 1) RETURNING id;`);
+  tick(todo); // paid today
+  const forged = asScreen(f.id, `UPDATE todos SET last_completed = now() - INTERVAL '30 days',
+    last_completed_day = (now() AT TIME ZONE 'UTC')::date + 3 WHERE id = '${todo}';`);
+  expect(forged).toMatchObject({ ok: true });
+  expect(awardedDaysAgo(todo)).toBe("0");
+  expect(lastDoneDaysAgo(todo)).toBe("0");
+  // A real tick the next day, sent with a day still to come, is for today.
+  passDay(todo);
+  expect(asScreen(f.id, `UPDATE todos SET last_completed = now(), last_completed_day = (now() AT TIME ZONE 'UTC')::date + 5 WHERE id = '${todo}';`))
+    .toMatchObject({ ok: true });
+  expect(awardedDaysAgo(todo)).toBe("1,0");
+  expect(lastDoneDaysAgo(todo)).toBe("0");
+});
+
+test("moving a monthly task's due date to today does not pay a second tick in the month", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points, due_date)
+    VALUES ('${f.id}', 'Car', 'monthly', '${f.mira}', 8, (now() AT TIME ZONE 'UTC')::date - 10) RETURNING id;`);
+  tick(todo);
+  passDay(todo); // paid yesterday
+  expect(asScreen(f.id, `UPDATE todos SET due_date = (now() AT TIME ZONE 'UTC')::date WHERE id = '${todo}';`)).toMatchObject({ ok: true });
+  tick(todo);
+  expect(awardedDaysAgo(todo)).toBe("1");
+  expect(lastDoneDaysAgo(todo)).toBe("0");
+});
+
+test("writing the day a task was made does not pay a second tick in the month", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Car', 'monthly', '${f.mira}', 8) RETURNING id;`);
+  tick(todo);
+  passDay(todo); // paid yesterday
+  expect(asScreen(f.id, `UPDATE todos SET created_at = now() WHERE id = '${todo}';`)).toMatchObject({ ok: true });
+  tick(todo);
+  expect(awardedDaysAgo(todo)).toBe("1");
+});
+
+test("picked weekdays changed after a paid tick: never two the same day; the new days count from the last pay", () => {
+  const f = makeFamily();
+  const code = psql(`SELECT (ARRAY['SU','MO','TU','WE','TH','FR','SA'])[extract(dow FROM (now() AT TIME ZONE 'UTC')::date)::int + 1];`);
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Piano', 'days:${code}', '${f.mira}', 4) RETURNING id;`);
+  tick(todo);
+  expect(asScreen(f.id, `UPDATE todos SET recurrence = 'days:MO,TU,WE,TH,FR,SA,SU' WHERE id = '${todo}';`)).toMatchObject({ ok: true });
+  tick(todo);
+  expect(awardedDaysAgo(todo)).toBe("0");
+  passDay(todo);
+  tick(todo);
+  expect(awardedDaysAgo(todo)).toBe("1,0");
+});
+
+test("the pay rule, case by case", () => {
+  // [repetition, last paid, paid this Monday-to-Sunday week, today, pays]. 2027-01-04 is a Monday.
+  const table: [string, string | null, number, string, boolean][] = [
+    ["weekly", null, 0, "2027-01-04", true],
+    ["weekly", "2027-01-04", 0, "2027-01-04", false],
+    ["weekly", "2027-01-04", 0, "2027-01-10", false],
+    ["weekly", "2027-01-04", 0, "2027-01-11", true],
+    ["daily", "2027-01-04", 0, "2027-01-04", false],
+    ["daily", "2027-01-04", 0, "2027-01-05", true],
+    ["biweekly", "2027-01-04", 0, "2027-01-17", false],
+    ["biweekly", "2027-01-04", 0, "2027-01-18", true],
+    ["monthly", "2027-01-15", 0, "2027-02-14", false],
+    ["monthly", "2027-01-15", 0, "2027-02-15", true],
+    ["monthly", "2027-01-31", 0, "2027-02-27", false],
+    ["monthly", "2027-01-31", 0, "2027-02-28", true],
+    ["monthly", "2027-02-28", 0, "2027-03-27", false],
+    ["monthly", "2027-02-28", 0, "2027-03-28", true],
+    ["monthly", "2028-01-31", 0, "2028-02-29", true],
+    ["monthly", "2027-12-31", 0, "2028-01-30", false],
+    ["monthly", "2027-12-31", 0, "2028-01-31", true],
+    ["days:MO", "2027-01-04", 1, "2027-01-10", false],
+    ["days:MO", "2027-01-04", 0, "2027-01-11", true],
+    ["days:MO", "2027-01-04", 0, "2027-01-13", true],
+    ["days:MO,WE", "2027-01-04", 1, "2027-01-05", false],
+    ["days:MO,WE", "2027-01-04", 1, "2027-01-06", true],
+    ["days:MO,WE", "2027-01-06", 2, "2027-01-08", false],
+    // Days changed after a Monday pay (one paid this week).
+    ["days:MO,TU,WE,TH,FR,SA,SU", "2027-01-04", 1, "2027-01-05", true],
+    ["days:TU", "2027-01-04", 1, "2027-01-05", false],
+    ["days:SU", "2027-01-04", 1, "2027-01-05", false],
+    ["days:SU", "2027-01-04", 1, "2027-01-10", false],
+    ["days:SU", "2027-01-04", 0, "2027-01-11", true],
+    // A Sunday chore done a day late, on Monday: that week has had its pay.
+    ["days:SU", "2027-01-11", 1, "2027-01-17", false],
+    ["days:SU", "2027-01-11", 0, "2027-01-18", true],
+    ["days:", null, 0, "2027-01-04", true],
+    ["days:", "2027-01-04", 0, "2027-01-20", false],
+    ["yearly", null, 0, "2027-01-04", true],
+    ["yearly", "2027-01-04", 0, "2028-01-04", false],
+    ["once", null, 0, "2027-01-04", false],
+  ];
+  const rows = table.map(([r, l, w, t]) => `('${r}', ${l ? `'${l}'::date` : "NULL::date"}, ${w}, '${t}'::date)`);
+  const got = psql(`SELECT string_agg(public.todo_plain_pays(r, l, w, t)::text, ',' ORDER BY n)
+    FROM (SELECT row_number() OVER () AS n, * FROM (VALUES ${rows.join(",")}) AS v(r, l, w, t)) x;`).split(",");
+  expect(table.filter((row, i) => (got[i] === "true") !== row[4])).toEqual([]);
+});
+
+test("a family that ticks whenever the list says due is paid for each of those ticks", () => {
+  // [repetition, last done and paid, made, due date, today]
+  const cases: [string, string, string, string | null, string][] = [];
   const days = ["2027-01-28", "2027-01-31", "2027-02-01", "2027-02-27", "2027-02-28", "2027-03-01", "2027-03-30", "2027-03-31",
     "2028-02-28", "2028-02-29", "2028-03-29", "2026-12-24", "2026-12-31"];
   for (const recurrence of ["daily", "weekly", "biweekly", "monthly", "days:MO,WE,FR", "days:SA", "days:", "yearly"]) {
-    for (const last of [null, "2026-12-31", "2027-01-31", "2027-02-28", "2028-01-29"]) {
-      for (const [made, due] of [["2026-01-31", null], ["2026-06-15", "2026-11-30"], ["2026-12-24", null]] as const) {
+    for (const last of ["2026-12-24", "2026-12-31", "2027-01-31", "2027-02-28", "2028-01-29", "2028-01-31"]) {
+      for (const [made, due] of [["2026-01-31", null], ["2026-06-15", "2026-11-30"], ["2026-12-24", null], ["2026-03-28", null]] as const) {
         for (const today of days) {
-          if (last && today < last) continue;
-          if (today < made) continue;
+          if (today < last || last < made) continue;
           cases.push([recurrence, last, made, due, today]);
         }
       }
     }
   }
-  const rows = cases.map(([r, l, m, d, t]) => `('${r}', ${l ? `'${l}'::date` : "NULL::date"}, '${m}'::date, ${d ? `'${d}'::date` : "NULL::date"}, '${t}'::date)`);
-  const sql = psql(`SELECT string_agg(public.todo_plain_is_due(r, l, m, coalesce(d, m), t)::text, ',' ORDER BY n)
-    FROM (SELECT row_number() OVER () AS n, * FROM (VALUES ${rows.join(",")}) AS v(r, l, m, d, t)) x;`).split(",");
+  const rows = cases.map(([r, l, , , t]) => `('${r}', '${l}'::date, '${t}'::date)`);
+  const pays = psql(`SELECT string_agg(public.todo_plain_pays(r, l, 0, t)::text, ',' ORDER BY n)
+    FROM (SELECT row_number() OVER () AS n, * FROM (VALUES ${rows.join(",")}) AS v(r, l, t)) x;`).split(",");
   const noon = (day: string) => new Date(`${day}T12:00:00Z`);
   const disagree = cases.filter(([recurrence, last, made, due, today], i) => {
-    const ts = isRecurringTaskDue(
-      { recurrence, last_completed: last ? noon(last).toISOString() : null, created_at: noon(made).toISOString(), due_date: due },
+    const listDue = isRecurringTaskDue(
+      { recurrence, last_completed: noon(last).toISOString(), created_at: noon(made).toISOString(), due_date: due },
       noon(today),
       "UTC",
     );
-    return (sql[i] === "true") !== ts;
+    const paid = pays[i] === "true";
+    if (recurrence !== "monthly") return paid !== listDue;
+    // Monthly: the pay counts a month from the last pay's day of the month,
+    // the list from the task's date. Last paid on that date, the two are the
+    // same rule; on the last day of a month too short for the date (paid 28
+    // February for the 31st), every tick the list calls due pays. Last paid
+    // on another day -- a first tick, or a late one -- the next pay is a
+    // month after that pay, which the list does not know.
+    const dateDay = noon(due ?? made).getUTCDate();
+    const lastDate = noon(last);
+    const lastDay = lastDate.getUTCDate();
+    const monthEnd = new Date(Date.UTC(lastDate.getUTCFullYear(), lastDate.getUTCMonth() + 1, 0)).getUTCDate();
+    if (lastDay === dateDay) return paid !== listDue;
+    if (lastDay === monthEnd && dateDay > monthEnd) return listDue && !paid;
+    return false;
   });
   expect(disagree).toEqual([]);
   expect(cases.length).toBeGreaterThan(1000);

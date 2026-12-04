@@ -10,3 +10,13 @@
 # 107_integration_sync.sql's and 111_family_photos_place.sql's lines went
 # once ghcr.io/…/tiedenwerk:main carried them.)
 
+
+# 117_todo_plain_tick.sql (#740): a plain repeating task pays its points once
+# per repeat. The tick trigger (SECURITY DEFINER, as 083's record_todo_points
+# is, which it replaces with no change to its grants) and the pure pay rule
+# keep the default grants; the two helpers that read any task's awards are
+# the service role's only (todo-plain-tick-db.spec.ts). 118's index is not in
+# the dump.
+> ^procacl\|public\.todo_plain_tick\(\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|t$
+> ^procacl\|public\.todo_plain_pays\(p_recurrence text, p_last_paid date, p_week_paid integer, p_today date\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|f$
+> ^procacl\|public\.(todo_last_award_day\(p_todo uuid\)|todo_week_awards\(p_todo uuid, p_day date\))\|service_role\|EXECUTE\|f\|t$
