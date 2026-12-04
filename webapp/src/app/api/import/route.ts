@@ -17,7 +17,7 @@ import {
   personForOldRedemptions,
 } from "@/lib/creatures/backup";
 import { remapIdsInJson } from "@/lib/backup/remap-json";
-import { PHOTO_BUCKET, linkPhotoFile, removePhotoFiles, restoredPhotoKey } from "@/lib/backup/photo-files";
+import { PHOTO_BUCKET, diskFileAccess, linkPhotoFile, removePhotoFiles, restoredPhotoKey, type DiskFileAccess } from "@/lib/backup/photo-files";
 import { filesRoot } from "@/lib/files/store";
 import { verifySession } from "@/lib/session";
 import { sessionTokenFrom } from "@/lib/session-cookie";
@@ -402,7 +402,8 @@ export async function POST(request: NextRequest) {
   // above), so it falls under the same rule as /api/session/create: once the
   // server has a family, only by the operator's opt-in (lib/family-gate.ts).
   // Checked before the body is read, so a refused upload costs nothing.
-  const refusal = newFamilyRefusal(await countFamilies(createAdminClient()));
+  const familiesAtStart = await countFamilies(createAdminClient());
+  const refusal = newFamilyRefusal(familiesAtStart);
   if (refusal) return NextResponse.json(refusal.body, { status: refusal.status });
 
   const contentLength = request.headers.get("content-length");
@@ -607,27 +608,33 @@ export async function POST(request: NextRequest) {
 
   // ---- The photo library's files -----------------------------------
   // On this server's disk, under the backup's family (lib/backup/photo-files.ts).
-  // A family that still exists here keeps its photos to itself: its files
-  // are linked into a restore only for a caller signed in to it. One that
-  // doesn't exist here (the files folder was copied from the old server) has
-  // nobody else to ask.
+  // Which files a caller may have linked out of the files folder: lib/backup/
+  // photo-files.ts diskFileAccess, which fails closed.
   const photoKeys: string[] = [];
   let photosMissing = 0;
-  let photosNotSignedIn = 0;
+  let photosRefused = 0;
+  let photosRefusedReason = "unchecked" as Exclude<DiskFileAccess, true>;
 
-  async function photoFilesAllowed(): Promise<boolean> {
-    const { data: existing } = await db.from("families").select("id").eq("id", payload.family.id).maybeSingle();
-    if (!existing) return true;
-    const session = await verifySession(sessionTokenFrom(request.cookies));
-    return session?.familyId === payload.family.id;
+  async function photoFilesAllowed(): Promise<DiskFileAccess> {
+    const { data: existing, error } = await db.from("families").select("id").eq("id", payload.family.id).maybeSingle();
+    const session = !error && existing ? await verifySession(sessionTokenFrom(request.cookies)) : null;
+    return diskFileAccess({
+      lookupFailed: !!error,
+      familyExists: !!existing,
+      familiesAtStart,
+      sessionFamily: session?.familyId,
+      backupFamily: payload.family.id,
+    });
   }
 
   async function carryPhotoFiles(
     rows: Record<string, unknown>[],
   ): Promise<{ rows: Record<string, unknown>[] } | { error: string }> {
     const root = filesRoot();
-    if (rows.length > 0 && !(await photoFilesAllowed())) {
-      photosNotSignedIn = rows.length;
+    const allowed = rows.length > 0 ? await photoFilesAllowed() : true;
+    if (allowed !== true) {
+      photosRefused = rows.length;
+      photosRefusedReason = allowed;
       return { rows: [] };
     }
     const kept: Record<string, unknown>[] = [];
@@ -754,9 +761,13 @@ export async function POST(request: NextRequest) {
       `photos: skipped ${photosMissing} photo(s) — their files are not on this server; copy the old server's files folder here and restore again`
     );
   }
-  if (photosNotSignedIn > 0) {
+  if (photosRefused > 0) {
     warnings.push(
-      `photos: skipped ${photosNotSignedIn} photo(s) — their family is on this server, and only a restore made signed in to it may copy its photos`
+      photosRefusedReason === "not_signed_in"
+        ? `photos: skipped ${photosRefused} photo(s) — their family is on this server, and only a restore made signed in to it may copy its photos`
+        : photosRefusedReason === "unknown_family"
+          ? `photos: skipped ${photosRefused} photo(s) — their family is not on this server, and its files are taken from the files folder only when the restore is a new server's first family`
+          : `photos: skipped ${photosRefused} photo(s) — could not check whose files they are`
     );
   }
 

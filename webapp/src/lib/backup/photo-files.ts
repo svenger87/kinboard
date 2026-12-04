@@ -22,6 +22,32 @@ import { objectFile, removeObjects } from "@/lib/files/store";
 
 export const PHOTO_BUCKET = "family-photos" as const;
 
+export type DiskFileAccess = true | "not_signed_in" | "unknown_family" | "unchecked";
+
+/**
+ * Whether a restore may link the backup family's files out of this server's
+ * files folder. Fails closed:
+ *  - the lookup of the backup's family failed: no;
+ *  - that family exists here: only for a caller signed in to it, so nobody
+ *    takes another family's photos by naming its id;
+ *  - it doesn't exist here: only when the restore is the install's first
+ *    family (a move to a new server, whose files folder the operator copied
+ *    there). On a server that already has families the folder may hold what
+ *    a deleted family left, and a hand-made backup naming that family's id
+ *    must not pull it out.
+ */
+export function diskFileAccess(input: {
+  lookupFailed: boolean;
+  familyExists: boolean;
+  familiesAtStart: number | null;
+  sessionFamily: string | null | undefined;
+  backupFamily: string;
+}): DiskFileAccess {
+  if (input.lookupFailed) return "unchecked";
+  if (!input.familyExists) return input.familiesAtStart === 0 ? true : "unknown_family";
+  return input.sessionFamily === input.backupFamily ? true : "not_signed_in";
+}
+
 /**
  * The key a photo of `oldFamily` gets in `newFamily`, or null for a key that
  * is not under the backup's own family (a hand-made file naming another

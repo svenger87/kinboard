@@ -337,6 +337,33 @@ test("a restore not signed in to a family that still exists here leaves its phot
   expect(await rows("rooms", "family_id", json.family_id)).toHaveLength(1);
 });
 
+test("a backup naming a family that is not on this server takes no files from the folder", async () => {
+  test.skip(!ROOT, "needs FILES_DIR for the photo files");
+  // What a deleted family left behind, and a hand-made backup naming it.
+  const gone = crypto.randomUUID();
+  const crafted = structuredClone(backup);
+  crafted.family.id = gone;
+  const leftovers: string[] = [];
+  for (const p of crafted.data.family_photos) {
+    for (const col of ["storage_path", "thumbnail_path"]) {
+      const key = String(p[col]).replace(source.id, gone);
+      await putObject("family-photos", key, Buffer.from("left behind"));
+      leftovers.push(key);
+      p[col] = key;
+    }
+    p.family_id = gone;
+  }
+  try {
+    const { status, json } = await restore(crafted, source.cookie);
+    expect(status, JSON.stringify(json)).toBe(200);
+    expect(json.warnings).toEqual([expect.stringContaining("their family is not on this server")]);
+    expect(await rows("family_photos", "family_id", json.family_id)).toHaveLength(0);
+  } finally {
+    await removeObjects("family-photos", leftovers);
+    await rmdir(join(ROOT!, "family-photos", gone)).catch(() => {});
+  }
+});
+
 test("a backup made before these tables were exported restores without them", async () => {
   const old = structuredClone(backup);
   for (const table of NEW_TABLES) delete old.data[table];

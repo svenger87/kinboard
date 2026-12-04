@@ -271,3 +271,17 @@ test.describe("ids inside JSON and photo keys", () => {
     expect(restoredPhotoKey(null, "old-fam", "new-fam")).toBeNull();
   });
 });
+
+test("files are taken from the server's folder only for a caller who may have them, and never on a failed lookup", async () => {
+  const { diskFileAccess } = await import("../src/lib/backup/photo-files");
+  const base = { lookupFailed: false, familyExists: true, familiesAtStart: 3, sessionFamily: "a", backupFamily: "a" };
+  expect(diskFileAccess(base)).toBe(true);
+  expect(diskFileAccess({ ...base, sessionFamily: "b" })).toBe("not_signed_in");
+  expect(diskFileAccess({ ...base, sessionFamily: null })).toBe("not_signed_in");
+  expect(diskFileAccess({ ...base, lookupFailed: true })).toBe("unchecked");
+  expect(diskFileAccess({ ...base, lookupFailed: true, familyExists: false, familiesAtStart: 0 })).toBe("unchecked");
+  // Not on this server: only the install's first family takes them (a move).
+  expect(diskFileAccess({ ...base, familyExists: false })).toBe("unknown_family");
+  expect(diskFileAccess({ ...base, familyExists: false, familiesAtStart: null })).toBe("unknown_family");
+  expect(diskFileAccess({ ...base, familyExists: false, familiesAtStart: 0, sessionFamily: null })).toBe(true);
+});
