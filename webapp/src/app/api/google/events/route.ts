@@ -5,6 +5,8 @@ import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { loadOwnedCalendar, loadOwnedEvent } from "@/lib/family-event-scope";
 import { getGoogleOAuth2Client } from "@/lib/google-calendar-auth";
 import { providerAlreadyDeleted } from "@/lib/calendar-write-through";
+import { familyTimeZone } from "@/lib/family-time";
+import { forPatch, googleEventEnd, googleEventStart, type GoogleEventTime } from "@/lib/google-event-times";
 
 // Every verb here reaches a family's connected Google account with the
 // refresh token stored for it, so the family named in the request decides
@@ -169,25 +171,24 @@ export async function POST(request: NextRequest) {
 
   try {
     const calendar = google.calendar({ version: "v3", auth: result.oauth2Client });
+    // The family's zone, not the server's: an all-day event's dates and a
+    // timed event's zone are the family's (lib/google-event-times.ts).
+    const timeZone = await familyTimeZone(family_id, supabase);
 
     // Build event object for Google
     const googleEvent: {
       summary: string;
       description?: string;
       location?: string;
-      start: { dateTime?: string; date?: string; timeZone?: string };
-      end: { dateTime?: string; date?: string; timeZone?: string };
+      start: GoogleEventTime;
+      end: GoogleEventTime;
       extendedProperties?: { private: Record<string, string> };
     } = {
       summary: title,
       description: description || undefined,
       location: location || undefined,
-      start: all_day
-        ? { date: start_at.split("T")[0] }
-        : { dateTime: start_at, timeZone: "Europe/Berlin" },
-      end: all_day
-        ? { date: end_at.split("T")[0] }
-        : { dateTime: end_at, timeZone: "Europe/Berlin" },
+      start: googleEventStart(start_at, !!all_day, timeZone),
+      end: googleEventEnd(end_at, !!all_day, timeZone),
     };
 
     // Store person_id in extended properties if provided
@@ -280,30 +281,23 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const calendar = google.calendar({ version: "v3", auth: result.oauth2Client });
+    const timeZone = await familyTimeZone(family_id, supabase);
 
     // Build update object
     const googleEvent: {
       summary?: string;
       description?: string;
       location?: string;
-      start?: { dateTime?: string; date?: string; timeZone?: string };
-      end?: { dateTime?: string; date?: string; timeZone?: string };
+      start?: GoogleEventTime;
+      end?: GoogleEventTime;
       extendedProperties?: { private: Record<string, string> };
     } = {};
 
     if (title !== undefined) googleEvent.summary = title;
     if (description !== undefined) googleEvent.description = description;
     if (location !== undefined) googleEvent.location = location;
-    if (start_at !== undefined) {
-      googleEvent.start = all_day
-        ? { date: start_at.split("T")[0] }
-        : { dateTime: start_at, timeZone: "Europe/Berlin" };
-    }
-    if (end_at !== undefined) {
-      googleEvent.end = all_day
-        ? { date: end_at.split("T")[0] }
-        : { dateTime: end_at, timeZone: "Europe/Berlin" };
-    }
+    if (start_at !== undefined) googleEvent.start = forPatch(googleEventStart(start_at, !!all_day, timeZone));
+    if (end_at !== undefined) googleEvent.end = forPatch(googleEventEnd(end_at, !!all_day, timeZone));
     if (person_id !== undefined) {
       googleEvent.extendedProperties = {
         private: { person_id: person_id || "" },
