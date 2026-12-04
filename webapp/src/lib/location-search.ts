@@ -193,7 +193,7 @@ export function placeNameFromPhotonFeature(feature: PhotonFeature): string | nul
   const p = feature.properties ?? {};
   const candidates = [p.city, p.locality, p.district, p.county, p.state, p.country];
   for (const candidate of candidates) {
-    const name = typeof candidate === "string" ? candidate.trim() : "";
+    const name = typeof candidate === "string" ? firstVariant(candidate) : "";
     if (name) return name;
   }
   return null;
@@ -220,12 +220,34 @@ function firstNamed(candidates: (string | undefined)[]): string | null {
   return null;
 }
 
+/**
+ * One name, where a service offered several. Nominatim, asked in
+ * Chinese, fills some fields with every script variant it holds,
+ * joined by "; " — the country comes back "美国;美國", a region
+ * "法國本土;法国本土" — and a label built from the whole string
+ * names the place twice over. The first variant is the one in the
+ * script that was asked for; the rest are the same name again in
+ * another dress.
+ */
+function firstVariant(name: string): string {
+  return name.split(";")[0]?.trim() ?? "";
+}
+
+/** The first usable place name among candidates, as one name. */
+function firstPlaceName(candidates: (string | undefined)[]): string | null {
+  for (const candidate of candidates) {
+    const name = typeof candidate === "string" ? firstVariant(candidate) : "";
+    if (name) return name;
+  }
+  return null;
+}
+
 /** A Photon feature's two parts: its town-level name and its country. */
 export function placePartsFromPhotonFeature(feature: PhotonFeature): PlaceParts {
   const p = feature.properties ?? {};
   return {
-    place: firstNamed([p.city, p.locality, p.district, p.county, p.state]),
-    country: firstNamed([p.country]),
+    place: firstPlaceName([p.city, p.locality, p.district, p.county, p.state]),
+    country: firstPlaceName([p.country]),
   };
 }
 
@@ -244,19 +266,24 @@ export interface NominatimAddress {
 /** A Nominatim address's two parts, picked the same way as Photon's. */
 export function placePartsFromNominatimAddress(address: NominatimAddress): PlaceParts {
   return {
-    place: firstNamed([address.city, address.town, address.village, address.municipality, address.county, address.state]),
-    country: firstNamed([address.country]),
+    place: firstPlaceName([address.city, address.town, address.village, address.municipality, address.county, address.state]),
+    country: firstPlaceName([address.country]),
   };
 }
 
 /**
  * The two parts as one printed place: "Paris, France". A place that is
- * its own country (Singapore) is named once, and a part on its own is
- * printed as it stands. Null when there is neither.
+ * its own country (Singapore) is named once — in whatever case the
+ * service wrote it — and a part on its own is printed as it stands.
+ * No part of the label ever repeats: the country is added only when
+ * the place does not already name it. Null when there is neither.
  */
 export function composePlaceLabel(parts: PlaceParts): string | null {
-  const { place, country } = parts;
-  if (place && country && place !== country) return `${place}, ${country}`;
+  const place = parts.place?.trim() || null;
+  const country = parts.country?.trim() || null;
+  if (place && country && place.toLowerCase() !== country.toLowerCase()) {
+    return `${place}, ${country}`;
+  }
   return place ?? country;
 }
 
