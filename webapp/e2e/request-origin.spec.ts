@@ -141,3 +141,61 @@ test.describe("requireSession holds the same line for a route the proxy leaves o
     });
   });
 });
+
+test.describe("origins are compared whole: scheme, host and port", () => {
+  const PROXY = "172.18.0.2";
+  const WAN = "203.0.113.9";
+  /** A cookie POST with only Origin (a browser without Sec-Fetch-Site), so the Origin comparison decides. */
+  const check = (origin: string, headers: Record<string, string>, peer: string, env: Record<string, string | undefined> = {}, url = "http://kb.example.com") =>
+    withEnv({ ...ENV, ...env }, () => crossOriginRefusal({
+      method: "POST",
+      headers: new Headers({ ...headers, origin, [PEER_HEADER]: peerStamp(peer, false) }),
+      hasSessionCookie: true,
+      fallbackOrigin: url,
+    }));
+  const behindTls = { host: "kb.example.com", "x-forwarded-proto": "https", "x-forwarded-for": WAN };
+
+  test("an http page on the same name does not pass for an https site", () => {
+    expect(check("https://kb.example.com", behindTls, PROXY)).toBeNull();
+    expect(check("http://kb.example.com", behindTls, PROXY)?.status).toBe(403);
+  });
+
+  test("an explicit port is not the other scheme's default", () => {
+    expect(check("https://kb.example.com:80", behindTls, PROXY)?.status).toBe(403);
+    expect(check("http://kb.example.com:443", { host: "kb.example.com" }, "192.168.1.20")?.status).toBe(403);
+    // A default port written out is the same origin, as the URL parser says.
+    expect(check("https://kb.example.com:443", behindTls, PROXY)).toBeNull();
+  });
+
+  test("case and a trailing dot are normalised the way the URL parser does", () => {
+    expect(check("https://KB.Example.COM", behindTls, PROXY)).toBeNull();
+    expect(check("https://kb.example.com.", behindTls, PROXY)?.status).toBe(403);
+    expect(check("http://kb.example.com.", { host: "kb.example.com." }, "192.168.1.20", {}, "http://kb.example.com.")).toBeNull();
+  });
+
+  test("Origin: null, opaque and unparsable origins are refused with a cookie", () => {
+    for (const o of ["null", "file://", "tiedenwerk", "data:text/html,x", "http://"]) {
+      expect(check(o, { host: "kb.example.com" }, "192.168.1.20"), o).not.toBeNull();
+    }
+  });
+
+  test("a forwarded scheme or host from an untrusted peer is not believed", () => {
+    const forged = { host: "kb.example.com", "x-forwarded-proto": "https", "x-forwarded-host": "kb.example.com" };
+    expect(check("https://kb.example.com", forged, WAN)?.status).toBe(403);
+    expect(check("http://kb.example.com", forged, WAN)).toBeNull();
+    expect(check("https://evil.example", { host: "kb.example.com", "x-forwarded-host": "evil.example", "x-forwarded-proto": "https" }, WAN)?.status).toBe(403);
+  });
+
+  test("a household on plain http at home keeps working", () => {
+    expect(check("http://192.168.1.10:3000", { host: "192.168.1.10:3000" }, "192.168.1.20", {}, "http://192.168.1.10:3000")).toBeNull();
+    expect(check("http://tiedenwerk.local", { host: "tiedenwerk.local" }, "192.168.1.20", {}, "http://tiedenwerk.local")).toBeNull();
+    expect(check("https://192.168.1.10:3000", { host: "192.168.1.10:3000" }, "192.168.1.20", {}, "http://192.168.1.10:3000")?.status).toBe(403);
+  });
+
+  test("the other scheme is accepted only when SITE_URL names it", () => {
+    // A TLS proxy that forwards no scheme: the request looks like http here.
+    const noProto = { host: "kb.example.com", "x-forwarded-for": WAN };
+    expect(check("https://kb.example.com", noProto, PROXY)?.status).toBe(403);
+    expect(check("https://kb.example.com", noProto, PROXY, { SITE_URL: "https://kb.example.com" })).toBeNull();
+  });
+});

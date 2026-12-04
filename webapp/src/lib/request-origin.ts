@@ -1,5 +1,4 @@
 import { publicOrigin } from "./oauth/origin";
-import { resolveRequest } from "./client-ip";
 
 /**
  * A state-changing request that carries the session cookie must come from a
@@ -17,11 +16,13 @@ import { resolveRequest } from "./client-ip";
  *  - Sec-Fetch-Site `same-origin` or `none` (the browser says it came from
  *    this origin, or from the person themselves): allowed.
  *  - Otherwise an Origin header, when there is one, must be this server's own
- *    origin: the one the request reached (publicOrigin, which believes a
- *    trusted proxy's forwarded host and scheme), the Host it arrived with, or
- *    SITE_URL's. Compared by host and port, the scheme aside: a proxy that
- *    terminates TLS without saying so makes the scheme unreliable here, and
- *    what counts is that no other port's page gets through.
+ *    origin, compared whole (scheme, host and port, as the URL parser
+ *    normalises them): the origin the request reached, with the scheme and
+ *    host a trusted proxy forwarded and the connection's own otherwise
+ *    (publicOrigin, lib/client-ip.ts; nothing forwarded by any other peer is
+ *    believed), or the origin SITE_URL names. http never matches an https
+ *    site, nor the other way round, unless SITE_URL says so. `Origin: null`
+ *    and anything that does not parse as an http(s) origin are refused.
  *  - No Origin and no Sec-Fetch-Site at all: allowed. Every browser that
  *    would send the cookie on another page's request sends an Origin with it;
  *    a request with neither comes from a program holding the cookie itself
@@ -42,37 +43,27 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 type HeaderReader = { get(name: string): string | null };
 type EnvLike = Record<string, string | undefined>;
 
-/** host[:port], lower case, the scheme's default port dropped. Null when not a URL. */
-function hostOf(origin: string): string | null {
+/** The serialised http(s) origin of `value`, as a browser writes it; null for `null`, opaque or unparsable values. */
+export function originOf(value: string | null | undefined): string | null {
+  if (!value) return null;
   try {
-    const u = new URL(origin);
+    const u = new URL(value.trim());
     if (u.protocol !== "http:" && u.protocol !== "https:") return null;
-    return u.host.toLowerCase();
+    return u.origin === "null" ? null : u.origin;
   } catch {
     return null;
   }
 }
 
-function bareHost(host: string | null): string | null {
-  if (!host) return null;
-  const h = host.split(",")[0]!.trim().toLowerCase();
-  return /:(?:80|443)$/.test(h) ? h.slice(0, h.lastIndexOf(":")) : h || null;
-}
-
-/** The host[:port]s this server answers as, for this request. */
-export function ownHosts(headers: HeaderReader, fallbackOrigin: string, env: EnvLike = process.env): Set<string> {
-  const hosts = new Set<string>();
-  const add = (h: string | null) => {
-    const b = bareHost(h);
-    if (b) hosts.add(b);
+/** The origins this server answers as, for this request. */
+export function ownOrigins(headers: HeaderReader, fallbackOrigin: string, env: EnvLike = process.env): Set<string> {
+  const origins = new Set<string>();
+  const add = (o: string | null) => {
+    if (o) origins.add(o);
   };
-  add(hostOf(publicOrigin(headers as Headers, fallbackOrigin, env["SITE_URL"])));
-  add(hostOf(fallbackOrigin));
-  add(headers.get("host"));
-  const { forwardedHost } = resolveRequest(headers, env);
-  add(forwardedHost);
-  if (env["SITE_URL"]) add(hostOf(env["SITE_URL"]));
-  return hosts;
+  add(originOf(publicOrigin(headers as Headers, fallbackOrigin, env["SITE_URL"])));
+  add(originOf(env["SITE_URL"]));
+  return origins;
 }
 
 /** The refusal for a cookie-carrying, state-changing request from another origin, or null to let it through. */
@@ -87,8 +78,8 @@ export function crossOriginRefusal(
   if (origin === null || origin.trim() === "") {
     if (site === "") return null;
   } else {
-    const host = bareHost(hostOf(origin.trim()));
-    if (host && ownHosts(request.headers, request.fallbackOrigin, env).has(host)) return null;
+    const o = originOf(origin);
+    if (o && ownOrigins(request.headers, request.fallbackOrigin, env).has(o)) return null;
   }
   return { status: 403, body: { error: CROSS_ORIGIN, message: CROSS_ORIGIN_MESSAGE } };
 }
