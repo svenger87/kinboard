@@ -121,6 +121,27 @@ test.describe("realtime hub", () => {
     expect(state.attempts).toBeGreaterThanOrEqual(2);
   });
 
+  test("a first connection that was refused still asks every screen to resync when it comes up", async () => {
+    // A server that starts before its database (the all-in-one image on a
+    // cold boot): every stream has been told `down`, and only a resync says
+    // the feed is back. Without it those screens show "paused" for good.
+    const { state, connect } = fakeConnect();
+    state.fail = true;
+    const hub = new RealtimeHub(connect);
+    const early: HubMessage[] = [];
+    hub.subscribe(FAMILY_A, (m) => early.push(m));
+    await settle();
+    expect(early).toEqual([{ kind: "down" }]);
+
+    const late: HubMessage[] = [];
+    hub.subscribe(FAMILY_B, (m) => late.push(m));
+
+    state.fail = false;
+    await expect.poll(() => hub.getStatus(), { timeout: 3000 }).toBe("listening");
+    expect(early).toEqual([{ kind: "down" }, { kind: "resync" }]);
+    expect(late).toEqual([{ kind: "down" }, { kind: "resync" }]);
+  });
+
   test("a payload that is not a change is dropped", () => {
     expect(parseChange("not json")).toBeNull();
     expect(parseChange(JSON.stringify({ table: "todos", op: "TRUNCATE", family_id: FAMILY_A }))).toBeNull();

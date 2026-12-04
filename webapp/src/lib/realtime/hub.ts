@@ -127,8 +127,6 @@ export class RealtimeHub {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private attempts = 0;
-  /** Whether a connection has been up before: the next one is a reconnect. */
-  private everListened = false;
 
   constructor(private readonly connect: Connect = connectPostgres) {}
 
@@ -211,14 +209,17 @@ export class RealtimeHub {
         await connection.end().catch(() => {});
         return;
       }
+      // After a `down` — a lost connection, or a first one that was refused
+      // (a server that started before its database) — every stream was told
+      // the feed is paused, and only a resync tells it otherwise.
+      const wasDown = this.status === "down";
       this.connection = connection;
       this.status = "listening";
       this.attempts = 0;
-      if (this.everListened) {
+      if (wasDown) {
         console.info("[realtime] listening again; asking every screen to resync");
         this.broadcast({ kind: "resync" });
       }
-      this.everListened = true;
       this.pingTimer = setInterval(() => void this.ping(gen), PING_INTERVAL_MS);
       this.pingTimer.unref?.();
     } catch (err) {
