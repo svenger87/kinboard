@@ -99,7 +99,9 @@ export async function POST(request: NextRequest) {
       meal_plan:meal_plans!inner(id, family_id)
     `
     )
-    .eq("date", tomorrowKey);
+    .eq("date", tomorrowKey)
+    // The service role sees the recycle bin too; a binned entry is gone.
+    .is("deleted_at", null);
 
   if (entriesError) {
     console.error("[meal-prep-reminders] Error fetching meal plan entries:", entriesError);

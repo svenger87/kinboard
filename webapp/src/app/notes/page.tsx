@@ -42,9 +42,9 @@ import { PageHeader } from "@/components/page-header";
 import { ErrorState } from "@/components/error-state";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/db/client";
 import { useFamilyStore } from "@/stores/family-store";
 import { showUndoToast } from "@/lib/undo-toast";
+import { restoreFromBin } from "@/lib/recycle-bin";
 import {
   useNotes,
   useCreateNote,
@@ -280,13 +280,9 @@ export default function NotesPage() {
           undoLabel: tCommon("undo"),
           errorMessage: tCommon("undoFailed"),
           onUndo: async () => {
-            const supabase = createClient();
-
-            const { error } = await supabase.from("notes").insert(noteSnapshot);
-            if (error) throw error;
-            if (family?.id) {
-              queryClient.invalidateQueries({ queryKey: queryKeys.notes(family.id) });
-            }
+            if (!family?.id) throw new Error("no family");
+            await restoreFromBin(family.id, "notes", noteSnapshot.id);
+            queryClient.invalidateQueries({ queryKey: queryKeys.notes(family.id) });
           },
         });
       } else {

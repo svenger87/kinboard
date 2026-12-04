@@ -5,7 +5,7 @@ interface ShowUndoToastOptions {
   message: string;
   /** Label for the action button, e.g. t("common.undo"). */
   undoLabel: string;
-  /** Re-inserts the deleted row. Throw (or reject) to trigger errorMessage. */
+  /** Brings the deleted row back. Throw (or reject) to trigger errorMessage. */
   onUndo: () => Promise<void> | void;
   /** Shown via toast.error() if onUndo throws/rejects. */
   errorMessage: string;

@@ -38,6 +38,7 @@ function fakeClient(opts: {
         eq(c: string, v: unknown) { filters.push([c, v]); return chain; },
         gt(c: string, v: unknown) { filters.push([`${c}>`, v]); return chain; },
         gte(c: string, v: unknown) { filters.push([`${c}>=`, v]); return chain; },
+        is(c: string, v: unknown) { filters.push([`${c} is`, v]); return chain; },
         then(resolve: (v: unknown) => void) {
           resolve({ data: opts.tables?.[table] ?? [], error: null, count: opts.counts ? opts.counts(filters) : 0 });
         },
@@ -64,7 +65,7 @@ test.describe("the allowance cron pays and claims the period in one call", () =>
   test("each due account: one pay_pocket_money_allowance with its amount, note and the period it read", async () => {
     const { client, rpcs, reads } = fakeClient({ tables: { pocket_money_accounts: accounts } });
     expect(await processAllowance(client, NOW)).toEqual({ deposited: 3 });
-    expect(reads[0]).toEqual({ table: "pocket_money_accounts", filters: [["allowance_day_of_week", 4], ["weekly_allowance_cents>", 0]] });
+    expect(reads[0]).toEqual({ table: "pocket_money_accounts", filters: [["allowance_day_of_week", 4], ["weekly_allowance_cents>", 0], ["people.deleted_at is", null]] });
     expect(rpcs).toEqual([
       { fn: "pay_pocket_money_allowance", args: { p_account_id: "weekly", p_amount_cents: 250, p_note: "Weekly allowance", p_expected_last: null } },
       { fn: "pay_pocket_money_allowance", args: { p_account_id: "biweekly", p_amount_cents: 500, p_note: "Allowance (every 14 days)", p_expected_last: accounts[1].last_allowance_at } },
@@ -81,6 +82,17 @@ test.describe("the allowance cron pays and claims the period in one call", () =>
     });
     expect(await processAllowance(client, NOW)).toEqual({ deposited: 0 });
   });
+});
+
+test("a child in the recycle bin is paid no allowance and earns or books no interest", async () => {
+  // The service role reads past the policy that hides a binned person, so
+  // each run has to leave their account out itself.
+  for (const run of [processAllowance, accrueInterest, commitInterest]) {
+    const { client, reads } = fakeClient();
+    await run(client, NOW);
+    const accountRead = reads.find((r) => r.table === "pocket_money_accounts");
+    expect(accountRead?.filters, run.name).toContainEqual(["people.deleted_at is", null]);
+  }
 });
 
 test.describe("interest is accrued and committed as deltas", () => {

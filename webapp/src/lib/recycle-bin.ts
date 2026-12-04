@@ -3,10 +3,25 @@ import { UNKNOWN_BIRTH_YEAR } from "@/lib/birthday";
 /**
  * Shared definitions for the recycle bin.
  *
- * The set of tables here must stay in step with the trigger list in
- * `docker/migration_soft_delete.sql`. A table with a trigger but no entry here
- * would collect deleted rows the bin never shows — the silent-loss failure the
- * bin exists to prevent — so the API asserts the two agree on boot.
+ * The set of tables here must stay in step with the lists in
+ * `docker/migrations/056_soft_delete.sql` (the columns, the triggers, the
+ * policies, and the names purge_deleted() accepts). A table with a trigger but
+ * no entry here would collect deleted rows the bin never shows — the
+ * silent-loss failure the bin exists to prevent — and an entry here without a
+ * trigger would offer a restore for rows that are really gone.
+ * `e2e/recycle-bin-tables.spec.ts` checks the lists agree.
+ *
+ * Two things 056's own header says are no longer so, and it is not edited to
+ * say otherwise because the runner re-applies an edited migration and every
+ * one after it. There is no "zzz" in its name any more: it is numbered, and
+ * what matters is that it sorts after `049_row_level_security.sql`, whose
+ * policies it amends. And 049 does not run on every boot: migrations apply
+ * once (`docker/migrate.sh`), and if 049 is ever re-applied because it was
+ * edited, 056 re-applies after it and amends the policies again.
+ *
+ * The service role bypasses those policies, so a server-side reader has to
+ * leave the bin out itself; `e2e/recycle-bin-readers.spec.ts` holds every
+ * one to that.
  */
 
 /** Tables that soft-delete, and how to describe a row of each to a human. */
@@ -65,6 +80,30 @@ export function describeDeletedRow(table: RecyclableTable, row: Record<string, u
     subtitle,
     deleted_at: String(row.deleted_at),
   };
+}
+
+/**
+ * Takes a row back out of the bin, for an "Undo" right after a delete.
+ *
+ * A delete of a recyclable row is cancelled by the soft-delete trigger and the
+ * row stays with `deleted_at` set, so the undo is a restore, not a re-insert:
+ * inserting the old row again collides with itself on the primary key. Its
+ * children (a recipe's ingredients, a birthday's gift ideas) were never
+ * deleted — the trigger cancelled the cascade along with the delete — so they
+ * come back with it.
+ */
+export async function restoreFromBin(
+  familyId: string,
+  table: RecyclableTable,
+  id: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const r = await fetchImpl("/api/recycle-bin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ family_id: familyId, table, id, action: "restore" }),
+  });
+  if (!r.ok) throw new Error(`restore ${table}: ${r.status}`);
 }
 
 /** Default retention. 0 means keep forever. */
