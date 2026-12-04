@@ -81,6 +81,10 @@ In a git install, all driven from `webapp/docker/.env`. The shipped `.env.exampl
 | `TIEDENWERK_ALLOW_NEW_FAMILIES` | empty | `true` lets more families be created (or restored from a backup) once the server has one. For a public demo or several households on one server. See [Security](Security-and-Threat-Model#one-family-per-server) |
 | `TIEDENWERK_TRUSTED_PROXIES` | `private` | The reverse proxies whose forwarded address and scheme Tiedenwerk believes: `private`, `cloudflare`, addresses or ranges, comma-separated (it replaces the default: `private,cloudflare` behind Cloudflare's orange cloud); `none` for no proxy. See [Security](Security-and-Threat-Model#how-tiedenwerk-knows-where-a-request-comes-from) |
 | `TIEDENWERK_ALLOW_INSECURE_WAN` | empty | `true` accepts sign-ins and access tokens over plain http from the internet. Not recommended. See [Security](Security-and-Threat-Model#use-https) |
+| `TRAEFIK_CERT_RESOLVER` | `letsencrypt` | Name of your Traefik cert resolver |
+| `TRAEFIK_NETWORK` | `proxy` | External network Traefik watches |
+| `PHOTON_URL` | *(empty)* | The place search behind the calendar's Location field. Empty: komoot's public [Photon](https://photon.komoot.io) (free, no key). Point it at your own Photon to keep those searches on your network |
+| `PUID`, `PGID` | *(empty)* | The numeric user and group the webapp runs as and the uploaded files (`DATA_DIR/storage/files`) belong to, for a NAS share owned by your own user: `99`/`100` on Unraid, usually `1000`/`1000` elsewhere. Empty keeps `1001:1001`. After a change, the next start hands the uploaded files over once. PostgreSQL and PostgREST keep their images' own users |
 
 The desktop app finds the server on the home network through an mDNS
 announcement from the webapp container (`TIEDENWERK_ANNOUNCE*`, see
@@ -91,6 +95,21 @@ Settings called `KINBOARD_*` before the rename (`KINBOARD_TAG`,
 `KINBOARD_PROJECT_DIR`, …) are `TIEDENWERK_*` now. The old names keep working
 until 2.0; where both are set, the new one wins. `./start.sh migrate-env`
 renames them in `.env` for you, after a backup copy.
+
+### Rarely needed: other services' addresses, and the event log
+
+The webapp reads a few more settings that `docker-compose.yml` and
+`compose.yml` don't pass on to it, because hardly anyone needs them. In a git
+install, add the ones you want under the webapp's `environment:` in
+`docker-compose.override.yml` and name that file in `COMPOSE_FILES` (see
+[Compose file overlay](#compose-file-overlay)); in the all-in-one image they
+are ordinary container variables.
+
+| Variable | Default | What |
+|---|---|---|
+| `NOMINATIM_URL` | OpenStreetMap's public Nominatim | Where the place names of photos come from when Photon (`PHOTON_URL`) can't answer. Point it at your own Nominatim to keep those lookups on your network. It is sent coordinates rounded to about a street's length, and only the town and country are kept |
+| `OPENWEATHERMAP_GEO_URL` | `https://api.openweathermap.org/geo/1.0` | The city search behind Settings → Weather. Only for a proxy or a test double; `OPENWEATHERMAP_BASE_URL` is the same for the forecasts |
+| `DOMAIN_EVENT_RETENTION_DAYS` | `30` | How many days the log of changes that apps built on Tiedenwerk catch up from is kept, trimmed nightly. In days; a fraction is rounded down, and zero, a negative number or text means 30 |
 
 ### Container names
 
@@ -112,10 +131,6 @@ project is `COMPOSE_PROJECT_NAME`, also `tiedenwerk`.
 > it. `setup.sh` never changes them, `--force` included. A `.env` without
 > `PROJECT_NAME` means `kinboard`; one without `COMPOSE_PROJECT_NAME` keeps the
 > project compose has always given it.
-| `TRAEFIK_CERT_RESOLVER` | `letsencrypt` | Name of your Traefik cert resolver |
-| `TRAEFIK_NETWORK` | `proxy` | External network Traefik watches |
-| `PHOTON_URL` | *(empty)* | The place search behind the calendar's Location field. Empty: komoot's public [Photon](https://photon.komoot.io) (free, no key). Point it at your own Photon to keep those searches on your network |
-| `PUID`, `PGID` | *(empty)* | The numeric user and group the webapp runs as and the uploaded files (`DATA_DIR/storage/files`) belong to, for a NAS share owned by your own user: `99`/`100` on Unraid, usually `1000`/`1000` elsewhere. Empty keeps `1001:1001`. After a change, the next start hands the uploaded files over once. PostgreSQL and PostgREST keep their images' own users |
 
 ### Secrets
 

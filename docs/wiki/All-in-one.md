@@ -128,6 +128,12 @@ own.
   Tiedenwerk doesn't understand switches the backups off, and Settings says
   which one.
 
+Three more variables exist for testing the backups and are best left unset:
+`TIEDENWERK_BACKUP_RUNNER` (the script that writes a backup, default
+`/app/tiedenwerk-scheduled-backup.mjs`), and `TIEDENWERK_BACKUP_CHECK_SECONDS`
+and `TIEDENWERK_BACKUP_FIRST_CHECK_SECONDS` (how often it looks whether a
+backup is due, five minutes unless set).
+
 The time is the clock of `TZ` (Europe/Berlin unless you set it). Pick an hour
 your server is on and idle; a backup reads the whole database and every
 photo. If the container was stopped at that time, the backup runs within a

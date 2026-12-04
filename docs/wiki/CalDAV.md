@@ -41,7 +41,7 @@ Per-calendar colour, the assigned family member, and the holidays/waste-pickup f
 ## What syncs, and when
 
 - **Window** — events from 30 days ago through 60 days ahead, the same slice ICS feeds use. Multi-year calendars don't bloat the events table.
-- **Schedule** — every 30 minutes (`sync-caldav` in `webapp/docker/ofelia.ini`, at :15 and :45), plus **Sync now** in the settings page.
+- **Schedule** — every 30 minutes (`sync-caldav` in `webapp/src/lib/schedule/jobs.ts`, at :15 and :45), plus **Sync now** in the settings page.
 - **Change detection** — Tiedenwerk reads the collection's CTag first and skips the full fetch when nothing has changed, so a quiet calendar costs one cheap request per cycle.
 - **Recurring events** — expanded locally, capped at 200 instances per series. Server-side expansion is optional in RFC 4791 and implemented inconsistently, so Tiedenwerk does it the same way for every provider.
 - **Writes** — sent the moment you save, not on the sync cycle. Creating, editing or deleting an event in Tiedenwerk issues a `PUT`/`DELETE` against that event's resource straight away.

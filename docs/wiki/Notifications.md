@@ -189,21 +189,20 @@ If you regenerate the keys, every existing subscription becomes invalid and user
 
 ## Server-side cron
 
-Reminders that aren't event-triggered (the daily 8:00 AM todo digest, calendar reminders, birthday reminders) run on a schedule via the `cron` container. Configuration in `webapp/docker/ofelia.ini`:
+Reminders that aren't event-triggered (the daily todo digest at 08:00 UTC, calendar reminders, birthday reminders) and the push queue itself run on a schedule. Every scheduled job is listed once, with its schedule, in `webapp/src/lib/schedule/jobs.ts`. Who runs them depends on the install:
 
-```ini
-[job-exec "todo-reminders"]
-schedule = 0 0 8 * * *      # daily at 08:00
-container = kinboard-webapp
-command = /usr/local/bin/todo-reminders
+- **A git install** (`webapp/docker/docker-compose.yml`): the `cron` container (ofelia), from the `ofelia.job-exec.*` labels on the webapp container in that file:
 
-[job-exec "process-notifications"]
-schedule = @every 60s         # every minute
-container = kinboard-webapp
-command = /usr/local/bin/process-notifications
-```
+  ```yaml
+  ofelia.job-exec.todo-reminders.schedule: "0 0 8 * * *"        # daily at 08:00 UTC
+  ofelia.job-exec.todo-reminders.command: "/usr/local/bin/todo-reminders"
+  ofelia.job-exec.process-notifications.schedule: "@every 30s"
+  ofelia.job-exec.process-notifications.command: "/usr/local/bin/process-notifications"
+  ```
 
-The container shells into the webapp container and `curl`s the corresponding `/api/cron/*` endpoint. Each endpoint is gated by the `Authorization: Bearer ${CRON_SECRET}` header — the `CRON_SECRET` is in the env so only a process inside the Docker network can call cron endpoints.
+- **A one-file install** (`compose.yml`) **and the all-in-one image**: the webapp runs the same jobs itself (`TIEDENWERK_SCHEDULER=internal`); there is no `cron` container.
+
+Fixed times are UTC in both, whatever `TZ` says. Each job calls its `/api/cron/*` route, which only answers a request carrying the install's `CRON_SECRET` (`Authorization: Bearer …`), so nothing outside the install can set one off.
 
 ## iOS quirks (recap)
 

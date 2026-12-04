@@ -7,59 +7,147 @@ Thanks for your interest. Tiedenwerk is a small project maintained on personal t
 - Bugs and feature requests: [GitHub Issues](https://github.com/svenger87/tiedenwerk/issues)
 - Security issues: see [`SECURITY.md`](SECURITY.md) — please don't open public issues for vulnerabilities
 - Code of conduct: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+- How the pieces fit together: [Architecture](docs/wiki/Architecture.md)
 
 ## Dev environment
 
 You'll need:
 
-- **Node.js 20.9+** and **npm 11** — the lockfile is npm 11 shaped and `npm ci` fails on npm 10,
-  which is what Node 20 bundles. `cd webapp && corepack enable npm` activates the pinned version
-  from `packageManager` in `package.json` (the explicit `npm` argument is required; plain
+- **Node.js 22.11 or newer** (`engines` in `webapp/package.json`; `.nvmrc` at the
+  repository root says `22`) and **npm 11**. The lockfile is npm 11 shaped and
+  `npm ci` fails on npm 10, which is what Node 22 bundles.
+  `cd webapp && corepack enable npm` activates the version pinned in
+  `packageManager` (the explicit `npm` argument is required; plain
   `corepack enable` only shims yarn and pnpm).
-- **Docker** (for the bundled Postgres + PostgREST stack)
-- A POSIX shell — the helper scripts assume `bash`. On Windows, use WSL2 or Git Bash
+- **Docker** with Compose v2, for Postgres and PostgREST.
+- A POSIX shell — the helper scripts assume `bash`. On Windows, use WSL2, and
+  clone inside the WSL filesystem rather than under `/mnt/c`: PostgreSQL
+  cannot initialise its data folder on a Windows drive.
+
+### Running the app from source
+
+The app runs as `next dev` on your machine; Docker runs only the database
+(`db`, its one-shot `db-init`) and PostgREST (`rest`). The development
+overlay in `scripts/dev/` publishes PostgREST on `127.0.0.1:3010`, which the
+dev server forwards its own `/rest/v1` to, so the browser needs no API address
+of its own.
 
 ```bash
-# Clone + bootstrap
 git clone https://github.com/svenger87/tiedenwerk.git tiedenwerk
-cd tiedenwerk
-./setup.sh   # generates .env files and random secrets
+cd tiedenwerk/webapp/docker
 
-# Bring up the stack (Postgres, PostgREST, and the published webapp on :3001)
-cd webapp/docker
-./start.sh up
+# 1. The stack's settings. Two secrets are all the database and PostgREST
+#    need: fill in POSTGRES_PASSWORD= and JWT_SECRET= in .env, each with the
+#    output of `openssl rand -hex 32` (hex: the password ends up in a URL).
+cp .env.example .env
 
-# In a second terminal, run the Next.js dev server
-cd webapp
-npm install
+# 2. Postgres + PostgREST, with PostgREST published on loopback
+docker compose -f docker-compose.yml -f ../../scripts/dev/docker-compose.dev.yml up -d db db-init rest
+
+# 3. The schema. A new database has only init.sql; this applies
+#    migrations/NNN_*.sql (one run is enough, a second applies nothing).
+./start.sh migrate
+
+# 4. The dev server's settings: copy the example, then set POSTGRES_PASSWORD
+#    and JWT_SECRET to the same two values as in docker/.env.
+cd ..
+cp .env.example .env.local
+
+# 5. Install and start
+corepack enable npm
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000` and follow the in-app onboarding to create your first family.
+Open `http://localhost:3000` and follow the in-app onboarding to create your
+first family. To fill the database with a demo family instead (join code
+`DEMO01`), run `./start.sh seed-demo` in `webapp/docker`.
 
-The dev server talks to PostgREST directly on the server side, so it needs `POSTGREST_URL` in `webapp/.env.local` pointing at a PostgREST the host can reach. The stack does not publish `rest`'s port by default (inside the stack the webapp reaches it as `http://rest:3000`); the dev overlay does, on loopback: `docker compose -f docker-compose.yml -f ../../scripts/dev/docker-compose.dev.yml up -d db db-init rest` from `webapp/docker`, then `POSTGREST_URL=http://localhost:3010` (plus the `POSTGRES_*` and `FILES_DIR` lines from `webapp/.env.example`, for live updates and uploads). The browser needs no API address at all: it uses `/rest/v1` on the page's own origin, which the dev server forwards the same way the container does.
+What `webapp/.env.example` already has right for this setup:
+`POSTGREST_URL=http://localhost:3010`, the `POSTGRES_*` lines (live updates
+listen on Postgres directly; `POSTGRES_PORT` must match the one in
+`docker/.env`, 5432 unless you changed it) and `FILES_DIR=./.files` for
+uploads. The push keys (`VAPID_*`) are only needed to try push notifications;
+`npx web-push generate-vapid-keys` makes a pair.
 
-## Code style
+A few things worth knowing:
 
-The project enforces only ESLint — there is **no `next build` step in CI**. Run lint locally before sending a PR:
+- **`setup.sh` is for installs, not for development.** It fills in
+  `docker/.env` too, but it also writes a secret into the tracked
+  `webapp/docker/diun/diun.yml`. If you ran it, don't commit that change.
+- **The dev server runs as you, the database in Docker.** Its data lives in
+  `webapp/docker/data/` (gitignored). `docker compose … down` keeps it; to
+  start over with an empty database, stop the stack and remove `data/db`
+  (the files belong to the container's user, so this may need `sudo`).
+- **`./start.sh up` is not the development path.** It starts the whole
+  install, including the published webapp image on port 3001, and doesn't
+  publish PostgREST to the host.
+- Opening the dev server from another device (a tablet on the LAN) needs
+  that address in `NEXT_DEV_ORIGINS` (comma-separated hosts, read into
+  `allowedDevOrigins` in `next.config.mjs`): Next blocks cross-origin requests
+  to `/_next` in development, and the page then stays on its loading screen.
+
+## Running the tests
+
+All tests are Playwright specs in `webapp/e2e/`, and `webapp/e2e/README.md`
+has the details. The short version, from `webapp/`:
 
 ```bash
-cd webapp
-npm run lint
+# The fast suite: ~430 spec files that need no browser and no stack
+# (source checks, pure functions): the files the "Specs" check runs.
+npx playwright test --project=unit $(ls e2e/*.spec.ts | grep -vE '/(smoke|secrets|restore|health-endpoint|visual-audit)\.spec\.ts$')
+
+# One spec file
+npx playwright test e2e/festivals.spec.ts
 ```
 
-A handful of `<img>` warnings are pre-existing and acceptable. Treat anything else as a blocker.
+The `unit` project runs every spec that never opens a page, once; `desktop`,
+`mobile` and `webkit` run the ones that do, against a running app
+(`PLAYWRIGHT_BASE_URL`, default `http://localhost:3000`). Browser specs need
+the browsers once: `npx playwright install chromium webkit`.
+
+Specs against a running stack need a family and a few settings:
+
+| Variable | What |
+|---|---|
+| `FAMILY_CODE` | The join code of a family on that server (`DEMO01` after `./start.sh seed-demo`). Without it, most stack specs skip. |
+| `PLAYWRIGHT_BASE_URL` | The app's address, if not `http://localhost:3000`. |
+| `POSTGREST_URL` | PostgREST on loopback, `http://localhost:3010`, for specs that talk to it with the service-role key. |
+| `JWT_SECRET` | The value from `webapp/docker/.env`; the service-role key and family tokens are derived from it. `TIEDENWERK_SERVICE_ROLE_KEY` sets the key directly instead. |
+| `SUPABASE_URL` | The app's address again, for specs that act as a browser from Node (the name is historical). |
+| `TIEDENWERK_DB_CONTAINER` | The database container for specs that run SQL with `docker exec`. Unset, the first of `tiedenwerk-db` and `kinboard-db` that answers is used. |
+
+Specs that create families of their own over HTTP need the server started with
+`TIEDENWERK_ALLOW_NEW_FAMILIES=true` (in `.env.local` for `next dev`), and long
+runs may need `SESSION_RATE_LIMIT_PER_MINUTE` raised there too, or joins start
+answering 429. `.github/workflows/e2e.yml` boots a stack and runs the stack
+specs; its steps are the reference for which specs need what.
+
+Running `npx playwright test` with no file list and no `FAMILY_CODE` currently
+collects nothing: `e2e/visual-audit.spec.ts` (a screenshot tool, not a test)
+stops the whole run at import. That is being fixed; until then, name the
+files as above.
+
+## Code style and CI
+
+ESLint and the TypeScript compiler, from `webapp/`:
+
+```bash
+npm run lint
+npx tsc --noEmit
+```
+
+Treat any lint error as a blocker. Every pull request also runs a production
+build (`npm run build`), the fast spec suite, the translation check, the
+migration checks below and a few more; `.github/workflows/ci.yml` lists them.
 
 The repo follows a few conventions worth knowing about:
 
 - **Translations.** All user-facing strings live in `webapp/messages/<code>.json`, one file per language in `webapp/src/i18n/locales.ts`. New strings need entries in every maintained language (see [Translations](#translations)). Use `useTranslations("namespace")` rather than hardcoding text; server code (pushes, assistant texts) uses the translators in `src/lib/notifications/messages.ts`.
 - **Date and number formatting.** In a component, use `useDateFnsLocale()` with `date-fns` and `useIntlLocale()` with `Intl` (both in `src/hooks/use-intl-locale.ts`): they give the screen's language written the way the family's region writes it. For a day and month use `formatDay()` (`src/lib/format-day.ts`), not a date-fns pattern like `"d. MMM"`, which fixes one language's word order for all of them. On the server, `getFamilyFormat(familyId)`. Never hardcoded month/day names, a bare `toLocaleDateString()` (the browser's language) or a hard-coded `"de-DE"`/`"en-US"`. A tag like `en-GB` that only feeds `formatToParts` for time-zone arithmetic is fine; anything a person reads follows the language.
 - **Server vs. client state.** Server state goes through TanStack Query (`webapp/src/hooks/`). UI state goes through Zustand (`webapp/src/stores/`).
-- **Database changes.** Schema changes ship as new `webapp/docker/migrations/NNN_topic.sql` files — take the next free number. `migrate.sh` applies them in numeric order and records each one, with a checksum, in `tiedenwerk.schema_migrations`; the webapp container runs it on every start, and `./start.sh migrate` runs it by hand. A file whose content changes is applied again, so every migration must stay idempotent (`IF NOT EXISTS`, `CREATE OR REPLACE`, type checks). `init.sql` is reserved for fresh installs and runs once. A table that should update live on other screens needs the change-feed trigger in the migration that creates it (`CREATE TRIGGER tiedenwerk_change_feed AFTER INSERT OR UPDATE OR DELETE ON public.<table> FOR EACH ROW EXECUTE FUNCTION public.tiedenwerk_notify_change();`; files before `100` used the old `kinboard_` names, which a new file must not) and its name in `ALL_TABLES` in `src/hooks/use-realtime.ts`; `e2e/realtime-change-feed.spec.ts` fails when one has the name but not the trigger. Nothing needs restarting. Don't add it to the `supabase_realtime` publication: nothing has read that since 1.15, and CI refuses `ALTER PUBLICATION … ADD`, `SET` or `CREATE PUBLICATION` in any migration after `095`. The older files keep theirs.
-- **Migrations are additive.** When an update doesn't come up, the previous image is started again on the schema the new one already migrated, so nothing an older image reads or writes may disappear or change shape: no `DROP TABLE`/`DROP COLUMN`, no `RENAME`, no `ALTER COLUMN … TYPE`, no `SET NOT NULL` on an existing column or `NOT NULL` column without a `DEFAULT`, no `TRUNCATE`, no `DELETE` without `WHERE`. Add the new column and keep the old one until a later release stops reading it. `scripts/ci/check-additive-migrations.mjs` enforces this in CI. A change that truly cannot be additive carries a `-- not-additive: <reason>` line and an entry in `scripts/ci/migrations-not-additive.json`, which review then has to accept; the upgrade rig's rollback case (`scripts/rigs/test-upgrade.sh --rollback`) starts the previous release on the newest schema.
-- **`webapp/docker` is what a git install uses; `webapp/image` is what the images are built from.** Every household with a git checkout works in `webapp/docker`, so only files an install runs, mounts or builds from belong there, each with its reason in `e2e/docker-dir-contents.spec.ts`. The webapp image's `Dockerfile`, the scripts it copies in, `aio/` and `postgres/` live in `webapp/image/`. A file an install has in `webapp/docker` can't simply move: a pull that deletes a file a household changed (`kong.yml`, a copied overlay) is refused, and the self-update with it.
+- **`webapp/docker` is for installs only; `webapp/image` is what the images are built from.** Every git install starts and updates from `webapp/docker`, so it holds only what an install runs, mounts, builds from or copies, each file with its reason in `e2e/docker-dir-contents.spec.ts`. The webapp image's `Dockerfile`, the scripts it copies in, `aio/` and `postgres/` live in `webapp/image/`; CI checks in `scripts/ci/`, the dev overlay in `scripts/dev/`, rigs in `scripts/rigs/`. A file an install has in `webapp/docker` can't simply move: a pull that deletes a file a household changed (`kong.yml`, a copied overlay) is refused, and the self-update with it.
 - **Rigs are developer tests.** The tests that boot a whole throwaway stack (fresh install, upgrade and rollback, backup and restore, the Integration API) live in `scripts/rigs/`, away from `start.sh`, so nobody takes one for an updater. They refuse to start unless asked for, with `TIEDENWERK_RIG=1` or `--i-am-testing`, and they rewrite `webapp/docker/.env` for their own stack, so run them in a worktree of your own, never in an installed copy: `TIEDENWERK_RIG=1 scripts/rigs/test-upgrade.sh --rollback`. `.github/workflows/rigs.yml` runs them weekly and on demand. A run that fails or is interrupted tears its stack down; if one was killed outright, `docker compose -p kbupg down -v --remove-orphans` (or `kbinstall`, `kbbak`) removes what is left.
-- **`webapp/docker` is for installs only.** Every git install starts and updates from that folder, so it holds only what an install runs, mounts, builds from or copies (`e2e/docker-dir-contents.spec.ts` lists each file and why). Developer and CI files go elsewhere: CI checks in `scripts/ci/`, the dev overlay in `scripts/dev/`, rigs in `scripts/rigs/`.
 - **Settings pages share one frame.** A page under `webapp/src/app/settings/<name>/page.tsx` opens with the shell every other one uses:
 
   ```tsx
@@ -72,9 +160,30 @@ The repo follows a few conventions worth knowing about:
 
 - **Never pass `backHref="/settings"` to `PageHeader` on a settings sub-page.** The layout already renders that control for you, so passing it again gives the page two back buttons pointing at the same place. (A `backHref` to a *different* parent, as `settings/caldav` does, is a separate case and fine.)
 
-- **A new table the browser reads needs an explicit `GRANT`.** `ALTER DEFAULT PRIVILEGES` in this database grants new tables to `service_role`, `authenticator` and the supabase admin roles — and to nobody else. Without `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.<table> TO anon, authenticated;` in the same migration, the table is invisible to the app however correct its RLS policy is, and the symptom is a form that silently does nothing. This has now been hit twice; see the header of `migrations/048_schema_hardening.sql`.
+- **Conventional Commits.** Commit messages follow the [Conventional Commits](https://www.conventionalcommits.org/) format: `feat(scope): …`, `fix(scope): …`, `docs(scope): …`, `ci(scope): …`, `refactor(scope): …`, `test(scope): …`, `chore(scope): …`. The scope (`weather`, `realtime`, `settings`, …) is optional but encouraged. The changelog is written by hand, but the subjects are what the release history is read by.
 
-- **Conventional Commits.** Commit messages follow the [Conventional Commits](https://www.conventionalcommits.org/) format: `feat(scope): …`, `fix(scope): …`, `docs(scope): …`, `ci(scope): …`, `refactor(scope): …`, `test(scope): …`, `chore(scope): …`. The scope (`weather`, `realtime`, `settings`, …) is optional but encouraged. This keeps the commit log scannable and unblocks future automation (`release-please` etc.).
+## Adding a migration
+
+Schema changes ship as a new file in `webapp/docker/migrations/`, named
+`NNN_topic.sql` with the next free number (three digits). `migrate.sh` applies
+the files in numeric order and records each one, with a checksum, in
+`tiedenwerk.schema_migrations`. The webapp container runs it on every start;
+in development, `./start.sh migrate` in `webapp/docker` runs it by hand. A
+file whose content changes is applied again, and every file after it too, so
+every migration must stay idempotent (`IF NOT EXISTS`, `CREATE OR REPLACE`,
+guarded `DO` blocks). `init.sql` is reserved for fresh installs and runs once.
+
+- **Migrations are additive.** When an update doesn't come up, the previous image is started again on the schema the new one already migrated, so nothing an older image reads or writes may disappear or change shape: no `DROP TABLE`/`DROP COLUMN`, no `RENAME`, no `ALTER COLUMN … TYPE`, no `SET NOT NULL` on an existing column or `NOT NULL` column without a `DEFAULT`, no `TRUNCATE`, no `DELETE` without `WHERE`. Add the new column and keep the old one until a later release stops reading it. A change that truly cannot be additive carries a `-- not-additive: <reason>` line and an entry in `scripts/ci/migrations-not-additive.json`, which review then has to accept; the upgrade rig's rollback case (`scripts/rigs/test-upgrade.sh --rollback`) starts the previous release on the newest schema.
+- **A new table the browser reads needs an explicit `GRANT`.** `ALTER DEFAULT PRIVILEGES` in this database grants new tables to `service_role`, `authenticator` and the supabase admin roles — and to nobody else. Without `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.<table> TO anon, authenticated;` in the same migration, the table is invisible to the app however correct its RLS policy is, and the symptom is a form that silently does nothing. See the header of `migrations/048_schema_hardening.sql`.
+- **Live updates come from a trigger.** A table that should update live on other screens needs the change-feed trigger in the migration that creates it (`CREATE TRIGGER tiedenwerk_change_feed AFTER INSERT OR UPDATE OR DELETE ON public.<table> FOR EACH ROW EXECUTE FUNCTION public.tiedenwerk_notify_change();`; files before `100` used the old `kinboard_` names, which a new file must not) and its name in `ALL_TABLES` in `src/hooks/use-realtime.ts`; `e2e/realtime-change-feed.spec.ts` fails when one has the name but not the trigger. Nothing needs restarting. Don't add it to the `supabase_realtime` publication: nothing has read that since 1.15, and CI refuses `ALTER PUBLICATION … ADD`, `SET` or `CREATE PUBLICATION` in any migration after `095`.
+- **Regenerate the database types.** `src/types/database.generated.ts` is generated from the migrations, never edited by hand: run `npm run db:generate` in `webapp/` (it starts a throwaway PostgreSQL in Docker, applies everything and writes the file) and commit the result.
+
+What CI checks on a migration:
+
+- `scripts/ci/check-migration-order.mjs` — no file alters a table that only a later file creates;
+- `scripts/ci/check-additive-migrations.mjs` — the additive rule above, and nothing added to a publication;
+- `npm run db:check` (the "Database types" check) — the committed types match the migrated schema;
+- the E2E job boots a stack, applies every migration and runs them a second time, which must apply nothing.
 
 ## Changelog
 
@@ -86,16 +195,27 @@ The reader is a self-hoster deciding whether to update — write for them, not f
 
 Skip the changelog entry for: CI/lockfile-only changes, pure internal refactors with no behavioral effect, doc-only edits.
 
+**How the check works.** The "Changelog entry" check fails a pull request
+that changes anything under `webapp/src/` without touching `CHANGELOG.md`.
+A change there with nothing user-visible skips it with the `skip-changelog`
+label. Only maintainers can set labels, so from a fork, say in the pull
+request that it needs no entry and a maintainer adds the label. A second
+check, "Changelog format", keeps the section headings in shape
+(`scripts/check-changelog-sections.mjs`).
+
 ## Pull request workflow
 
 1. Fork and create a branch off `main`.
 2. Keep PRs focused — one concern per PR. Smaller diffs get reviewed faster.
 3. Include a brief description of the change and the user-facing impact. Screenshots help for UI changes.
-4. Make sure `npm run lint` passes.
+4. Make sure `npm run lint` passes, and run the specs that touch what you changed.
 5. New strings: add them to every maintained language (`en`, `de`, `fr`, `zh` today); `npm run i18n:check` in `webapp/` runs the same check as CI.
-6. Update `CHANGELOG.md` if the change is user-visible.
+6. Update `CHANGELOG.md` if the change is user-visible (see [Changelog](#changelog) for the label).
 7. Commit message follows Conventional Commits (see above).
 8. Every commit is signed off: `git commit -s` (see [Sign your commits](#sign-your-commits-dco)).
+
+Pull requests are squash-merged, so the pull request's title becomes the
+commit on `main`: write it as a Conventional Commit too.
 
 ## Plugins
 

@@ -20,38 +20,42 @@ Community testers offered to try changes before they ship — issue #19's
 reporter among them. Release candidates are how that happens, and the
 publishing pipeline already handles them.
 
-**Cutting one:**
+**Cutting one.** Release candidates come straight from `main`: a commit
+that changes only the version, then a tag on that commit.
 
 ```bash
-# 1. Bump the version FIRST — see below for why this is not optional.
-#    webapp/package.json:  "version": "1.6.0-rc.1"
-git add webapp/package.json
-git commit -m "release: bump version for v1.6.0-rc.1"
+git switch main && git pull --ff-only
 
-# 2. Then tag the commit that carries the bump.
-git tag v1.6.0-rc.1
+# 1. Bump the version FIRST (package.json and package-lock.json).
+cd webapp && npm version 1.6.0-rc.1 --no-git-tag-version && cd ..
+git add webapp/package.json webapp/package-lock.json
+git commit -m "release: bump version for v1.6.0-rc.1"
+git push origin main
+
+# 2. Then tag the commit that carries the bump: annotated, one sentence.
+git tag -a v1.6.0-rc.1 -m "Tiedenwerk 1.6.0-rc.1: <what is in it>"
 git push origin v1.6.0-rc.1
 ```
 
 **Why the bump matters on a pre-release.** It is tempting to skip it —
-the version only "really" changes at the stable release. Two things break
-if you do, and rc.1 and rc.2 of 1.6.0 both shipped with them broken:
+the version only "really" changes at the stable release. But Settings
+shows `package.json`'s version, so an RC without the bump identifies itself
+as the last stable release, and testers cannot report which candidate they
+are on — which contradicts the instruction further down this page to report
+against the exact version rather than "next". (1.6.0's rc.1 and rc.2 shipped
+without it. The service worker's cache name carries the build's git revision
+as well as the version since then, so a missed bump no longer keeps stale
+chunks around; the version in Settings is still wrong.)
 
-- **The service worker never evicts its cache.** `CACHE_NAME` is
-  `kinboard-<package.json version>`, substituted at build time, and the SW
-  deletes every cache whose name doesn't match on activate. Leave the
-  version alone and the key is identical across builds, so stale
-  `_next/static/chunks/*` survive — which is exactly the ChunkLoadError
-  the mechanism exists to prevent, aimed at the people most likely to be
-  auto-updating.
-- **Testers cannot report a version.** Settings shows
-  `package.json`'s version, so an RC identifies itself as the last stable
-  release. That directly contradicts the instruction further down this
-  page to report against the exact version rather than "next".
+**Check `main` before you tag.** Other pull requests may be merged while you
+work. Tag only after the bump's push has gone through, and only the bump
+commit: `git ls-remote origin refs/heads/main` must show the commit you are
+about to tag. A tag on a commit that never reached `main` builds and
+publishes images from outside its history.
 
 Any tag with a prerelease identifier (`-rc.1`, `-beta.2`, `-alpha.1`)
-publishes two image tags: the exact version (`1.6.0-rc.1`) and a moving
-`next` tag pointing at the newest pre-release.
+publishes the exact version (`1.6.0-rc.1`) and the moving `next` tag; see
+[Image tags](#image-tags) for the full list.
 
 After the multi-architecture image has been published, the Docker workflow
 creates the GitHub Release from that tag and marks it as a pre-release. Its
@@ -63,9 +67,11 @@ safe to rerun the workflow: if the release already exists, the publication job
 leaves it alone. This keeps the candidate off the latest stable release and
 avoids notifying everyone watching stable releases.
 
-**What a pre-release cannot break.** `latest` is gated on a push to the
-default branch, and a tag push is never that — so a release candidate can
-never become `latest`. `docker/metadata-action` also omits the
+**What a pre-release cannot break.** `latest` is published only from a
+stable version tag — a `v*` tag without a `-` in it — never from a push to
+`main` and never from a release candidate. (It used to follow every push to
+`main`, so a release candidate's version bump moved it: after v1.7.0,
+`latest` pointed at 1.7.1-rc.1.) `docker/metadata-action` also omits the
 `{{major}}` and `{{major}}.{{minor}}` aliases for prerelease versions, so
 `v1.6.0-rc.1` cannot claim `1` or `1.6` either. Stable self-hosters see
 nothing.
@@ -114,101 +120,88 @@ Before tagging:
 - [ ] `[Unreleased]` section in `CHANGELOG.md` is accurate (compare against `git log` since the last release tag)
 - [ ] No uncommitted local changes; `git status` is clean
 - [ ] `npm run lint` passes locally
-- [ ] CI is green on `tiedenwerk/main`
+- [ ] CI is green on `main`
 - [ ] If schema changed: a `migrations/NNN_topic.sql` file landed and is idempotent
 - [ ] No new env vars without `.env.example` entries
 - [ ] If a breaking change: it's flagged prominently in CHANGELOG and a migration note exists in the wiki
 
 ## Cutting the release
 
-Pick the new version `X.Y.Z` based on what's in `[Unreleased]`.
+Pick the new version `X.Y.Z` based on what's in `[Unreleased]`. Every change
+reaches `main` as a pull request that is squash-merged; a release is two more
+commits on `main` and a tag.
 
-### 1. Promote `[Unreleased]` to a dated section
+### 1. Prepare: changelog and release notes, as a pull request
 
-Edit `CHANGELOG.md`:
+A pull request titled `release: prepare X.Y.Z, changelog and release notes`
+that:
 
-```diff
- ## [Unreleased]
- 
-+## [X.Y.Z] - YYYY-MM-DD
-+
-+...the entries that were under [Unreleased]...
-```
+- moves the entries under `[Unreleased]` in `CHANGELOG.md` into a dated
+  section, and leaves `[Unreleased]` empty at the top:
 
-Leave `[Unreleased]` empty at the top. At the bottom, update the link references:
+  ```diff
+   ## [Unreleased]
+   
+  +## [X.Y.Z] - YYYY-MM-DD
+  +
+  +...the entries that were under [Unreleased]...
+  ```
 
-```diff
- [Unreleased]: https://github.com/svenger87/tiedenwerk/compare/vX.Y.Z...HEAD
-+[X.Y.Z]: https://github.com/svenger87/tiedenwerk/releases/tag/vX.Y.Z
-```
+- updates the link references below the sections:
 
-### 2. Bump `webapp/package.json`
+  ```diff
+  -[Unreleased]: https://github.com/svenger87/tiedenwerk/compare/vA.B.C...HEAD
+  +[Unreleased]: https://github.com/svenger87/tiedenwerk/compare/vX.Y.Z...HEAD
+  +[X.Y.Z]: https://github.com/svenger87/tiedenwerk/compare/vA.B.C...vX.Y.Z
+  ```
 
-```diff
--  "version": "x.y.z-old",
-+  "version": "X.Y.Z",
-```
+- adds the hand-written release notes, `docs/release-notes/vX.Y.Z.md`, with
+  an **Upgrading** section first (see [The GitHub Release](#6-the-github-release)).
 
-Only the webapp's `package.json` (root has no version of its own).
+Squash-merge it like any other pull request.
 
-### 3. Commit on local `main`
+### 2. Bump the version on `main`
 
-```bash
-git add CHANGELOG.md webapp/package.json
-git commit -m "release: cut vX.Y.Z — promote [Unreleased] entries to dated section"
-```
-
-### 4. Cherry-pick onto `tiedenwerk` remote
-
-`tiedenwerk` is the remote for `github.com/svenger87/tiedenwerk` (a clone made before the rename
-has it as `kinboard`: `git remote rename kinboard tiedenwerk && git remote set-url tiedenwerk https://github.com/svenger87/tiedenwerk.git`).
-`tiedenwerk/main` is squashed-history; commits land via cherry-pick. From local main:
+A commit that changes only the version, pushed to `main`:
 
 ```bash
-SHA=$(git rev-parse HEAD)
-git fetch tiedenwerk main
-git checkout -b release-vX.Y.Z tiedenwerk/main
-git cherry-pick "$SHA"
+git switch main && git pull --ff-only
+cd webapp && npm version X.Y.Z --no-git-tag-version && cd ..
+git add webapp/package.json webapp/package-lock.json
+git commit -m "release: bump version for vX.Y.Z"
+git push origin main
+git ls-remote origin refs/heads/main     # must be the bump commit
 ```
 
-### 5. Tag the release
+Only the webapp's `package.json` carries a version (the root has none).
 
-On the cherry-picked branch:
+### 3. Tag the release
 
 ```bash
-git tag -a vX.Y.Z -m "<one-sentence release summary>"
+git tag -a vX.Y.Z -m "Tiedenwerk X.Y.Z: <one-sentence summary>"
+git push origin vX.Y.Z
 ```
 
-Annotated tag, not lightweight. The message becomes the default body when GitHub auto-generates the release.
+Annotated tag, not lightweight. As with a release candidate, tag only after
+the bump's push went through and `main` still points at it.
 
-### 6. Push commit + tag
+### 4. What the tag starts
 
-```bash
-git push tiedenwerk release-vX.Y.Z:main
-git push tiedenwerk vX.Y.Z
-```
+The tag push runs `.github/workflows/docker.yml`, on GitHub's hosted runners:
 
-The tag push triggers `.github/workflows/docker.yml`, which builds amd64 + arm64 images on the Unraid runner and publishes to:
+1. builds every image for amd64 and arm64 and pushes the multi-architecture
+   manifests under the tags in [Image tags](#image-tags), under the new and
+   the old image names;
+2. creates the GitHub Release (`scripts/publish-release.sh`, step 6) with
+   `compose.yml` attached, made for this version;
+3. builds the desktop app's packages and attaches them to that release
+   (`.github/workflows/desktop.yml`).
 
-- `ghcr.io/svenger87/tiedenwerk:X.Y.Z`
-- `ghcr.io/svenger87/tiedenwerk:X.Y`
-- `ghcr.io/svenger87/tiedenwerk:X`
-- `ghcr.io/svenger87/tiedenwerk:latest`
+`.github/workflows/release-rhythm.yml` then updates the bookkeeping: the
+roadmap issue's "current stable" line, and the `release-due` issue for that
+date is closed. It never tags or publishes anything itself.
 
-and every one of those tags again under the old name `ghcr.io/svenger87/kinboard`,
-with the same digest. The old name is kept until 2.0: the 2.0 release removes
-its entry from `docker.yml` (`LEGACY_IMAGE_NAME` and the `images:` lines naming it).
-
-### 7. Clean up local
-
-```bash
-git checkout main
-git branch -D release-vX.Y.Z
-```
-
-Local `main` keeps full history; `origin` (gitlab) gets the regular push later.
-
-### 7b. Upgrade instructions in the release body
+### 5. Upgrade instructions in the release body
 
 Write the upgrade command as:
 
@@ -217,14 +210,16 @@ git pull --ff-only
 ./start.sh up
 ```
 
-**Not** a bare `docker compose pull && docker compose up -d`. Compose auto-loads only
-`docker-compose.yml` and `docker-compose.override.yml`, so the bare form drops the image
-overlay and silently rebuilds the webapp from whatever source is on disk. For anyone
-running the published image that is a no-op upgrade with no error — reported in #106,
-where a self-hoster stayed on 1.5.0 across several attempts while holding the correct
-image on disk the whole time.
+**Not** a bare `docker compose pull && docker compose up -d`. Compose doesn't read
+`COMPOSE_FILES` from `.env` (that is `start.sh`'s setting), so the bare form drops every
+overlay an install chose there — Traefik, a source build — and skips `start.sh`'s checks.
+Before 1.15 it also dropped the image overlay and quietly rebuilt the webapp from the
+source on disk: a no-op upgrade with no error, reported in #106, where a self-hoster
+stayed on 1.5.0 across several attempts. For a one-file install (`compose.yml`), the
+release notes say so separately: there, `docker compose pull && docker compose up -d`
+is the upgrade.
 
-### 8. The GitHub Release
+### 6. The GitHub Release
 
 Stable release notes are written by hand, with an **Upgrading** section first
 (see v1.17.0). Put them in `docs/release-notes/vX.Y.Z.md` **before tagging**,
@@ -243,7 +238,7 @@ A release candidate is published at once as a pre-release, as before (see
 or draft, is never touched, so a rerun is harmless and a release made by hand
 first stays as it is.
 
-### 9. Verify the published image
+### 7. Verify the published image
 
 ```bash
 docker pull ghcr.io/svenger87/tiedenwerk:X.Y.Z
@@ -255,9 +250,28 @@ docker buildx imagetools inspect ghcr.io/svenger87/kinboard:X.Y.Z --format '{{js
 
 Should show both `amd64` and `arm64`. If only one arch is present, the merge job failed; investigate before announcing.
 
+## Image tags
+
+What each event publishes, from the `*_TAGS` lists in `docker.yml`:
+
+| Event | `tiedenwerk`, `tiedenwerk-updater`, `tiedenwerk-webhook` | `tiedenwerk-aio` | `tiedenwerk-postgres` |
+|---|---|---|---|
+| Push to `main` | `main`, `sha-<short>` | `main`, `sha-<short>` | `17-main`, `17-sha-<short>` |
+| Release candidate `vX.Y.Z-rc.N` | `X.Y.Z-rc.N`, `next`, `sha-<short>` | `X.Y.Z-rc.N`, `next`, `sha-<short>` | `17-X.Y.Z-rc.N`, `17-next`, `17-sha-<short>` |
+| Stable `vX.Y.Z` | `X.Y.Z`, `X.Y`, `X`, `latest`, `sha-<short>` | `X.Y.Z`, `latest`, `sha-<short>` | `17-X.Y.Z`, `17`, `17-sha-<short>` |
+
+- Version tags carry no `v` (`1.6.0`, not `v1.6.0`).
+- A push to `main` that changes only documentation (`docs/`, `*.md`,
+  `LICENSE`) builds no images. A tag always builds.
+- Pull requests never push an image.
+- Every image is published again under its old name (`ghcr.io/svenger87/kinboard`,
+  `kinboard-updater`, `kinboard-webhook`, `kinboard-postgres`, `kinboard-aio`)
+  with the same tags and the same digest, until 2.0: the 2.0 release removes
+  the `LEGACY_*` names and the `images:` lines naming them from `docker.yml`.
+
 ## Post-release
 
-- [ ] Test the published image on a fresh box (`docker compose pull && docker compose up -d`)
+- [ ] Test the published image on a fresh box (a git install's `./start.sh up`, or `compose.yml` with `docker compose up -d`)
 - [ ] Tweet / Mastodon post / Discussions announcement (link to the GitHub Release page, mention 1–2 highlights)
 - [ ] If breaking change: write a wiki migration note linked from the release notes
 - [ ] If the release forces users to re-authenticate, or changes what the
@@ -273,11 +287,15 @@ Should show both `amd64` and `arm64`. If only one arch is present, the merge job
 
 If `X.Y.Z` ships with a critical bug and you need to ship `X.Y.Z+1` immediately:
 
-1. Branch from the `vX.Y.Z` tag (not from current main): `git checkout -b hotfix/X.Y.Z+1 vX.Y.Z`
-2. Cherry-pick the fix commit(s) from main onto the hotfix branch
-3. Bump `webapp/package.json` to `X.Y.Z+1`, update CHANGELOG (add a new dated section before `[X.Y.Z]`)
-4. Cherry-pick onto `tiedenwerk/main`, tag `vX.Y.Z+1`, push tag
-5. Merge the hotfix back into local `main` so the fix isn't lost (`git checkout main && git cherry-pick <fix-shas>`)
+1. Fix it on `main` first, as a normal pull request.
+2. If `main` holds nothing else that should wait, cut `X.Y.Z+1` from `main`
+   as above. Otherwise branch from the tag (`git switch -c hotfix/X.Y.Z+1 vX.Y.Z`),
+   cherry-pick the fix, add a dated `## [X.Y.Z+1]` section to `CHANGELOG.md`
+   and the release notes, bump the version, and tag that commit `vX.Y.Z+1`.
+   A tag builds and publishes from whichever commit it is on.
+3. On the hotfix-branch path, bring the changelog section and the release
+   notes to `main` in a pull request afterwards, so the next release doesn't
+   lose them.
 
 ## Yanking a release (last resort)
 
