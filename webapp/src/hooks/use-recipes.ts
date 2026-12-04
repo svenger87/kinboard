@@ -7,6 +7,7 @@ import { useFamilyStore } from "@/stores/family-store";
 import { queryKeys, requireFamilyId } from "./use-supabase-queries";
 import { addOrMergeShoppingItems, shoppingStore } from "@/lib/shopping-add";
 import { syncRecipeTags } from "@/lib/recipe-tags";
+import { saveImportedRecipe } from "@/lib/recipe-import";
 import type {
   Recipe,
   RecipeIngredient,
@@ -553,58 +554,77 @@ export function useImportRecipe() {
 
       const parsed = await response.json();
 
-      // 2. Save the recipe to the database
-       
-      const { data: recipe, error: recipeError } = await (supabase as any)
-        .from("recipes")
-        .insert({
-          family_id: requireFamilyId(family),
-          title: parsed.title,
-          description: parsed.description,
-          source_url: parsed.source_url,
-          source_domain: parsed.source_domain,
-          image_url: parsed.image_url,
-          servings: parsed.servings || 4,
-          prep_time_minutes: parsed.prep_time_minutes,
-          cook_time_minutes: parsed.cook_time_minutes,
-          total_time_minutes: parsed.total_time_minutes,
-          difficulty: parsed.difficulty,
-          // JSONB columns automatically serialize objects - don't stringify
-          instructions: parsed.instructions,
-        })
-        .select()
-        .single();
+      // 2. Save the recipe, then its ingredients. If the ingredients fail the
+      // recipe is removed again (out of the recycle bin too), so a failed
+      // import leaves no bare recipe behind and a retry makes no duplicate.
+      const familyId = requireFamilyId(family);
+      type ParsedIngredientRow = {
+        name: string;
+        quantity: number | null;
+        unit: string | null;
+        notes: string | null;
+        category: string | null;
+        sort_order: number;
+      };
+      const recipe = await saveImportedRecipe<Recipe, ParsedIngredientRow>(parsed.ingredients ?? [], {
+        insertRecipe: async () => {
+          const { data, error } = await (supabase as any)
+            .from("recipes")
+            .insert({
+              family_id: familyId,
+              title: parsed.title,
+              description: parsed.description,
+              source_url: parsed.source_url,
+              source_domain: parsed.source_domain,
+              image_url: parsed.image_url,
+              servings: parsed.servings || 4,
+              prep_time_minutes: parsed.prep_time_minutes,
+              cook_time_minutes: parsed.cook_time_minutes,
+              total_time_minutes: parsed.total_time_minutes,
+              difficulty: parsed.difficulty,
+              // JSONB columns automatically serialize objects - don't stringify
+              instructions: parsed.instructions,
+            })
+            .select()
+            .single();
+          if (error) throw error;
+          return data as Recipe;
+        },
+        insertIngredients: async (recipeId, rows) => {
+          const { error } = await (supabase as any)
+            .from("recipe_ingredients")
+            .insert(
+              rows.map((ing) => ({
+                recipe_id: recipeId,
+                name: ing.name,
+                quantity: ing.quantity,
+                unit: ing.unit,
+                notes: ing.notes,
+                category: ing.category,
+                sort_order: ing.sort_order,
+              })),
+            );
+          if (error) throw error;
+        },
+        discardRecipe: async (recipeId) => {
+          // A delete only moves a recipe to the recycle bin; the purge
+          // removes it for good, which only works once it is in the bin.
+          const { error } = await (supabase as any)
+            .from("recipes")
+            .delete()
+            .eq("id", recipeId)
+            .eq("family_id", familyId);
+          if (error) throw error;
+          const purge = await fetch("/api/recycle-bin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ family_id: familyId, table: "recipes", id: recipeId, action: "purge" }),
+          });
+          if (!purge.ok) throw new Error(`purge: ${purge.status}`);
+        },
+      });
 
-      if (recipeError) throw recipeError;
-
-      // 3. Save the ingredients
-      if (parsed.ingredients && parsed.ingredients.length > 0) {
-        const ingredientsWithRecipeId = parsed.ingredients.map((ing: {
-          name: string;
-          quantity: number | null;
-          unit: string | null;
-          notes: string | null;
-          category: string | null;
-          sort_order: number;
-        }) => ({
-          recipe_id: recipe.id,
-          name: ing.name,
-          quantity: ing.quantity,
-          unit: ing.unit,
-          notes: ing.notes,
-          category: ing.category,
-          sort_order: ing.sort_order,
-        }));
-
-         
-        const { error: ingredientsError } = await (supabase as any)
-          .from("recipe_ingredients")
-          .insert(ingredientsWithRecipeId);
-
-        if (ingredientsError) throw ingredientsError;
-      }
-
-      return recipe as Recipe;
+      return recipe;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({

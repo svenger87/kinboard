@@ -23,7 +23,7 @@ export interface ParsedShoppingItem {
 
 const UNIT_PATTERNS = [
   // Weight patterns
-  { regex: /(\d+(?:[.,]\d+)?)\s*(kg|g|gramm)\b/i, unit: (m: string) => m.toLowerCase() === "kg" || m.toLowerCase() === "gramm" ? m : "g" },
+  { regex: /(\d+(?:[.,]\d+)?)\s*(kg|g|gramm)\b/i, unit: (m: string) => (m.toLowerCase() === "kg" ? "kg" : "g") },
   // Volume patterns
   { regex: /(\d+(?:[.,]\d+)?)\s*(l|liter|ml|milliliter)\b/i, unit: (m: string) => m.toLowerCase().startsWith("l") ? "L" : "ml" },
   // Spoon patterns (German)
@@ -37,14 +37,23 @@ const UNIT_PATTERNS = [
   { regex: /(\d+(?:[.,]\d+)?)\s*(bund|bündel)\b/i, unit: () => "Bund" },
   { regex: /(\d+(?:[.,]\d+)?)\s*(scheibe|scheiben)\b/i, unit: () => "Scheiben" },
   // Standalone number (implies pieces)
-  { regex: /^(\d+)\s+(?!kg|g|l|ml|el|tl)/i, unit: () => "Stück" },
+  // The lookahead is word-bounded: without \b, "2 Gurken" and "4 Limetten"
+  // read as a unit (g, l) and lost their quantity.
+  { regex: /^(\d+)\s+(?!(?:kg|g|l|ml|el|tl)\b)/i, unit: () => "Stück" },
 ];
 
-// Common note keywords (German)
+// Common note keywords (German). A trailing word is a note when it IS one of
+// these, allowing for an adjective ending ("reife", "frische") — never when it
+// merely contains one: "Bohnen" holds "ohne" and "Streifen" holds "reif", and
+// "Rote Bohnen" used to be saved as "Rote" with the note "Bohnen".
 const NOTE_KEYWORDS = [
-  "bio", "frisch", "tiefgekühlt", "tk", "regional", "ohne", "mit",
+  "bio", "frisch", "tiefgekühlt", "tk", "regional",
   "groß", "klein", "reif", "unreif", "ganz", "geschnitten", "gehackt",
 ];
+const NOTE_WORD = new RegExp(`^(?:${NOTE_KEYWORDS.join("|")})(?:e|en|er|es|em)?$`, "iu");
+
+// "Milch ohne Laktose", "Brot mit Körnern": from here on it's a note.
+const NOTE_PREPOSITION = /^(?:ohne|mit)$/i;
 
 export function parseShoppingInput(input: string): ParsedShoppingItem {
   let text = input.trim();
@@ -73,9 +82,11 @@ export function parseShoppingInput(input: string): ParsedShoppingItem {
     const words = text.split(/\s+/);
     const noteWords: string[] = [];
 
+    const preposition = words.findIndex((word, i) => i > 0 && i < words.length - 1 && NOTE_PREPOSITION.test(word));
+    if (preposition > 0) noteWords.push(...words.splice(preposition));
+
     while (words.length > 1) {
-      const lastWord = words[words.length - 1].toLowerCase();
-      if (NOTE_KEYWORDS.some((kw) => lastWord.includes(kw))) {
+      if (NOTE_WORD.test(words[words.length - 1])) {
         noteWords.unshift(words.pop()!);
       } else {
         break;
