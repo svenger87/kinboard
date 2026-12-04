@@ -17,3 +17,10 @@
 # the people trigger (SECURITY DEFINER) reads or writes it
 # (rotation-restore-db.spec.ts).
 > ^rls\|tiedenwerk\.todo_rotation_leaves\|f\|f$
+
+# 116_device_removal_server_only.sql: removing a screen and switching its kiosk
+# flag go through the server, behind the settings PIN. The browser role loses
+# DELETE on devices and UPDATE of devices.is_kiosk; everything else it could
+# do to a device row stays (device-removal-db.spec.ts).
+< ^colacl\|public\.devices\.is_kiosk\|authenticated\|UPDATE\|f$
+< ^relacl\|r\|public\.devices\|authenticated\|DELETE\|f$
