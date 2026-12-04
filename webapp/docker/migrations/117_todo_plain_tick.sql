@@ -65,10 +65,6 @@
 --
 -- Idempotent: safe to re-run.
 
--- An earlier draft of this migration had a due rule here; payment no
--- longer reads one.
-DROP FUNCTION IF EXISTS public.todo_plain_is_due(TEXT, DATE, DATE, DATE, DATE);
-
 -- Whether a tick on `p_today` pays, for a plain repeating task last paid on
 -- `p_last_paid` (NULL: never) with `p_week_paid` ticks paid in today's
 -- Monday-to-Sunday week. Pure: every input comes from the awards and the
@@ -222,22 +218,22 @@ BEGIN
 END $$;
 
 -- Server-side only, as 066 does for its helpers: these read any task's awards.
+REVOKE ALL ON FUNCTION public.todo_last_award_day(UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.todo_week_awards(UUID, DATE) FROM PUBLIC;
 DO $$
-DECLARE
-  fn TEXT;
 BEGIN
-  FOREACH fn IN ARRAY ARRAY['public.todo_last_award_day(uuid)', 'public.todo_week_awards(uuid, date)'] LOOP
-    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
-      EXECUTE format('REVOKE ALL ON FUNCTION %s FROM anon', fn);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
-      EXECUTE format('REVOKE ALL ON FUNCTION %s FROM authenticated', fn);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', fn);
-    END IF;
-  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON FUNCTION public.todo_last_award_day(UUID) FROM anon;
+    REVOKE ALL ON FUNCTION public.todo_week_awards(UUID, DATE) FROM anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON FUNCTION public.todo_last_award_day(UUID) FROM authenticated;
+    REVOKE ALL ON FUNCTION public.todo_week_awards(UUID, DATE) FROM authenticated;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    GRANT EXECUTE ON FUNCTION public.todo_last_award_day(UUID) TO service_role;
+    GRANT EXECUTE ON FUNCTION public.todo_week_awards(UUID, DATE) TO service_role;
+  END IF;
 END $$;
 
 -- "todos_plain_…": before todos_schedule_update, which logs a plain task's

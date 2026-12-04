@@ -34,6 +34,7 @@
 > ^procacl\|public\.event_all_day_days\(p_start timestamp with time zone, p_end timestamp with time zone, p_zone text, OUT kind text, OUT starts_on date, OUT ends_on date\)\|service_role\|EXECUTE\|f\|f$
 > ^procacl\|public\.events_all_day_days\(\)\|service_role\|EXECUTE\|f\|t$
 # 117_todo_plain_tick.sql (#740): a plain repeating task pays its points once
+# 117_todo_plain_tick.sql (#765): a plain repeating task pays its points once
 # per repeat. The tick trigger (SECURITY DEFINER, as 083's record_todo_points
 # is, which it replaces with no change to its grants) and the pure pay rule
 # keep the default grants; the two helpers that read any task's awards are
