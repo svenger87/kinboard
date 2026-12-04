@@ -32,6 +32,11 @@ export function isRtspUrl(url: string): boolean {
   return /^rtsps?:\/\//i.test(url.trim());
 }
 
+/** Percent-encode everything but RFC 3986 unreserved characters. */
+export function encodeUserinfo(value: string): string {
+  return encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
 /**
  * Credentials for an RTSP camera can arrive two ways: inside the URL, or in
  * the separate username/password fields. Those fields are labelled as HTTP
@@ -49,8 +54,12 @@ export function withRtspCredentials(
   try {
     const parsed = new URL(url);
     if (parsed.username) return url;
-    parsed.username = auth.username;
-    parsed.password = auth.password ?? "";
+    // Fully percent-encoded. The URL setters leave `%` (and a few others)
+    // as they are, so a password like `50%41` reached go2rtc as `50A`;
+    // encoded here, go2rtc decodes exactly what was typed, and every log
+    // line sees the userinfo in one unambiguous form.
+    parsed.username = encodeUserinfo(auth.username);
+    parsed.password = encodeUserinfo(auth.password ?? "");
     return parsed.toString();
   } catch {
     // Unparseable — hand it to go2rtc as given and let it report the failure.
