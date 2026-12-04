@@ -78,7 +78,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
 
   // If we're still in a blocking-loading state after this long, the
   // server is likely unreachable — show an explanation instead of a
-  // spinner that never resolves (Kong/Postgres down, wrong SITE_URL, …).
+  // spinner that never resolves (PostgREST or Postgres down, …).
   const [loadingDeadlinePassed, setLoadingDeadlinePassed] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setLoadingDeadlinePassed(true), 12000);
@@ -224,7 +224,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
       (!validateFamily.isFetched || removed || validateFamily.data === "signed-out"));
 
   // The unreachable card used to be a dead end: a button, and nothing else.
-  // If Kong or Postgres goes down at 3am the wall display sat on it until
+  // If PostgREST or Postgres goes down at 3am the wall display sat on it until
   // somebody walked up and tapped — which is the one thing a kiosk can't
   // count on. So re-check on a timer.
   //
