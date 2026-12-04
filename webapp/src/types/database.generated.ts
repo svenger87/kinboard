@@ -4132,12 +4132,11 @@ export type Database = {
         }
         Returns: number
       }
-      todo_plain_is_due: {
+      todo_plain_pays: {
         Args: {
           p_recurrence: string
-          p_last: string
-          p_made: string
-          p_anchor: string
+          p_last_paid: string
+          p_week_paid: number
           p_today: string
         }
         Returns: boolean
@@ -4157,6 +4156,13 @@ export type Database = {
           p_day: string
         }
         Returns: string
+      }
+      todo_week_awards: {
+        Args: {
+          p_todo: string
+          p_day: string
+        }
+        Returns: number
       }
       todo_weekdays: {
         Args: {
