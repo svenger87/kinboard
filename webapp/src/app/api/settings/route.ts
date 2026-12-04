@@ -9,6 +9,7 @@ import {
   splitSecrets,
   upsertSecrets,
   deleteSecrets,
+  KEYED_SECRET_LISTS,
 } from "@/lib/integration-secrets";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
@@ -237,9 +238,11 @@ export async function PUT(request: NextRequest) {
       resolveSentinels(key, value, previous)
     );
     valueToStore = publicValue;
-    if (secretValue) {
+    // A list stored by id is written even with no secret left in it, so a
+    // removed camera's password goes with it (KEYED_SECRET_LISTS).
+    if (secretValue || KEYED_SECRET_LISTS[key]) {
       try {
-        await upsertSecrets(family_id, key, secretValue);
+        await upsertSecrets(family_id, key, secretValue ?? {});
       } catch (err) {
         console.error("settings PUT: upsertSecrets failed:", err);
         return NextResponse.json(

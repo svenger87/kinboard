@@ -9,6 +9,7 @@ import {
   isRtspUrl,
   withRtspCredentials,
 } from "@/lib/go2rtc";
+import { redactForLog, redactUrlCredentials } from "@/lib/redact-url";
 import { connectTimeout } from "@/lib/connect-timeout";
 import { createHash } from "crypto";
 import type { CameraSettings, CameraConfig } from "@/types/home-assistant";
@@ -201,7 +202,7 @@ export async function GET(request: NextRequest) {
       } catch (err) {
         // Not the camera — go2rtc itself is unreachable. Distinct from a
         // camera that won't answer, and a distinct thing to go and fix.
-        console.error("go2rtc unreachable (check GO2RTC_URL / the go2rtc service):", err);
+        console.error("go2rtc unreachable (check GO2RTC_URL / the go2rtc service):", redactForLog(err));
         return NextResponse.json(
           { error: "Streaming bridge unavailable" },
           { status: 502 },
@@ -219,7 +220,7 @@ export async function GET(request: NextRequest) {
         console.error("go2rtc snapshot failed", {
           cameraId,
           status: response.status,
-          detail,
+          detail: redactUrlCredentials(detail),
         });
         return NextResponse.json(
           { error: "Streaming bridge could not reach the camera" },
@@ -311,7 +312,7 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (err) {
-    console.error("Camera proxy error:", err);
+    console.error("Camera proxy error:", redactForLog(err));
     return NextResponse.json(
       { error: "Failed to fetch from camera" },
       { status: 500 }

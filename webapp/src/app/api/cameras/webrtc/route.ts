@@ -4,6 +4,7 @@ import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { requireSession } from "@/lib/require-session";
 import { clientAddress, isPublicAddress } from "@/lib/client-ip";
 import { webrtcUrl, withRtspCredentials } from "@/lib/go2rtc";
+import { redactForLog, redactUrlCredentials } from "@/lib/redact-url";
 import type { CameraSettings, CameraConfig } from "@/types/home-assistant";
 
 // Map streams to their WAN-optimized variants
@@ -77,10 +78,10 @@ export async function POST(request: NextRequest) {
   if (!cameraId && !isLAN && WAN_STREAM_MAP[src]) {
     const originalSrc = src;
     src = WAN_STREAM_MAP[src];
-    console.log(`[WebRTC Proxy] WAN client (${clientIP}), switching ${originalSrc} → ${src}`);
+    console.log(`[WebRTC Proxy] WAN client (${clientIP}), switching ${redactUrlCredentials(originalSrc)} → ${redactUrlCredentials(src)}`);
   } else {
     console.log(
-      `[WebRTC Proxy] ${isLAN ? "LAN" : "WAN"} client (${clientIP}), using ${cameraId ? `camera ${cameraId}` : src}`,
+      `[WebRTC Proxy] ${isLAN ? "LAN" : "WAN"} client (${clientIP}), using ${cameraId ? `camera ${cameraId}` : redactUrlCredentials(src)}`,
     );
   }
 
@@ -109,10 +110,11 @@ export async function POST(request: NextRequest) {
 
     // go2rtc quotes the source it failed on, and for a camera_id that source
     // is an RTSP URL with a password in it — likewise a fetch error, whose
-    // message carries the URL it was calling. Both go to the log, where the
-    // detail is worth having; neither goes back to the browser.
+    // message carries the URL it was calling. Both go to the log with the
+    // credentials taken out (lib/redact-url.ts); neither goes back to the
+    // browser.
     if (!response.ok) {
-      console.error(`[WebRTC Proxy] Error ${response.status}: ${responseText}`);
+      console.error(`[WebRTC Proxy] Error ${response.status}: ${redactUrlCredentials(responseText)}`);
       return NextResponse.json(
         { error: `Streaming bridge returned ${response.status}` },
         { status: response.status }
@@ -125,14 +127,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(answer);
     } catch {
       // If not JSON, return the text as error
-      console.error(`[WebRTC Proxy] Invalid JSON response: ${responseText}`);
+      console.error(`[WebRTC Proxy] Invalid JSON response: ${redactUrlCredentials(responseText)}`);
       return NextResponse.json(
         { error: "Invalid response from the streaming bridge" },
         { status: 500 }
       );
     }
   } catch (err) {
-    console.error("[WebRTC Proxy] Error:", err);
+    console.error("[WebRTC Proxy] Error:", redactForLog(err));
     return NextResponse.json(
       { error: "Failed to connect to the streaming bridge" },
       { status: 500 }
