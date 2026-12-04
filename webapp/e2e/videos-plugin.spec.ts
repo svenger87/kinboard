@@ -156,13 +156,12 @@ test.describe("videos plugin", () => {
       "settings.videos.description",
       "settings.videos.intro",
       "settings.videos.servicesHeading",
-      "settings.videos.customHeading",
-      "settings.videos.showService",
       "settings.videos.removeService",
-      "settings.videos.noCustom",
+      "settings.videos.noServices",
       "settings.videos.nameLabel",
       "settings.videos.urlLabel",
       "settings.videos.addButton",
+      "settings.videos.resetButton",
       "settings.videos.invalidService",
       "settings.videos.saveButton",
       "settings.videos.saved",
@@ -171,7 +170,6 @@ test.describe("videos plugin", () => {
       "settings.plugins.description.videos",
       "settingsSearch.keywords.videos",
       "settingsSearch.keywords.videos_services",
-      "settingsSearch.keywords.videos_custom",
     ];
     const missing: string[] = [];
     for (const locale of LOCALES) {

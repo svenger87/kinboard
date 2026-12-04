@@ -42,6 +42,120 @@ function httpHref(raw: string): string | undefined {
 }
 
 /**
+ * One site in the family's Videos list: a catalog service or one of the
+ * family's own, now with a stable id of its own. The id is what the
+ * settings page edits and deletes by — a service's name and address are
+ * the family's to change, so neither can serve as its identity.
+ */
+export interface VideoSite {
+  id: string;
+  name: string;
+  url: string;
+  /** Brand colour as a #RRGGBB hex string, used for the tile's swatch. */
+  color: string;
+}
+
+/** The swatch colour a site without a brand colour of its own gets. */
+export const DEFAULT_VIDEO_SITE_COLOR = FALLBACK_COLOR;
+
+/** Bounds that keep a hand-edited or corrupt value from becoming a payload. */
+export const MAX_VIDEO_SITES = 24;
+export const MAX_VIDEO_NAME_LENGTH = 80;
+export const MAX_VIDEO_URL_LENGTH = 2048;
+
+/**
+ * The list a family that never saved one sees: the catalog, each
+ * service with its own id. YouTube's address is its television
+ * interface — the one the board has always opened — and like every
+ * address here it is simply the site's address, the family's to change.
+ */
+export const DEFAULT_VIDEO_SITES: readonly VideoSite[] = [
+  { id: "youtube", name: "YouTube", url: "https://www.youtube.com/tv", color: "#FF0000" },
+  { id: "netflix", name: "Netflix", url: "https://www.netflix.com", color: "#E50914" },
+  { id: "prime-video", name: "Prime Video", url: "https://www.primevideo.com", color: "#00A8E1" },
+  { id: "hulu", name: "Hulu", url: "https://www.hulu.com", color: "#1CE783" },
+  { id: "disney-plus", name: "Disney+", url: "https://www.disneyplus.com", color: "#315BFF" },
+];
+
+/** A site's id from its name: lower-case words joined by dashes. */
+function slugId(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug === "" ? "site" : slug;
+}
+
+/** `base`, or the first numbered variant of it that `taken` does not hold. */
+function claimId(taken: Set<string>, base: string): string {
+  if (!taken.has(base)) {
+    taken.add(base);
+    return base;
+  }
+  for (let n = 2; ; n++) {
+    const id = `${base}-${n}`;
+    if (!taken.has(id)) {
+      taken.add(id);
+      return id;
+    }
+  }
+}
+
+/** An id for a site being added, unique among the sites already there. */
+export function newVideoSiteId(existing: readonly VideoSite[], name: string): string {
+  return claimId(new Set(existing.map((s) => s.id)), slugId(name));
+}
+
+/**
+ * One saved entry, validated: an object with a name and an http(s)
+ * address, its name and address trimmed to the bounds above. The id is
+ * the entry's own when it carries one; a list saved before sites had
+ * ids is recognised by address instead — a catalog service gains its
+ * catalog id, anything else an id from its name — so an old list keeps
+ * its identity the first time the new settings page saves it. An entry
+ * that fails any of this is dropped, so a `javascript:` address typed
+ * into the settings form can never become a tile's link.
+ */
+function parseVideoSite(entry: unknown, taken: Set<string>): VideoSite | undefined {
+  if (typeof entry !== "object" || entry === null) return undefined;
+  const raw = entry as Record<string, unknown>;
+  if (typeof raw.name !== "string" || raw.name.trim() === "") return undefined;
+  if (typeof raw.url !== "string" || raw.url.length > MAX_VIDEO_URL_LENGTH) return undefined;
+  const href = httpHref(raw.url);
+  if (!href) return undefined;
+  const name = raw.name.trim().slice(0, MAX_VIDEO_NAME_LENGTH);
+  const color = typeof raw.color === "string" && HEX_COLOR.test(raw.color) ? raw.color : FALLBACK_COLOR;
+  let id = typeof raw.id === "string" && raw.id.trim() !== "" ? raw.id.trim() : undefined;
+  if (id === undefined) {
+    const builtin = DEFAULT_VIDEO_SITES.find((d) => httpHref(d.url) === href);
+    id = builtin ? builtin.id : slugId(name);
+  }
+  return { id: claimId(taken, id), name, url: href, color };
+}
+
+/**
+ * The family's Videos list, parsed from the saved value: anything that
+ * is not an array at all (nothing saved yet, a hand-edited value) falls
+ * back to the defaults; an array is taken at face value, so a family
+ * can deliberately show few services — or none. At most MAX_VIDEO_SITES
+ * usable entries are kept.
+ */
+export function parseVideoSites(saved: unknown): VideoSite[] {
+  if (!Array.isArray(saved)) {
+    // Parsed like saved entries, so addresses compare equal either way.
+    return parseVideoSites(DEFAULT_VIDEO_SITES.map((s) => ({ ...s })));
+  }
+  const out: VideoSite[] = [];
+  const taken = new Set<string>();
+  for (const entry of saved) {
+    if (out.length >= MAX_VIDEO_SITES) break;
+    const site = parseVideoSite(entry, taken);
+    if (site) out.push(site);
+  }
+  return out;
+}
+
+/**
  * The service list to show: the saved value's usable entries, in the
  * saved order. Anything that is not an array at all (nothing saved yet,
  * a hand-edited value) falls back to the catalog; an array is taken at
@@ -51,25 +165,7 @@ function httpHref(raw: string): string | undefined {
  * a tile's link.
  */
 export function videoServices(saved: unknown): VideoService[] {
-  if (!Array.isArray(saved)) {
-    // Normalized like saved entries, so addresses compare equal either way.
-    return DEFAULT_VIDEO_SERVICES.map((s) => ({ ...s, url: httpHref(s.url) ?? s.url }));
-  }
-  const out: VideoService[] = [];
-  for (const entry of saved) {
-    if (typeof entry !== "object" || entry === null) continue;
-    const { name, url, color } = entry as Record<string, unknown>;
-    if (typeof name !== "string" || name.trim() === "") continue;
-    if (typeof url !== "string") continue;
-    const href = httpHref(url);
-    if (!href) continue;
-    out.push({
-      name: name.trim(),
-      url: href,
-      color: typeof color === "string" && HEX_COLOR.test(color) ? color : FALLBACK_COLOR,
-    });
-  }
-  return out;
+  return parseVideoSites(saved).map((s) => ({ name: s.name, url: s.url, color: s.color }));
 }
 
 /** The catalog entry for an address, when the address is a catalog one. */

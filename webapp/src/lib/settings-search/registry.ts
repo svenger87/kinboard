@@ -369,7 +369,6 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   ]),
   ...sectionsOf(videos, [
     { anchor: "services", labelKey: "settings.videos.servicesHeading" },
-    { anchor: "custom", labelKey: "settings.videos.customHeading" },
   ]),
   ...sectionsOf(note, [
     { anchor: "style", labelKey: "settings.notes.styleTitle" },
