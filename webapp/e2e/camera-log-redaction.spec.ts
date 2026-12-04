@@ -4,7 +4,7 @@ import { redactForLog, redactUrlCredentials } from "../src/lib/redact-url";
 import { encodeUserinfo, withRtspCredentials } from "../src/lib/go2rtc";
 import { GET as camerasGet } from "../src/app/api/cameras/route";
 import { POST as webrtcPost } from "../src/app/api/cameras/webrtc/route";
-import { STUB_FAMILY, routeDbAnswer, rows, stubCookie, useRouteDbStub } from "./helpers/route-db-stub";
+import { STUB_FAMILY, routeDbAnswer, rows, stubCookie, installRouteDbStub } from "./helpers/route-db-stub";
 
 /**
  * Camera passwords stay out of the server log.
@@ -175,7 +175,7 @@ test.describe("credentials from the sign-in fields reach go2rtc encoded, and dec
 });
 
 test.describe("the camera routes log no password", () => {
-  useRouteDbStub();
+  installRouteDbStub();
 
   const realFetch = globalThis.fetch;
   const realError = console.error;

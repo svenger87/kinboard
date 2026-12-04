@@ -6,7 +6,7 @@ import { SESSION_COOKIE } from "../../src/lib/session";
  * without a stack.
  *
  * The server's database client talks to PostgREST over `fetch`. With
- * `useRouteDbStub()` it is pointed at a stub address for the file's tests,
+ * `installRouteDbStub()` it is pointed at a stub address for the file's tests,
  * and the spec's own fetch stub hands every request to `routeDbAnswer` first:
  * a read of `device_sessions` returns one live session for STUB_FAMILY, a
  * read of `settings` or `integration_secrets` returns the row the spec put in
@@ -43,7 +43,7 @@ export const rows: StubRows = { settings: [], integration_secrets: [] };
 
 const ENV = ["POSTGREST_URL", "TIEDENWERK_SERVICE_ROLE_KEY"] as const;
 
-export function useRouteDbStub(): void {
+export function installRouteDbStub(): void {
   const before: Record<string, string | undefined> = {};
   test.beforeAll(() => {
     for (const k of ENV) before[k] = process.env[k];
