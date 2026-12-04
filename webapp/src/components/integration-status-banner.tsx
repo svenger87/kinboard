@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 import { cn } from "@/lib/utils";
 
 export interface IntegrationStatusBannerMeta {
@@ -36,6 +37,13 @@ export interface IntegrationStatusBannerProps {
   connectLabel: string;
   /** Localized disconnect CTA. */
   disconnectLabel: string;
+  /**
+   * Title and body of the confirmation asked before disconnecting. Required:
+   * a disconnect drops the saved credentials (and for Home Assistant the
+   * dashboards with them), so it is never a single tap.
+   */
+  disconnectDialogTitle: string;
+  disconnectDialogDescription: string;
   /** Localized reconnect CTA (reauth state). Falls back to connectLabel. */
   reauthLabel?: string;
   /** Localized reauth headline (e.g. "Reconnect needed"). */
@@ -69,6 +77,8 @@ export function IntegrationStatusBanner({
   connectedLabel,
   connectLabel,
   disconnectLabel,
+  disconnectDialogTitle,
+  disconnectDialogDescription,
   reauthLabel,
   reauthTitle,
   reauthBody,
@@ -140,13 +150,19 @@ export function IntegrationStatusBanner({
           )}
         </div>
         {onDisconnect && (
-          <Button
-            variant="outline"
-            onClick={onDisconnect}
-            className="shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          <ConfirmDestructive
+            title={disconnectDialogTitle}
+            description={disconnectDialogDescription}
+            confirmLabel={disconnectLabel}
+            onConfirm={onDisconnect}
           >
-            {disconnectLabel}
-          </Button>
+            <Button
+              variant="outline"
+              className="shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
+              {disconnectLabel}
+            </Button>
+          </ConfirmDestructive>
         )}
       </motion.div>
     );

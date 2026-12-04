@@ -1792,6 +1792,7 @@
       "disconnectDialogDescription": "Do you really want to disconnect from Bring!? Your local shopping list stays, but it won't sync anymore.",
       "disconnectCancel": "Cancel",
       "disconnecting": "Disconnecting…",
+      "disconnectFailed": "Failed to disconnect",
       "loginButton": "Sign in",
       "loginDialogTitle": "Sign in to Bring!",
       "emailLabel": "Email",

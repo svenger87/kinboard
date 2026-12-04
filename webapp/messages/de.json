@@ -1792,6 +1792,7 @@
       "disconnectDialogDescription": "Möchtest du die Verbindung zu Bring! wirklich trennen? Deine lokale Einkaufsliste bleibt erhalten, wird aber nicht mehr synchronisiert.",
       "disconnectCancel": "Abbrechen",
       "disconnecting": "Trennen...",
+      "disconnectFailed": "Verbindung konnte nicht getrennt werden",
       "loginButton": "Anmelden",
       "loginDialogTitle": "Bei Bring! anmelden",
       "emailLabel": "E-Mail",

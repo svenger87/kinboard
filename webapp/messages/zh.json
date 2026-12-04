@@ -1792,6 +1792,7 @@
       "disconnectDialogDescription": "你真的要与 Bring! 断开连接吗？你的本地购物清单会保留，但将不再同步。",
       "disconnectCancel": "取消",
       "disconnecting": "断开中…",
+      "disconnectFailed": "断开连接失败",
       "loginButton": "登录",
       "loginDialogTitle": "登录 Bring!",
       "emailLabel": "电子邮件",

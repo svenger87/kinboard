@@ -325,6 +325,8 @@ export default function GoogleSettingsPage() {
             onDisconnect={isConnected && !googleStatus?.needs_reauth ? handleDisconnect : undefined}
             connectLabel={t("connectButton")}
             disconnectLabel={t("disconnectButton")}
+            disconnectDialogTitle={t("disconnectDialogTitle")}
+            disconnectDialogDescription={t("disconnectDialogDescription")}
             reauthLabel={t("reauthButton")}
             reauthTitle={t("reauthTitle")}
             reauthBody={t("reauthBody")}
