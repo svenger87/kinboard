@@ -44,9 +44,10 @@ export function ScheduleHomeWidget({ item, box }: HomeWidgetProps) {
   const { formatWallClock } = useTimeFormat();
   const home = useHomeDataContext();
   const pinned = personIdOf(item);
-  const day = useScheduleDay(pinned, { people: home.people, isLoading: home.peopleLoading });
+  const day = useScheduleDay(pinned, { people: home.people, isLoading: home.peopleLoading, isError: home.peopleError });
   const {
     loading,
+    failed,
     personId,
     children,
     setSelectedChildId,
@@ -91,6 +92,13 @@ export function ScheduleHomeWidget({ item, box }: HomeWidgetProps) {
     return (
       <HomeCard ref={ref} testId="home-schedule" icon={GraduationCap} title={t("title")} href="/schedule" openLabel={t("viewAllAria")} bodyClassName="animate-pulse">
         <span />
+      </HomeCard>
+    );
+  }
+  if (failed) {
+    return (
+      <HomeCard ref={ref} testId="home-schedule" icon={GraduationCap} title={t("title")} href="/schedule" openLabel={t("viewAllAria")}>
+        <HomeEmptyLine text={t("errorMessage")} />
       </HomeCard>
     );
   }

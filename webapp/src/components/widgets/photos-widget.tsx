@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { usePhotoLibrary } from "@/hooks/use-photo-library";
 import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { PluginDiscoverCard } from "./plugin-discover-card";
+import { WidgetLoadFailed } from "@/components/widget-card";
 
 /**
  * One photo from the family's library, changing every so often.
@@ -35,7 +36,7 @@ export function useRotatingPhoto() {
   const enabled = useIsPluginEnabled("photos");
   // A handful is plenty to rotate through, and asking for the whole library to
   // show one picture would make every dashboard load pay for the viewer.
-  const { photos, isLoading, screensaverOnly } = usePhotoLibrary(12);
+  const { photos, isLoading, isError, screensaverOnly } = usePhotoLibrary(12);
   const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
@@ -49,13 +50,13 @@ export function useRotatingPhoto() {
   const safeIdx = activeIdx >= photos.length ? 0 : photos.length ? activeIdx : 0;
   const photo = photos[safeIdx];
   const skip = () => setActiveIdx((i) => (photos.length > 1 ? (i + 1) % photos.length : i));
-  return { enabled, photos, isLoading, screensaverOnly, safeIdx, photo, skip };
+  return { enabled, photos, isLoading, isError, screensaverOnly, safeIdx, photo, skip };
 }
 
 export function PhotosWidget() {
   const t = useTranslations("dashboard.pluginDiscover");
   const tp = useTranslations("photosViewer");
-  const { enabled, photos, isLoading, screensaverOnly, safeIdx, photo, skip } = useRotatingPhoto();
+  const { enabled, photos, isLoading, isError, screensaverOnly, safeIdx, photo, skip } = useRotatingPhoto();
   // Only the uploaded library reports dimensions; for the other four sources
   // the browser measures the image when it loads.
   //
@@ -91,6 +92,12 @@ export function PhotosWidget() {
         ctaHref="/settings/photos"
       />
     );
+  }
+
+  // The source did not answer: not the same as having no photos, and
+  // "connect a photo source" would send them to fix what is not broken.
+  if (isError) {
+    return <WidgetLoadFailed icon={Images} title={t("photosName")} message={tp("errorMessage")} />;
   }
 
   // Nothing to show yet — which for photos almost always means no source is

@@ -108,7 +108,8 @@
       "hint": "Ziehe das Bild um den Ausschnitt anzupassen",
       "reset": "Zurücksetzen",
       "cancel": "Abbrechen",
-      "save": "Speichern"
+      "save": "Speichern",
+      "failed": "Das Bild konnte nicht zugeschnitten werden. Bitte erneut versuchen oder ein anderes Bild wählen."
     },
     "locationAutocomplete": {
       "placeholder": "Ort eingeben…",
@@ -268,7 +269,8 @@
     }
   },
   "localeSwitcher": {
-    "label": "Sprache"
+    "label": "Sprache",
+    "changeFailed": "Die Sprache konnte nicht geändert werden. Bitte erneut versuchen."
   },
   "push": {
     "newItemOne": "Neuer Artikel",
@@ -2068,6 +2070,7 @@
       "showToken": "Token anzeigen",
       "hideToken": "Token verbergen",
       "connectionFailed": "Verbindung fehlgeschlagen",
+      "invalidToken": "Home Assistant hat das Zugriffstoken nicht akzeptiert.",
       "connectionSuccess": "Verbindung erfolgreich!",
       "connecting": "Verbinde...",
       "connectSubmit": "Verbinden",
@@ -2580,7 +2583,9 @@
       "create": "Fahrzeug hinzufügen",
       "creating": "Wird hinzugefügt…",
       "save": "Speichern",
+      "saving": "Speichern…",
       "saved": "Gespeichert",
+      "saveError": "Fahrzeug konnte nicht gespeichert werden. Bitte erneut versuchen.",
       "delete": "Fahrzeug löschen",
       "back": "Zurück",
       "needsConfig": "Konfiguration erforderlich",
@@ -2904,7 +2909,17 @@
       "copyUrlTitle": "URL kopieren",
       "customColorTitle": "Eigene Farbe",
       "editAria": "{name} bearbeiten",
-      "deleteAria": "{name} löschen"
+      "deleteAria": "{name} löschen",
+      "testReasons": {
+        "badUrl": "das ist keine Kalenderadresse (sie beginnt mit https:// oder webcal://)",
+        "denied": "der Server verweigert den Zugriff; ist das der öffentliche oder geheime Link?",
+        "notFound": "unter dieser Adresse ist nichts; der Link ist vielleicht abgelaufen",
+        "http": "der Server hat mit einem Fehler geantwortet",
+        "tooLarge": "der Kalender ist zu groß",
+        "notCalendar": "diese Adresse liefert eine Webseite, keinen Kalender",
+        "unreachable": "der Server ist nicht erreichbar",
+        "unknown": "der Feed konnte nicht gelesen werden"
+      }
     },
     "localCalendars": {
       "title": "Lokale Kalender",
@@ -3365,6 +3380,7 @@
       "savingLabel": "Speichere…",
       "toastAdded": "{count, plural, one {1 Kalender hinzugefügt} other {# Kalender hinzugefügt}}",
       "toastAddFailed": "Einige Kalender konnten nicht hinzugefügt werden",
+      "addFailedAlreadyAdded": "{name} (bereits hinzugefügt)",
       "toastUpdated": "Kalender aktualisiert",
       "toastDeleted": "Kalender entfernt",
       "toastError": "Etwas ist schiefgelaufen",
@@ -3378,7 +3394,16 @@
       "wasteBadge": "Abfall",
       "customColorTitle": "Eigene Farbe",
       "editAria": "{name} bearbeiten",
-      "deleteAria": "{name} entfernen"
+      "deleteAria": "{name} entfernen",
+      "discoverErrors": {
+        "auth": "Anmeldung fehlgeschlagen. Bitte Benutzername und Passwort prüfen.",
+        "notFound": "Unter dieser Adresse gibt es keinen CalDAV-Dienst. Versuche die Server-Adresse, z. B. https://cloud.example.com/remote.php/dav",
+        "dns": "Server nicht gefunden. Bitte den Hostnamen prüfen.",
+        "refused": "Verbindung abgelehnt. Bitte den Port prüfen und ob der Server läuft.",
+        "tls": "Das Zertifikat des Servers wurde abgelehnt. Ein selbst signiertes Zertifikat muss im Tiedenwerk-Container als vertrauenswürdig hinterlegt sein.",
+        "timeout": "Der Server hat zu lange nicht geantwortet.",
+        "unknown": "Dort konnten keine Kalender gelesen werden. Bitte die Adresse prüfen und erneut versuchen."
+      }
     },
     "recycleBin": {
       "title": "Papierkorb",
@@ -3435,6 +3460,8 @@
       "empty": "Noch keine Tokens",
       "emptyHint": "Erstelle oben eines und füge es in Home Assistant ein, wenn danach gefragt wird.",
       "loadFailed": "Tokens konnten nicht geladen werden",
+      "createFailed": "Der Token konnte nicht erstellt werden. Bitte erneut versuchen.",
+      "createInvalid": "Gib dem Token einen Namen mit höchstens 100 Zeichen und mindestens eine Berechtigung.",
       "retry": "Erneut versuchen",
       "created": "Erstellt am {date}",
       "lastUsed": "zuletzt genutzt am {date}",
@@ -5236,6 +5263,7 @@
       "stonksName": "Stonks",
       "stonksDisabled": "Aktien, ETFs und Krypto auf einen Blick. Aktiviere das Plugin, um es zu nutzen.",
       "stonksEmpty": "Füge dein erstes Wertpapier hinzu, um es auf dem Dashboard zu verfolgen.",
+      "stonksLoadFailed": "Fehler beim Laden",
       "pocketMoneyName": "Taschengeld",
       "pocketMoneyDisabled": "Virtuelle Taschengeldkonten für die Kinder. Aktiviere das Plugin, um es zu nutzen.",
       "pocketMoneyEmpty": "Lege ein Konto an, um das Taschengeld zu verfolgen.",
@@ -5579,6 +5607,7 @@
     "loadingAria": "Abfuhrtermine werden geladen",
     "title": "Abfuhrplan",
     "emptyState": "Keine Abfuhr in den nächsten 14 Tagen",
+    "errorMessage": "Fehler beim Laden",
     "calendarTooltip": "Im Kalender anzeigen",
     "today": "Heute",
     "tomorrow": "Morgen",
@@ -5597,6 +5626,7 @@
   "weekOverviewWidget": {
     "loadingAria": "Wochenübersicht wird geladen",
     "title": "Wochenübersicht",
+    "errorMessage": "Fehler beim Laden",
     "weekEvents": "{count} Termine",
     "today": "Heute",
     "dayAria": "{date} – {count, plural, one {# Eintrag} other {# Einträge}}",
@@ -5650,6 +5680,7 @@
     "nextSchoolDayOn": "Nächster Schultag: {date}",
     "loadingAria": "Stundenplan wird geladen",
     "title": "Stundenplan",
+    "errorMessage": "Fehler beim Laden",
     "noChildTitle": "Kein Kind eingerichtet",
     "noChildDescription": "Markiere ein Familienmitglied als Kind",
     "childSelectAria": "Stundenplan von {name}",
@@ -5765,6 +5796,7 @@
       "testing": "Teste…",
       "ok": "Verbunden mit {locationName}",
       "fail": "Diese URL mit diesem Token nicht erreichbar. Bitte beides prüfen.",
+      "invalidToken": "Home Assistant hat das Zugriffstoken nicht akzeptiert.",
       "hideToken": "Token verbergen",
       "showToken": "Token anzeigen"
     },
@@ -6379,6 +6411,7 @@
   },
   "photosViewer": {
     "title": "Fotos",
+    "errorMessage": "Fehler beim Laden",
     "description": "Die Familien-Fotos durchsehen",
     "subtitle": "{count} Fotos",
     "loading": "Fotos werden geladen…",
@@ -6919,6 +6952,7 @@
     "offLink": "Einschalten unter Einstellungen → Benachrichtigungen",
     "offWallShort": "Dieser Bildschirm bekommt keine Benachrichtigungen: Einstellungen → Benachrichtigungen",
     "widgetEmpty": "Nichts für diesen Bildschirm in den letzten 14 Tagen.",
+    "errorMessage": "Fehler beim Laden",
     "bannerMore": "+{count} weitere",
     "bannerClose": "Schließen"
   }

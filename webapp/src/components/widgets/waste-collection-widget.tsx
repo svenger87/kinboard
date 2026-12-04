@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { useHomeEvents } from "@/hooks/use-home-data";
-import { WidgetCard } from "@/components/widget-card";
+import { WidgetCard, WidgetLoadFailed } from "@/components/widget-card";
 import type { LucideIcon } from "lucide-react";
 import type { Event } from "@/types/database";
 import { useTimeFormat } from "@/hooks/use-time-format";
@@ -141,13 +141,19 @@ export function WasteCollectionWidget({
   // Look ahead 14 days for waste collection events: Home's shared events
   // window, the Events widget's request rather than one of its own. `today`
   // re-renders at midnight, so the window and daysUntil follow the day.
-  const { today, data: events, isLoading } = useHomeEvents();
+  const { today, data: events, isLoading, isError } = useHomeEvents();
 
   // Filter and transform waste collection events
   const wasteEvents = useMemo(() => wasteCollections(events, today).slice(0, maxItems), [events, maxItems, today]);
 
   if (isLoading) {
     return <WasteCollectionSkeleton />;
+  }
+
+  // Without the events there is no telling which bins go out: say so rather
+  // than drop the card as if no collection were due.
+  if (isError && !events) {
+    return <WidgetLoadFailed icon={Trash2} title={t("title")} message={t("errorMessage")} className={className} />;
   }
 
   // Don't render if no waste collection events found

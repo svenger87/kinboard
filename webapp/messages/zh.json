@@ -108,7 +108,8 @@
       "hint": "拖动图片以调整裁剪范围",
       "reset": "重置",
       "cancel": "取消",
-      "save": "保存"
+      "save": "保存",
+      "failed": "无法裁剪图片。请重试或选择其他图片。"
     },
     "locationAutocomplete": {
       "placeholder": "输入地点…",
@@ -268,7 +269,8 @@
     }
   },
   "localeSwitcher": {
-    "label": "语言"
+    "label": "语言",
+    "changeFailed": "无法更改语言。请重试。"
   },
   "push": {
     "newItemOne": "新条目",
@@ -2068,6 +2070,7 @@
       "showToken": "显示令牌",
       "hideToken": "隐藏令牌",
       "connectionFailed": "连接失败",
+      "invalidToken": "Home Assistant 未接受该访问令牌。",
       "connectionSuccess": "连接成功！",
       "connecting": "连接中…",
       "connectSubmit": "连接",
@@ -2580,7 +2583,9 @@
       "create": "添加车辆",
       "creating": "添加中…",
       "save": "保存",
+      "saving": "正在保存…",
       "saved": "已保存",
+      "saveError": "无法保存车辆。请重试。",
       "delete": "删除车辆",
       "back": "返回",
       "needsConfig": "需要配置",
@@ -2904,7 +2909,17 @@
       "copyUrlTitle": "复制网址",
       "customColorTitle": "自定义颜色",
       "editAria": "编辑 {name}",
-      "deleteAria": "删除 {name}"
+      "deleteAria": "删除 {name}",
+      "testReasons": {
+        "badUrl": "这不是日历地址（应以 https:// 或 webcal:// 开头）",
+        "denied": "服务器拒绝访问；请确认这是公开或私密链接",
+        "notFound": "该地址没有内容；链接可能已失效",
+        "http": "服务器返回了错误",
+        "tooLarge": "日历过大",
+        "notCalendar": "该地址返回的是网页，不是日历",
+        "unreachable": "无法连接服务器",
+        "unknown": "无法读取该订阅"
+      }
     },
     "localCalendars": {
       "title": "本地日历",
@@ -3365,6 +3380,7 @@
       "savingLabel": "保存中…",
       "toastAdded": "{count, plural, one {已添加 1 个日历} other {已添加 # 个日历}}",
       "toastAddFailed": "某些日历无法添加",
+      "addFailedAlreadyAdded": "{name}（已添加）",
       "toastUpdated": "日历已更新",
       "toastDeleted": "日历已移除",
       "toastError": "出错了",
@@ -3378,7 +3394,16 @@
       "wasteBadge": "垃圾",
       "customColorTitle": "自定义颜色",
       "editAria": "编辑 {name}",
-      "deleteAria": "移除 {name}"
+      "deleteAria": "移除 {name}",
+      "discoverErrors": {
+        "auth": "登录失败。请检查用户名和密码。",
+        "notFound": "该地址没有 CalDAV 服务。请尝试服务器根地址，例如 https://cloud.example.com/remote.php/dav",
+        "dns": "找不到服务器。请检查主机名。",
+        "refused": "连接被拒绝。请检查端口以及服务器是否在运行。",
+        "tls": "服务器证书被拒绝。自签名证书需要在 Tiedenwerk 容器中设为受信任。",
+        "timeout": "服务器响应超时。",
+        "unknown": "无法从该地址读取日历。请检查地址后重试。"
+      }
     },
     "recycleBin": {
       "title": "回收站",
@@ -3435,6 +3460,8 @@
       "empty": "尚无令牌",
       "emptyHint": "在上方创建一个，然后在 Home Assistant 询问时粘贴到其中。",
       "loadFailed": "无法加载令牌",
+      "createFailed": "无法创建令牌。请重试。",
+      "createInvalid": "请为令牌填写不超过 100 个字符的名称，并至少选择一项权限。",
       "retry": "重试",
       "created": "创建于 {date}",
       "lastUsed": "上次使用 {date}",
@@ -5236,6 +5263,7 @@
       "stonksName": "Stonks",
       "stonksDisabled": "一目了然地查看股票、ETF 和加密货币。启用插件以使用它。",
       "stonksEmpty": "添加你的第一个代码以在仪表盘上跟踪它。",
+      "stonksLoadFailed": "加载失败",
       "pocketMoneyName": "零花钱",
       "pocketMoneyDisabled": "为孩子们准备的虚拟零花钱账户。启用插件以使用它。",
       "pocketMoneyEmpty": "设置一个账户以开始跟踪零花钱。",
@@ -5579,6 +5607,7 @@
     "loadingAria": "正在加载垃圾回收日程",
     "title": "垃圾回收日程",
     "emptyState": "未来 14 天没有垃圾回收",
+    "errorMessage": "加载失败",
     "calendarTooltip": "在日历中查看",
     "today": "今天",
     "tomorrow": "明天",
@@ -5597,6 +5626,7 @@
   "weekOverviewWidget": {
     "loadingAria": "正在加载周概览",
     "title": "周概览",
+    "errorMessage": "加载失败",
     "weekEvents": "{count} 个事件",
     "today": "今天",
     "dayAria": "{date} – {count, plural, one {# 个条目} other {# 个条目}}",
@@ -5650,6 +5680,7 @@
     "nextSchoolDayOn": "下一个上学日：{date}",
     "loadingAria": "正在加载课表",
     "title": "课表",
+    "errorMessage": "加载失败",
     "noChildTitle": "尚未设置孩子",
     "noChildDescription": "将一名家庭成员标记为孩子",
     "childSelectAria": "{name} 的课表",
@@ -5765,6 +5796,7 @@
       "testing": "测试中…",
       "ok": "已连接到 {locationName}",
       "fail": "无法使用该令牌访问该 URL。仔细检查两者。",
+      "invalidToken": "Home Assistant 未接受该访问令牌。",
       "hideToken": "隐藏令牌",
       "showToken": "显示令牌"
     },
@@ -6379,6 +6411,7 @@
   },
   "photosViewer": {
     "title": "照片",
+    "errorMessage": "加载失败",
     "description": "浏览家庭照片库",
     "subtitle": "{count} 张照片",
     "loading": "正在加载照片…",
@@ -6919,6 +6952,7 @@
     "offLink": "在 设置 → 通知 中开启",
     "offWallShort": "此屏幕不接收通知：设置 → 通知",
     "widgetEmpty": "最近 14 天没有发给此屏幕的通知。",
+    "errorMessage": "加载失败",
     "bannerMore": "还有 {count} 条",
     "bannerClose": "关闭"
   }

@@ -83,10 +83,12 @@ export async function POST(request: NextRequest) {
   try {
     calendars = await discoverCaldavCalendars({ serverUrl, username, password });
   } catch (err) {
-    const message = describeDiscoveryError(err);
+    const { message, reason } = describeDiscoveryError(err);
     // Logged without the server URL's userinfo or any credential material.
     console.warn(`[caldav-discover] Discovery failed: ${message}`);
-    return NextResponse.json({ ok: false, error: message }, { status: 200 });
+    // `reason` is what the settings page shows a translated sentence for;
+    // `error` stays the English text for logs and older clients.
+    return NextResponse.json({ ok: false, error: message, reason }, { status: 200 });
   }
 
   return NextResponse.json({ ok: true, calendars });
@@ -97,28 +99,36 @@ export async function POST(request: NextRequest) {
  * surfaces raw fetch errors, and "fetch failed" in a toast tells a user
  * nothing about whether they typed the host wrong or the password wrong.
  */
-function describeDiscoveryError(err: unknown): string {
-  if (err instanceof CaldavAuthError) return err.message;
+type DiscoveryFailure = "auth" | "not_found" | "dns" | "refused" | "tls" | "timeout" | "unknown";
+
+function describeDiscoveryError(err: unknown): { message: string; reason: DiscoveryFailure } {
+  if (err instanceof CaldavAuthError) return { message: err.message, reason: "auth" };
 
   const raw = err instanceof Error ? err.message : String(err);
 
   if (/401|unauthor/i.test(raw)) {
-    return "Authentication failed — check the username and password";
+    return { message: "Authentication failed — check the username and password", reason: "auth" };
   }
   if (/404/.test(raw)) {
-    return "No CalDAV service at that URL — try the server root, e.g. https://cloud.example.com/remote.php/dav";
+    return {
+      message: "No CalDAV service at that URL — try the server root, e.g. https://cloud.example.com/remote.php/dav",
+      reason: "not_found",
+    };
   }
   if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(raw)) {
-    return "Server not found — check the hostname";
+    return { message: "Server not found — check the hostname", reason: "dns" };
   }
   if (/ECONNREFUSED/i.test(raw)) {
-    return "Connection refused — check the port and that the server is running";
+    return { message: "Connection refused — check the port and that the server is running", reason: "refused" };
   }
   if (/certificate|self.signed|SSL|TLS/i.test(raw)) {
-    return "TLS certificate rejected — a self-signed certificate needs to be trusted by the Tiedenwerk container";
+    return {
+      message: "TLS certificate rejected — a self-signed certificate needs to be trusted by the Tiedenwerk container",
+      reason: "tls",
+    };
   }
   if (/abort|timeout/i.test(raw)) {
-    return "Timed out while contacting the server";
+    return { message: "Timed out while contacting the server", reason: "timeout" };
   }
-  return raw;
+  return { message: raw, reason: "unknown" };
 }

@@ -51,6 +51,8 @@ export function usePhotoLibrary(limit = 200, albumId?: string): {
   source: PhotoSourceId | undefined;
   /** True when the source is configured but has nothing to show. */
   isEmpty: boolean;
+  /** The chosen source's request failed and nothing is loaded: not the same as empty. */
+  isError: boolean;
   /** The chosen source feeds the idle screen and cannot be browsed. */
   screensaverOnly: boolean;
 } {
@@ -130,10 +132,15 @@ export function usePhotoLibrary(limit = 200, albumId?: string): {
           ? false
           : immich.isLoading);
 
+  const active =
+    source === "upload" ? uploaded : source === "dlna" ? dlna : source === "icloud" ? icloud : source === "unsplash" ? null : immich;
+  const isError = !!active && active.isError && active.data === undefined;
+
   return {
     photos,
     isLoading,
     source,
+    isError,
     isEmpty: !isLoading && photos.length === 0,
     screensaverOnly: !isBrowsableSource(source),
   };

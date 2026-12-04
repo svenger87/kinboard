@@ -108,7 +108,8 @@
       "hint": "Drag the image to adjust the crop",
       "reset": "Reset",
       "cancel": "Cancel",
-      "save": "Save"
+      "save": "Save",
+      "failed": "The image could not be cropped. Try again or choose another picture."
     },
     "locationAutocomplete": {
       "placeholder": "Enter a location…",
@@ -268,7 +269,8 @@
     }
   },
   "localeSwitcher": {
-    "label": "Language"
+    "label": "Language",
+    "changeFailed": "The language could not be changed. Try again."
   },
   "push": {
     "newItemOne": "New item",
@@ -2068,6 +2070,7 @@
       "showToken": "Show token",
       "hideToken": "Hide token",
       "connectionFailed": "Connection failed",
+      "invalidToken": "Home Assistant did not accept the access token.",
       "connectionSuccess": "Connection successful!",
       "connecting": "Connecting…",
       "connectSubmit": "Connect",
@@ -2580,7 +2583,9 @@
       "create": "Add vehicle",
       "creating": "Adding…",
       "save": "Save",
+      "saving": "Saving…",
       "saved": "Saved",
+      "saveError": "Could not save the vehicle. Please try again.",
       "delete": "Delete vehicle",
       "back": "Back",
       "needsConfig": "Needs configuration",
@@ -2904,7 +2909,17 @@
       "copyUrlTitle": "Copy URL",
       "customColorTitle": "Custom color",
       "editAria": "Edit {name}",
-      "deleteAria": "Delete {name}"
+      "deleteAria": "Delete {name}",
+      "testReasons": {
+        "badUrl": "that isn't a calendar address (it starts with https:// or webcal://)",
+        "denied": "the server refused access; check that this is the public or secret link",
+        "notFound": "nothing at that address; the link may have expired",
+        "http": "the server answered with an error",
+        "tooLarge": "the calendar is too large",
+        "notCalendar": "that address returns a web page, not a calendar",
+        "unreachable": "the server could not be reached",
+        "unknown": "the feed could not be read"
+      }
     },
     "localCalendars": {
       "title": "Local calendars",
@@ -3365,6 +3380,7 @@
       "savingLabel": "Saving…",
       "toastAdded": "{count, plural, one {1 calendar added} other {# calendars added}}",
       "toastAddFailed": "Some calendars could not be added",
+      "addFailedAlreadyAdded": "{name} (already added)",
       "toastUpdated": "Calendar updated",
       "toastDeleted": "Calendar removed",
       "toastError": "Something went wrong",
@@ -3378,7 +3394,16 @@
       "wasteBadge": "Waste",
       "customColorTitle": "Custom color",
       "editAria": "Edit {name}",
-      "deleteAria": "Remove {name}"
+      "deleteAria": "Remove {name}",
+      "discoverErrors": {
+        "auth": "Sign-in failed. Check the username and password.",
+        "notFound": "No CalDAV service at that address. Try the server root, e.g. https://cloud.example.com/remote.php/dav",
+        "dns": "Server not found. Check the host name.",
+        "refused": "Connection refused. Check the port and that the server is running.",
+        "tls": "The server's certificate was rejected. A self-signed certificate has to be trusted by the Tiedenwerk container.",
+        "timeout": "The server took too long to answer.",
+        "unknown": "No calendars could be read there. Check the address and try again."
+      }
     },
     "recycleBin": {
       "title": "Recycle bin",
@@ -3435,6 +3460,8 @@
       "empty": "No tokens yet",
       "emptyHint": "Create one above, then paste it into Home Assistant when it asks.",
       "loadFailed": "Could not load the tokens",
+      "createFailed": "Could not create the token. Try again.",
+      "createInvalid": "Give the token a name of up to 100 characters and at least one permission.",
       "retry": "Try again",
       "created": "Created {date}",
       "lastUsed": "last used {date}",
@@ -5236,6 +5263,7 @@
       "stonksName": "Stonks",
       "stonksDisabled": "Watch stocks, ETFs and crypto at a glance. Enable the plugin to use it.",
       "stonksEmpty": "Add your first ticker to track it on the dashboard.",
+      "stonksLoadFailed": "Failed to load",
       "pocketMoneyName": "Pocket Money",
       "pocketMoneyDisabled": "Virtual pocket-money accounts for the kids. Enable the plugin to use it.",
       "pocketMoneyEmpty": "Set up an account to start tracking pocket money.",
@@ -5579,6 +5607,7 @@
     "loadingAria": "Loading waste schedule",
     "title": "Waste schedule",
     "emptyState": "No collections in the next 14 days",
+    "errorMessage": "Failed to load",
     "calendarTooltip": "View in calendar",
     "today": "Today",
     "tomorrow": "Tomorrow",
@@ -5597,6 +5626,7 @@
   "weekOverviewWidget": {
     "loadingAria": "Loading week overview",
     "title": "Week overview",
+    "errorMessage": "Failed to load",
     "weekEvents": "{count} events",
     "today": "Today",
     "dayAria": "{date} – {count, plural, one {# entry} other {# entries}}",
@@ -5650,6 +5680,7 @@
     "nextSchoolDayOn": "Next school day: {date}",
     "loadingAria": "Loading schedule",
     "title": "Schedule",
+    "errorMessage": "Failed to load",
     "noChildTitle": "No child set up",
     "noChildDescription": "Mark a family member as a child",
     "childSelectAria": "Schedule for {name}",
@@ -5765,6 +5796,7 @@
       "testing": "Testing…",
       "ok": "Connected to {locationName}",
       "fail": "Couldn't reach that URL with that token. Double-check both.",
+      "invalidToken": "Home Assistant did not accept the access token.",
       "hideToken": "Hide token",
       "showToken": "Show token"
     },
@@ -6379,6 +6411,7 @@
   },
   "photosViewer": {
     "title": "Photos",
+    "errorMessage": "Failed to load",
     "description": "Browse the family photo library",
     "subtitle": "{count} photos",
     "loading": "Loading photos…",
@@ -6919,6 +6952,7 @@
     "offLink": "Switch them on in Settings → Notifications",
     "offWallShort": "This screen gets no notifications: Settings → Notifications",
     "widgetEmpty": "Nothing for this screen in the last 14 days.",
+    "errorMessage": "Failed to load",
     "bannerMore": "+{count} more",
     "bannerClose": "Close"
   }

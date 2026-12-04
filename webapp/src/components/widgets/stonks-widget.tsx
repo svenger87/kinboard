@@ -9,13 +9,14 @@ import { useTickers } from "@/hooks/use-tickers";
 import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { getDriver } from "@/plugins/stonks/drivers/registry";
 import { PluginDiscoverCard } from "./plugin-discover-card";
+import { WidgetLoadFailed } from "@/components/widget-card";
 
 const ROTATE_INTERVAL_MS = 8000;
 
 export function StonksWidget() {
   const t = useTranslations("dashboard.pluginDiscover");
   const enabled = useIsPluginEnabled("stonks");
-  const { data: tickers = [] } = useTickers();
+  const { data: tickers = [], isError: tickersFailed, data: tickersLoaded } = useTickers();
   const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
@@ -37,6 +38,10 @@ export function StonksWidget() {
         ctaHref="/settings/plugins"
       />
     );
+  }
+  // A failed request is not an empty watch list: "add your first" would be wrong.
+  if (tickersFailed && !tickersLoaded) {
+    return <WidgetLoadFailed icon={LineChart} title={t("stonksName")} message={t("stonksLoadFailed")} />;
   }
   if (tickers.length === 0) {
     return (

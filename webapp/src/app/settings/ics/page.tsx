@@ -49,6 +49,7 @@ import {
 } from "@/hooks";
 import type { Calendar } from "@/types/database";
 import { copyText } from "@/lib/clipboard";
+import { icsTestReasonKey } from "@/lib/ics-failure";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 const PRESET_COLORS = [
@@ -77,6 +78,7 @@ interface TestResult {
   eventCount?: number;
   firstEventTitle?: string | null;
   error?: string;
+  reason?: string;
 }
 
 const emptyForm = (): FeedFormState => ({
@@ -90,6 +92,7 @@ const emptyForm = (): FeedFormState => ({
 
 export default function IcsSettingsPage() {
   const t = useTranslations("settings.ics");
+  const tReasons = useTranslations("settings.ics.testReasons");
   const tCommon = useTranslations("common");
   const intlLocale = useIntlLocale();
 
@@ -110,9 +113,8 @@ export default function IcsSettingsPage() {
         }),
       });
     } catch (err) {
-      toast.error(t("syncErrorTitle"), {
-        description: err instanceof Error ? err.message : "",
-      });
+      console.error("ICS sync failed", err);
+      toast.error(t("syncErrorTitle"));
     }
   }
 
@@ -161,9 +163,11 @@ export default function IcsSettingsPage() {
         body: JSON.stringify({ url: form.url.trim() }),
       });
       const data = (await res.json()) as TestResult;
+      if (!data.ok) console.warn("ICS feed test failed:", data.error);
       setTestResult(data);
-    } catch {
-      setTestResult({ ok: false, error: "Network error" });
+    } catch (err) {
+      console.error("ICS feed test failed", err);
+      setTestResult({ ok: false });
     } finally {
       setIsTesting(false);
     }
@@ -491,7 +495,7 @@ export default function IcsSettingsPage() {
                       ? testResult.eventCount === 0
                         ? t("testNoEvents")
                         : t("testSuccess", { count: testResult.eventCount ?? 0 })
-                      : t("testFailed", { error: testResult.error ?? "Unknown" })}
+                      : t("testFailed", { error: tReasons(icsTestReasonKey(testResult.reason)) })}
                   </span>
                 )}
               </div>

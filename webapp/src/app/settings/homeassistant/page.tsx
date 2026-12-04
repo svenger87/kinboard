@@ -60,6 +60,7 @@ import { IntegrationStatusBanner } from "@/components/integration-status-banner"
 import Link from "next/link";
 import { humanizeDomain } from "@/lib/ha-entity-display";
 import type { DashboardCard, HAEntity } from "@/types/home-assistant";
+import { errorMessageKey } from "@/lib/user-error";
 
 function HomeAssistantSettingsContent() {
   const t = useTranslations("settings.homeassistant");
@@ -168,9 +169,8 @@ function HomeAssistantSettingsContent() {
       setAccessToken("");
       setTestSuccess(false);
     } catch (error) {
-      setConnectError(
-        error instanceof Error ? error.message : t("connectionFailed")
-      );
+      console.error("Home Assistant connect failed", error);
+      setConnectError(t(errorMessageKey(error, { statuses: { 401: "invalidToken" }, fallback: "connectionFailed" })));
     }
   };
 

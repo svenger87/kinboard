@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { LOCALES } from "@/i18n/locales";
 import { postLocale } from "@/lib/locale-client";
@@ -29,6 +30,7 @@ export function LocaleSwitcher({ className }: { className?: string }) {
       if (!isSame) router.refresh();
     } catch (e) {
       console.error(e);
+      toast.error(t("changeFailed"));
     } finally {
       setPending(null);
     }

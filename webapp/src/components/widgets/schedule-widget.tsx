@@ -24,6 +24,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WidgetLoadFailed } from "@/components/widget-card";
 import {
   Tooltip,
   TooltipContent,
@@ -158,6 +159,7 @@ function ScheduleWidgetSkeleton() {
 export interface ScheduleSource {
   people: ReturnType<typeof usePeople>["data"];
   isLoading: boolean;
+  isError?: boolean;
 }
 
 /**
@@ -177,6 +179,7 @@ export function useScheduleDay(propPersonId: string | undefined, shared?: Schedu
   const ownPeople = usePeople({ enabled: !shared });
   const people = shared ? shared.people : ownPeople.data;
   const loadingPeople = shared ? shared.isLoading : ownPeople.isLoading;
+  const peopleFailed = shared ? !!shared.isError : ownPeople.isError;
 
   // Get all children for the selector
   const children = people?.filter((p) => p.is_child) || [];
@@ -185,7 +188,7 @@ export function useScheduleDay(propPersonId: string | undefined, shared?: Schedu
   const firstChild = children[0];
   const personId = propPersonId || selectedChildId || firstChild?.id;
 
-  const { data: schedules, isLoading: loadingSchedules } = useSchedules(personId);
+  const { data: schedules, isLoading: loadingSchedules, isError: schedulesFailed } = useSchedules(personId);
   const { data: widgetSettings } = useSetting<ScheduleWidgetSettings>(SETTINGS_KEYS.scheduleWidget, DEFAULT_SCHEDULE_WIDGET_SETTINGS);
 
   // Which days have no school: the server's rule (lib/school-day-rule.ts),
@@ -206,6 +209,9 @@ export function useScheduleDay(propPersonId: string | undefined, shared?: Schedu
   // Waiting for the holidays too: lessons first and a day off a moment later
   // would flash a timetable nobody has today (the card shows its skeleton).
   const loading = loadingSchedules || loadingPeople || loadingBreaks;
+  // Failed, with nothing loaded: without the people the card would say no
+  // child is set up, without the timetable that there are no lessons today.
+  const failed = (peopleFailed && !people) || (schedulesFailed && !schedules);
 
   // day_of_week is JavaScript's: 0 = Sunday … 6 = Saturday.
   const nowTime = `${currentTime.getHours().toString().padStart(2, "0")}:${currentTime.getMinutes().toString().padStart(2, "0")}`;
@@ -260,6 +266,7 @@ export function useScheduleDay(propPersonId: string | undefined, shared?: Schedu
 
   return {
     loading,
+    failed,
     personId,
     children,
     setSelectedChildId,
@@ -290,6 +297,7 @@ export function ScheduleWidget({
   const t = useTranslations("scheduleWidget");
   const {
     loading,
+    failed,
     personId,
     children,
     setSelectedChildId,
@@ -310,6 +318,10 @@ export function ScheduleWidget({
 
   if (loading) {
     return <ScheduleWidgetSkeleton />;
+  }
+
+  if (failed) {
+    return <WidgetLoadFailed icon={GraduationCap} title={t("title")} message={t("errorMessage")} className={className} />;
   }
 
   // No child configured

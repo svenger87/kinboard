@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { useHomeDataContext } from "@/components/layouts/home-data-context";
 import { useWeekOverview } from "@/components/widgets/week-overview-widget";
 import type { HomeWidgetProps } from "./shared";
-import { HomeCard, HomeCardHeader, homePadPx, useHeadEm } from "./frame";
+import { HomeCard, HomeCardHeader, HomeEmptyLine, homePadPx, useHeadEm } from "./frame";
 import { useEm, useShrinkStep } from "./rest-shared";
 import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
@@ -44,11 +44,15 @@ export function WeekOverviewHomeWidget({ box }: HomeWidgetProps) {
   const dateLocale = useDateFnsLocale();
   const intlLocale = useIntlLocale();
   const home = useHomeDataContext();
-  const { isLoading, weekDays, holidays, totalWeekEvents, weekHasHoliday, holidayDayLabel, maxItems } = useWeekOverview({
+  const { isLoading, isError, weekDays, holidays, totalWeekEvents, weekHasHoliday, holidayDayLabel, maxItems } = useWeekOverview({
     events: home.events,
     todos: home.todos,
     birthdays: home.birthdays,
     isLoading: home.eventsLoading || home.todosLoading || home.birthdaysLoading,
+    isError:
+      (home.eventsError && !home.events) ||
+      (home.todosError && !home.todos) ||
+      (home.birthdaysError && !home.birthdays),
   });
 
   const ref = useRef<HTMLDivElement>(null);
@@ -67,6 +71,13 @@ export function WeekOverviewHomeWidget({ box }: HomeWidgetProps) {
     return (
       <HomeCard ref={ref} testId="home-week-overview" icon={CalendarDays} title={t("title")} href="/calendar" bodyClassName="animate-pulse">
         <span />
+      </HomeCard>
+    );
+  }
+  if (isError) {
+    return (
+      <HomeCard ref={ref} testId="home-week-overview" icon={CalendarDays} title={t("title")} href="/calendar">
+        <HomeEmptyLine text={t("errorMessage")} />
       </HomeCard>
     );
   }

@@ -23,7 +23,7 @@ const keyOf = (n: AreaNotification) => n.id;
  */
 export function NotificationsHomeWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("notificationArea");
-  const { rows, unread } = useDeviceNotifications();
+  const { rows, unread, isError, data } = useDeviceNotifications();
   const on = useDeviceNotificationsOn();
   const mark = useMarkNotificationsRead();
 
@@ -57,7 +57,9 @@ export function NotificationsHomeWidget({ editing }: HomeWidgetProps) {
 
   const empty = on.data === false
     ? <HomeEmptyLine text={t("offWallShort")} href="/settings/notifications" />
-    : <HomeEmptyLine text={t("widgetEmpty")} />;
+    : isError && !data
+      ? <HomeEmptyLine text={t("errorMessage")} />
+      : <HomeEmptyLine text={t("widgetEmpty")} />;
 
   return (
     <HomeCard list
