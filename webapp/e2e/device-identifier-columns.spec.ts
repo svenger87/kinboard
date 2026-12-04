@@ -289,9 +289,16 @@ test.describe("against a running stack", () => {
     const learned = learn.status === 200 ? (learn.body as { hardware_id?: string }[])[0]?.hardware_id : undefined;
     expect(learned, "a family token read another device's hardware_id").toBeUndefined();
     const wrong = await resume(B.id, learned ?? `claude-devids-guess-${randomUUID()}`);
-    expect(wrong.status, JSON.stringify(wrong.body)).toBe(403);
+    // Refused, with nothing of a session in the answer.
+    expect(wrong.status, JSON.stringify(wrong.body)).toBe(401);
+    expect(wrong.body).toEqual({ error: "not recognised" });
     expect(JSON.stringify(wrong.body)).not.toContain(B.hw);
-    // The control: B's own pair signs B in, so the 403 above is the check, not a broken route.
+    // And the very answer an id that exists nowhere gets: a wrong hardware id
+    // does not tell a caller that B's id is real.
+    const nobody = await resume(randomUUID(), `claude-devids-guess-${randomUUID()}`);
+    expect(nobody.status, JSON.stringify(nobody.body)).toBe(wrong.status);
+    expect(nobody.body).toEqual(wrong.body);
+    // The control: B's own pair signs B in, so the 401 above is the check, not a broken route.
     const right = await resume(B.id, B.hw);
     expect(right.status, JSON.stringify(right.body)).toBe(200);
     expect(JSON.stringify(right.body)).not.toContain(B.hw);
