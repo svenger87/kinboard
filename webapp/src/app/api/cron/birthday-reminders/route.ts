@@ -104,7 +104,9 @@ export async function POST(request: NextRequest) {
 
   const { data: birthdaysData, error: birthdaysError } = await supabase
     .from("birthdays")
-    .select("id, family_id, name, date, notify_days_before");
+    .select("id, family_id, name, date, notify_days_before")
+    // The service role sees the recycle bin too; a binned birthday is gone.
+    .is("deleted_at", null);
 
   if (birthdaysError) {
     console.error("[birthday-reminders] Error fetching birthdays:", birthdaysError);

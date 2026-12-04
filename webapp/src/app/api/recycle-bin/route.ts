@@ -71,7 +71,12 @@ export async function GET(request: NextRequest) {
     }
 
     const { data, error } = await q.order("deleted_at", { ascending: false }).limit(200);
-    if (error || !data) continue;
+    if (error || !data) {
+      // One table that cannot be read must not hide the others, but it must
+      // not vanish from the bin without a word either.
+      console.error(`[recycle-bin] could not list ${table}:`, error);
+      continue;
+    }
 
     for (const row of data as Record<string, unknown>[]) {
       items.push(describeDeletedRow(table as RecyclableTable, row));

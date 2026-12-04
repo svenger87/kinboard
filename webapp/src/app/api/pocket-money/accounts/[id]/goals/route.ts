@@ -32,6 +32,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     .from("pocket_money_goals")
     .select("*")
     .eq("account_id", id)
+    // The service role bypasses the policy that hides binned goals.
+    .is("deleted_at", null)
     .order("position", { ascending: true });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -65,7 +67,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  // Determine next position.
+  // Determine next position. Binned goals count too, so one restored later
+  // does not share its place with a newer goal.
   const { data: maxRow } = await (supabase as any)
     .from("pocket_money_goals")
     .select("position")
@@ -74,14 +77,32 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .limit(1)
     .maybeSingle();
 
-  // First active goal becomes is_primary by default.
+  // First active goal becomes is_primary by default. A goal in the recycle
+  // bin is not one: it is gone from the child's page.
   const { data: existingActive } = await (supabase as any)
     .from("pocket_money_goals")
     .select("id")
     .eq("account_id", accountId)
     .eq("status", "active")
+    .is("deleted_at", null)
     .limit(1);
   const isPrimary = !existingActive || existingActive.length === 0;
+
+  // A binned goal keeps its is_primary flag, and the one-primary index does
+  // not know about the bin: a binned primary would make this insert fail, and
+  // come back from the bin as a second primary. It goes back as a plain goal.
+  if (isPrimary) {
+    const { error: demoteError } = await (supabase as any)
+      .from("pocket_money_goals")
+      .update({ is_primary: false })
+      .eq("account_id", accountId)
+      .eq("is_primary", true)
+      .not("deleted_at", "is", null);
+    if (demoteError) {
+      console.error("[pocket-money] goal demote error:", demoteError);
+      return NextResponse.json({ error: demoteError.message }, { status: 500 });
+    }
+  }
 
   const { data, error } = await (supabase as any)
     .from("pocket_money_goals")

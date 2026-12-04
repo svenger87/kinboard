@@ -102,7 +102,9 @@ export async function POST(request: NextRequest) {
       .from("todos")
       .select("*")
       .eq("family_id", familyId)
-      .eq("completed", false);
+      .eq("completed", false)
+      // The service role sees the recycle bin too; a binned task is gone.
+      .is("deleted_at", null);
 
     const todos = (todosData || []) as TodoRow[];
 
@@ -112,7 +114,8 @@ export async function POST(request: NextRequest) {
       .select("*")
       .eq("family_id", familyId)
       .neq("recurrence", "once")
-      .not("recurrence", "is", null);
+      .not("recurrence", "is", null)
+      .is("deleted_at", null);
 
     const recurringTodos = (recurringData || []) as TodoRow[];
 

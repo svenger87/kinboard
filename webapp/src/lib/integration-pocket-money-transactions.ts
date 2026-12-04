@@ -405,8 +405,10 @@ export const livePocketMoneyTransactionDeps: PocketMoneyTransactionDeps = {
   async familyAccounts(familyId) {
     const rows = must(
       await db().from("pocket_money_accounts")
-        .select("id, person_id")
+        .select("id, person_id, people!inner(deleted_at)")
         .eq("family_id", familyId)
+        // A child in the recycle bin is not listed, nor is their money.
+        .is("people.deleted_at", null)
         .order("created_at", { ascending: true }),
       "read the family's accounts",
     ) as { id: string; person_id: string }[];

@@ -4,9 +4,9 @@ import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/db/client";
 import { useFamilyStore } from "@/stores/family-store";
 import { showUndoToast } from "@/lib/undo-toast";
+import { restoreFromBin } from "@/lib/recycle-bin";
 import {
   Cake,
   Plus,
@@ -90,7 +90,7 @@ import {
   useSwipeNavigation,
   queryKeys,
 } from "@/hooks";
-import type { Birthday, BirthdayGiftIdea } from "@/types/database";
+import type { Birthday } from "@/types/database";
 import { formatDay } from "@/lib/format-day";
 
 function BirthdaysSkeleton() {
@@ -286,21 +286,6 @@ export default function BirthdaysPage() {
   };
 
   const handleDelete = async (birthday: Birthday) => {
-    const supabase = createClient();
-    // Gift ideas aren't loaded at the list level (only fetched per-dialog via
-    // useGiftIdeas), so snapshot them just-in-time before the cascade-delete
-    // wipes them out.
-    let giftIdeaSnapshot: BirthdayGiftIdea[] = [];
-    try {
-      const { data } = await (supabase as any)
-        .from("birthday_gift_ideas")
-        .select("*")
-        .eq("birthday_id", birthday.id);
-      giftIdeaSnapshot = (data as BirthdayGiftIdea[] | null) ?? [];
-    } catch {
-      // Best-effort snapshot — undo will still restore the birthday itself.
-    }
-
     try {
       await deleteBirthday.mutateAsync(birthday.id);
       showUndoToast({
@@ -308,20 +293,11 @@ export default function BirthdaysPage() {
         undoLabel: tCommon("undo"),
         errorMessage: tCommon("undoFailed"),
         onUndo: async () => {
-          const undoClient = createClient();
-          const { error: birthdayError } = await (undoClient as any)
-            .from("birthdays")
-            .insert(birthday);
-          if (birthdayError) throw birthdayError;
-          if (giftIdeaSnapshot.length > 0) {
-            const { error: giftError } = await (undoClient as any)
-              .from("birthday_gift_ideas")
-              .insert(giftIdeaSnapshot);
-            if (giftError) throw giftError;
-          }
-          if (family?.id) {
-            queryClient.invalidateQueries({ queryKey: queryKeys.birthdays(family.id) });
-          }
+          // The gift ideas were never deleted: the trigger cancelled the
+          // cascade along with the delete, so they come back with it.
+          if (!family?.id) throw new Error("no family");
+          await restoreFromBin(family.id, "birthdays", birthday.id);
+          queryClient.invalidateQueries({ queryKey: queryKeys.birthdays(family.id) });
           queryClient.invalidateQueries({ queryKey: queryKeys.giftIdeas(birthday.id) });
         },
       });

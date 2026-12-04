@@ -283,8 +283,10 @@ export async function GET(request: NextRequest) {
 
         (supabase as any)
           .from("pocket_money_accounts")
-          .select("person_id, balance_cents, currency")
-          .eq("family_id", familyId),
+          .select("person_id, balance_cents, currency, people!inner(deleted_at)")
+          .eq("family_id", familyId)
+          // A child in the recycle bin has no purse here (it read as "?").
+          .is("people.deleted_at", null),
 
         // Bin collections live in an ordinary calendar flagged
         // is_waste_collection, so they are events like any other and need the
@@ -479,20 +481,23 @@ export async function GET(request: NextRequest) {
           target_amount_cents: number;
           pocket_money_accounts?: { person_id: string | null } | null;
         }[]
-      ).map((g) => {
-        const personId = g.pocket_money_accounts?.person_id ?? null;
-        const purse = personId ? balanceByPerson.get(personId) : undefined;
-        const target = g.target_amount_cents / 100;
-        const saved = Math.min(purse?.balance ?? 0, target);
-        return {
-          person: purse?.name ?? "?",
-          name: g.name,
-          target,
-          saved,
-          percent: target > 0 ? Math.round((saved / target) * 100) : 0,
-          currency: purse?.currency ?? "EUR",
-        };
-      });
+      )
+        // A goal of a child in the recycle bin goes with the child's purse.
+        .filter((g) => balanceByPerson.has(g.pocket_money_accounts?.person_id ?? ""))
+        .map((g) => {
+          const personId = g.pocket_money_accounts?.person_id ?? null;
+          const purse = personId ? balanceByPerson.get(personId) : undefined;
+          const target = g.target_amount_cents / 100;
+          const saved = Math.min(purse?.balance ?? 0, target);
+          return {
+            person: purse?.name ?? "?",
+            name: g.name,
+            target,
+            saved,
+            percent: target > 0 ? Math.round((saved / target) * 100) : 0,
+            currency: purse?.currency ?? "EUR",
+          };
+        });
 
       // -- the next bin ----------------------------------------------------
       const wasteCalendarIds = ((wasteCalendars.data ?? []) as { id: string }[]).map((c) => c.id);

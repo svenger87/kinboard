@@ -28,7 +28,6 @@ import { format } from "date-fns";
 import { toLocalDateKey } from "@/lib/local-date";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/db/client";
 import { useFamilyStore } from "@/stores/family-store";
 import { useTodoPoints } from "@/hooks/use-todo-points";
 import { usePointTotals } from "@/hooks/use-point-rewards";
@@ -42,6 +41,7 @@ import { readLook } from "@/lib/pocket-money/creatures/look";
 import type { Creature, Person } from "@/types/database";
 import { TodoDecorationFields, TodoEventsField } from "@/components/todo-decoration-fields";
 import { showUndoToast } from "@/lib/undo-toast";
+import { restoreFromBin } from "@/lib/recycle-bin";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -490,13 +490,9 @@ export default function TodosPage() {
           undoLabel: tCommon("undo"),
           errorMessage: tCommon("undoFailed"),
           onUndo: async () => {
-            const supabase = createClient();
-
-            const { error } = await supabase.from("todos").insert(taskSnapshot);
-            if (error) throw error;
-            if (family?.id) {
-              queryClient.invalidateQueries({ queryKey: queryKeys.todos(family.id) });
-            }
+            if (!family?.id) throw new Error("no family");
+            await restoreFromBin(family.id, "todos", taskSnapshot.id);
+            queryClient.invalidateQueries({ queryKey: queryKeys.todos(family.id) });
           },
         });
       }

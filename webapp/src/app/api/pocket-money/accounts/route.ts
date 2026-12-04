@@ -87,6 +87,8 @@ export async function POST(request: NextRequest) {
     .from("people")
     .select("id, family_id, is_child")
     .eq("id", body.person_id)
+    // A person in the recycle bin is not there to open an account for.
+    .is("deleted_at", null)
     .maybeSingle();
 
   if (personErr) {

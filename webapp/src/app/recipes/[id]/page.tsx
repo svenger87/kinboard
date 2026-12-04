@@ -52,9 +52,9 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/db/client";
 import { useFamilyStore } from "@/stores/family-store";
 import { showUndoToast } from "@/lib/undo-toast";
+import { restoreFromBin } from "@/lib/recycle-bin";
 import {
   useRecipe,
   useToggleRecipeFavorite,
@@ -71,7 +71,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { formatRecipeTime } from "@/lib/recipe-time";
 import { parseInstructions } from "@/lib/recipe-instructions";
-import type { RecipeInstruction, RecipeIngredient, MealType } from "@/types/database";
+import type { RecipeInstruction, MealType } from "@/types/database";
 
 // Difficulty colors
 const DIFFICULTY_COLORS: Record<string, { bg: string; text: string }> = {
@@ -142,23 +142,6 @@ export default function RecipeDetailPage() {
   const handleDelete = async () => {
     if (!recipe) return;
 
-    // recipe (ingredients included) is already loaded via useRecipe; tag
-    // assignments aren't, so fetch them just-in-time before the cascade delete.
-    const supabase = createClient();
-    let tagAssignmentSnapshot: { recipe_id: string; tag_id: string }[] = [];
-    try {
-      const { data } = await (supabase as any)
-        .from("recipe_tag_assignments")
-        .select("*")
-        .eq("recipe_id", recipeId);
-      tagAssignmentSnapshot = data ?? [];
-    } catch {
-      // Best-effort snapshot — undo will still restore the recipe + ingredients.
-    }
-
-    const { ingredients, tags: _tags, ...recipeSnapshot } = recipe;
-    const ingredientSnapshot = ingredients;
-
     try {
       await deleteRecipe.mutateAsync(recipeId);
       router.push("/recipes");
@@ -169,26 +152,11 @@ export default function RecipeDetailPage() {
         undoLabel: tCommon("undo"),
         errorMessage: tCommon("undoFailed"),
         onUndo: async () => {
-          const undoClient = createClient();
-          const { error: recipeError } = await (undoClient as any)
-            .from("recipes")
-            .insert(recipeSnapshot);
-          if (recipeError) throw recipeError;
-          if (ingredientSnapshot.length > 0) {
-            const { error: ingredientsError } = await (undoClient as any)
-              .from("recipe_ingredients")
-              .insert(ingredientSnapshot);
-            if (ingredientsError) throw ingredientsError;
-          }
-          if (tagAssignmentSnapshot.length > 0) {
-            const { error: tagsError } = await (undoClient as any)
-              .from("recipe_tag_assignments")
-              .insert(tagAssignmentSnapshot);
-            if (tagsError) throw tagsError;
-          }
-          if (family?.id) {
-            queryClient.invalidateQueries({ queryKey: recipeQueryKeys.all(family.id) });
-          }
+          // Ingredients and tags were never deleted: the trigger cancelled
+          // the cascade along with the delete, so they come back with it.
+          if (!family?.id) throw new Error("no family");
+          await restoreFromBin(family.id, "recipes", recipeId);
+          queryClient.invalidateQueries({ queryKey: recipeQueryKeys.all(family.id) });
         },
       });
     } catch {

@@ -8,9 +8,9 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/db/client";
 import { useFamilyStore } from "@/stores/family-store";
 import { showUndoToast } from "@/lib/undo-toast";
+import { restoreFromBin } from "@/lib/recycle-bin";
 import { PageHeader } from "@/components/page-header";
 import {
   ChefHat,
@@ -1938,23 +1938,16 @@ export default function MealPlannerPage() {
                   if (!entry) return;
                   try {
                     await deleteEntry.mutateAsync({ entryId: entry.id, weekStart });
-                    const { recipe, ...entrySnapshot } = entry;
                     showUndoToast({
                       message: t("entryDeleted"),
                       undoLabel: tCommon("undo"),
                       errorMessage: tCommon("undoFailed"),
                       onUndo: async () => {
-                        const supabase = createClient();
-
-                        const { error } = await (supabase as any)
-                          .from("meal_plan_entries")
-                          .insert(entrySnapshot);
-                        if (error) throw error;
-                        if (family?.id) {
-                          queryClient.invalidateQueries({
-                            queryKey: mealPlanQueryKeys.week(family.id, weekStart),
-                          });
-                        }
+                        if (!family?.id) throw new Error("no family");
+                        await restoreFromBin(family.id, "meal_plan_entries", entry.id);
+                        queryClient.invalidateQueries({
+                          queryKey: mealPlanQueryKeys.week(family.id, weekStart),
+                        });
                       },
                     });
                   } catch {

@@ -31,9 +31,11 @@ export async function processAllowance(client: PocketMoneyClient, now: Date): Pr
 
   const { data: accounts, error } = await client
     .from("pocket_money_accounts")
-    .select("id, family_id, weekly_allowance_cents, allowance_interval_days, last_allowance_at")
+    .select("id, family_id, weekly_allowance_cents, allowance_interval_days, last_allowance_at, people!inner(deleted_at)")
     .eq("allowance_day_of_week", dow)
-    .gt("weekly_allowance_cents", 0);
+    .gt("weekly_allowance_cents", 0)
+    // A child in the recycle bin is paid nothing until restored.
+    .is("people.deleted_at", null);
 
   if (error) {
     console.error("[cron/process-allowance] read error:", error);
@@ -102,8 +104,10 @@ export async function commitInterest(client: PocketMoneyClient, now: Date): Prom
   // before showing up in the balance the kid sees.
   const { data: accounts, error } = await client
     .from("pocket_money_accounts")
-    .select("id, pending_interest_cents")
-    .gt("pending_interest_cents", 0);
+    .select("id, pending_interest_cents, people!inner(deleted_at)")
+    .gt("pending_interest_cents", 0)
+    // A child in the recycle bin: what is pending waits for the restore.
+    .is("people.deleted_at", null);
 
   if (error) {
     console.error("[cron/commit-interest] read error:", error);
@@ -160,7 +164,9 @@ export async function accrueInterest(
 
   const { data: accounts, error } = await client
     .from("pocket_money_accounts")
-    .select("id, balance_cents, max_balance_eligible_cents, apr_bps, pending_interest_cents, pending_interest_micros, last_accrued_date");
+    .select("id, balance_cents, max_balance_eligible_cents, apr_bps, pending_interest_cents, pending_interest_micros, last_accrued_date, people!inner(deleted_at)")
+    // A child in the recycle bin earns no interest while there.
+    .is("people.deleted_at", null);
 
   if (error) {
     console.error("[cron/accrue-interest] read error:", error);
