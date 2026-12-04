@@ -36,14 +36,15 @@ jobs:
         run: |
           git clone "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git" wiki
 
+      # A mirror: a page deleted or renamed in docs/wiki/ is removed from the
+      # wiki too (it used to stay there, reachable from search and old links,
+      # with whatever it said when it was last published). README.md is this
+      # directory's own readme explaining the conventions — publishing it
+      # would create a stray "README" page in the wiki's navigation. The
+      # script refuses a source without Home.md, or one that would remove
+      # more than half the wiki's pages, so a broken checkout cannot empty it.
       - name: Sync
-        run: |
-          # README.md is this directory's own readme explaining the
-          # conventions — publishing it would create a stray "README"
-          # page in the wiki's navigation.
-          find docs/wiki -maxdepth 1 -name '*.md' ! -name 'README.md' -exec cp {} wiki/ \;
-          mkdir -p wiki/images
-          cp -r docs/wiki/images/. wiki/images/ 2>/dev/null || true
+        run: scripts/ci/wiki-mirror.sh docs/wiki wiki
 
       - name: Commit + push
         working-directory: wiki

@@ -64,11 +64,19 @@ on:
         type: boolean
         default: false
 
-# Don't waste minutes if multiple commits land on main quickly — only
-# the latest needs to publish.
+# One run per ref at a time, and a run on main is never cancelled: a docs
+# push right behind a code push used to cancel the code commit's build, and
+# the docs push then built nothing (its changes job compared against the code
+# commit), so that commit never got a sha- image and :main stayed behind.
+# Now the docs push waits, and its changes job compares against the last
+# commit whose images exist (scripts/ci/image-build-needed.sh). GitHub keeps
+# one waiting run per group: a third push replaces a second one still waiting,
+# and that third run then builds the second one's changes along with its own.
+# Elsewhere (a tag pushed twice, a manual run on a branch) the newer run
+# still cancels the older.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -206,6 +214,12 @@ jobs:
   # gate via an explicit job output rather than `paths-ignore`, because a
   # paths filter on a combined branches+tags trigger can wrongly skip tag
   # pushes (the release build).
+  #
+  # "Docs only" is measured against the last commit on main whose images
+  # exist in the registry, not against the previous push, whose build may
+  # never have finished (scripts/ci/image-build-needed.sh). No such commit
+  # among the last 50 (the first run, a history rewrite, the registry not
+  # answering): build.
   changes:
     name: Decide build
     runs-on: ubuntu-latest
@@ -215,6 +229,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Set up Buildx
+        if: github.ref_type != 'tag' && github.event_name == 'push'
+        uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        if: github.ref_type != 'tag' && github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - id: decide
         run: |
           if [[ "${{ inputs.copy_existing_tags }}" == "true" ]]; then
@@ -223,24 +247,7 @@ jobs:
           if [[ "${{ github.ref_type }}" == "tag" || "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             echo "build=true" >> "$GITHUB_OUTPUT"; echo "tag / manual → build"; exit 0
           fi
-          base="${{ github.event.before }}"
-          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
-            echo "build=true" >> "$GITHUB_OUTPUT"; echo "no base sha → build"; exit 0
-          fi
-          # A force-push (e.g. a history rewrite) leaves github.event.before
-          # pointing at a commit that no longer exists, so the diff below would
-          # abort with "bad object". Treat a missing base as "can't tell" and build.
-          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo "build=true" >> "$GITHUB_OUTPUT"; echo "base sha gone (force-push) → build"; exit 0
-          fi
-          changed=$(git diff --name-only "$base" "${{ github.sha }}")
-          echo "Changed files:"; echo "$changed"
-          # Build unless EVERY changed file is docs/markdown.
-          if echo "$changed" | grep -qvE '^(docs/|.*\.md$|LICENSE$)'; then
-            echo "build=true" >> "$GITHUB_OUTPUT"; echo "code changed → build"
-          else
-            echo "build=false" >> "$GITHUB_OUTPUT"; echo "docs-only → skip image build"
-          fi
+          scripts/ci/image-build-needed.sh "${{ github.sha }}" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build + push (${{ matrix.platform }})
@@ -1117,8 +1124,12 @@ jobs:
   release:
     name: Publish GitHub release
     runs-on: ubuntu-latest
-    # The updater too: the release's compose.yml names its image.
-    needs: [changes, merge, updater]
+    # The updater too: the release's compose.yml names its image. And the
+    # all-in-one and database images: a release is announced (and the
+    # Unraid template and store listings point at it) only once every image
+    # of that tag can be pulled; a failed one of them leaves the release
+    # unpublished, and a re-run of the failed jobs publishes it.
+    needs: [changes, merge, updater, aio-merge, postgres-merge]
     if: >-
       needs.changes.outputs.build == 'true' &&
       github.event_name == 'push' &&
