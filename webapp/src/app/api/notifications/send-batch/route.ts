@@ -5,6 +5,8 @@ import { getPushTranslator } from "@/lib/notifications/messages";
 import { getFamilyLocale } from "@/lib/family-locale";
 import type { PushSubscription, NotificationPreferences } from "@/types/database";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { familyTimeZone } from "@/lib/family-time";
+import { clockTime, inQuietHours } from "@/lib/notifications/delivery";
 
 export const dynamic = "force-dynamic";
 
@@ -88,9 +90,10 @@ export async function POST(request: NextRequest) {
       (preferences || []).map((p) => [p.device_id, p])
     );
 
-    // Filter subscriptions based on preferences and quiet hours
-    const now = new Date();
-    const currentTime = `${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
+    // Filter subscriptions based on preferences and quiet hours, on the
+    // family's clock (lib/notifications/delivery.ts).
+    const timeZone = await familyTimeZone(familyId, supabase);
+    const currentTime = clockTime(new Date(), timeZone);
 
     const eligibleSubscriptions = subscriptions.filter((sub) => {
       const prefs = prefsMap.get(sub.device_id);
@@ -101,25 +104,9 @@ export async function POST(request: NextRequest) {
       // Check if shopping notifications are enabled
       if (prefs.shopping_collaborative === false) return false;
 
-      // Check quiet hours
-      if (prefs.quiet_hours_enabled) {
-        const start = prefs.quiet_hours_start || "22:00";
-        const end = prefs.quiet_hours_end || "07:00";
-
-        // Handle overnight quiet hours (e.g., 22:00 - 07:00)
-        if (start > end) {
-          // Quiet if current time is after start OR before end
-          if (currentTime >= start || currentTime <= end) {
-            console.log(`[SendBatch] Device ${sub.device_id} in quiet hours`);
-            return false;
-          }
-        } else {
-          // Normal range (e.g., 12:00 - 14:00)
-          if (currentTime >= start && currentTime <= end) {
-            console.log(`[SendBatch] Device ${sub.device_id} in quiet hours`);
-            return false;
-          }
-        }
+      if (inQuietHours(prefs, currentTime)) {
+        console.log(`[SendBatch] Device ${sub.device_id} in quiet hours`);
+        return false;
       }
 
       return true;

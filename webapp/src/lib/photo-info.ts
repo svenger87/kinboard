@@ -71,3 +71,15 @@ export function composePhotoInfoLine(
   if (caption) segments.push(caption);
   return segments;
 }
+
+/**
+ * An Immich photo's taken-at, for photoTakenDateLabel. Immich's
+ * `localDateTime` is the camera's clock reading written as if it were UTC
+ * ("2025-03-14T23:30:00.000Z" for 23:30 there), so it is read at offset 0,
+ * as an upload without an EXIF offset is. Read in the wall's zone, a photo
+ * taken late in the evening said the next day east of UTC and one taken
+ * after midnight the day before west of it.
+ */
+export function immichTakenAt(localDateTime: string | null | undefined): { takenAt: string | null | undefined; takenAtUtcOffsetSec: number } {
+  return { takenAt: localDateTime, takenAtUtcOffsetSec: 0 };
+}

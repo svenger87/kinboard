@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useSetting } from "./use-supabase-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { immichTakenAt } from "@/lib/photo-info";
 import { useImmichMonthlyPhotos } from "./use-immich";
 import { useUnsplashMonthlyPhotos } from "./use-unsplash";
 import { useDlnaPhotos } from "./use-dlna";
@@ -155,7 +156,8 @@ export function usePhotoSource(): {
     return immichPhotos.map((photo) => ({
       id: photo.id,
       url: photo.url,
-      takenAt: photo.date,
+      // Immich's localDateTime: the camera's clock as if UTC, read at offset 0.
+      ...immichTakenAt(photo.date),
     }));
   }, [source, immichPhotos, unsplashPhotos, dlnaPhotos, icloudPhotos, uploaded]);
 

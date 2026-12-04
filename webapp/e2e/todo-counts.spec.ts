@@ -52,8 +52,8 @@ test("the Open and Done filters list what the counts count", () => {
 
 test("the page counts, shows progress and filters with these, and deletes only ticked-off rows", () => {
   const page = codeOnly(readFileSync(join(process.cwd(), "src/app/todos/page.tsx"), "utf8"));
-  expect(page).toContain("const counts = todoCounts(todos || []);");
-  expect(page).toContain("if (!matchesStatus(task, filterStatus)) return false;");
+  expect(page).toContain("const counts = todoCounts(todos || [], new Date(), timeZone);");
+  expect(page).toContain("if (!matchesStatus(task, filterStatus, new Date(), timeZone)) return false;");
   expect(page).toContain('t("progressDoneCount", { completed: doneCount, total: totalCount })');
   expect(page).toContain('subtitle={t("subtitle", { active: activeCount, recurring: recurringCount, completed: doneCount })}');
   expect(page).toContain('t("deleteCompletedButton", { count: completedCount })');

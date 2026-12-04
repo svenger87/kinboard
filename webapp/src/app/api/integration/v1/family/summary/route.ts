@@ -7,7 +7,7 @@ import { storedDateHasYear } from "@/lib/birthday";
 import { resolveDayContext } from "@/lib/attention/engine";
 import { detectWasteType } from "@/lib/waste-types";
 import { logApiError } from "@/lib/api-error";
-import { familyDateKey, familyDays, familyTimeZone as familyZone } from "@/lib/family-time";
+import { familyDateKey, familyDayBounds, familyDays, familyTimeZone as familyZone } from "@/lib/family-time";
 import { schoolOn, schoolTomorrowSensor, type SchoolTomorrowSensor } from "@/lib/school-days";
 
 export const dynamic = "force-dynamic";
@@ -26,8 +26,9 @@ export const dynamic = "force-dynamic";
  * never `toISOString().slice(0,10)` — the UTC day is wrong every night
  * between local midnight and the offset, and in Berlin a task due today read
  * as not-due until 02:00. A summary that disagrees with the wall display
- * about what day it is would be worse than no summary. (The event windows
- * for events_today and the bin are still server-local instants.)
+ * about what day it is would be worse than no summary. The event windows
+ * for events_today and the bin run from the family's midnight too
+ * (familyDayBounds).
  */
 
 /** Shape returned for each sensor. `null` means "not applicable right now". */
@@ -333,8 +334,8 @@ export async function GET(request: NextRequest) {
       let todaysEvents: FamilySummary["events_today"]["events"] = [];
 
       if (calendarIds.length > 0) {
-        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        // The family's midnight to the next, as week-summary counts its days.
+        const { start: startOfToday, end: endOfToday } = familyDayBounds(now, zone);
 
         // Anything that OVERLAPS today, not merely anything that starts in it.
         //
@@ -517,7 +518,7 @@ export async function GET(request: NextRequest) {
           .from("events")
           .select("title, start_at")
           .in("calendar_id", wasteCalendarIds)
-          .gte("start_at", new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString())
+          .gte("start_at", familyDayBounds(now, zone).start.toISOString())
           .order("start_at", { ascending: true })
           .limit(10);
 
