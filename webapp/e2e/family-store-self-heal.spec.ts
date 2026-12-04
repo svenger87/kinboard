@@ -115,7 +115,21 @@ test.describe("against a running instance", () => {
   test.skip(!FAMILY_CODE, "needs FAMILY_CODE");
 
   test("a stored family without its code gets it back in Settings", async ({ page, context }) => {
+    // A dev server builds each page and route on first use, and on a busy
+    // machine the two visits below can each spend a minute doing that before
+    // the family check even runs (traced: main-app.js alone took 9 s, the
+    // check started 25 s after the page). The waits are long for that reason
+    // only; without the repair the code never appears at all, however long.
+    test.setTimeout(300_000);
     await establishSession(page, FAMILY_CODE!, "claude-store-heal");
+
+    // Settings once with the store intact first: it builds the page on a
+    // fresh dev server, and it shows the code is there to begin with, so its
+    // absence later is the stored row's doing. With a 20 s wait and no
+    // warm-up the test failed on a fresh server about one run in three, on
+    // code from before and after the same changes alike, and passed on a warm one.
+    await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("family-join-code")).toHaveText(/^[A-Z0-9]{4,}$/, { timeout: 90_000 });
 
     // Rewrite the store cookie the way a pre-#271 resume left it: the
     // family as `{ id, name }`, the device as `{ id, name }`.
@@ -137,12 +151,21 @@ test.describe("against a running instance", () => {
       { ...store!, value: encodeURIComponent(JSON.stringify(partial)) },
     ]);
 
-    await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    // The app replaces its own URL a moment after a load; WebKit can see that
+    // land on top of this navigation ("interrupted by another navigation").
+    // That says nothing about the store, so the navigation is made again.
+    try {
+      await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    } catch (err) {
+      if (!/interrupted by another navigation/.test(String(err))) throw err;
+      await page.waitForLoadState("domcontentloaded");
+      await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    }
 
     await expect(
       page.getByTestId("family-join-code"),
       "the family code never came back — the stored family was not repaired",
-    ).toHaveText(/^[A-Z0-9]{4,}$/, { timeout: 20_000 });
+    ).toHaveText(/^[A-Z0-9]{4,}$/, { timeout: 90_000 });
 
     // And the cookie itself was repaired, not just the screen.
     await expect
@@ -155,7 +178,7 @@ test.describe("against a running instance", () => {
           familyHasCode: typeof s.state.family.join_code === "string",
           deviceHasKiosk: "is_kiosk" in s.state.device,
         };
-      }, { timeout: 20_000 })
+      }, { timeout: 60_000 })
       .toEqual({ familyHasCode: true, deviceHasKiosk: true });
   });
 });
