@@ -362,6 +362,7 @@ export type Database = {
           id: string
           is_holidays: boolean | null
           is_waste_collection: boolean | null
+          last_full_sync_at: string | null
           last_synced_at: string | null
           name: string
           person_id: string | null
@@ -383,6 +384,7 @@ export type Database = {
           id?: string
           is_holidays?: boolean | null
           is_waste_collection?: boolean | null
+          last_full_sync_at?: string | null
           last_synced_at?: string | null
           name: string
           person_id?: string | null
@@ -404,6 +406,7 @@ export type Database = {
           id?: string
           is_holidays?: boolean | null
           is_waste_collection?: boolean | null
+          last_full_sync_at?: string | null
           last_synced_at?: string | null
           name?: string
           person_id?: string | null

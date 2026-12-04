@@ -81,8 +81,9 @@ test.describe("prunableCalendars", () => {
   });
 });
 
-test.describe("the sync route wires it up safely", () => {
-  const source = readFileSync("src/app/api/cron/google-sync/route.ts", "utf8");
+test.describe("the sync wires it up safely", () => {
+  // The cron and "Sync now" both run lib/google-calendar-sync.ts.
+  const source = readFileSync("src/lib/google-calendar-sync.ts", "utf8");
 
   test("every page is read before anything is deleted", () => {
     // A truncated page is indistinguishable from a pile of deletions, so

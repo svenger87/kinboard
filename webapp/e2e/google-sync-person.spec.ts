@@ -107,15 +107,18 @@ test.describe("who a synced Google event is for", () => {
     expect(syncedEventPersonId({ ...base, fromGoogle: undefined, familyPeople: people, title: "Mia eye appointment" })).toBeUndefined();
   });
 
-  test("both sync routes use it, with the family's people loaded for the family being synced", () => {
-    const read = (...p: string[]) => codeOnly(readFileSync(join(__dirname, "..", "src", "app", "api", ...p), "utf8"));
-    for (const [file, family] of [[["google", "sync", "route.ts"], "family_id"], [["cron", "google-sync", "route.ts"], "familyId"]] as const) {
-      const source = read(...file);
-      expect(source, file.join("/")).toContain(`familyPersonIds(supabase, ${family})`);
-      expect(source, file.join("/")).toContain(`familyMembers(supabase, ${family})`);
-      expect(source, file.join("/")).toContain("people: familyMembersList");
-      expect(source, file.join("/")).toContain("syncedEventPersonId({");
-      expect(source, file.join("/")).not.toMatch(/let personId = event\.extendedProperties/);
+  test("the Google sync uses it, with the family's people loaded for the family being synced", () => {
+    // The cron and "Sync now" both run lib/google-calendar-sync.ts.
+    const source = codeOnly(readFileSync(join(__dirname, "..", "src", "lib", "google-calendar-sync.ts"), "utf8"));
+    expect(source).toContain("familyPersonIds(supabase, familyId)");
+    expect(source).toContain("familyMembers(supabase, familyId)");
+    expect(source).toContain("people: familyMembersList");
+    expect(source).toContain("syncedEventPersonId({");
+    expect(source).not.toMatch(/let personId = event\.extendedProperties/);
+    for (const [file, family] of [[["google", "sync", "route.ts"], "familyId: family_id"], [["cron", "google-sync", "route.ts"], "familyId,"]] as const) {
+      const route = codeOnly(readFileSync(join(__dirname, "..", "src", "app", "api", ...file), "utf8"));
+      const call = route.slice(route.indexOf("syncGoogleCalendarEvents({"));
+      expect(call.slice(0, call.indexOf("})")), file.join("/")).toContain(family);
     }
   });
 });

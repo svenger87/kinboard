@@ -56,10 +56,10 @@ test.describe("a sync writes only what changed", () => {
     expect(syncedColumns(row)).toBe("id, calendar_id, google_event_id, title, description, location, start_at, end_at, all_day, person_id");
   });
 
-  test("all four syncs compare before they write", () => {
+  test("all three syncs compare before they write", () => {
+    // Google's cron and "Sync now" share lib/google-calendar-sync.ts.
     for (const f of [
-      "src/app/api/cron/google-sync/route.ts",
-      "src/app/api/google/sync/route.ts",
+      "src/lib/google-calendar-sync.ts",
       "src/lib/ics-sync.ts",
       "src/lib/caldav-sync.ts",
     ]) {

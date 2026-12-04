@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { loadOwnedCalendar, loadOwnedEvent } from "@/lib/family-event-scope";
 import { getGoogleOAuth2Client } from "@/lib/google-calendar-auth";
+import { providerAlreadyDeleted } from "@/lib/calendar-write-through";
 
 // Every verb here reaches a family's connected Google account with the
 // refresh token stored for it, so the family named in the request decides
@@ -379,6 +380,12 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (err) {
+    // Already deleted in Google (on a phone, say, before the next sync
+    // removed it here): the delete has nothing left to do, and answering
+    // 500 kept the board's copy with no way to remove it.
+    if (providerAlreadyDeleted(err)) {
+      return NextResponse.json({ success: true, alreadyDeleted: true });
+    }
     console.error("Error deleting Google event:", err);
     return NextResponse.json(
       { error: "Failed to delete event from Google Calendar" },

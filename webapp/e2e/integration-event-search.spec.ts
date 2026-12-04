@@ -344,7 +344,8 @@ test.describe("Google keeps the assignee, so its next sync does not undo it", ()
 
   test("the property is the one google/sync reads, and create sends it only for a person", () => {
     expect(googlePersonProperty(MIA)).toEqual({ private: { person_id: MIA } });
-    const sync = readFileSync(join(__dirname, "..", "src", "app", "api", "google", "sync", "route.ts"), "utf8");
+    // The cron and "Sync now" share lib/google-calendar-sync.ts.
+    const sync = readFileSync(join(__dirname, "..", "src", "lib", "google-calendar-sync.ts"), "utf8");
     expect(sync).toContain("event.extendedProperties?.private?.person_id");
     const writeThrough = codeOnly(readFileSync(join(__dirname, "..", "src", "lib", "calendar-write-through.ts"), "utf8"));
     expect(writeThrough).toContain("...(event.person_id ? { extendedProperties: googlePersonProperty(event.person_id) } : {})");

@@ -91,6 +91,7 @@
     "id",
     "is_holidays",
     "is_waste_collection",
+    "last_full_sync_at",
     "last_synced_at",
     "name",
     "person_id",
