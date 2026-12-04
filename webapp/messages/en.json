@@ -4098,6 +4098,7 @@
       "screensaver_panel-color": "panel colour, panel color, box colour, grey, gray, silver, white, black, graphite, background colour",
       "screensaver_panel-text-color": "panel text colour, panel text color, font colour, writing colour, black text, white text",
       "screensaver_trivia": "trivia, quiz, did you know, questions, general knowledge, game",
+      "screensaver_trivia-language": "trivia language, quiz language, question language, language, french, français, english",
       "screensaver_photo-info": "photo information, date taken, when, where, place, location, caption, metadata",
       "screensaver_weather-effects": "weather effects, snow, rain, frost, fog, storm, animation, weather",
       "screensaver_night": "night, dark, dim, bedtime, sleep, clock only, burn-in",

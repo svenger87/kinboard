@@ -4098,6 +4098,7 @@
       "screensaver_panel-color": "couleur des panneaux, gris, argent, blanc, noir, graphite, fond",
       "screensaver_panel-text-color": "couleur du texte, texte noir, texte blanc, écriture",
       "screensaver_trivia": "quiz, le saviez-vous, questions, culture générale, jeu",
+      "screensaver_trivia-language": "langue du quiz, langue des questions, langue, français, anglais, language",
       "screensaver_photo-info": "informations photo, date de prise, quand, où, lieu, légende, métadonnées",
       "screensaver_weather-effects": "effets météo, neige, pluie, givre, brouillard, orage, animation, météo",
       "screensaver_night": "nuit, sombre, atténué, coucher, horloge seule, marquage",
