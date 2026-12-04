@@ -85,7 +85,10 @@ type TableName =
   | "pocket_money_withdrawal_requests"
   | "layouts"
   | "devices"
-  | "device_notifications";
+  | "device_notifications"
+  | "tickers"
+  | "vehicles"
+  | "media_players";
 
 const ALL_TABLES: TableName[] = [
   "people",
@@ -126,6 +129,9 @@ const ALL_TABLES: TableName[] = [
   "layouts",
   "devices",
   "device_notifications",
+  "tickers",
+  "vehicles",
+  "media_players",
 ];
 
 interface UseRealtimeOptions {
@@ -330,6 +336,18 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
           // rows through its own token, which reads no other device's.
           batch.invalidateQueries({ queryKey: ["device-notifications", family.id] });
           break;
+        // Configured in Settings, shown by their widgets (migration 115).
+        // By the bare prefix: each also has a one-row query keyed
+        // [name, "one", id, familyId], and a screen holds one family.
+        case "tickers":
+          batch.invalidateQueries({ queryKey: ["tickers"] });
+          break;
+        case "vehicles":
+          batch.invalidateQueries({ queryKey: ["vehicles"] });
+          break;
+        case "media_players":
+          batch.invalidateQueries({ queryKey: ["media-players", family.id] });
+          break;
         case "push_subscriptions":
           batch.invalidateQueries({
             queryKey: ["push-subscriptions", family.id],
@@ -423,7 +441,6 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
     let source: EventSource | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let failures = 0;
-    let openedBefore = false;
     let watchdog: ReturnType<typeof setInterval> | null = null;
 
     const retryLater = () => {
@@ -458,9 +475,12 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
         if (disposed) return;
         failures = 0;
         setStatus("connected");
-        // Every open after the first follows a gap.
-        if (openedBefore) resyncRef.current();
-        openedBefore = true;
+        // Every open follows a gap, the first one too: whatever changed
+        // between the page's first reads and the stream being there was
+        // announced to nobody. The batch never cancels a read still under
+        // way, so a query whose first fetch has not come back is not asked
+        // twice; one that already has data is read once more.
+        resyncRef.current();
       };
 
       es.addEventListener("change", (event) => {

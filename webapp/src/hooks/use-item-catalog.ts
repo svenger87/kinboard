@@ -33,12 +33,15 @@ export interface BarcodeResult {
   quantity: string | null;
 }
 
-// Query keys
+// Query keys. The family comes second in every one, so `all` is a prefix of
+// the others: invalidating it (a catalogue entry saved here, or a change on
+// another screen) reaches the autocomplete. With "search" second it matched
+// nothing, and suggestions stayed stale until their five minutes ran out.
 export const catalogQueryKeys = {
   search: (familyId: string, query: string) =>
-    ["item-catalog", "search", familyId, query] as const,
+    ["item-catalog", familyId, "search", query] as const,
   barcode: (familyId: string, barcode: string) =>
-    ["item-catalog", "barcode", familyId, barcode] as const,
+    ["item-catalog", familyId, "barcode", barcode] as const,
   all: (familyId: string) => ["item-catalog", familyId] as const,
 };
 

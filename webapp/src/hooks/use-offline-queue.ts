@@ -24,6 +24,7 @@ import {
 import { useOnlineStatus } from "./use-online-status";
 import { useFamilyStore } from "@/stores/family-store";
 import { createClient } from "@/lib/db/client";
+import { queryKeys } from "./use-supabase-queries";
 
 interface UseOfflineQueueOptions {
   // Auto-sync when coming back online
@@ -276,7 +277,7 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
 
       // Invalidate relevant queries to refresh data
       if (result.syncedCount > 0) {
-        queryClient.invalidateQueries({ queryKey: ["shopping-items"] });
+        queryClient.invalidateQueries({ queryKey: queryKeys.shoppingItems(familyId) });
       }
 
       await refreshStats();
