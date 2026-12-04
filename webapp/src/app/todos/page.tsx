@@ -436,11 +436,6 @@ export default function TodosPage() {
 
   const handleToggleTask = (task: Todo) => {
     const recurring = !!task.recurrence && task.recurrence !== "once";
-    // A plain repeating task counts once per time it comes round: the
-    // database turns a tick back until it is due again, and pays no points
-    // for it (migrations/117_todo_plain_tick.sql), as a tracked task's
-    // second tick of a turn changes nothing.
-    if (recurring && !isScheduled(task) && !isRecurringTaskDue(task, new Date(), timeZone)) return;
     const unticking = isScheduled(task)
       ? currentDay(task, todayKey) !== null && !isTurnOpen(task, todayKey)
       : !recurring && task.completed;
@@ -1253,7 +1248,8 @@ export default function TodosPage() {
                               const isOverdue = effectiveDue && !task.completed && effectiveDue < now;
                               const isRecurring = task.recurrence && task.recurrence !== "once";
                               const isDue = isRecurringTaskDue(task, new Date(), timeZone);
-                              // Plain repeating, not come round yet: nothing to tick (handleToggleTask).
+                              // Plain repeating, not come round yet: a tick counts as done, and its
+                              // points come once per repeat (migrations/117_todo_plain_tick.sql).
                               const notDue = Boolean(isRecurring) && !isScheduled(task) && !isDue;
                               const priority = (task.priority as Priority) || "medium";
                               const itemIndex = globalIndex++;
@@ -1280,8 +1276,6 @@ export default function TodosPage() {
                                         onClick={() => handleToggleTask(task)}
                                         className="shrink-0 -m-2.5 p-2.5 rounded-full"
                                         disabled={updateTodo.isPending}
-                                        // Not disabled, so its tooltip still says why; the tap does nothing.
-                                        aria-disabled={notDue || undefined}
                                         aria-label={task.completed || turnDone ? t("toggleAriaIncomplete", { title: task.title }) : t("toggleAriaComplete", { title: task.title })}
                                       >
                                         {task.completed || turnDone ? (
