@@ -72,5 +72,7 @@ test("a session cannot exist without a device", () => {
 
 test("session validation rejects a session whose device is gone", () => {
   const session = readFileSync(join(__dirname, "..", "src", "lib", "session.ts"), "utf8");
-  expect(session).toMatch(/if \(!row\.device_id\) return null;/);
+  // checkSession's "ended" is what verifySession turns into null.
+  expect(session).toMatch(/if \(!row\.device_id\) return \{ status: "ended" \};/);
+  expect(session).toMatch(/return result\.status === "valid" \? result\.session : null;/);
 });

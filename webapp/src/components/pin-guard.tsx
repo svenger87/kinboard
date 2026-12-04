@@ -11,8 +11,12 @@ import { Button } from "@/components/ui/button";
 import { useFamilyStore } from "@/stores/family-store";
 import { useRouter } from "next/navigation";
 import { isUnlocked, grantUnlock, RELOCK_EVENT } from "@/lib/pin-session";
+import { readPinCheck } from "@/lib/sign-in-failures";
 
 const PIN_LENGTH = 4;
+
+/** What the prompt says under the digits: a wrong PIN, too many tries, or no answer to check against. */
+type PinEntryError = "wrong" | "rateLimited" | "unavailable" | null;
 
 
 interface PinGuardProps {
@@ -79,7 +83,7 @@ export function PinGuard({ children, cancelHref = "/" }: PinGuardProps) {
   // PIN status once it loads (a PIN that was removed elsewhere clears it).
   const [unlocked, setUnlocked] = useState<boolean>(() => isUnlocked(family?.id));
   const [digits, setDigits] = useState<string[]>(Array(PIN_LENGTH).fill(""));
-  const [error, setError] = useState<"wrong" | "rateLimited" | null>(null);
+  const [error, setError] = useState<PinEntryError>(null);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const router = useRouter();
 
@@ -173,8 +177,8 @@ function PinEntryScreen({
 }: {
   digits: string[];
   setDigits: (d: string[]) => void;
-  error: "wrong" | "rateLimited" | null;
-  setError: (e: "wrong" | "rateLimited" | null) => void;
+  error: PinEntryError;
+  setError: (e: PinEntryError) => void;
   inputRefs: React.MutableRefObject<(HTMLInputElement | null)[]>;
   familyId: string;
   onSuccess: () => void;
@@ -198,15 +202,18 @@ function PinEntryScreen({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ family_id: familyId, action: "verify", pin: entered }),
         });
-        if (res.status === 429) {
-          setError("rateLimited");
-          setDigits(Array(PIN_LENGTH).fill(""));
-          inputRefs.current[0]?.focus();
+        // Only `valid: false` is a wrong PIN. Any other failure (a server
+        // error, no session) used to read as "Wrong PIN" too, and sent people
+        // trying digits that were right all along.
+        const outcome = await readPinCheck(res);
+        if (outcome === "valid") {
+          onSuccess();
           return;
         }
-        const data = res.ok ? await res.json() : { valid: false };
-        if (data.valid) {
-          onSuccess();
+        if (outcome === "rateLimited" || outcome === "unavailable") {
+          setError(outcome);
+          setDigits(Array(PIN_LENGTH).fill(""));
+          inputRefs.current[0]?.focus();
           return;
         }
         setError("wrong");
@@ -216,8 +223,11 @@ function PinEntryScreen({
           inputRefs.current[0]?.focus();
         }, 600);
       } catch (err) {
+        // The request never got an answer: the network, not the PIN.
         console.error("pin-guard: verify failed:", err);
-        setError("wrong");
+        setError("unavailable");
+        setDigits(Array(PIN_LENGTH).fill(""));
+        inputRefs.current[0]?.focus();
       } finally {
         setVerifying(false);
       }
@@ -313,7 +323,11 @@ function PinEntryScreen({
                 animate={{ opacity: 1, y: 0 }}
                 className="text-sm text-destructive"
               >
-                {error === "rateLimited" ? t("pinRateLimited") : t("incorrect")}
+                {error === "rateLimited"
+                  ? t("pinRateLimited")
+                  : error === "unavailable"
+                    ? t("pinUnavailable")
+                    : t("incorrect")}
               </motion.p>
             )}
 

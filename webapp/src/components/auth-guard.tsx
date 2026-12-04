@@ -3,7 +3,6 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 import { useFamilyStore } from "@/stores/family-store";
 import { useReportDeviceScreen } from "@/hooks/use-report-device-screen";
 import {
@@ -12,7 +11,9 @@ import {
   useValidateStoredFamily,
 } from "@/hooks/use-supabase-queries";
 import { Button } from "@/components/ui/button";
-import { Loader2, ServerOff } from "lucide-react";
+import { Loader2, MonitorX, ServerOff } from "lucide-react";
+import { onFamilySessionRevoked } from "@/lib/db/family-token";
+import { screenWasRemoved } from "@/lib/stored-family-check";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BrandLogo } from "@/components/brand-logo";
 
@@ -54,6 +55,26 @@ export function AuthGuard({ children }: AuthGuardProps) {
   const heartbeatRef = useRef<NodeJS.Timeout | null>(null);
   const restoreAttemptedRef = useRef(false);
   const orphanHandledRef = useRef(false);
+
+  // This device's session ended (removed in Settings, signed out, run out),
+  // or its family is gone: say so, in the screen's language, with a way to
+  // join again. It used to be an English toast about the session being
+  // "reset on the server" and data that "may need to be re-imported", and an
+  // immediate jump to the join page.
+  const removed = !!family && screenWasRemoved(validateFamily.data);
+
+  // The token request is where a removed device first hears it; check the
+  // family then rather than at the next five-minute recheck, during which
+  // every query runs without a token and the screen shows an empty family.
+  const refetchValidateRef = useRef(validateFamily.refetch);
+  refetchValidateRef.current = validateFamily.refetch;
+  useEffect(
+    () =>
+      onFamilySessionRevoked(() => {
+        void refetchValidateRef.current();
+      }),
+    [],
+  );
 
   // If we're still in a blocking-loading state after this long, the
   // server is likely unreachable — show an explanation instead of a
@@ -134,21 +155,18 @@ export function AuthGuard({ children }: AuthGuardProps) {
 
     const isPublicPath = PUBLIC_PATHS.some((path) => pathname.startsWith(path));
 
-    // Stored family points at a row that no longer exists — typically
-    // because the maintainer wiped the DB or restored an old backup.
-    // Without this guard, every API call FK-violates and the UI gets
-    // stuck mid-render with no signal to the user. Clear the session
-    // and bounce to /join with a one-shot toast.
+    // A stored family with no session cookie behind it (the browser lost
+    // the cookie): forget the stored copy and go where a first visit goes;
+    // the join page recognises this device by its hardware ID and offers to
+    // sign it back in. A removed device (`removed`) is not handled here: it
+    // gets its own screen, below, and stays on it until someone taps Join.
+    // A check that could not tell (null) changes nothing.
     if (
       family &&
-      validateFamily.data === false &&
+      validateFamily.data === "signed-out" &&
       !orphanHandledRef.current
     ) {
       orphanHandledRef.current = true;
-      toast.error(
-        "Your previous session was reset on the server. Joining again — your data may need to be re-imported.",
-        { duration: 8000 },
-      );
       clearSession();
       router.replace("/join");
       return;
@@ -203,7 +221,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
     // recover even after the redirect lands.
     (!!family &&
       !isPublicPath &&
-      (!validateFamily.isFetched || validateFamily.data === false));
+      (!validateFamily.isFetched || removed || validateFamily.data === "signed-out"));
 
   // The unreachable card used to be a dead end: a button, and nothing else.
   // If Kong or Postgres goes down at 3am the wall display sat on it until
@@ -230,7 +248,8 @@ export function AuthGuard({ children }: AuthGuardProps) {
   };
 
   useEffect(() => {
-    if (!loadingDeadlinePassed || !isBlocked) return;
+    // A removed screen is not waiting for the server: retrying changes nothing.
+    if (!loadingDeadlinePassed || !isBlocked || removed) return;
 
     // 30s, doubling to a 5 minute ceiling: quick enough to catch a stack
     // that came back a minute later, gentle enough not to hammer a server
@@ -242,9 +261,28 @@ export function AuthGuard({ children }: AuthGuardProps) {
     }, delay);
 
     return () => clearTimeout(timer);
-  }, [loadingDeadlinePassed, isBlocked, recheckAttempt]);
+  }, [loadingDeadlinePassed, isBlocked, recheckAttempt, removed]);
 
   const blockingScreen = () => {
+    if (removed) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-background p-6">
+          <div className="max-w-sm w-full rounded-lg border border-border bg-card p-6 text-center space-y-3">
+            <MonitorX className="size-8 mx-auto text-muted-foreground" aria-hidden />
+            <h1 className="font-medium">{t("screenRemovedTitle")}</h1>
+            <p className="text-sm text-muted-foreground">{t("screenRemovedBody")}</p>
+            <Button
+              onClick={() => {
+                clearSession();
+                router.replace("/join");
+              }}
+            >
+              {t("screenRemovedJoin")}
+            </Button>
+          </div>
+        </div>
+      );
+    }
     if (loadingDeadlinePassed) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-background p-6">

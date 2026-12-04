@@ -46,7 +46,7 @@ test("the family check writes a differing row back into the store", () => {
     /storedRowIsStale\(stored, data\)\)\s*\{\s*setFamily\(data/,
   );
   // An orphan still signs out, and a failed read still leaves everything alone.
-  expect(src).toMatch(/if \(data === null\) return false;/);
+  expect(src).toMatch(/if \(data === null\) return "gone";/);
   expect(src).toMatch(/if \(error\) \{[\s\S]*?return null;\s*\}/);
 });
 

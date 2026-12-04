@@ -34,6 +34,7 @@ import {
 import { postLocale } from "@/lib/locale-client";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { BrandLogo } from "@/components/brand-logo";
+import { joinFailureMessageKey } from "@/lib/sign-in-failures";
 
 interface RecognizedDevice {
   device: {
@@ -171,8 +172,8 @@ export default function JoinPage() {
         deviceName: deviceName || t("deviceNameDefault"),
       });
       router.push(safeNextPath(searchParams.get("next")));
-    } catch {
-      setError(t("joinError"));
+    } catch (err) {
+      setError(t(joinFailureMessageKey(err)));
     }
   };
 
