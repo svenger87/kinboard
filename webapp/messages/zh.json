@@ -167,6 +167,8 @@
       "birthdayToday": "就是今天！",
       "birthdayDays": "{count, plural, one {# 天} other {# 天}}",
       "photoCreditUnsplash": "照片：{photographer} / Unsplash",
+      "photoTakenOn": "照片摄于 {date}",
+      "photoTakenOnIn": "照片摄于 {date} · {place}",
       "forecastNow": "现在",
       "lessonsToday": "今天在学校",
       "lessonsTomorrow": "明天在学校",

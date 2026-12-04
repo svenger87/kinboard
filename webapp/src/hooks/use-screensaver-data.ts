@@ -312,13 +312,13 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
   }, [currentPhotoIndex, sourcePhotos]);
 
   // The current photo's taken-at day, for the photo-information line:
-  // the day it was where it was taken, in the family's language. Null
-  // for a source that cannot date its photos.
+  // the day it was where it was taken, written as a number
+  // ("2025/03/14"). Null for a source that cannot date its photos.
   const currentPhotoDateLabel = useMemo(() => {
     if (currentPhotoIndex < 0 || !sourcePhotos || sourcePhotos.length === 0) return null;
     const photo = sourcePhotos[currentPhotoIndex];
-    return photoTakenDateLabel(photo?.takenAt, photo?.takenAtUtcOffsetSec, intlLocale);
-  }, [currentPhotoIndex, sourcePhotos, intlLocale]);
+    return photoTakenDateLabel(photo?.takenAt, photo?.takenAtUtcOffsetSec);
+  }, [currentPhotoIndex, sourcePhotos]);
 
   // Dimensions where the source reports them (the uploaded library does; the
   // other four do not). A silent source gets its answer from the loader

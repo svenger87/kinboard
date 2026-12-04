@@ -167,6 +167,8 @@
       "birthdayToday": "Today!",
       "birthdayDays": "{count, plural, one {# day} other {# days}}",
       "photoCreditUnsplash": "Photo: {photographer} / Unsplash",
+      "photoTakenOn": "Photo taken on {date}",
+      "photoTakenOnIn": "Photo taken on {date} in {place}",
       "forecastNow": "Now",
       "lessonsToday": "At school today",
       "lessonsTomorrow": "At school tomorrow",

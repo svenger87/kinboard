@@ -26,7 +26,7 @@ import {
 import { NewsArticleSheet } from "@/components/news-article-sheet";
 import { Cake, Calendar, Newspaper, X, ExternalLink, BookOpen, Clock, Pin } from "lucide-react";
 import { choosePhotoFit, aspectOf } from "@/lib/photo-fit";
-import { photoInfoSegments } from "@/lib/photo-info";
+import { composePhotoInfoLine } from "@/lib/photo-info";
 import { WeatherEffects } from "@/components/weather-effects";
 import { ScreensaverWeather } from "@/components/screensaver-weather";
 import { ScreensaverLessons } from "@/components/screensaver-lessons";
@@ -229,17 +229,24 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   const showForecast = screensaverSettings.showForecast ?? false;
   const showLessons = screensaverSettings.showLessons ?? false;
   const showTrivia = screensaverSettings.showTrivia ?? false;
-  // The photo-information line under the photo (its day, its place, its
-  // caption): on unless the family switched it off. The Unsplash credit
+  // The photo-information line under the photo — a sentence ("Photo
+  // taken on 2025/03/14 in Paris, France") and the photo's own caption
+  // after it: on unless the family switched it off. The Unsplash credit
   // beside it is not part of the choice — that one is a condition of
   // using the photos.
   const showPhotoInfo = screensaverSettings.showPhotoInfo ?? true;
   const photoInfo = showPhotoInfo
-    ? photoInfoSegments({
-        dateLabel: currentPhotoDateLabel,
-        location: currentPhotoMetadata?.location,
-        description: currentPhotoMetadata?.description,
-      })
+    ? composePhotoInfoLine(
+        {
+          dateLabel: currentPhotoDateLabel,
+          location: currentPhotoMetadata?.location,
+          description: currentPhotoMetadata?.description,
+        },
+        {
+          withPlace: (date, place) => t("photoTakenOnIn", { date, place }),
+          withoutPlace: (date) => t("photoTakenOn", { date }),
+        },
+      )
     : [];
   const hasNews = (screensaverSettings.showNews ?? true) && !!news && news.length > 0;
   const weatherEffects = screensaverSettings.weatherEffects ?? false;
@@ -944,9 +951,10 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
         )}
 
         {/* Photo metadata: the Unsplash attribution, and — unless the
-            family switched photo information off — the line of facts
-            about the photo itself: the day it was taken, the place, its
-            caption. Either part alone is enough to show the line. */}
+            family switched photo information off — the line about the
+            photo itself: the sentence saying when and where it was
+            taken, and its caption. Either part alone is enough to show
+            the line. */}
         {(currentPhotoMetadata?.photographer || photoInfo.length > 0) && (
           <div
             className="absolute bottom-4 left-1/2 -translate-x-1/2 screensaver-fade-in"

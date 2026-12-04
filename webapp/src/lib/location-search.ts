@@ -199,6 +199,67 @@ export function placeNameFromPhotonFeature(feature: PhotonFeature): string | nul
   return null;
 }
 
+/**
+ * A reverse-geocoded place in two parts: the place itself, at the
+ * finest level that is still the place ("Paris"), and its country
+ * ("France") — the two facts a photo frame prints ("Paris, France").
+ * Either part can be missing: a position can resolve to a country and
+ * nothing finer, and some answers carry no country at all.
+ */
+export interface PlaceParts {
+  /** The town first, coarser levels after; never the country. */
+  place: string | null;
+  country: string | null;
+}
+
+function firstNamed(candidates: (string | undefined)[]): string | null {
+  for (const candidate of candidates) {
+    const name = typeof candidate === "string" ? candidate.trim() : "";
+    if (name) return name;
+  }
+  return null;
+}
+
+/** A Photon feature's two parts: its town-level name and its country. */
+export function placePartsFromPhotonFeature(feature: PhotonFeature): PlaceParts {
+  const p = feature.properties ?? {};
+  return {
+    place: firstNamed([p.city, p.locality, p.district, p.county, p.state]),
+    country: firstNamed([p.country]),
+  };
+}
+
+/** The `address` object of a Nominatim reverse answer (its `addressdetails`). */
+export interface NominatimAddress {
+  city?: string;
+  town?: string;
+  village?: string;
+  municipality?: string;
+  county?: string;
+  state?: string;
+  country?: string;
+  country_code?: string;
+}
+
+/** A Nominatim address's two parts, picked the same way as Photon's. */
+export function placePartsFromNominatimAddress(address: NominatimAddress): PlaceParts {
+  return {
+    place: firstNamed([address.city, address.town, address.village, address.municipality, address.county, address.state]),
+    country: firstNamed([address.country]),
+  };
+}
+
+/**
+ * The two parts as one printed place: "Paris, France". A place that is
+ * its own country (Singapore) is named once, and a part on its own is
+ * printed as it stands. Null when there is neither.
+ */
+export function composePlaceLabel(parts: PlaceParts): string | null {
+  const { place, country } = parts;
+  if (place && country && place !== country) return `${place}, ${country}`;
+  return place ?? country;
+}
+
 interface AddressStyle {
   /** "123 Main Street" rather than "Hauptstraße 5". */
   numberFirst: boolean;

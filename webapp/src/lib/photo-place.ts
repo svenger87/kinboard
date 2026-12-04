@@ -1,21 +1,32 @@
-import { placeNameFromPhotonFeature } from "@/lib/location-search";
+import {
+  composePlaceLabel,
+  placePartsFromNominatimAddress,
+  placePartsFromPhotonFeature,
+} from "@/lib/location-search";
+import { reverseNominatim } from "@/lib/nominatim-client";
 import { reversePhoton } from "@/lib/photon-client";
 
 /**
  * Turning photo positions into place names, on the server.
  *
  * A photo's coordinates are the family's own business: they are rounded
- * to three decimals here (about a street's length), resolved through
- * Photon, and never passed on — what leaves this module is the name
- * alone ("Kyoto", "Seattle"). Nothing is logged and nothing is stored;
- * the name rides along in the photo list's response and is forgotten
- * with it.
+ * to three decimals here (about a street's length), resolved to a place
+ * — town and country, "Paris, France" — and never passed on: what leaves
+ * this module is the name alone. Nothing is logged and nothing is
+ * stored; the name rides along in the photo list's response and is
+ * forgotten with it.
  *
- * Outcomes are remembered in memory: a name for a day (the Photon
- * client's own cache lifetime), a failure for half an hour. The second
- * matters on a board whose network cannot reach Photon at all — without
- * it, every photo-list fetch would wait out the connection timeouts
- * again before it could answer.
+ * Photon answers first, as it does for the Location field's searches.
+ * When it cannot — a network that never reaches it, an answer with no
+ * name in it — OpenStreetMap's Nominatim is asked instead, through its
+ * own client, which caches and paces itself to that service's usage
+ * policy. A name from either reads the same.
+ *
+ * Outcomes are remembered in memory: a name for a day (the geocoder
+ * clients' own cache lifetime), a failure for half an hour. The second
+ * matters on a board whose network cannot reach a geocoder at all —
+ * without it, every photo-list fetch would wait out the connection
+ * timeouts again before it could answer.
  */
 
 /** How far a position is rounded before it is looked up or shared. */
@@ -57,11 +68,23 @@ export async function placeNameForPosition(
   try {
     const features = await reversePhoton(rlat, rlng, fetchImpl);
     for (const feature of features) {
-      name = placeNameFromPhotonFeature(feature);
+      name = composePlaceLabel(placePartsFromPhotonFeature(feature));
       if (name) break;
     }
   } catch {
     name = null;
+  }
+  if (!name) {
+    // Photon could not name the place — unreachable from this network,
+    // or an answer with no name in it. Nominatim is asked instead; its
+    // address parts are picked over the same way, so the name reads the
+    // same whichever service gave it.
+    try {
+      const address = await reverseNominatim(rlat, rlng, fetchImpl);
+      if (address) name = composePlaceLabel(placePartsFromNominatimAddress(address));
+    } catch {
+      name = null;
+    }
   }
   outcomeCache.set(key, { name, expiresAt: now + (name ? NAME_TTL_MS : FAILURE_TTL_MS) });
   return name;
