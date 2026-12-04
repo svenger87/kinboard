@@ -18,12 +18,11 @@
  */
 
 import { applyDailyAccrual } from "@/lib/pocket-money/interest";
+import { allowanceDue } from "@/lib/pocket-money/allowance";
 import { accruePendingInterest, commitPendingInterest, type RpcClient } from "@/lib/pocket-money/booking";
 
 /** The admin client, as far as these runs use it: table reads and RPCs. */
 export type PocketMoneyClient = RpcClient & { from: (table: string) => any };
-
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Pay every account whose allowance falls due today (UTC weekday). */
 export async function processAllowance(client: PocketMoneyClient, now: Date): Promise<{ deposited: number } | { error: string }> {
@@ -45,30 +44,15 @@ export async function processAllowance(client: PocketMoneyClient, now: Date): Pr
   let deposited = 0;
   for (const acct of accounts ?? []) {
     // The interval is the cadence the parent set (7=weekly, 14=biweekly,
-    // etc.). The dedup window is (interval - 1) days — caps the cadence
-    // at one pay per period, with a −1 day buffer for off-by-an-hour
-    // cron re-fires.
-    //
-    // Schedule-change re-anchor: when the parent changes
-    // allowance_day_of_week, the last pay's UTC day-of-week no longer
-    // matches today's (today's is the configured day; the last pay was
-    // on the previous schedule). In that case, ignore the interval
-    // window — pay now and re-anchor `last_allowance_at` to the new
-    // schedule. Without this, a kid loses up to (interval - 1) days of
-    // allowance whenever the parent retunes the day.
+    // etc.). Whether this account is due is allowanceDue's answer
+    // (lib/pocket-money/allowance.ts) — the same function the "next
+    // allowance" date on the widget, /pocket-money and the settings page
+    // is worked out with, so the two cannot drift apart again: at most one
+    // pay per period, and after a parent moves the pay day, nothing more
+    // until over half the interval has passed since the last pay.
     const intervalDays = acct.allowance_interval_days ?? 7;
-    const minIntervalMs = (intervalDays - 1) * ONE_DAY_MS;
-    if (acct.last_allowance_at) {
-      const lastAt = new Date(acct.last_allowance_at);
-      const lastDow = lastAt.getUTCDay();
-      const elapsedMs = now.getTime() - lastAt.getTime();
-      const sameDow = lastDow === dow;
-      // Only enforce the interval window when the schedule hasn't
-      // shifted. A different DOW from the last pay means the parent
-      // retuned the cadence — honor the new day immediately.
-      if (sameDow && elapsedMs < minIntervalMs) {
-        continue; // already paid this period at the same DOW
-      }
+    if (!allowanceDue({ lastAllowanceAt: acct.last_allowance_at ?? null, intervalDays, dayOfWeek: dow, now })) {
+      continue;
     }
 
     // Paid and marked paid in one transaction (pay_pocket_money_allowance):

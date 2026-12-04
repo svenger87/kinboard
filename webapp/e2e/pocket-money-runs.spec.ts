@@ -58,8 +58,12 @@ test.describe("the allowance cron pays and claims the period in one call", () =>
     { id: "weekly", family_id: FAMILY, weekly_allowance_cents: 250, allowance_interval_days: 7, last_allowance_at: null },
     { id: "biweekly", family_id: FAMILY, weekly_allowance_cents: 500, allowance_interval_days: 14, last_allowance_at: new Date(NOW.getTime() - 14 * DAY).toISOString() },
     { id: "paid-this-week", family_id: FAMILY, weekly_allowance_cents: 250, allowance_interval_days: 7, last_allowance_at: new Date(NOW.getTime() - 60 * 60 * 1000).toISOString() },
-    // Paid three days ago, on another weekday: the parent moved the day, so it is paid now.
-    { id: "moved-day", family_id: FAMILY, weekly_allowance_cents: 100, allowance_interval_days: 7, last_allowance_at: new Date(NOW.getTime() - 3 * DAY).toISOString() },
+    // Paid four days ago, on another weekday: the parent moved the day, and
+    // over half a week has passed, so it is paid now.
+    { id: "moved-day", family_id: FAMILY, weekly_allowance_cents: 100, allowance_interval_days: 7, last_allowance_at: new Date(NOW.getTime() - 4 * DAY).toISOString() },
+    // Paid three days ago on another weekday: too soon, it waits a week
+    // (e2e/allowance-calendar.spec.ts runs these over months).
+    { id: "moved-day-too-soon", family_id: FAMILY, weekly_allowance_cents: 100, allowance_interval_days: 7, last_allowance_at: new Date(NOW.getTime() - 3 * DAY).toISOString() },
   ];
 
   test("each due account: one pay_pocket_money_allowance with its amount, note and the period it read", async () => {
