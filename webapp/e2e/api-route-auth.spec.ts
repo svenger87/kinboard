@@ -305,6 +305,10 @@ test("a route that still takes family_id checks it against the session", () => {
     "creatures/shop-prices/route.ts",
     // How many points each stage needs: the same, the request carries the numbers only.
     "creatures/growth/route.ts",
+    // The trivia questions: the regex matches the `family_id` column the
+    // family's screensaver setting is read under, from
+    // auth.session.familyId; the request carries a count only.
+    "trivia/route.ts",
     // The install's first-run settings (RFC-024 §8): the same operator
     // check, with auth.session.familyId; the requests carry values only.
     "setup/instance/route.ts",

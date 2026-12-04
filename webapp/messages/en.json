@@ -179,7 +179,7 @@
       "lessonsOn": "At school on {day}",
       "lessonsBring": "Bring: {items}",
       "triviaLabel": "Trivia",
-      "triviaCredit": "Questions: Open Trivia Database (opentdb.com), CC BY-SA 4.0",
+      "triviaCredit": "Questions: {source} ({url}), {licence}",
       "holidayUntil": "until {date}",
       "energySolar": "Solar",
       "energyBattery": "Battery",
@@ -1583,6 +1583,9 @@
       },
       "showTriviaLabel": "Trivia",
       "showTriviaDescription": "A rotating trivia question under the news with all its answers shown; the wrong ones are crossed out one by one until only the correct answer is left",
+      "triviaLanguageLabel": "Trivia language",
+      "triviaLanguageDescription": "The language of the questions on the screensaver card and in the Trivia game. Automatic follows the board's language; a language with no question bank falls back to English",
+      "triviaLanguageAuto": "Automatic",
       "showPhotoInfoLabel": "Photo information",
       "showPhotoInfoDescription": "Under each photo, the day it was taken and the place, where the source knows them, and its caption",
       "weatherEffectsLabel": "Weather effects",
@@ -6507,7 +6510,7 @@
       "endScore": "{correct} of 10 correct · {points} points",
       "endSub": "Best streak: {streak} 🔥 · All-time best score: {best} points",
       "how": "How to play: pick a category and difficulty, then answer 10 questions. Right answers earn 100 points, and streaks earn bonus points — how long a streak can you build? Questions won't repeat until you've seen them all.",
-      "credit": "Questions: Open Trivia Database (opentdb.com), CC BY-SA 4.0."
+      "credit": "Questions: {source} ({url}), {licence}."
     },
     "solitaire": {
       "name": "Solitaire",

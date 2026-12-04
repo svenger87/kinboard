@@ -179,7 +179,7 @@
       "lessonsOn": "{day} in der Schule",
       "lessonsBring": "Mitnehmen: {items}",
       "triviaLabel": "Quizfrage",
-      "triviaCredit": "Fragen: Open Trivia Database (opentdb.com), CC BY-SA 4.0, auf Englisch",
+      "triviaCredit": "Fragen: {source} ({url}), {licence}",
       "holidayUntil": "bis {date}",
       "energySolar": "Solar",
       "energyBattery": "Batterie",
@@ -1583,6 +1583,9 @@
       },
       "showTriviaLabel": "Quizfrage",
       "showTriviaDescription": "Eine wechselnde Quizfrage unter den Nachrichten mit allen Antworten; die falschen werden eine nach der anderen durchgestrichen, bis nur die richtige übrig ist",
+      "triviaLanguageLabel": "Sprache der Quizfragen",
+      "triviaLanguageDescription": "Die Sprache der Fragen auf der Bildschirmschoner-Karte und im Trivia-Spiel. Automatisch folgt der Sprache des Boards; für eine Sprache ohne Fragenbank werden die englischen Fragen verwendet",
+      "triviaLanguageAuto": "Automatisch",
       "showPhotoInfoLabel": "Fotoinformationen",
       "showPhotoInfoDescription": "Unter jedem Foto der Tag, an dem es aufgenommen wurde, und der Ort, sofern die Quelle sie kennt, sowie seine Bildunterschrift",
       "weatherEffectsLabel": "Wettereffekte",
@@ -6507,7 +6510,7 @@
       "endScore": "{correct} von 10 richtig · {points} Punkte",
       "endSub": "Längste Serie: {streak} 🔥 · Bester Punktestand: {best}",
       "how": "So geht's: Wähle Kategorie und Schwierigkeit und beantworte 10 Fragen. Richtige Antworten bringen 100 Punkte, Serien geben Bonuspunkte — wie lang wird deine Serie? Fragen wiederholen sich erst, wenn du alle gesehen hast. Die Fragen sind auf Englisch.",
-      "credit": "Fragen: Open Trivia Database (opentdb.com), CC BY-SA 4.0."
+      "credit": "Fragen: {source} ({url}), {licence}."
     },
     "solitaire": {
       "name": "Solitär",

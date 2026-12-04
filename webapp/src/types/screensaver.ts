@@ -46,9 +46,16 @@ export interface ScreensaverSettings {
   showLessons?: boolean;
   // A rotating trivia quiz under the news list: the question shows
   // with all its answers, the wrong ones crossed out one by one
-  // until only the correct one is left (bank: the
-  // Open Trivia DB, baked into the app — no network needed).
+  // until only the correct one is left (the banks are baked into
+  // the app — no network needed; which one serves is triviaLanguage).
   showTrivia?: boolean;
+  // The trivia questions' language (Settings -> Screensaver, beside
+  // the trivia switch): "auto" or the code of a bank the app ships —
+  // the registry and the rule that reads this are lib/trivia/banks.ts.
+  // Absent means auto: the bank follows the board's language, and a
+  // language with no bank gets the English questions. The screensaver
+  // card and the Trivia game both honour it.
+  triviaLanguage?: string;
   // The line of facts under a screensaver photo — the day it was
   // taken, the place, its caption — for the sources that know them.
   // On unless switched off; the Unsplash credit that shares the line
