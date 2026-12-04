@@ -177,29 +177,49 @@ function expandToWindow(
     const ev = component as ical.VEvent;
 
     if (ev.rrule) {
-      // Use the library's expandRecurringEvent for proper RRULE + EXDATE + RECURRENCE-ID handling
-      const instances = ical.expandRecurringEvent(ev, {
-        from: windowStart,
-        to: windowEnd,
-        includeOverrides: true,
-        excludeExdates: true,
-      });
+      // Use the library's expandRecurringEvent for proper RRULE + EXDATE + RECURRENCE-ID handling.
+      // expandOngoing keeps an occurrence that began before the window and is
+      // still running in it — the sync deletes whatever this leaves out.
+      let instances: ical.EventInstance[];
+      try {
+        instances = ical.expandRecurringEvent(ev, {
+          from: windowStart,
+          to: windowEnd,
+          includeOverrides: true,
+          excludeExdates: true,
+          expandOngoing: true,
+        });
+      } catch (err) {
+        // One rule the library cannot expand must not cost the family the
+        // rest of the calendar: skip that event, keep the others.
+        console.warn(
+          `[ics] skipped a repeating event whose rule could not be expanded: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+        continue;
+      }
 
-      // Cap at 200 instances per calendar to bound runtime
-      const capped = instances.slice(0, 200);
+      // Bound the work per event. The bound grows with the window, so a
+      // daily or twice-daily series still reaches the far edge of a 365-day
+      // range; a fixed 200 used to cut a Monday-to-Friday series off in
+      // August.
+      const capped = instances.slice(0, occurrenceCap(windowStart, windowEnd));
       for (const instance of capped) {
         const mapped = mapInstance(instance);
         if (mapped) out.push(mapped);
       }
     } else {
-      // Non-recurring event: check window manually
+      // Non-recurring event: keep it when it overlaps the window. Testing
+      // the start alone dropped an event that began more than 30 days ago
+      // and was still running — six weeks of holidays vanished on day 31.
       const start = ev.start;
       if (!start) continue;
       const startDate = start instanceof Date ? start : new Date(String(start));
-      if (startDate < windowStart || startDate > windowEnd) continue;
 
       const end = ev.end;
       const endDate = end instanceof Date ? end : (end ? new Date(String(end)) : startDate);
+      if (endDate < windowStart || startDate > windowEnd) continue;
 
       const isAllDay = ev.datetype === "date";
       const anchoredStart = isAllDay ? allDayAnchor(startDate) : startDate;
@@ -218,6 +238,12 @@ function expandToWindow(
   }
 
   return out;
+}
+
+/** At most two occurrences per day of the window, and never fewer than 200. */
+function occurrenceCap(windowStart: Date, windowEnd: Date): number {
+  const days = Math.ceil((windowEnd.getTime() - windowStart.getTime()) / 86_400_000);
+  return Math.max(200, days * 2);
 }
 
 /**
