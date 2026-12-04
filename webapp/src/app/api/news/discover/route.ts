@@ -3,6 +3,7 @@ import { JSDOM } from "jsdom";
 import { validateExternalUrl } from "@/lib/validate-external-url";
 import { safeFetch, isBlockedAddressError } from "@/lib/safe-fetch";
 import { parseFeed } from "@/lib/rss-parser";
+import { readCappedText } from "@/lib/http-text";
 import { browserCompatibleUserAgent } from "@/lib/user-agent";
 import { requireSession } from "@/lib/require-session";
 
@@ -79,45 +80,10 @@ async function fetchText(url: string): Promise<{ body: string; contentType: stri
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
   return {
-    body: await readCapped(response),
+    // Capped (lib/http-text.ts), and in the charset the page or feed is in.
+    body: await readCappedText(response, MAX_BYTES),
     contentType: response.headers.get("content-type") ?? "",
   };
-}
-
-/**
- * Read a response body up to `MAX_BYTES`, then stop and keep what we have.
- *
- * Deliberately not `response.text()` with a length check afterwards: that
- * buffers the whole document before deciding, so an enormous feed is
- * already in memory by the time it's rejected. Reading the stream bounds
- * the memory as well as the outcome.
- */
-async function readCapped(response: Response): Promise<string> {
-  if (!response.body) return response.text();
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  let bytes = 0;
-
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      // `stream: true` so a multi-byte character split across two chunks
-      // isn't mangled into a replacement char.
-      text += decoder.decode(value, { stream: true });
-      if (bytes >= MAX_BYTES) break;
-    }
-    text += decoder.decode();
-  } finally {
-    // Releasing the lock lets the connection be reused; cancelling tells
-    // the server to stop sending the remaining megabytes we don't want.
-    void reader.cancel().catch(() => {});
-  }
-
-  return text;
 }
 
 /**
