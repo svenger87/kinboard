@@ -101,14 +101,15 @@ test("what day it is depends on the family's timezone", () => {
 
 /**
  * Three places decide when a recurring task is due: the shared rule, the
- * reminder job and the task page's own sort. The other two keep their own
- * copies of the interval table, and a value they do not know reads as "never
- * due" -- custom days would have been silently left out of both.
+ * reminder job and the task page's own sort. The page keeps its own copy of
+ * the interval table, and a value it does not know reads as "never due" --
+ * custom days would have been silently left out. The reminder job asks the
+ * shared rule itself (isTodoReminderDue), on the family's day.
  */
 test("the reminder job and the task page both understand custom days", () => {
   const reminders = readFileSync(join(process.cwd(), "src/app/api/cron/todo-reminders/route.ts"), "utf8");
-  expect(reminders).toContain("recurrenceWeekdays(todo.recurrence)");
-  expect(reminders).toContain("isWeekdayTaskDue(todo, weekdays, now, timeZone)");
+  expect(reminders).toContain("isTodoReminderDue(todo, now, timeZone)");
+  expect(reminders).not.toContain("RECURRENCE_DAYS");
 
   const page = readFileSync(join(process.cwd(), "src/app/todos/page.tsx"), "utf8");
   expect(page).toContain("nextWeekdayDueDate(todo, pickedDays, new Date(), timeZone)");

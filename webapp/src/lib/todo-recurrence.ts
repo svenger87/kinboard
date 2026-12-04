@@ -1,5 +1,5 @@
 import { toLocalDateKey } from "@/lib/local-date";
-import { isScheduled, isTurnOpen, type TurnFields } from "@/lib/todo-turns";
+import { isScheduled, isTurnOpen, monthDay, prevDueDay, type TurnFields } from "@/lib/todo-turns";
 
 /**
  * A recurring todo is never marked `completed` — ticking it writes
@@ -23,6 +23,8 @@ export interface RecurringFields extends TurnFields {
   last_completed?: string | null;
   /** When the task was made: where a never-done custom-days task starts counting. */
   created_at?: string | null;
+  /** A plain monthly task falls on this date's day of the month (monthlyAnchorKey). */
+  due_date?: string | null;
 }
 
 /** Whole calendar days between two dates, in `timeZone` (the viewer's own without one). */
@@ -37,11 +39,14 @@ function calendarDaysBetween(from: Date, to: Date, timeZone?: string | null): nu
   return Math.round((toUtc - fromUtc) / 86_400_000);
 }
 
+/**
+ * Days between due days of a plain (not tracked, not rotating) task, counted
+ * from the day it was last done. Monthly is not here: it keeps a date, below.
+ */
 const INTERVAL_DAYS: Record<string, number> = {
   daily: 1,
   weekly: 7,
   biweekly: 14,
-  monthly: 30,
 };
 
 /**
@@ -210,6 +215,14 @@ export function isRecurringTaskDue(
   const lastCompleted = new Date(todo.last_completed);
   if (Number.isNaN(lastCompleted.getTime())) return true;
 
+  if (todo.recurrence === "monthly") {
+    // Due once the month's date has come round since it was last done.
+    const lastKey = dayKeyIn(lastCompleted, timeZone);
+    const anchor = monthlyAnchorKey(todo, timeZone) ?? lastKey;
+    const due = prevDueDay("monthly", anchor, dayKeyIn(now, timeZone), anchor);
+    return due !== null && due > lastKey;
+  }
+
   const interval = INTERVAL_DAYS[todo.recurrence as string];
   if (!interval) return false;
 
@@ -217,6 +230,47 @@ export function isRecurringTaskDue(
 }
 
 const keyOf = (dayN: number): string => new Date(dayN * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Monthly, on a plain task as on a tracked or rotating one
+ * (lib/todo-turns.ts, migrations/066_todo_turns.sql): the same date each
+ * month, or the month's last day when the month is shorter -- done on the
+ * 31st of January, due on 28 February, then 31 March. The date is the task's
+ * due date's when it has one, else the day it was made, in `timeZone`; the
+ * day it was last done only when neither is known. It used to be "30 days
+ * after the last tick", which crept a day or two each month and disagreed
+ * with every tracked task. Mirrored for the points in
+ * migrations/117_todo_points_once_per_due.sql.
+ */
+export function monthlyAnchorKey(todo: RecurringFields, timeZone?: string | null): string | null {
+  if (todo.due_date && /^\d{4}-\d{2}-\d{2}/.test(todo.due_date)) return todo.due_date.slice(0, 10);
+  const created = todo.created_at ? new Date(todo.created_at) : null;
+  if (created && !Number.isNaN(created.getTime())) return dayKeyIn(created, timeZone);
+  return null;
+}
+
+/** The first of `anchor`'s monthly dates on or after `fromKey` (`anchor` itself when that is later). */
+function firstMonthDayFrom(anchor: string, fromKey: string): string {
+  if (fromKey <= anchor) return anchor;
+  const [ay, am] = anchor.split("-").map(Number);
+  const [fy, fm] = fromKey.split("-").map(Number);
+  const k = (fy - ay) * 12 + (fm - am);
+  const day = monthDay(anchor, k);
+  return day >= fromKey ? day : monthDay(anchor, k + 1);
+}
+
+/**
+ * The day a plain monthly task comes due next ("YYYY-MM-DD"): its next date
+ * after the day it was last done. Null when it has never been done -- it is
+ * due already, from its due date or from when it was made.
+ */
+export function nextMonthlyDueKey(todo: RecurringFields, timeZone?: string | null): string | null {
+  const last = todo.last_completed ? new Date(todo.last_completed) : null;
+  if (!last || Number.isNaN(last.getTime())) return null;
+  const lastKey = dayKeyIn(last, timeZone);
+  const anchor = monthlyAnchorKey(todo, timeZone) ?? lastKey;
+  return firstMonthDayFrom(anchor, keyOf(dayNumber(lastKey) + 1));
+}
 
 /**
  * The days from `fromKey` to `toKey` (local date keys, inclusive) on which a
@@ -266,6 +320,19 @@ export function recurringDueDayKeys(
 
   const last = todo.last_completed ? new Date(todo.last_completed) : null;
   const lastN = last && !Number.isNaN(last.getTime()) ? dayNumber(dayKeyIn(last, timeZone)) : null;
+
+  if (todo.recurrence === "monthly") {
+    // Never done: due from the start. Then on the month's next date after
+    // each due day, as a tick on it leaves it. A dozen steps a year, so
+    // walked rather than computed.
+    const anchor = monthlyAnchorKey(todo, timeZone);
+    const next = (n: number): number => dayNumber(firstMonthDayFrom(anchor ?? keyOf(n), keyOf(n + 1)));
+    for (let n = lastN === null ? startN : Math.max(startN, next(lastN)); n <= toN; n = next(n)) {
+      if (n >= fromN) keys.push(keyOf(n));
+    }
+    return keys;
+  }
+
   const interval = INTERVAL_DAYS[todo.recurrence as string];
   if (!interval) {
     // A schedule this file does not know: isRecurringTaskDue calls it due
@@ -289,4 +356,24 @@ export function isTodoOpen(todo: RecurringFields, now: Date = new Date(), timeZo
   if (todo.completed) return false;
   if (isRecurring(todo)) return isRecurringTaskDue(todo, now, timeZone);
   return true;
+}
+
+/**
+ * True when the daily reminder should name a task: a one-off not done whose
+ * due date is today or past, or a repeating task that is due (the rule
+ * above, which the task list and the badge use). `timeZone` is the family's:
+ * the reminder used to count days on the server's clock, and elapsed hours
+ * for a repeating task -- a chore done at 22:00 was not "due" the next
+ * morning, and a monthly one came round 30 days on.
+ */
+export function isTodoReminderDue(
+  todo: RecurringFields,
+  now: Date = new Date(),
+  timeZone?: string | null,
+): boolean {
+  if (!isRecurring(todo)) {
+    if (todo.completed || !todo.due_date) return false;
+    return todo.due_date.slice(0, 10) <= dayKeyIn(now, timeZone);
+  }
+  return isRecurringTaskDue(todo, now, timeZone);
 }

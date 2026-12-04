@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription } from "@/lib/push-sender";
 import type { PushSubscription, NotificationPreferences } from "@/types/database";
-import { dayKeyIn, isWeekdayTaskDue, recurrenceWeekdays } from "@/lib/todo-recurrence";
-import { isScheduled, isTurnOpen, type TurnFields } from "@/lib/todo-turns";
+import { isTodoReminderDue } from "@/lib/todo-recurrence";
+import type { TurnFields } from "@/lib/todo-turns";
 import { getFamilyLocale } from "@/lib/family-locale";
 import { getPushTranslator } from "@/lib/notifications/messages";
 import { clockTime, inQuietHours } from "@/lib/notifications/delivery";
@@ -14,13 +14,6 @@ export const dynamic = "force-dynamic";
 
 const CRON_SECRET = process.env.CRON_SECRET;
 
-const RECURRENCE_DAYS: Record<string, number> = {
-  daily: 1,
-  weekly: 7,
-  biweekly: 14,
-  monthly: 30,
-};
-
 interface TodoRow extends TurnFields {
   id: string;
   family_id: string;
@@ -30,36 +23,6 @@ interface TodoRow extends TurnFields {
   recurrence: string | null;
   last_completed: string | null;
   created_at: string | null;
-}
-
-function isTodoDue(todo: TodoRow, timeZone?: string | null): boolean {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-  // Non-recurring: check due_date
-  if (!todo.recurrence || todo.recurrence === "once") {
-    if (!todo.due_date || todo.completed) return false;
-    const dueDate = new Date(todo.due_date);
-    return dueDate <= today;
-  }
-
-  // Taking turns or tracked (#341): due while the open day is not done.
-  if (isScheduled(todo)) return isTurnOpen(todo, dayKeyIn(now, timeZone));
-
-  // Picked weekdays: the shared rule, on the family's own calendar day. Not in
-  // RECURRENCE_DAYS, so without this branch such a task never reminded at all.
-  const weekdays = recurrenceWeekdays(todo.recurrence);
-  if (weekdays) return isWeekdayTaskDue(todo, weekdays, now, timeZone);
-
-  // Recurring: check if interval has elapsed since last_completed
-  if (!todo.last_completed) return true;
-
-  const lastCompleted = new Date(todo.last_completed);
-  const intervalDays = RECURRENCE_DAYS[todo.recurrence] || 0;
-  if (intervalDays === 0) return false;
-
-  const daysSince = Math.floor((now.getTime() - lastCompleted.getTime()) / (1000 * 60 * 60 * 24));
-  return daysSince >= intervalDays;
 }
 
 export async function POST(request: NextRequest) {
@@ -139,7 +102,9 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
     const timeZone = typeof timeZoneSetting?.value === "string" ? timeZoneSetting.value : null;
 
-    const dueTodos = Array.from(allTodos.values()).filter((todo) => isTodoDue(todo, timeZone));
+    // One rule with the task list and the badge, on the family's day.
+    const now = new Date();
+    const dueTodos = Array.from(allTodos.values()).filter((todo) => isTodoReminderDue(todo, now, timeZone));
 
     if (dueTodos.length === 0) continue;
 
