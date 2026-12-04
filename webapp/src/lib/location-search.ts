@@ -181,6 +181,24 @@ export function placeFromPhoton(feature: PhotonFeature): LocationResult | null {
   };
 }
 
+/**
+ * The one name a reverse-geocoded position reads as on a wall: the town
+ * it is in, at the coarsest level that is still the place — "Kyoto",
+ * "Seattle". A reverse answer's nearest feature is usually an address,
+ * whose own name is a street or a building, so the name is picked from
+ * its address parts, town first and country last. Null when the feature
+ * carries no name at any level.
+ */
+export function placeNameFromPhotonFeature(feature: PhotonFeature): string | null {
+  const p = feature.properties ?? {};
+  const candidates = [p.city, p.locality, p.district, p.county, p.state, p.country];
+  for (const candidate of candidates) {
+    const name = typeof candidate === "string" ? candidate.trim() : "";
+    if (name) return name;
+  }
+  return null;
+}
+
 interface AddressStyle {
   /** "123 Main Street" rather than "Hauptstraße 5". */
   numberFirst: boolean;

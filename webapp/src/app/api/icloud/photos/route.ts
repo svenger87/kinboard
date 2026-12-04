@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { getSharedAlbumPhotos } from "@/lib/icloud-album";
+import { attachPlaceNames } from "@/lib/photo-place";
 
 interface IcloudSettings {
   token: string;
@@ -45,9 +46,40 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ photos: [] });
   }
 
+  // Whether this family shows photo information on the screensaver
+  // (Settings -> Screensaver; on unless switched off). The place names
+  // below are resolved only for a family that will see them — a board
+  // that shows nothing should not have its photos' positions sent to a
+  // geocoder for nothing.
+  const { data: saverData } = await supabase
+    .from("settings")
+    .select("value")
+    .eq("family_id", familyId)
+    .eq("key", "screensaver")
+    .maybeSingle();
+  const saverSettings = (saverData as { value: { showPhotoInfo?: boolean } | null } | null)?.value ?? null;
+  const showPhotoInfo = saverSettings?.showPhotoInfo !== false;
+
   try {
     const { streamName, photos } = await getSharedAlbumPhotos(settings.token, limit, settings.format ?? "legacy");
-    return NextResponse.json({ streamName, photos });
+    const named = showPhotoInfo
+      ? await attachPlaceNames(photos)
+      : photos.map((photo) => ({ ...photo, locationName: null }));
+    // The coordinates a name was resolved from stay on the server: the
+    // client is handed the name and nothing else.
+    return NextResponse.json({
+      streamName,
+      photos: named.map((photo) => ({
+        id: photo.id,
+        caption: photo.caption,
+        dateCreated: photo.dateCreated,
+        dateCreatedUtcOffsetSec: photo.dateCreatedUtcOffsetSec ?? null,
+        locationName: photo.locationName,
+        url: photo.url,
+        width: photo.width,
+        height: photo.height,
+      })),
+    });
   } catch (e) {
     // An album whose sharing was switched off should empty the screensaver,
     // not fill the log with stack traces every rotation.

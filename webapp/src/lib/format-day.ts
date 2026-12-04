@@ -32,11 +32,15 @@ export type DayStyle = keyof typeof DAY_STYLES | "weekdayDayMonthCompact";
  * its date lines always had without a comma after the weekday ("bis Mi.
  * 7. Okt.", "Für Di. 27. Okt. einpacken"): the end of a break, the next
  * school day, a turn's day. Every other language reads as `weekdayDayMonth`.
+ *
+ * `timeZone` is for a moment that belongs to somewhere else — a photo's
+ * taken-at instant, say: the caller shifts the instant by the place's own
+ * UTC offset and passes "UTC", so the day named is the day it was there.
  */
-export function formatDay(date: Date, intlLocale: string, style: DayStyle): string {
+export function formatDay(date: Date, intlLocale: string, style: DayStyle, timeZone?: string): string {
   if (style === "weekdayDayMonthCompact") {
-    const text = date.toLocaleDateString(intlLocale, DAY_STYLES.weekdayDayMonth);
+    const text = date.toLocaleDateString(intlLocale, { ...DAY_STYLES.weekdayDayMonth, ...(timeZone ? { timeZone } : {}) });
     return /^de\b/i.test(intlLocale) ? text.replace(/^([^\s,]+), /, "$1 ") : text;
   }
-  return date.toLocaleDateString(intlLocale, DAY_STYLES[style]);
+  return date.toLocaleDateString(intlLocale, { ...DAY_STYLES[style], ...(timeZone ? { timeZone } : {}) });
 }

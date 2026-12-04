@@ -15,6 +15,14 @@ export interface IcloudPhoto {
   id: string;
   caption: string | null;
   dateCreated: string | null;
+  /** The taken-at place's own UTC offset in seconds, when Apple reports it. */
+  dateCreatedUtcOffsetSec?: number | null;
+  /**
+   * The place the photo was taken, as a name ("Kyoto"), resolved on the
+   * server from the position Apple holds. The position itself is never
+   * sent to the client.
+   */
+  locationName?: string | null;
   /** Apple's signed URL. Short-lived — never store it. */
   url: string;
   width: number;

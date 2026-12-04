@@ -1583,6 +1583,8 @@
       },
       "showTriviaLabel": "冷知识",
       "showTriviaDescription": "在新闻下方轮换显示一道趣味问答并给出全部选项；错误选项会逐个划掉，直到只剩下正确答案",
+      "showPhotoInfoLabel": "照片信息",
+      "showPhotoInfoDescription": "在每张照片下方显示拍摄日期、地点（来源有记录时）和说明文字",
       "weatherEffectsLabel": "天气效果",
       "weatherEffectsDescription": "像主页一样，在照片上叠加雪、雨、霜等效果。哪些效果、何时显示，在 <link>天气</link> 中设置。",
       "birthdayCountLabel": "生日数量",
@@ -4131,7 +4133,8 @@
       "creatures_inbox": "奖励请求，等待，批准，拒绝，收件箱，兑换",
       "creatures_rewards": "奖励，积分，任务积分，兑换，奖品，零食",
       "theme_festivals": "节日，圣诞节，将临期，圣尼古拉斯，圣马丁，灯笼，雪橇，圣诞老人，装饰，假日，季节性，除夕，烟花，五彩纸屑",
-      "screensaver_trivia": "冷知识，问答，你知道吗，问题，常识，游戏"
+      "screensaver_trivia": "冷知识，问答，你知道吗，问题，常识，游戏",
+      "screensaver_photo-info": "照片信息，拍摄日期，时间，地点，位置，说明，元数据"
     }
   },
   "calendar": {

@@ -17,6 +17,10 @@ import { appUserAgent } from "@/lib/user-agent";
  *
  * PHOTON_URL points it at another Photon, a self-hosted one say; the default is
  * komoot's public instance, which asks only that use stays reasonable.
+ *
+ * The same machinery answers the photo code's reverse lookups
+ * (reversePhoton): a position in, the nearest place out, cached the same
+ * day-long way.
  */
 
 export const DEFAULT_PHOTON_URL = "https://photon.komoot.io";
@@ -48,8 +52,8 @@ export function photonBaseUrl(env: string | undefined = process.env.PHOTON_URL):
   }
 }
 
-const cache = new Map<string, { at: number; results: LocationResult[] }>();
-const inFlight = new Map<string, Promise<LocationResult[]>>();
+const cache = new Map<string, { at: number; results: PhotonFeature[] }>();
+const inFlight = new Map<string, Promise<PhotonFeature[]>>();
 
 /** For tests: start from an empty cache. */
 export function clearPhotonCache(): void {
@@ -58,17 +62,16 @@ export function clearPhotonCache(): void {
 }
 
 /**
- * The places Photon finds for `params` (built by photonSearchParams), from the
- * cache when the same search was made within the last day.
+ * The features Photon answers at `url`, from the cache when the same
+ * request was made within the last day. Search and reverse share the
+ * machinery: both are one household asking about places, and both
+ * deserve the same day of not asking again.
  */
-export async function searchPhoton(
-  params: URLSearchParams,
+async function fetchPhotonFeatures(
+  url: string,
   fetchImpl: typeof fetch = fetch,
   now: number = Date.now(),
-): Promise<LocationResult[]> {
-  const query = new URLSearchParams([...params.entries()].sort(([a], [b]) => a.localeCompare(b))).toString();
-  const url = `${photonBaseUrl()}/api/?${query}`;
-
+): Promise<PhotonFeature[]> {
   const hit = cache.get(url);
   if (hit && now - hit.at < CACHE_TTL_MS) {
     // Refresh its place in the eviction order.
@@ -87,7 +90,7 @@ export async function searchPhoton(
     });
     if (!response.ok) throw new PhotonError(`Photon answered ${response.status}`, response.status);
     const body = (await response.json()) as { features?: PhotonFeature[] };
-    const results = (body.features ?? []).map(placeFromPhoton).filter((r): r is LocationResult => r !== null);
+    const results = body.features ?? [];
 
     cache.set(url, { at: now, results });
     while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
@@ -100,4 +103,35 @@ export async function searchPhoton(
   } finally {
     inFlight.delete(url);
   }
+}
+
+/**
+ * The places Photon finds for `params` (built by photonSearchParams), from the
+ * cache when the same search was made within the last day.
+ */
+export async function searchPhoton(
+  params: URLSearchParams,
+  fetchImpl: typeof fetch = fetch,
+  now: number = Date.now(),
+): Promise<LocationResult[]> {
+  const query = new URLSearchParams([...params.entries()].sort(([a], [b]) => a.localeCompare(b))).toString();
+  const url = `${photonBaseUrl()}/api/?${query}`;
+  const features = await fetchPhotonFeatures(url, fetchImpl, now);
+  return features.map(placeFromPhoton).filter((r): r is LocationResult => r !== null);
+}
+
+/**
+ * What Photon knows about the place at a position: the features nearest
+ * it, nearest first. The caller rounds the position first (the photo
+ * code asks at three decimals, a street's worth), so a household's
+ * photos at one place share one cached answer.
+ */
+export async function reversePhoton(
+  lat: number,
+  lon: number,
+  fetchImpl: typeof fetch = fetch,
+  now: number = Date.now(),
+): Promise<PhotonFeature[]> {
+  const url = `${photonBaseUrl()}/reverse?lat=${lat}&lon=${lon}`;
+  return fetchPhotonFeatures(url, fetchImpl, now);
 }

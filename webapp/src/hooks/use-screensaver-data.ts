@@ -17,6 +17,7 @@ import { useTimeFormat } from "@/hooks/use-time-format";
 import { aspectOf } from "@/lib/photo-fit";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
+import { photoTakenDateLabel } from "@/lib/photo-info";
 
 /** Delay before cleaning up old blob URLs, allowing animations to finish (ms) */
 const BLOB_CLEANUP_DELAY = 2500;
@@ -309,6 +310,15 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
     if (currentPhotoIndex < 0 || !sourcePhotos || sourcePhotos.length === 0) return null;
     return sourcePhotos[currentPhotoIndex]?.metadata || null;
   }, [currentPhotoIndex, sourcePhotos]);
+
+  // The current photo's taken-at day, for the photo-information line:
+  // the day it was where it was taken, in the family's language. Null
+  // for a source that cannot date its photos.
+  const currentPhotoDateLabel = useMemo(() => {
+    if (currentPhotoIndex < 0 || !sourcePhotos || sourcePhotos.length === 0) return null;
+    const photo = sourcePhotos[currentPhotoIndex];
+    return photoTakenDateLabel(photo?.takenAt, photo?.takenAtUtcOffsetSec, intlLocale);
+  }, [currentPhotoIndex, sourcePhotos, intlLocale]);
 
   // Dimensions where the source reports them (the uploaded library does; the
   // other four do not). A silent source gets its answer from the loader
@@ -621,5 +631,6 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
     previousBlobUrl,
     aspectAt,
     currentPhotoMetadata,
+    currentPhotoDateLabel,
   };
 }

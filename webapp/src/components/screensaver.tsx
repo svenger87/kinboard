@@ -26,6 +26,7 @@ import {
 import { NewsArticleSheet } from "@/components/news-article-sheet";
 import { Cake, Calendar, Newspaper, X, ExternalLink, BookOpen, Clock, Pin } from "lucide-react";
 import { choosePhotoFit, aspectOf } from "@/lib/photo-fit";
+import { photoInfoSegments } from "@/lib/photo-info";
 import { WeatherEffects } from "@/components/weather-effects";
 import { ScreensaverWeather } from "@/components/screensaver-weather";
 import { ScreensaverLessons } from "@/components/screensaver-lessons";
@@ -159,7 +160,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
     showEnergyWidget, showTeslaWidget, solarPower, batterySoc, gridPower,
     teslaBattery, teslaRange, teslaChargingRate,
     photoUrls, photoIndex: currentPhotoIndex, previousPhotoIndex,
-    currentBlobUrl, previousBlobUrl, aspectAt, currentPhotoMetadata,
+    currentBlobUrl, previousBlobUrl, aspectAt, currentPhotoMetadata, currentPhotoDateLabel,
   } = data;
 
   // The family's pinned note takes a turn in the top-left
@@ -228,6 +229,18 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   const showForecast = screensaverSettings.showForecast ?? false;
   const showLessons = screensaverSettings.showLessons ?? false;
   const showTrivia = screensaverSettings.showTrivia ?? false;
+  // The photo-information line under the photo (its day, its place, its
+  // caption): on unless the family switched it off. The Unsplash credit
+  // beside it is not part of the choice — that one is a condition of
+  // using the photos.
+  const showPhotoInfo = screensaverSettings.showPhotoInfo ?? true;
+  const photoInfo = showPhotoInfo
+    ? photoInfoSegments({
+        dateLabel: currentPhotoDateLabel,
+        location: currentPhotoMetadata?.location,
+        description: currentPhotoMetadata?.description,
+      })
+    : [];
   const hasNews = (screensaverSettings.showNews ?? true) && !!news && news.length > 0;
   const weatherEffects = screensaverSettings.weatherEffects ?? false;
   // Every dark panel in here shares one fill (.screensaver-panel); its
@@ -930,11 +943,15 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
           <DesignedScreensaver items={designed.items} grid={designed.grid} style={burnInStyle} actions={designedActions} />
         )}
 
-        {/* Photo metadata / attribution */}
-        {currentPhotoMetadata?.photographer && (
+        {/* Photo metadata: the Unsplash attribution, and — unless the
+            family switched photo information off — the line of facts
+            about the photo itself: the day it was taken, the place, its
+            caption. Either part alone is enough to show the line. */}
+        {(currentPhotoMetadata?.photographer || photoInfo.length > 0) && (
           <div
             className="absolute bottom-4 left-1/2 -translate-x-1/2 screensaver-fade-in"
             style={{ animationDelay: "1s", ...burnInStyle }}
+            data-testid="screensaver-photo-info"
           >
             <p className="text-white/30 text-xs text-center">
               {/*
@@ -944,19 +961,21 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
                 dropped. On a kiosk nobody taps a screensaver, so the link is
                 there to satisfy the requirement and for anyone who does.
               */}
-              {currentPhotoMetadata.photographerUrl ? (
-                <a
-                  href={currentPhotoMetadata.photographerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-white/60 transition-colors"
-                >
-                  {t("photoCreditUnsplash", { photographer: currentPhotoMetadata.photographer })}
-                </a>
-              ) : (
-                t("photoCredit", { photographer: currentPhotoMetadata.photographer })
-              )}
-              {currentPhotoMetadata.location && ` · ${currentPhotoMetadata.location}`}
+              {currentPhotoMetadata?.photographer &&
+                (currentPhotoMetadata.photographerUrl ? (
+                  <a
+                    href={currentPhotoMetadata.photographerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white/60 transition-colors"
+                  >
+                    {t("photoCreditUnsplash", { photographer: currentPhotoMetadata.photographer })}
+                  </a>
+                ) : (
+                  t("photoCredit", { photographer: currentPhotoMetadata.photographer })
+                ))}
+              {currentPhotoMetadata?.photographer && photoInfo.length > 0 && ` · ${photoInfo.join(" · ")}`}
+              {!currentPhotoMetadata?.photographer && photoInfo.join(" · ")}
             </p>
           </div>
         )}

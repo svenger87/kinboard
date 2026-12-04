@@ -54,6 +54,19 @@ export interface IcloudResolvedPhoto {
   id: string;
   caption: string | null;
   dateCreated: string | null;
+  /**
+   * The taken-at place's own UTC offset in seconds, when the album's
+   * records carry it (CloudKit assets do): the screensaver adds it to
+   * dateCreated so the day it names is the day it was where the photo
+   * was taken, not the day it was at the wall.
+   */
+  dateCreatedUtcOffsetSec?: number | null;
+  /**
+   * Where the photo was taken, decoded from the asset's locationEnc —
+   * SERVER-SIDE ONLY. Callers resolve it to a place name and must never
+   * hand the coordinates to a client, a log, or a store.
+   */
+  locationCoords?: { lat: number; lng: number } | null;
   url: string;
   width: number;
   height: number;
@@ -311,6 +324,139 @@ export function parseAlbumLink(
 
 const CK_HOST = "https://ckdatabasews.icloud.com";
 
+// ── CPL's encoded fields ─────────────────────────────────────────────
+//
+// CloudKit assets carry some facts only in CPL's *Enc fields —
+// locationEnc, filenameEnc, timeZoneNameEnc and friends. Each is a
+// base64 string holding a binary plist; locationEnc's is a flat
+// dictionary of the location's parts (lat, lon, alt, horzAcc, …), the
+// shape CoreLocation serialises. The reader below walks just enough
+// bplist to reach that dictionary. Anything malformed is "no
+// location", never an exception — a photo with an unreadable location
+// is still a photo.
+
+/** Read a big-endian integer of `size` bytes at `pos`; throws when out of bounds. */
+function bplistInt(buf: Buffer, pos: number, size: number): number {
+  if (pos < 0 || size < 0 || pos + size > buf.length) throw new Error("bplist: out of bounds");
+  let v = 0;
+  for (let i = 0; i < size; i++) v = v * 256 + buf[pos + i];
+  return v;
+}
+
+/** Parse a binary plist into plain values (data stays a Buffer). Throws on anything malformed. */
+function parseBplist(buf: Buffer): unknown {
+  if (buf.length < 32 || buf.subarray(0, 6).toString("latin1") !== "bplist") {
+    throw new Error("bplist: bad header");
+  }
+  const trailer = buf.length - 32;
+  const offsetSize = buf[trailer + 6];
+  const refSize = buf[trailer + 7];
+  const numObjects = bplistInt(buf, trailer + 8, 8);
+  const topObject = bplistInt(buf, trailer + 16, 8);
+  const offsetTable = bplistInt(buf, trailer + 24, 8);
+  if (numObjects < 1 || numObjects > 100_000 || offsetSize < 1 || offsetSize > 8 || refSize < 1 || refSize > 8) {
+    throw new Error("bplist: implausible trailer");
+  }
+  const offsets: number[] = [];
+  for (let i = 0; i < numObjects; i++) offsets.push(bplistInt(buf, offsetTable + i * offsetSize, offsetSize));
+
+  const parseObject = (index: number, depth: number): unknown => {
+    if (depth > 16 || index < 0 || index >= numObjects) throw new Error("bplist: bad reference");
+    const pos = offsets[index];
+    if (pos === undefined || pos >= buf.length) throw new Error("bplist: bad offset");
+    const marker = buf[pos];
+    const type = marker >> 4;
+    const info = marker & 0x0f;
+    let p = pos + 1;
+    const readLength = (): number => {
+      if (info !== 0x0f) return info;
+      const lenMarker = buf[p];
+      if (lenMarker === undefined || lenMarker >> 4 !== 0x1) throw new Error("bplist: bad length");
+      const nbytes = 2 ** (lenMarker & 0x0f);
+      const len = bplistInt(buf, p + 1, nbytes);
+      p += 1 + nbytes;
+      return len;
+    };
+    switch (type) {
+      case 0x0:
+        return info === 0x9 ? true : info === 0x8 ? false : null;
+      case 0x1:
+        return bplistInt(buf, p, 2 ** info);
+      case 0x2: {
+        const n = 2 ** info;
+        if (n === 8) return buf.readDoubleBE(p);
+        if (n === 4) return buf.readFloatBE(p);
+        throw new Error("bplist: bad real");
+      }
+      case 0x3:
+        // Seconds since 2001-01-01, as a double.
+        if (p + 8 > buf.length) throw new Error("bplist: date out of bounds");
+        return new Date(buf.readDoubleBE(p) * 1000 + Date.UTC(2001, 0, 1));
+      case 0x4: {
+        const len = readLength();
+        if (p + len > buf.length) throw new Error("bplist: data out of bounds");
+        return buf.subarray(p, p + len);
+      }
+      case 0x5: {
+        const len = readLength();
+        if (p + len > buf.length) throw new Error("bplist: string out of bounds");
+        return buf.subarray(p, p + len).toString("latin1");
+      }
+      case 0x6: {
+        const len = readLength();
+        if (p + len * 2 > buf.length) throw new Error("bplist: string out of bounds");
+        let s = "";
+        for (let i = 0; i < len; i++) s += String.fromCharCode(buf.readUInt16BE(p + i * 2));
+        return s;
+      }
+      case 0x8:
+        return { uid: bplistInt(buf, p, info + 1) };
+      case 0xa: {
+        const len = readLength();
+        const out: unknown[] = [];
+        for (let i = 0; i < len; i++) out.push(parseObject(bplistInt(buf, p + i * refSize, refSize), depth + 1));
+        return out;
+      }
+      case 0xd: {
+        const len = readLength();
+        const out: Record<string, unknown> = {};
+        for (let i = 0; i < len; i++) {
+          const key = parseObject(bplistInt(buf, p + i * refSize, refSize), depth + 1);
+          const value = parseObject(bplistInt(buf, p + (len + i) * refSize, refSize), depth + 1);
+          if (typeof key === "string") out[key] = value;
+        }
+        return out;
+      }
+      default:
+        throw new Error("bplist: unknown type");
+    }
+  };
+
+  return parseObject(topObject, 0);
+}
+
+/**
+ * Where a CloudKit asset was taken, from its `locationEnc` field, or
+ * null when the field is absent, unreadable, or holds no plausible
+ * position. The coordinates this returns are server-side only — see
+ * IcloudResolvedPhoto.locationCoords.
+ */
+export function decodeCloudKitLocation(value: unknown): { lat: number; lng: number } | null {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    const root = parseBplist(Buffer.from(value, "base64"));
+    if (!root || typeof root !== "object" || Array.isArray(root) || Buffer.isBuffer(root)) return null;
+    const { lat, lon } = root as Record<string, unknown>;
+    if (typeof lat !== "number" || typeof lon !== "number") return null;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    if (lat === 0 && lon === 0) return null;
+    return { lat, lng: lon };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * A host name on Apple's iCloud domain, and nothing else. The server follows
  * hosts that Apple's responses name (the legacy shard redirect, CloudKit's
@@ -402,7 +548,12 @@ export async function fetchCloudKitPhotos(
   };
 
   const masters = new Map<string, CkRecord>();
-  const assetOrder: { master: string; date: number | null }[] = [];
+  const assetOrder: {
+    master: string;
+    date: number | null;
+    locationEnc?: unknown;
+    tzOffsetSec: number | null;
+  }[] = [];
   let marker: string | undefined;
   for (let page = 0; page < 25; page++) {
     const data = await ckPost(url, {
@@ -427,8 +578,14 @@ export async function fetchCloudKitPhotos(
       } else if (rec.recordType === "CPLAsset") {
         const ref = rec.fields?.masterRef?.value as { recordName?: string } | undefined;
         const when = rec.fields?.assetDate?.value ?? rec.fields?.addedDate?.value;
+        const tz = rec.fields?.timeZoneOffset?.value;
         if (ref?.recordName) {
-          assetOrder.push({ master: ref.recordName, date: typeof when === "number" ? when : null });
+          assetOrder.push({
+            master: ref.recordName,
+            date: typeof when === "number" ? when : null,
+            locationEnc: rec.fields?.locationEnc?.value,
+            tzOffsetSec: typeof tz === "number" && Number.isFinite(tz) && Math.abs(tz) <= 14 * 3600 ? tz : null,
+          });
         }
       }
     }
@@ -442,15 +599,15 @@ export async function fetchCloudKitPhotos(
 
   const photos: IcloudResolvedPhoto[] = [];
   const seen = new Set<string>();
-  const push = (rec: CkRecord, date: number | null) => {
+  const push = (rec: CkRecord, date: number | null, asset?: { locationEnc?: unknown; tzOffsetSec?: number | null }) => {
     if (!rec.recordName || seen.has(rec.recordName) || photos.length >= limit) return;
     seen.add(rec.recordName);
-    const photo = cloudKitPhoto(rec, date);
+    const photo = cloudKitPhoto(rec, date, asset);
     if (photo) photos.push(photo);
   };
   for (const a of assetOrder) {
     const rec = masters.get(a.master);
-    if (rec) push(rec, a.date);
+    if (rec) push(rec, a.date, a);
   }
   // Masters whose asset record fell outside the fetched pages still count.
   for (const rec of masters.values()) push(rec, null);
@@ -465,7 +622,11 @@ function isCloudKitVideo(rec: CkRecord): boolean {
 }
 
 /** One CloudKit master record as a photo, or null for a video or a record with no usable rendition. Exported for the tests. */
-export function cloudKitPhoto(rec: CkRecord, assetDateMs: number | null): IcloudResolvedPhoto | null {
+export function cloudKitPhoto(
+  rec: CkRecord,
+  assetDateMs: number | null,
+  asset?: { locationEnc?: unknown; tzOffsetSec?: number | null },
+): IcloudResolvedPhoto | null {
   const f = rec.fields ?? {};
   if (isCloudKitVideo(rec)) return null;
   // JPEG derivatives first: browsers cannot render the HEIC original.
@@ -497,6 +658,8 @@ export function cloudKitPhoto(rec: CkRecord, assetDateMs: number | null): Icloud
     id: rec.recordName ?? best.url,
     caption: null,
     dateCreated: ts ? new Date(ts).toISOString() : null,
+    dateCreatedUtcOffsetSec: asset?.tzOffsetSec ?? null,
+    locationCoords: decodeCloudKitLocation(asset?.locationEnc),
     url: best.url,
     width: best.width,
     height: best.height,
