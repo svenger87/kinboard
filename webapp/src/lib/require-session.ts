@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sessionTokenFrom, verifySession, type SessionContext } from "@/lib/session";
 import { apiError } from "@/lib/api-error";
+import { crossOriginRefusal } from "@/lib/request-origin";
 
 /**
  * The auth boundary for API routes. Not a second line of defence — the line.
@@ -36,6 +37,18 @@ export type SessionResult =
 
 export async function requireSession(request: NextRequest): Promise<SessionResult> {
   const token = sessionTokenFrom(request.cookies);
+  // A state-changing request on the cookie must come from a Tiedenwerk page
+  // (lib/request-origin.ts). The proxy checks first; this holds for a route
+  // its matcher leaves out.
+  const crossOrigin = crossOriginRefusal({
+    method: request.method,
+    headers: request.headers,
+    hasSessionCookie: token !== undefined,
+    fallbackOrigin: request.nextUrl.origin,
+  });
+  if (crossOrigin) {
+    return { ok: false, response: NextResponse.json(crossOrigin.body, { status: crossOrigin.status }) };
+  }
   const session = await verifySession(token);
 
   if (!session) {

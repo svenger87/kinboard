@@ -30,6 +30,7 @@ import { setupStatusBody } from "../src/lib/setup-status";
 import { upstreamRequestHeaders } from "../src/lib/rest-proxy";
 import { config as proxyConfig } from "../src/proxy";
 import type { NetworkInterfaceInfo } from "node:os";
+import { isGuardedRequest } from "../src/lib/transport-guard";
 
 /**
  * Internet-exposed installs (three owner decisions, 2026-12):
@@ -218,6 +219,20 @@ test.describe("plain http from the internet", () => {
     ["POST", "/api/setup/complete"],
     ["PUT", "/api/setup/instance"],
     ["POST", "/api/import"],
+    // Anything else carrying the session cookie or a token: routes that answer
+    // with a secret or take the settings PIN, and the database proxy.
+    ["POST", "/api/integration-tokens", { cookie: "tiedenwerk_session=s" }],
+    ["GET", "/api/session/token", { cookie: "tiedenwerk_session=s" }],
+    ["POST", "/api/family/join-code", { cookie: "theme=dark; tiedenwerk_session=s" }],
+    ["POST", "/api/assistant-actions/3f0e2a54-6a39-4a8e-9a43-0a7c5b9f8d11", { cookie: "tiedenwerk_session=s" }],
+    ["PUT", "/api/assistants/3f0e2a54-6a39-4a8e-9a43-0a7c5b9f8d11/trust", { cookie: "tiedenwerk_session=s" }],
+    ["POST", "/api/scheduled-backup", { cookie: "tiedenwerk_session=s" }],
+    ["GET", "/api/scheduled-backup/download", { cookie: "tiedenwerk_session=s" }],
+    ["GET", "/api/old-database", { cookie: "kinboard_session=s" }],
+    ["DELETE", "/api/devices/3f0e2a54-6a39-4a8e-9a43-0a7c5b9f8d11", { cookie: "tiedenwerk_session=s" }],
+    ["POST", "/api/recycle-bin/notes/3f0e2a54-6a39-4a8e-9a43-0a7c5b9f8d11/restore", { cookie: "tiedenwerk_session=s" }],
+    ["GET", "/rest/v1/events", { authorization: "Bearer x" }],
+    ["GET", "/rest/v1/events"],
   ];
 
   const run = (method: string, path: string, s: Scenario, extra: Record<string, string> = {}) =>
@@ -547,5 +562,56 @@ test.describe("X-Forwarded-Proto that Next filled in is not the proxy's", () => 
     await hit({ "x-forwarded-proto": "https" });
     server.close();
     expect(seen).toEqual(["-", "xfp"]);
+  });
+});
+
+test.describe("what carries a credential", () => {
+  const h = (extra: Record<string, string> = {}) => new Headers(extra);
+
+  test("an API request with the session cookie or a token is guarded, without one it is not", () => {
+    expect(isGuardedRequest("/api/family/join-code", h({ cookie: "tiedenwerk_session=s" }))).toBe(true);
+    expect(isGuardedRequest("/api/family/join-code", h({ cookie: "kinboard_session=s" }))).toBe(true);
+    expect(isGuardedRequest("/api/trivia", h({ authorization: "Bearer x" }))).toBe(true);
+    expect(isGuardedRequest("/api/family/join-code", h())).toBe(false);
+    // Another cookie, an empty session cookie, or a name that only ends like it, is not a session.
+    expect(isGuardedRequest("/api/family/join-code", h({ cookie: "theme=dark; family-calendar-storage=%7B%7D" }))).toBe(false);
+    expect(isGuardedRequest("/api/family/join-code", h({ cookie: "tiedenwerk_session=" }))).toBe(false);
+    expect(isGuardedRequest("/api/family/join-code", h({ cookie: "x_tiedenwerk_session=s" }))).toBe(false);
+  });
+
+  test("the paths a device uses to learn it needs https stay open, cookie or not", () => {
+    for (const p of ["/api/health", "/api/setup/status", "/api/version-check", "/api/desktop/identity", "/api/health/"]) {
+      expect(isGuardedRequest(p, h({ cookie: "tiedenwerk_session=s" })), p).toBe(false);
+    }
+  });
+
+  test("pages are left alone even with the cookie; the database proxy never is", () => {
+    expect(isGuardedRequest("/calendar", h({ cookie: "tiedenwerk_session=s" }))).toBe(false);
+    expect(isGuardedRequest("/settings", h({ cookie: "tiedenwerk_session=s" }))).toBe(false);
+    expect(isGuardedRequest("/rest/v1/events", h())).toBe(true);
+    expect(isGuardedRequest("/rest/v1", h())).toBe(true);
+    expect(isGuardedRequest("/restaurant", h())).toBe(false);
+  });
+
+  test("a phone signed in at home, outside over plain http: refused, but still told why", async () => {
+    const wan = (path: string, method = "GET") => withEnv(NO_OVERRIDES, () =>
+      proxy(new NextRequest(`http://kb.example.com${path}`, { method, headers: headers(WAN, { cookie: "tiedenwerk_session=s" }) })));
+    expect((await wan("/api/session/token")).status).toBe(403);
+    expect((await wan("/api/settings")).status).toBe(403);
+    expect((await wan("/api/setup/status")).status).not.toBe(403);
+    expect((await wan("/api/health")).status).not.toBe(403);
+    expect((await wan("/settings")).status).not.toBe(403);
+    // At home over http, the same requests go through.
+    const lan = await withEnv(NO_OVERRIDES, () =>
+      proxy(new NextRequest("http://kb.example.com/api/session/token", { headers: headers("192.168.1.20", { cookie: "tiedenwerk_session=s" }) })));
+    expect(lan.status).not.toBe(403);
+  });
+
+  test("a route outside the proxy that asks insecureTransportRefusal gets the same answer", () => {
+    withEnv(NO_OVERRIDES, () => {
+      const req = (extra: Record<string, string>) => ({ headers: headers(WAN, extra), pathname: "/api/family/join-code" });
+      expect(insecureTransportRefusal(req({ cookie: "tiedenwerk_session=s" }))?.status).toBe(403);
+      expect(insecureTransportRefusal(req({}))).toBeNull();
+    });
   });
 });
