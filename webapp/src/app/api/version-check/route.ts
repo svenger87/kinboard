@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
-import { readCurrentVersion } from "@/lib/app-version";
+import { isNewerVersion, readCurrentVersion } from "@/lib/app-version";
 import { legacyImageKind } from "@/lib/image-name";
 import { appUserAgent } from "@/lib/user-agent";
 
 // Module-level cache: every container instance hits the GitHub API at
 // most once per 6h. Self-hoster's running stack does ~4 calls/day total,
-// well under the unauthenticated rate limit (60/hr).
+// well under the unauthenticated rate limit (60/hr). An answer without a
+// release (GitHub unreachable, rate limited) is kept for minutes only, so a
+// blip at start-up doesn't hide an update for the next six hours.
 let cache: { data: VersionCheckResult; expiresAt: number } | null = null;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const FAILURE_TTL_MS = 15 * 60 * 1000;
 
 const REPO = "svenger87/tiedenwerk";
 
@@ -48,21 +51,6 @@ async function fetchLatestRelease(): Promise<GithubRelease | null> {
   }
 }
 
-// SemVer compare: returns true if `latest` is strictly newer than `current`.
-// Tolerates "v" prefix and prerelease suffixes (treats them as equal-or-older).
-function isNewer(latest: string, current: string): boolean {
-  const parse = (s: string): [number, number, number] => {
-    const [core] = s.replace(/^v/i, "").split("-");
-    const parts = core.split(".").map((n) => Number.parseInt(n, 10) || 0);
-    return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0];
-  };
-  const [la, lb, lc] = parse(latest);
-  const [ca, cb, cc] = parse(current);
-  if (la !== ca) return la > ca;
-  if (lb !== cb) return lb > cb;
-  return lc > cc;
-}
-
 // Not cached with the rest: it is read from this process's environment, and
 // costs nothing. True when Settings should show the image-name note
 // (lib/image-name.ts).
@@ -82,9 +70,9 @@ export async function GET() {
     latest: latest?.tag_name ?? null,
     releaseUrl: latest?.html_url ?? null,
     publishedAt: latest?.published_at ?? null,
-    updateAvailable: latest ? isNewer(latest.tag_name, current) : false,
+    updateAvailable: latest ? isNewerVersion(latest.tag_name, current) : false,
     fetchedAt: new Date().toISOString(),
   };
-  cache = { data, expiresAt: Date.now() + CACHE_TTL_MS };
+  cache = { data, expiresAt: Date.now() + (latest ? CACHE_TTL_MS : FAILURE_TTL_MS) };
   return NextResponse.json(withImageNotice(data));
 }

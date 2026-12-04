@@ -537,6 +537,16 @@ env_get() {
   grep -E "^$1=" "$DOCKER_ENV" | tail -n1 | cut -d= -f2- | tr -d '\r"' || true
 }
 
+# The first value of KEY in an .env file ($2, default $DOCKER_ENV), with a
+# Windows line ending stripped; empty when the file doesn't have the key.
+# Every read of an existing key goes through here: under `set -euo pipefail`
+# a bare `$(grep -E "^KEY=" … | head …)` ends the script, without a word,
+# when the key is missing — and the self-update, which runs this script
+# before it touches a container, then stops on every check.
+env_first() {
+  { grep -E "^$1=" "${2:-$DOCKER_ENV}" || true; } | head -n1 | cut -d= -f2- | tr -d '\r'
+}
+
 # An address typed with Kong's old port (the habit the pre-1.13 prompt taught)
 # names the API; the family opens the same host on the webapp port.
 site_url_for() {
@@ -593,7 +603,7 @@ fill_secret() {
   # predating a key a later release introduced) counts as empty; env_set
   # appends it.
   # Strip trailing \r in case the .env was edited on Windows (CRLF)
-  current=$({ grep -E "^${key}=" "$file" || true; } | head -n1 | cut -d= -f2- | tr -d '\r')
+  current=$(env_first "$key" "$file")
   if [[ -z "$current" ]] || [[ $force -eq 1 ]]; then
     env_set "$file" "$key" "$value"
     echo "  set $key"
@@ -648,11 +658,11 @@ fi
 # the webapp reads as the older name of KINBOARD_SERVICE_ROLE_KEY.
 #
 # Reuse the JWT_SECRET we just generated (or that was already in .env).
-JWT_SECRET_NOW=$(grep -E "^JWT_SECRET=" "$DOCKER_ENV" | head -n1 | cut -d= -f2- | tr -d '\r' || true)
+JWT_SECRET_NOW=$(env_first JWT_SECRET)
 
 # Read existing keys to preserve them on idempotent re-runs
-existing_anon=$(grep -E "^ANON_KEY=" "$DOCKER_ENV" | head -n1 | cut -d= -f2- | tr -d '\r' || true)
-existing_service=$(grep -E "^SERVICE_ROLE_KEY=" "$DOCKER_ENV" | head -n1 | cut -d= -f2- | tr -d '\r' || true)
+existing_anon=$(env_first ANON_KEY)
+existing_service=$(env_first SERVICE_ROLE_KEY)
 
 if [[ -z "$existing_anon" ]] || [[ -z "$existing_service" ]] || [[ $force -eq 1 ]]; then
   echo "→ minting Supabase ANON_KEY + SERVICE_ROLE_KEY (HS256-signed JWTs)"
@@ -689,7 +699,7 @@ fi
 # ----------------------------------------------------------------------
 # 3. Generate VAPID keys for web-push
 # ----------------------------------------------------------------------
-existing_vapid_pub=$(grep -E "^VAPID_PUBLIC_KEY=" "$DOCKER_ENV" | head -n1 | cut -d= -f2- || true)
+existing_vapid_pub=$(env_first VAPID_PUBLIC_KEY)
 if [[ -z "$existing_vapid_pub" ]] || [[ $force -eq 1 ]]; then
   if vapid_from_image; then
     fill_secret VAPID_PUBLIC_KEY "$vapid_pub" "$DOCKER_ENV"
@@ -726,8 +736,10 @@ fi
 #
 # The OpenWeatherMap key and the Google client asked for here are the
 # install-wide defaults; a family can also set its own in Settings, which
-# wins (RFC-023 §4.4). Immich, Bring! and the SMTP server are no longer
-# asked for: nothing reads them (they are marked unused in .env.example).
+# wins (RFC-023 §4.4). Immich, Bring! and the SMTP server settings are no
+# longer asked for: nothing reads them (they are marked unused in
+# .env.example). SMTP_ADMIN_EMAIL still is: it is the address VAPID_SUBJECT,
+# the contact push services see, is mirrored from.
 
 prompt_for_key() {
   # $1 = .env key name
@@ -738,7 +750,7 @@ prompt_for_key() {
   local hint="${3:-}"
 
   local current
-  current=$(grep -E "^${key}=" "$DOCKER_ENV" | head -n1 | cut -d= -f2- | tr -d '\r')
+  current=$(env_first "$key")
   # Strip surrounding double quotes so `KEY=""` (empty quoted) is treated
   # as empty rather than a 2-char value.
   current="${current%\"}"; current="${current#\"}"
@@ -782,8 +794,8 @@ EOF
   # Sync VAPID_SUBJECT from SMTP_ADMIN_EMAIL when the email was just set
   # AND VAPID_SUBJECT is still the .env.example default. Avoids stomping
   # a custom mailto: the user might have set themselves.
-  smtp_admin=$(grep -E "^SMTP_ADMIN_EMAIL=" "$DOCKER_ENV" | head -n1 | cut -d= -f2- | tr -d '\r' || true)
-  vapid_subject=$(grep -E "^VAPID_SUBJECT=" "$DOCKER_ENV" | head -n1 | cut -d= -f2- | tr -d '\r' || true)
+  smtp_admin=$(env_first SMTP_ADMIN_EMAIL)
+  vapid_subject=$(env_first VAPID_SUBJECT)
   if [[ -n "$smtp_admin" ]] \
      && [[ "$smtp_admin" != "admin@example.com" ]] \
      && { [[ "$vapid_subject" == "mailto:admin@example.com" ]] || [[ -z "$vapid_subject" ]]; }; then
@@ -858,7 +870,7 @@ fi
 # ----------------------------------------------------------------------
 DIUN_YML="$REPO_ROOT/webapp/docker/diun/diun.yml"
 if [[ -f "$DIUN_YML" ]]; then
-  diun_secret=$(grep -E "^DIUN_WEBHOOK_SECRET=" "$DOCKER_ENV" | head -n1 | cut -d= -f2- || true)
+  diun_secret=$(env_first DIUN_WEBHOOK_SECRET)
   if [[ -n "$diun_secret" ]]; then
     if grep -q "REPLACE_WITH_DIUN_WEBHOOK_SECRET\|X-Diun-Token: '{{ env " "$DIUN_YML"; then
       echo "→ substituting DIUN_WEBHOOK_SECRET into diun.yml"
@@ -883,7 +895,7 @@ fi
 # they can come back and fill in.
 unset_keys=()
 for key in OPENWEATHERMAP_API_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
-  value=$(grep -E "^${key}=" "$DOCKER_ENV" | head -n1 | cut -d= -f2- | tr -d '\r')
+  value=$(env_first "$key")
   value="${value%\"}"; value="${value#\"}"
   [[ -z "$value" ]] && unset_keys+=("$key")
 done
@@ -926,7 +938,7 @@ EOF
 # VAPID key (e.g. Docker was not usable at setup time) doesn't get lost
 # in the scrollback. Without these, calendar reminders + other push alerts
 # stay silently disabled.
-vapid_pub_now=$(grep -E "^VAPID_PUBLIC_KEY=" "$DOCKER_ENV" | head -n1 | cut -d= -f2- | tr -d '\r' || true)
+vapid_pub_now=$(env_first VAPID_PUBLIC_KEY)
 if [[ -z "$vapid_pub_now" ]]; then
   cat <<EOF
 ⚠ Push notifications are OFF — no VAPID keys are set${vapid_skipped:+ (${vapid_skipped})}.

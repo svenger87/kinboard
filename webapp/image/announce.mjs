@@ -201,8 +201,35 @@ async function identityKey(port) {
   }
 }
 
+/**
+ * Calls `onGone` once the process that started this one has exited. The
+ * entrypoint starts the announcer in the background and then execs the
+ * server, so that parent is the server. In the all-in-one image s6 restarts
+ * a crashed server; without this, the announcer of every earlier start kept
+ * running and answering on 5353 next to the new one. (When the parent exits,
+ * the process is handed to another one, so its parent id changes.)
+ */
+export function exitWithParent(onGone, { interval = 2000, ppid = () => process.ppid } = {}) {
+  const parent = ppid();
+  const timer = setInterval(() => {
+    if (ppid() === parent) return;
+    clearInterval(timer);
+    onGone();
+  }, interval);
+  timer.unref();
+  return timer;
+}
+
 async function main() {
   if (env("ANNOUNCE") === "0") return log("off (TIEDENWERK_ANNOUNCE=0)");
+  // Until the socket is open there is nothing to say goodbye with.
+  let stop = () => process.exit(0);
+  exitWithParent(() => {
+    log("the server stopped; stopping too");
+    // The goodbye is best effort: gone within two seconds either way.
+    setTimeout(() => process.exit(0), 2000);
+    stop();
+  });
   const serverPort = Number(process.env.PORT || 3000);
   const port = Number(env("ANNOUNCE_PORT") || serverPort);
   const key = await identityKey(serverPort);
@@ -264,6 +291,7 @@ async function main() {
     for (const delay of [0, 1000, 3000]) setTimeout(() => socket.send(announcement(me), MDNS_PORT, GROUP), delay);
   });
   const goodbye = () => socket.send(announcement(me, 0), MDNS_PORT, GROUP, () => process.exit(0));
+  stop = goodbye;
   process.on("SIGTERM", goodbye);
   process.on("SIGINT", goodbye);
 }

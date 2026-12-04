@@ -76,7 +76,18 @@ while IFS="$tab" read -r bucket name version; do
     continue
   fi
   mkdir -p "$(dirname "$dst")" || continue
-  ln "$src" "$dst" 2>/dev/null || cp -p "$src" "$dst" || continue
+  # A copy goes to a temporary name in the same folder first and is renamed
+  # when complete: a container stopped half way through would otherwise leave
+  # a short file at the final name, which the next start counts as present
+  # and never copies again. (A hard link is all or nothing already.)
+  if ! ln "$src" "$dst" 2>/dev/null; then
+    tmp="$(dirname "$dst")/.$(basename "$dst").moving"
+    rm -f "$tmp"
+    if ! { cp -p "$src" "$tmp" && mv -f "$tmp" "$dst"; }; then
+      rm -f "$tmp"
+      continue
+    fi
+  fi
   moved=$((moved + 1))
 done
 
