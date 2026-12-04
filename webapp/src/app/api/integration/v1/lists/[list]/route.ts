@@ -60,7 +60,11 @@ export async function GET(
     // and `has_more` when the cap cut anything (readListRows).
     let page: Awaited<ReturnType<typeof readListRows>>;
     try {
-      page = await readListRows(supabase, def, context.familyId, columns, MAX_ITEMS);
+      const scoped = (supabase as any)
+        .from(def.table)
+        .select(columns)
+        .eq("family_id", context.familyId);
+      page = await readListRows(scoped, def, MAX_ITEMS);
     } catch (error) {
       await logApiError(`integration/lists/${list}`, error);
       return NextResponse.json({ error: "Could not read the list", code: "internal_error" }, { status: 500 });

@@ -168,16 +168,14 @@ export const MAX_ITEMS = 500;
  * task and shopping pages use; `id` breaks ties so the cut is stable.
  */
 export async function readListRows(
-  db: any,
+  scoped: any,
   def: ListDef,
-  familyId: string,
-  columns: string,
   max = MAX_ITEMS,
 ): Promise<{ rows: Record<string, unknown>[]; has_more: boolean }> {
-  let query = db
-    .from(def.table)
-    .select(columns)
-    .eq("family_id", familyId);
+  // `scoped` is the caller's own query on the list's table, already filtered
+  // to its family: the table and the family filter stay in the route, where
+  // the family-scope and outward-columns guards read them.
+  let query = scoped;
   // Only one of the two tables has a recycle bin; asking the other for
   // deleted_at would be an error, not an empty filter.
   if (def.softDeletes) query = query.is("deleted_at", null);

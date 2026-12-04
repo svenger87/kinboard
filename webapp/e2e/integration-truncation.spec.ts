@@ -35,7 +35,7 @@ function fakeTable(table: string, rows: Row[]) {
       const orders: Array<{ column: string; ascending: boolean; nullsFirst: boolean }> = [];
       let limit = Infinity;
       const chain = {
-        select() { return chain; },
+        select(_columns?: string) { return chain; },
         eq(column: string, value: unknown) { filters.push((r) => r[column] === value); return chain; },
         is(column: string, value: null) { filters.push((r) => column in r && r[column] === value); return chain; },
         in(column: string, values: unknown[]) { filters.push((r) => values.includes(r[column])); return chain; },
@@ -98,7 +98,7 @@ test.describe("GET /lists/{list} keeps open items when the list is long", () => 
     const foreign = { id: id(900), family_id: OTHER, title: "theirs", completed: false, created_at: day(900), deleted_at: null };
     const db = fakeTable("todos", scramble([...done, ...open, binnedOpen, foreign]));
 
-    const page = await readListRows(db, LISTS.tasks, FAMILY, "id, title, completed");
+    const page = await readListRows(db.from(LISTS.tasks.table).select("id, title, completed").eq("family_id", FAMILY), LISTS.tasks);
     expect(page.rows).toHaveLength(MAX_ITEMS);
     expect(page.has_more).toBe(true);
     // Open first, newest first; then the most recent completed ones.
@@ -114,7 +114,7 @@ test.describe("GET /lists/{list} keeps open items when the list is long", () => 
       { id: id(1), family_id: FAMILY, title: "a", completed: true, created_at: day(2), deleted_at: null },
       { id: id(2), family_id: FAMILY, title: "b", completed: false, created_at: day(1), deleted_at: null },
     ]);
-    const page = await readListRows(db, LISTS.tasks, FAMILY, "id, title, completed");
+    const page = await readListRows(db.from(LISTS.tasks.table).select("id, title, completed").eq("family_id", FAMILY), LISTS.tasks);
     expect(page).toEqual({ rows: [expect.objectContaining({ title: "b" }), expect.objectContaining({ title: "a" })], has_more: false });
   });
 
@@ -125,7 +125,7 @@ test.describe("GET /lists/{list} keeps open items when the list is long", () => 
       { id: id(600), family_id: FAMILY, name: "milk", checked: false, created_at: day(1) },
       { id: id(601), family_id: FAMILY, name: "bread", checked: null, created_at: day(2) },
     ]));
-    const page = await readListRows(db, LISTS.shopping, FAMILY, "id, name, checked");
+    const page = await readListRows(db.from(LISTS.shopping.table).select("id, name, checked").eq("family_id", FAMILY), LISTS.shopping);
     expect(page.has_more).toBe(true);
     expect(page.rows.slice(0, 2).map((r) => r.name).sort()).toEqual(["bread", "milk"]);
     // Shopping has no recycle bin: no deleted_at filter is sent (the fake
@@ -136,6 +136,7 @@ test.describe("GET /lists/{list} keeps open items when the list is long", () => 
   test("the route answers with has_more, and still with list and items", () => {
     const src = codeOnly(readFileSync(join(__dirname, "../src/app/api/integration/v1/lists/[list]/route.ts"), "utf8"));
     expect(src).toContain("readListRows(");
+    expect(src).toMatch(/\.from\(def\.table\)\s*\.select\(columns\)\s*\.eq\("family_id", context\.familyId\)/);
     expect(src).toMatch(/NextResponse\.json\(\{ list, items, has_more: page\.has_more \}\)/);
   });
 });
