@@ -1,29 +1,36 @@
--- A plain repeating task is done once each time it comes round.
+-- A plain repeating task pays its points once each time it comes round.
 --
 -- A weekly chore worth points could be ticked every day, and paid each
--- time: record_todo_points (083_todo_done_by.sql) pays a plain repeating
+-- time: record_todo_points (083_todo_done_by.sql) paid a plain repeating
 -- task -- one that neither takes turns nor tracks whether it was done --
--- whenever last_completed_day changes, and nothing checked that the task
--- was due. A task that keeps a schedule never had this: a second tick of a
--- turn already done is turned back (066_todo_turns.sql), and a tick with no
--- turn open is refused.
+-- whenever last_completed_day changed, and nothing checked that the task
+-- was due.
 --
--- Now a plain repeating task behaves the same way. A tick on one that is
--- not due is turned back -- last_completed and last_completed_day keep
--- what they had -- so it pays nothing, logs nothing, and does not move the
--- day the task next comes round (a weekly chore ticked daily would
--- otherwise never come round again). A tick on one that is due is kept,
--- with last_completed_day set to the family's today, whatever day the
--- caller sent, as todos_schedule_update does for a scheduled task. Any
--- other write to a repeating task leaves last_completed_day alone: only a
--- tick or an un-tick moves the day a tick is paid for. A tick sent in the
--- same write as a change to how the task repeats (recurrence, turns,
--- tracking) is refused, hint tick_with_edit. "Last done" is the later of
--- the task's last tick and the day it was last paid for (its newest award,
--- which the browser cannot write), so editing the row -- its last tick
--- moved back, or the repetition switched away and back -- does not open the
--- window again. record_todo_points is unchanged and pays when that day
--- moves, so the award is once per due period.
+-- Ticking stays free: a tick on a plain repeating task, due or not, counts
+-- it as done on the family's today (whatever day the caller sent), moves
+-- the day it next comes round, and is logged. What changes is the pay. A
+-- tick pays only when the task has come round since the last tick that
+-- PAID -- the task's newest award, which the browser cannot write -- by the
+-- plain rule below: a week (fortnight, day) after it, or its date in the
+-- month since, or a picked weekday since. Every other tick counts as done
+-- and pays nothing. "You get the points once a week for this chore."
+--
+-- Weekly, paid on day 0:
+--   tick on day 3      done, no points (next due on day 10 on the list)
+--   tick on day 7      done, paid: a week since the last pay
+--   then day 10, 13    done, no points (under a week since day 7)
+--   ticked every day   paid on days 0, 7, 14, ...
+--   no tick 7..12, tick on day 13   paid
+--
+-- Because the window counts from the awards, moving the task row back
+-- (last_completed written back in time) or switching the repetition away
+-- and back does not open it again. To keep the row honest too:
+--   - a tick or un-tick sent in the same write as a change to how the task
+--     repeats (recurrence, turns, tracking) is refused, hint tick_with_edit;
+--   - on any repeating task only a tick or an un-tick moves
+--     last_completed_day, so no other write moves the day a tick is paid
+--     for. A plain repeating task has no un-tick; a write that moves its
+--     last tick back takes no award back.
 --
 -- "Due" is lib/todo-recurrence.ts's isRecurringTaskDue, which the task list,
 -- the badge, the Integration API and the reminders use, mirrored here:
@@ -36,12 +43,14 @@
 --                               month's last day when the month is shorter)
 --   picked weekdays             one of them since the day after last done
 --   anything else               due until first done, never after
--- Days are the family's (family_time_zone); "last done" is last_completed's
--- day there, as on the screens.
+-- Days are the family's (family_time_zone). For the list, "last done" is
+-- the last tick (todo_plain_is_due with it is isRecurringTaskDue); for the
+-- pay, it is the last paid tick.
 --
 -- Not changed: one-off tasks, tasks that take turns or track (their own
--- trigger decides), awards already made, and un-ticks (a plain repeating
--- task has none; a one-off's and a scheduled task's reverse as before).
+-- trigger decides, and record_todo_points' branches for them are 083's,
+-- word for word), awards already made, and un-ticks of a one-off or a
+-- scheduled task, which take back exactly that award as before.
 --
 -- Idempotent: safe to re-run.
 
@@ -89,14 +98,9 @@ RETURNS DATE LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_t
 $$;
 
 -- SECURITY DEFINER: a tick from a screen runs as the browser's role, which
--- may neither call family_time_zone nor read another family's awards.
+-- may not call family_today.
 CREATE OR REPLACE FUNCTION public.todo_plain_tick()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
-DECLARE
-  zone TEXT;
-  today DATE;
-  made DATE;
-  last_day DATE;
 BEGIN
   IF coalesce(current_setting('kinboard.todo_system', true), 'off') = 'on' THEN
     RETURN NEW;
@@ -115,7 +119,8 @@ BEGIN
     END IF;
     -- Only a tick or an un-tick moves the day a tick is paid for (a
     -- scheduled task's is then set by todos_schedule_update, a plain one's
-    -- below): any other write leaves it.
+    -- below): any other write leaves it. A plain task's last tick written
+    -- back in time keeps its day, and takes no award back.
     IF NEW.last_completed IS NOT DISTINCT FROM OLD.last_completed THEN
       NEW.last_completed_day := OLD.last_completed_day;
     END IF;
@@ -128,27 +133,73 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  -- A tick: done on the family's today, whatever day the caller sent.
   IF NEW.last_completed IS NOT NULL
      AND (OLD.last_completed IS NULL OR NEW.last_completed > OLD.last_completed) THEN
-    zone := public.family_time_zone(NEW.family_id);
-    today := (now() AT TIME ZONE zone)::DATE;
-    made := (OLD.created_at AT TIME ZONE zone)::DATE;
-    -- Last done: the later of the row's own last tick and the last tick it
-    -- was paid for, so a row edited back in time (or switched to another
-    -- repetition and back) is still due only when the award window allows.
-    last_day := coalesce((OLD.last_completed AT TIME ZONE zone)::DATE, OLD.last_completed_day);
-    IF NEW.points > 0 THEN
-      last_day := greatest(last_day, public.todo_last_award_day(NEW.id));
+    NEW.last_completed_day := public.family_today(NEW.family_id);
+  END IF;
+  RETURN NEW;
+END $$;
+
+-- Replaces 083_todo_done_by.sql's function. Unchanged except for the plain
+-- repeating branch: a tick there pays only when the task has come round
+-- since its last paid tick (todo_last_award_day), by todo_plain_is_due.
+CREATE OR REPLACE FUNCTION public.record_todo_points() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  award_key TEXT;
+  award_person UUID := coalesce(NEW.last_completed_by, NEW.person_id);
+  occ RECORD;
+  made DATE;
+BEGIN
+  -- Reopening a one-off task reverses that task's award.
+  IF OLD.completed AND NOT NEW.completed AND COALESCE(OLD.recurrence, 'once') = 'once' THEN
+    DELETE FROM public.todo_point_awards WHERE todo_id = NEW.id AND completion_key = 'once';
+  END IF;
+
+  IF NEW.schedule_start_day IS NOT NULL OR NEW.carry_day IS NOT NULL THEN
+    -- Un-ticked: the day it was done on is no longer done.
+    IF OLD.last_completed_day IS NOT NULL
+       AND NEW.last_completed_day IS DISTINCT FROM OLD.last_completed_day
+       AND NOT EXISTS (
+         SELECT 1 FROM public.todo_occurrences
+          WHERE todo_id = NEW.id AND day = OLD.last_completed_day AND status = 'done'
+       ) THEN
+      DELETE FROM public.todo_point_awards
+       WHERE todo_id = NEW.id AND completion_key = OLD.last_completed_day::TEXT;
     END IF;
-    IF public.todo_plain_is_due(NEW.recurrence, last_day, made, coalesce(OLD.due_date, made), today) THEN
-      -- The family's today, whatever day the caller sent.
-      NEW.last_completed_day := today;
-    ELSE
-      -- Not due: the tick changes nothing.
-      NEW.last_completed := OLD.last_completed;
-      NEW.last_completed_day := OLD.last_completed_day;
+    -- Ticked: the day moves forward, never back (an un-tick moves it back).
+    IF NEW.last_completed_day IS NOT NULL
+       AND (OLD.last_completed_day IS NULL OR NEW.last_completed_day > OLD.last_completed_day) THEN
+      SELECT person_id, completed_by, status INTO occ FROM public.todo_occurrences
+       WHERE todo_id = NEW.id AND day = NEW.last_completed_day;
+      IF FOUND AND occ.status = 'done' THEN
+        award_key := NEW.last_completed_day::TEXT;
+        award_person := coalesce(occ.completed_by, occ.person_id);
+      END IF;
+    END IF;
+  ELSIF COALESCE(NEW.recurrence, 'once') = 'once' THEN
+    IF NEW.completed AND NOT OLD.completed THEN award_key := 'once'; END IF;
+  ELSIF NEW.last_completed_day IS NOT NULL
+    AND NEW.last_completed_day IS DISTINCT FROM OLD.last_completed_day THEN
+    -- Paid once each time it comes round, counted from the last tick that
+    -- paid; a tick before then counts as done and pays nothing.
+    made := (NEW.created_at AT TIME ZONE public.family_time_zone(NEW.family_id))::DATE;
+    IF public.todo_plain_is_due(NEW.recurrence, public.todo_last_award_day(NEW.id), made,
+                                coalesce(NEW.due_date, made), NEW.last_completed_day) THEN
+      award_key := NEW.last_completed_day::TEXT;
     END IF;
   END IF;
+
+  IF award_key IS NULL OR award_person IS NULL OR NEW.points <= 0 OR NOT EXISTS (
+    SELECT 1 FROM public.people WHERE id = award_person AND family_id = NEW.family_id AND is_child
+  ) THEN
+    RETURN NEW;
+  END IF;
+
+  INSERT INTO public.todo_point_awards (family_id, person_id, todo_id, completion_key, points)
+  VALUES (NEW.family_id, award_person, NEW.id, award_key, NEW.points)
+  ON CONFLICT (todo_id, completion_key) DO NOTHING;
   RETURN NEW;
 END $$;
 

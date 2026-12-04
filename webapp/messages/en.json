@@ -815,7 +815,7 @@
     "recentDays": "The last due days",
     "noTurnOpen": "This task's turns haven't started yet",
     "toggleTooltipUndo": "Done for this turn — tap to take it back",
-    "toggleTooltipNotDue": "Not due yet — it can be ticked when it next comes round",
+    "toggleTooltipNotDue": "Not due yet — ticking counts it as done; its points come once per repeat",
     "turnsBetween": "Turns: {names}",
     "creatureAria": "{name}'s creature",
     "pointsTitle": "{balance} left to spend, {earned} earned in total"

@@ -815,7 +815,7 @@
     "recentDays": "Die letzten fälligen Tage",
     "noTurnOpen": "Der Wechsel dieser Aufgabe hat noch nicht begonnen",
     "toggleTooltipUndo": "Für diese Runde erledigt – tippen zum Zurücknehmen",
-    "toggleTooltipNotDue": "Noch nicht fällig – abhakbar, sobald sie wieder dran ist",
+    "toggleTooltipNotDue": "Noch nicht fällig – Abhaken zählt als erledigt; Punkte gibt es einmal pro Wiederholung",
     "turnsBetween": "Im Wechsel: {names}",
     "creatureAria": "Kreatur von {name}",
     "pointsTitle": "{balance} zum Ausgeben, {earned} insgesamt gesammelt"
