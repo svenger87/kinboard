@@ -15,6 +15,7 @@ import {
   timerView,
   pauseTimer,
   resumeTimer,
+  stalePushes,
   type TimerDb,
 } from "../src/lib/timers";
 import { API_ERROR_CODES } from "../src/lib/api-error";
@@ -365,22 +366,68 @@ test.describe("routes", () => {
   });
 });
 
+test.describe("the sender checks a timer push before it goes", () => {
+  // T1 started 11:55 for ten minutes: due 12:05.
+  const base = { id: T(1), started_at: "2026-10-01T11:55:00.000Z", duration_seconds: 600, paused_at: null, paused_seconds: 0, dismissed_at: null };
+  const due = (id: string, at = "2026-10-01T12:05:00.000Z", type = "timer", timerId: string | null = T(1)) =>
+    ({ id, notification_type: type, related_entity_id: timerId, scheduled_for: at });
+
+  test("a push for a running timer that ends when it was queued for is sent", () => {
+    expect(stalePushes([due("a")], [base])).toEqual([]);
+    // The database keeps microseconds; the queue was written in milliseconds.
+    expect(stalePushes([due("a")], [{ ...base, started_at: "2026-10-01T11:55:00.000437Z" }])).toEqual([]);
+  });
+
+  test("dismissed, paused, gone or moved: dropped", () => {
+    expect(stalePushes([due("a")], [{ ...base, dismissed_at: "2026-10-01T12:01:00.000Z" }])).toEqual(["a"]);
+    expect(stalePushes([due("a")], [{ ...base, paused_at: "2026-10-01T12:01:00.000Z" }])).toEqual(["a"]);
+    expect(stalePushes([due("a")], [])).toEqual(["a"]);
+    // Paused a minute and resumed: it ends 12:06 now, and the resume queued that push.
+    const moved = { ...base, paused_seconds: 60 };
+    expect(stalePushes([due("a"), due("b", "2026-10-01T12:06:00.000Z")], [moved])).toEqual(["a"]);
+  });
+
+  test("two pushes for the same end, as a resume within the second leaves: one is sent", () => {
+    expect(stalePushes([due("a"), due("b")], [base])).toEqual(["b"]);
+  });
+
+  test("a failed read keeps every push, and other kinds of push are not looked at", () => {
+    expect(stalePushes([due("a")], null)).toEqual([]);
+    expect(stalePushes([due("c", "2026-10-01T12:05:00.000Z", "calendar_reminder", null)], [])).toEqual([]);
+  });
+
+  test("the cron drops what the check says, before grouping", () => {
+    const route = codeOnly(readFileSync(join(process.cwd(), "src/app/api/cron/process-notifications/route.ts"), "utf8"));
+    expect(route).toContain("staleTimerPushes(current, await readTimersFor(supabase, current))");
+    expect(route).toContain("!staleTimers.includes(n.id)");
+    expect(route).toMatch(/\.from\("timers"\)\s*\.select\("id, started_at, duration_seconds, paused_at, paused_seconds, dismissed_at"\)/);
+  });
+
+  test("a pause deletes no push, so it cannot take a resume's", async () => {
+    const f = fakeDb({ timers: [timer(1, OURS)], scheduled_notifications: [] });
+    await pauseTimer(f.db, OURS, T(1), NOW);
+    expect(f.writes.filter((w) => w.table === "scheduled_notifications")).toEqual([]);
+  });
+});
+
 test.describe("pausing", () => {
   const push = (n: number, family = OURS): Row => ({ family_id: family, related_entity_type: "timer", related_entity_id: T(n) });
   const later = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
 
-  test("pause stops the clock and cancels the push; resume adds the pause and queues the push at the new end", async () => {
+  test("pause stops the clock and leaves the push to the sender; resume adds the pause and queues the push at the new end", async () => {
     // T1: ten minutes from 11:55, due 12:05. Paused at 12:00 with five minutes left.
     const f = fakeDb({ timers: [timer(1, OURS)], scheduled_notifications: [push(1), push(2)] });
     const paused = await pauseTimer(f.db, OURS, T(1), NOW);
     expect(paused).toMatchObject({ error: null, timer: { id: T(1), paused_at: NOW.toISOString() } });
-    expect(f.tables.scheduled_notifications.map((r) => r.related_entity_id)).toEqual([T(2)]);
+    // Not deleted: a delete a step behind a resume took the resume's push too.
+    expect(f.tables.scheduled_notifications.map((r) => r.related_entity_id)).toEqual([T(1), T(2)]);
     expect(timerView(f.tables.timers[0] as never, later(600))).toMatchObject({ state: "paused", remaining_seconds: 300, ends_at: null });
 
     // Resumed 90 seconds later: due 12:06:30, and the push with it.
     const resumed = await resumeTimer(f.db, OURS, T(1), later(90));
     expect(resumed).toMatchObject({ error: null, timer: { paused_at: null, paused_seconds: 90 } });
-    expect(f.tables.scheduled_notifications.find((r) => r.related_entity_id === T(1))).toMatchObject({
+    // The newest for T1 is the resume's (the one from before the pause is the sender's to drop).
+    expect(f.tables.scheduled_notifications.filter((r) => r.related_entity_id === T(1)).at(-1)).toMatchObject({
       family_id: OURS, notification_type: "timer", related_entity_type: "timer", scheduled_for: "2026-10-01T12:06:30.000Z",
     });
     expect(timerView(f.tables.timers[0] as never, later(90))).toMatchObject({
@@ -433,7 +480,12 @@ test.describe("pausing", () => {
       ["eq", "id", T(1)], ["eq", "family_id", OURS], ["eq", "paused_at", NOW.toISOString()], ["is", "dismissed_at", null],
     ]));
     expect(f.tables.timers[0]).toMatchObject({ paused_at: null, paused_seconds: 60 });
-    expect(f.tables.scheduled_notifications.filter((r) => r.related_entity_id === T(1))).toHaveLength(1);
+    // The push from before the pause and the resume's own: the sender sends the one for the end it has now.
+    const queued = f.tables.scheduled_notifications.filter((r) => r.related_entity_id === T(1));
+    expect(queued).toHaveLength(2);
+    const rows = queued.map((r, i) => ({ id: `n${i}`, notification_type: "timer", related_entity_id: T(1), scheduled_for: String(r.scheduled_for ?? "2026-10-01T12:05:00.000Z") }));
+    const stale = stalePushes(rows, f.tables.timers as never);
+    expect(rows.filter((r) => !stale.includes(r.id)).map((r) => r.scheduled_for)).toEqual(["2026-10-01T12:06:00.000Z"]);
   });
 
   test("an assistant reads a paused timer as paused, with no end, after the ones counting down", async () => {
