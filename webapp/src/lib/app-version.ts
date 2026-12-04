@@ -122,3 +122,13 @@ function comparePrecedence(x: ParsedVersion, y: ParsedVersion): number {
 export function compareVersionsDesc(a: string, b: string): number {
   return comparePrecedence(parseVersion(b), parseVersion(a));
 }
+
+/**
+ * Is `latest` newer than `current`? SemVer precedence, so a release candidate
+ * is older than its own release: an install on 1.52.0-rc.3 is told when
+ * v1.52.0 is out. (The version check used to drop the `-rc.3` and call the two
+ * equal.)
+ */
+export function isNewerVersion(latest: string, current: string): boolean {
+  return compareVersionsDesc(latest, current) < 0;
+}

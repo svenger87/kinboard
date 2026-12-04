@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -129,4 +130,39 @@ test("only senders on this machine's own networks get an answer", async () => {
   expect(a.onLink("8.8.8.8", nets)).toBe(false);
   expect(a.onLink("::ffff:192.168.1.77", nets)).toBe(false);
   expect(a.onLink("192.168.1.77", [])).toBe(false);
+});
+
+test("the announcer stops when the server that started it is gone", async () => {
+  // The entrypoint starts it in the background and then execs the server, so
+  // the server is its parent. In the all-in-one image s6 restarts a crashed
+  // server, and each start used to add another announcer while the old ones
+  // kept answering on 5353. Here a shell stands in for the server: it starts
+  // the announcer the same way, then becomes `sleep`, which is killed.
+  // PORT points nowhere, so the announcer waits for the server's identity
+  // and never opens a socket.
+  test.setTimeout(30_000);
+  const script = join(__dirname, "..", "image", "announce.mjs");
+  const server = spawn("sh", ["-c", `node "$1" & echo "$!"; exec sleep 60`, "sh", script], {
+    env: { ...process.env, PORT: "9", TIEDENWERK_ANNOUNCE: "1" },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const pid = await new Promise<number>((resolve) =>
+    server.stdout!.once("data", (d: Buffer) => resolve(Number(d.toString().trim()))),
+  );
+  const alive = (p: number) => {
+    try {
+      process.kill(p, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  try {
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(alive(pid)).toBe(true);
+    server.kill("SIGKILL");
+    await expect.poll(() => alive(pid), { timeout: 10_000 }).toBe(false);
+  } finally {
+    if (alive(pid)) process.kill(pid, "SIGKILL");
+  }
 });

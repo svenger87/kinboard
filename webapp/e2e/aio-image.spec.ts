@@ -942,6 +942,43 @@ test.describe("storage-api-move.sh: as the server's user, sources only inside th
     } finally { t.done(); }
   });
 
+  test("a copy cut off half way is not taken for a moved file on the next start", () => {
+    // Where a hard link is impossible the file is copied. A container stopped
+    // during that copy used to leave a short file at the final name, which the
+    // next start counted as "already there" and never copied again. Here `ln`
+    // fails and `cp` writes half the file, then kills the script.
+    const t = tree();
+    try {
+      t.put("stub/stub/family-photos/a.jpg/v1", "photo");
+      const bin = join(t.dir, "bin");
+      mkdirSync(bin);
+      writeFileSync(join(bin, "ln"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+      writeFileSync(join(bin, "cp"), '#!/bin/sh\nfor last; do :; done\nprintf pho > "$last"\nkill -9 $PPID\n', { mode: 0o755 });
+      const cut = run("sh", [join(IMAGE, "storage-api-move.sh"), t.files, t.legacy], { PATH: `${bin}:${process.env.PATH}` }, "family-photos\ta.jpg\tv1\n");
+      expect(cut.status).toBeNull();
+      expect(existsSync(join(t.files, "family-photos", "a.jpg"))).toBe(false);
+
+      const again = t.move("family-photos\ta.jpg\tv1\n");
+      expect(again.stdout.trim(), again.stderr).toBe("1 0 0");
+      expect(read(join(t.files, "family-photos", "a.jpg"))).toBe("photo");
+    } finally { t.done(); }
+  });
+
+  test("a copied file is complete under its final name, and no temporary copy is left", () => {
+    const t = tree();
+    try {
+      t.put("stub/stub/family-photos/a.jpg/v1", "photo");
+      const bin = join(t.dir, "bin");
+      mkdirSync(bin);
+      writeFileSync(join(bin, "ln"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+      const r = run("sh", [join(IMAGE, "storage-api-move.sh"), t.files, t.legacy], { PATH: `${bin}:${process.env.PATH}` }, "family-photos\ta.jpg\tv1\n");
+      expect(r.stdout.trim(), r.stderr).toBe("1 0 0");
+      expect(read(join(t.files, "family-photos", "a.jpg"))).toBe("photo");
+      expect(statSync(join(t.files, "family-photos", "a.jpg")).nlink).toBe(1);
+      expect(listFilesUnder(t.files).map((f) => f.slice(t.files.length))).toEqual(["/family-photos/a.jpg"]);
+    } finally { t.done(); }
+  });
+
   test("the entrypoint runs it as the server's user, and hands the old tree over without following links", () => {
     const entry = read(join(IMAGE, "webapp-entrypoint.sh"));
     expect(entry).toContain('su-exec "$RUN_AS" sh /app/storage-api-move.sh "$FILES_DIR" "$legacy" <"$list"');
