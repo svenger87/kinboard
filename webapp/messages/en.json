@@ -1220,7 +1220,7 @@
     "deleteFamilyConfirm": "Delete forever",
     "deleteFamilyFailed": "Could not delete the family. Please try again.",
     "dataCardTitle": "Data & backup",
-    "dataCardDescription": "Download everything your family has stored — events, recipes, lists, notes and more — as one JSON file. Credentials are never included. To restore one, open Tiedenwerk on a new device and choose “Restore from a backup”.",
+    "dataCardDescription": "Download everything your family has stored — events, recipes, lists, notes, photos and more — as one JSON file. Uploaded photos and pictures are not in the file itself: a restore on this server takes them from its files folder, and a move to another server needs that folder copied as well. Credentials are never included. To restore one, open Tiedenwerk on a new device and choose “Restore from a backup”.",
     "exportButton": "Download backup",
     "exportFailed": "Export failed. Please try again.",
     "feedTitle": "Calendar feed (ICS)",

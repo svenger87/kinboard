@@ -27,6 +27,11 @@ import { familyMatchesSession, requireSession } from "@/lib/require-session";
 //   people → creatures (RFC-017; keyed by person_id, no id of its own)
 //   pocket_money_transactions → ledger_sync_mirror; shopping_items →
 //     shopping_sync_items (what a full-state sync owns, migration 107)
+//   todos → todo_occurrences / todo_events (turns and the task log)
+//   rooms → catalogue_items; media_players, timers, context_rules,
+//     messages, birthday_contact_tombstones, layouts, family_photos
+//     (family-scoped; layouts and family_photos are what Home and the
+//     screensaver show, family_photos without their files, see `storage`)
 //
 // NEVER included: families.join_code, devices, push_subscriptions,
 // notification_preferences, scheduled_notifications, notification_logs,
@@ -37,8 +42,10 @@ import { familyMatchesSession, requireSession } from "@/lib/require-session";
 /**
  * The uploaded files this export references but does not contain.
  *
- * Recipe photos, vehicle photos and pocket-money goal images are uploaded to
- * Supabase Storage; the database only holds their URL. Anything pointing
+ * Recipe photos, vehicle photos, pocket-money goal and catalogue images are
+ * uploaded files; the database only holds their URL. The uploaded photo
+ * library holds keys in its private bucket instead (storage_path,
+ * thumbnail_path). Anything pointing
  * somewhere else — a recipe imported from a website keeps the publisher's
  * CDN link — is not ours and is left out.
  */
@@ -49,6 +56,16 @@ function collectStorageObjects(
 
   for (const [table, rows] of Object.entries(tables)) {
     for (const row of rows ?? []) {
+      // The uploaded photo library keeps keys in its private bucket rather
+      // than a URL: the photo and its thumbnail.
+      if (table === "family_photos") {
+        for (const key of [row.storage_path, row.thumbnail_path]) {
+          if (typeof key === "string" && key) {
+            objects.push({ table, row_id: typeof row.id === "string" ? row.id : "", bucket: "family-photos", path: key });
+          }
+        }
+        continue;
+      }
       const url = row.image_url;
       if (typeof url !== "string") continue;
 
@@ -237,6 +254,48 @@ export async function GET(request: NextRequest) {
       q.from("creatures").select("*").eq("family_id", familyId).order("person_id").range(from, to)
     );
 
+    // Whose turn each past day was and whether it was done
+    // (migrations/066_todo_turns.sql), and the task log.
+    const todo_occurrences = await fetchAll(db, (q, from, to) =>
+      q.from("todo_occurrences").select("*").eq("family_id", familyId).order("id").range(from, to)
+    );
+    const todo_events = await fetchAll(db, (q, from, to) =>
+      q.from("todo_events").select("*").eq("family_id", familyId).order("id").range(from, to)
+    );
+    // The home-automation screen: rooms, and what is placed in them.
+    const rooms = await fetchAll(db, (q, from, to) =>
+      q.from("rooms").select("*").eq("family_id", familyId).order("id").range(from, to)
+    );
+    const catalogue_items = await fetchAll(db, (q, from, to) =>
+      q.from("catalogue_items").select("*").eq("family_id", familyId).order("id").range(from, to)
+    );
+    const media_players = await fetchAll(db, (q, from, to) =>
+      q.from("media_players").select("*").eq("family_id", familyId).order("id").range(from, to)
+    );
+    const timers = await fetchAll(db, (q, from, to) =>
+      q.from("timers").select("*").eq("family_id", familyId).order("id").range(from, to)
+    );
+    // Which of the day's rules the family wants (migrations/050_attention.sql).
+    const context_rules = await fetchAll(db, (q, from, to) =>
+      q.from("context_rules").select("*").eq("family_id", familyId).order("rule_id").range(from, to)
+    );
+    const messages = await fetchAll(db, (q, from, to) =>
+      q.from("messages").select("*").eq("family_id", familyId).order("id").range(from, to)
+    );
+    // Contacts a family deleted from its birthdays, so a contact sync does not
+    // bring them back (migrations/103_birthday_contact_source.sql).
+    const birthday_contact_tombstones = await fetchAll(db, (q, from, to) =>
+      q.from("birthday_contact_tombstones").select("*").eq("family_id", familyId).order("contact_source").range(from, to)
+    );
+    const layouts = await fetchAll(db, (q, from, to) =>
+      q.from("layouts").select("*").eq("family_id", familyId).order("id").range(from, to)
+    );
+    // The uploaded photo library's rows. The files are not in this JSON (see
+    // `storage`): a restore links them in from the server's files folder.
+    const family_photos = await fetchAll(db, (q, from, to) =>
+      q.from("family_photos").select("*").eq("family_id", familyId).order("id").range(from, to)
+    );
+
     const rawSettings = await fetchAll(db, (q, from, to) =>
       q.from("settings").select("*").eq("family_id", familyId).order("id").range(from, to)
     );
@@ -271,6 +330,8 @@ export async function GET(request: NextRequest) {
       recipes,
       vehicles,
       pocket_money_goals,
+      catalogue_items,
+      family_photos,
     });
 
     const exportedAt = new Date().toISOString();
@@ -318,6 +379,17 @@ export async function GET(request: NextRequest) {
         pocket_money_withdrawal_requests,
         ledger_sync_mirror,
         shopping_sync_items,
+        todo_occurrences,
+        todo_events,
+        rooms,
+        catalogue_items,
+        media_players,
+        timers,
+        context_rules,
+        messages,
+        birthday_contact_tombstones,
+        layouts,
+        family_photos,
         point_rewards,
         point_redemptions,
         point_purchases,

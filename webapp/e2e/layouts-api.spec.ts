@@ -44,10 +44,13 @@ test("the generic settings route leaves layout_defaults to /api/layouts/defaults
   expect(src).toMatch(/\[SETTINGS_KEYS\.layoutDefaults\]: "\/api\/layouts\/defaults"/);
 });
 
-test("a family import does not restore layout_defaults: the layouts it names are not exported", () => {
+test("a family import restores layouts, and layout_defaults names the restored ones", () => {
+  // The layouts travel with the backup since #698; the defaults' ids are
+  // rewritten like any id of a row in the backup (lib/backup/remap-json.ts).
   const src = readFileSync(join(ROOT, "import/route.ts"), "utf8");
-  expect(src).toMatch(/dropSettingKeys: \[SETTINGS_KEYS\.layoutDefaults\]/);
-  expect(src).toContain("tableSpec.dropSettingKeys?.includes(row.key)");
+  expect(src).toContain('spec("layouts", { jsonFks: ["home", "screensaver"] })');
+  expect(src).toMatch(/spec\("settings", \{[\s\S]*?jsonFks: \["value"\]/);
+  expect(src).not.toContain("dropSettingKeys");
 });
 
 /** The handler's source, from its export to the next one. */

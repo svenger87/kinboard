@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { remapIdsInJson } from "../src/lib/backup/remap-json";
+import { restoredPhotoKey } from "../src/lib/backup/photo-files";
 
 /**
  * What "Download backup" carries, held against the schema (#698).
@@ -60,19 +62,6 @@ const NOT_EXPORTED: Record<string, string> = {
   attention_items: "worked out from the family's data by the rules",
   school_holidays: "fetched from the source; the restored family is due at once",
   kept_images: "the export writes the pictures' source addresses instead",
-
-  // not exported yet — see #698
-  family_photos: "not exported yet — see #698",
-  rooms: "not exported yet — see #698",
-  todo_occurrences: "not exported yet — see #698",
-  todo_events: "not exported yet — see #698",
-  messages: "not exported yet — see #698",
-  timers: "not exported yet — see #698",
-  context_rules: "not exported yet — see #698",
-  media_players: "not exported yet — see #698",
-  catalogue_items: "not exported yet — see #698",
-  birthday_contact_tombstones: "not exported yet — see #698",
-  layouts: "not exported yet — see #698",
 };
 
 /**
@@ -249,4 +238,50 @@ test.describe("the backup against the schema", () => {
       expect(exported, key).toContain(key.split(".")[0]);
     }
   });
+});
+
+test.describe("ids inside JSON and photo keys", () => {
+  const OLD_ANNA = "11111111-1111-4111-8111-111111111111";
+  const NEW_ANNA = "22222222-2222-4222-8222-222222222222";
+  const OLD_LAYOUT = "33333333-3333-4333-8333-333333333333";
+  const NEW_LAYOUT = "44444444-4444-4444-8444-444444444444";
+  const CAMERA = "55555555-5555-4555-8555-555555555555";
+  const map = new Map([[OLD_ANNA, NEW_ANNA], [OLD_LAYOUT, NEW_LAYOUT]]);
+  const resolve = (id: string) => map.get(id);
+
+  test("a Home layout's per-child widget follows the restored person, id and option alike", () => {
+    const item = { id: `schedule:${OLD_ANNA}`, widget: "schedule", x: 0, y: 0, w: 8, h: 8, text: "m", options: { personId: OLD_ANNA } };
+    expect(remapIdsInJson([item], resolve)).toEqual([{ ...item, id: `schedule:${NEW_ANNA}`, options: { personId: NEW_ANNA } }]);
+  });
+
+  test("the default layouts name the restored layouts; maps keyed by a person are rekeyed", () => {
+    expect(remapIdsInJson({ portrait: OLD_LAYOUT, landscape: null }, resolve)).toEqual({ portrait: NEW_LAYOUT, landscape: null });
+    expect(remapIdsInJson({ [OLD_ANNA]: { shown: true } }, resolve)).toEqual({ [NEW_ANNA]: { shown: true } });
+  });
+
+  test("a UUID that is not a row of the backup is left alone", () => {
+    const cameras = { cameras: [{ id: CAMERA, name: "Door", port: 554 }] };
+    expect(remapIdsInJson(cameras, resolve)).toEqual(cameras);
+  });
+
+  test("a photo key moves to the restored family only from under the backup's own family", () => {
+    expect(restoredPhotoKey("old-fam/1700000000000-abc123.jpg", "old-fam", "new-fam")).toBe("new-fam/1700000000000-abc123.jpg");
+    expect(restoredPhotoKey("other-fam/1700000000000-abc123.jpg", "old-fam", "new-fam")).toBeNull();
+    expect(restoredPhotoKey("old-fam/", "old-fam", "new-fam")).toBeNull();
+    expect(restoredPhotoKey(null, "old-fam", "new-fam")).toBeNull();
+  });
+});
+
+test("files are taken from the server's folder only for a caller who may have them, and never on a failed lookup", async () => {
+  const { diskFileAccess } = await import("../src/lib/backup/photo-files");
+  const base = { lookupFailed: false, familyExists: true, familiesAtStart: 3, sessionFamily: "a", backupFamily: "a" };
+  expect(diskFileAccess(base)).toBe(true);
+  expect(diskFileAccess({ ...base, sessionFamily: "b" })).toBe("not_signed_in");
+  expect(diskFileAccess({ ...base, sessionFamily: null })).toBe("not_signed_in");
+  expect(diskFileAccess({ ...base, lookupFailed: true })).toBe("unchecked");
+  expect(diskFileAccess({ ...base, lookupFailed: true, familyExists: false, familiesAtStart: 0 })).toBe("unchecked");
+  // Not on this server: only the install's first family takes them (a move).
+  expect(diskFileAccess({ ...base, familyExists: false })).toBe("unknown_family");
+  expect(diskFileAccess({ ...base, familyExists: false, familiesAtStart: null })).toBe("unknown_family");
+  expect(diskFileAccess({ ...base, familyExists: false, familiesAtStart: 0, sessionFamily: null })).toBe(true);
 });

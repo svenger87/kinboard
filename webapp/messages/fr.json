@@ -1220,7 +1220,7 @@
     "deleteFamilyConfirm": "Supprimer définitivement",
     "deleteFamilyFailed": "Impossible de supprimer la famille. Veuillez réessayer.",
     "dataCardTitle": "Données & sauvegarde",
-    "dataCardDescription": "Téléchargez tout ce que votre famille a enregistré — événements, recettes, listes, notes et plus — dans un seul fichier JSON. Les identifiants ne sont jamais inclus. Pour restaurer, ouvrez Tiedenwerk sur un nouvel appareil et choisissez « Restaurer depuis une sauvegarde ».",
+    "dataCardDescription": "Téléchargez tout ce que votre famille a enregistré — événements, recettes, listes, notes, photos et plus — dans un seul fichier JSON. Les photos et images téléversées ne sont pas dans le fichier lui-même : une restauration sur ce serveur les reprend dans son dossier de fichiers, et un passage vers un autre serveur demande de copier aussi ce dossier. Les identifiants ne sont jamais inclus. Pour restaurer, ouvrez Tiedenwerk sur un nouvel appareil et choisissez « Restaurer depuis une sauvegarde ».",
     "exportButton": "Télécharger la sauvegarde",
     "exportFailed": "Échec de l'export. Veuillez réessayer.",
     "feedTitle": "Flux de calendrier (ICS)",
