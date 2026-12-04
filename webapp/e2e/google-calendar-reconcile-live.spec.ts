@@ -11,15 +11,16 @@ import { fetchSchoolBreaks } from "../src/lib/school-days";
  * read path now carries is valid PostgREST, and drops the parent row when it
  * is applied to an `!inner` embedding.
  *
- * Needs a stack: KINBOARD_SERVICE_ROLE_KEY and SUPABASE_URL (or
- * NEXT_PUBLIC_SUPABASE_URL), e.g. Kong on :8130 here. It makes two throwaway
+ * Needs a stack: KINBOARD_SERVICE_ROLE_KEY and POSTGREST_URL (or the
+ * pre-1.15 SUPABASE_URL), e.g. :3010 here. It makes two throwaway
  * families named `claude-google-reconcile-*`, with Google-style calendar rows
  * (nothing talks to Google), and deletes them afterwards -- calendars and
  * events go with them by cascade -- including any left by an interrupted run.
  */
 
-const HAS_STACK = hasServiceKey() && !!(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
-test.skip(!HAS_STACK, "needs KINBOARD_SERVICE_ROLE_KEY and SUPABASE_URL for a running stack");
+// The admin client asks PostgREST at POSTGREST_URL, or the pre-1.15 SUPABASE_URL (lib/db/api-base.ts).
+const HAS_STACK = hasServiceKey() && !!(process.env.POSTGREST_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
+test.skip(!HAS_STACK, "needs KINBOARD_SERVICE_ROLE_KEY and POSTGREST_URL for a running stack");
 test.describe.configure({ mode: "serial" });
 
 const PREFIX = "claude-google-reconcile";

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { establishSession } from "./session";
+import { dbContainer } from "./whole-database";
 
 /**
  * A device has to notice changes made to it from somewhere else.
@@ -61,7 +62,7 @@ test.describe("against a running instance", () => {
   const psql = (sql: string) =>
     execFileSync(
       "docker",
-      ["exec", "-i", process.env.KB_DB_CONTAINER ?? "kbfresh-db", "psql", "-U", "postgres",
+      ["exec", "-i", dbContainer(), "psql", "-U", "postgres",
        "-d", "postgres", "-tA", "-q", "-c", sql],
       { encoding: "utf8" },
     ).trim();

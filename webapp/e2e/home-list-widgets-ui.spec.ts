@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homeMin } from "../src/lib/layouts/home-size";
+import { postJoin } from "./session";
 
 /**
  * Home's list widgets in boxes (RFC-022 step 4), on the dev page
@@ -38,7 +39,7 @@ const PAGES: Record<string, string | null> = {
 async function signIn(page: Page, theme: "light" | "dark", browserName: string) {
   const base = process.env.PLAYWRIGHT_BASE_URL!;
   const hw = `claude-rfc022-s4l-${browserName}`;
-  const joined = await (await page.request.post(`${base}/api/session/join`, { data: { joinCode: CODE, deviceName: hw, hardwareId: hw } })).json();
+  const joined = await (await postJoin(page.request, { joinCode: CODE, deviceName: hw, hardwareId: hw })).json();
   expect(joined.device, JSON.stringify(joined)).toBeTruthy();
   await page.context().addCookies([
     {

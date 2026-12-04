@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { postJoin } from "./session";
 
 /**
  * RFC-018 §6, against a running stack (since 1.15 the webapp serves the API,
@@ -61,8 +62,8 @@ async function screenAt(browser: Browser, base: string, name: string): Promise<S
   });
 
   await page.goto("/join", { waitUntil: "domcontentloaded" });
-  const res = await page.request.post("/api/session/join", {
-    data: { joinCode: FAMILY_CODE, hardwareId: `e2e-same-origin-${name}`, deviceName: `e2e-same-origin-${name}` },
+  const res = await postJoin(page.request, {
+    joinCode: FAMILY_CODE, hardwareId: `e2e-same-origin-${name}`, deviceName: `e2e-same-origin-${name}`,
   });
   expect(res.ok(), await res.text()).toBe(true);
   const joined = await res.json();
