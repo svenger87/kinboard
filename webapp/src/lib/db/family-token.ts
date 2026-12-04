@@ -47,6 +47,37 @@ let inFlight: Promise<CachedToken | null> | null = null;
 let noSessionUntil = 0;
 const NO_SESSION_CACHE_MS = 30_000;
 
+/**
+ * What /api/session/token last said about this device's session.
+ *
+ *  - `ok`: signed in.
+ *  - `none`: no session cookie was sent (never joined, or the browser lost it).
+ *  - `revoked`: the cookie is no longer a session — this device was removed
+ *    in Settings, signed out with the others, or its session ran out.
+ *  - `unavailable`: the server could not check (a database error, 503).
+ *  - `null`: not asked yet, or the last ask never reached the server.
+ *
+ * The auth guard reads it to tell "removed" from "signed out" from "don't
+ * know": only the last one must never cost a wall screen its family.
+ */
+export type FamilySessionState = "ok" | "none" | "revoked" | "unavailable" | null;
+let sessionState: FamilySessionState = null;
+const revokedListeners = new Set<() => void>();
+
+/**
+ * Thrown by getFamilyToken when the server could not check the session and
+ * there is no token at hand. The request fails instead of going out without
+ * a token: under row-level security an anonymous read answers with nothing
+ * at all, which every screen would take for "the family has no data" — and
+ * the family check for "the family is gone".
+ */
+export class FamilySessionUnavailableError extends Error {
+  constructor() {
+    super("the server could not check this device's session");
+    this.name = "FamilySessionUnavailableError";
+  }
+}
+
 function isFresh(entry: CachedToken | null): entry is CachedToken {
   if (!entry) return false;
   const now = Math.floor(Date.now() / 1000);
@@ -61,12 +92,17 @@ async function fetchToken(): Promise<CachedToken | null> {
       cache: "no-store",
     });
     if (!response.ok) {
-      cached = null;
-      return null;
+      // The server could not check the session (503), which says nothing
+      // about whether there is one. Keep the token we have: it may still be
+      // good, and if it is not, PostgREST refuses it and the request fails —
+      // an error the screen retries, not an empty answer it believes.
+      sessionState = "unavailable";
+      return cached;
     }
     const data = (await response.json()) as {
       token: string | null;
       expiresAt: number | null;
+      session?: "ok" | "none" | "revoked";
     };
     if (!data.token || !data.expiresAt) {
       // Not joined, or signed out. The auth guard sends them to /join; the
@@ -75,19 +111,40 @@ async function fetchToken(): Promise<CachedToken | null> {
       // dozen queries doesn't ask a dozen times.
       cached = null;
       noSessionUntil = Date.now() + NO_SESSION_CACHE_MS;
+      // An older server sends no `session`; "none" is what it meant then.
+      const revoked = data.session === "revoked";
+      sessionState = revoked ? "revoked" : "none";
+      if (revoked) {
+        for (const listener of [...revokedListeners]) {
+          try {
+            listener();
+          } catch {
+            // A broken listener must not break the token request.
+          }
+        }
+      }
       return null;
     }
     cached = { token: data.token, expiresAt: data.expiresAt };
     noSessionUntil = 0;
+    sessionState = "ok";
     return cached;
   } catch {
     // Offline. Keep whatever we have — a cached token may still be valid, and
-    // the service worker serves cached data regardless.
+    // the service worker serves cached data regardless (so a request without
+    // a token still goes out: there is no server to ask about the session).
+    sessionState = null;
     return cached;
   }
 }
 
-/** The current token, refreshing it if it is missing or close to expiry. */
+/**
+ * The current token, refreshing it if it is missing or close to expiry.
+ *
+ * Null means "no session": send the request without a token. Throws
+ * FamilySessionUnavailableError when the server could not check the session
+ * and no token is at hand.
+ */
 export async function getFamilyToken(): Promise<string | null> {
   if (isFresh(cached)) return cached.token;
   if (Date.now() < noSessionUntil) return null;
@@ -98,7 +155,24 @@ export async function getFamilyToken(): Promise<string | null> {
     });
   }
   const entry = await inFlight;
+  if (!entry && sessionState === "unavailable") throw new FamilySessionUnavailableError();
   return entry?.token ?? null;
+}
+
+/** What the server last said about this device's session (see FamilySessionState). */
+export function familySessionState(): FamilySessionState {
+  return sessionState;
+}
+
+/**
+ * Be told when the server says this device's session has ended (removed in
+ * Settings, signed out). Returns the unsubscribe.
+ */
+export function onFamilySessionRevoked(listener: () => void): () => void {
+  revokedListeners.add(listener);
+  return () => {
+    revokedListeners.delete(listener);
+  };
 }
 
 /**
@@ -130,6 +204,7 @@ export function primeFamilyToken(token: string, expiresAt: number): void {
   cached = { token, expiresAt };
   inFlight = null;
   noSessionUntil = 0;
+  sessionState = "ok";
 }
 
 /** Forget everything. For sign-out. */
@@ -137,4 +212,5 @@ export function clearFamilyToken(): void {
   cached = null;
   inFlight = null;
   noSessionUntil = 0;
+  sessionState = null;
 }

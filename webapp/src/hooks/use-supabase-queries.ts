@@ -5,7 +5,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { createClient } from "@/lib/db/client";
-import { invalidateFamilyToken, primeFamilyToken } from "@/lib/db/family-token";
+import {
+  familySessionState,
+  getFamilyToken,
+  invalidateFamilyToken,
+  primeFamilyToken,
+} from "@/lib/db/family-token";
+import { checkWithoutToken, type StoredFamilyCheck } from "@/lib/stored-family-check";
+import { JoinFailedError, joinFailureFromStatus } from "@/lib/sign-in-failures";
 import { useFamilyStore } from "@/stores/family-store";
 import { reactToTaskChange } from "@/stores/creature-reactions";
 import { getDeviceId, persistDeviceId, getDeviceFingerprint } from "@/lib/device-id";
@@ -122,16 +129,26 @@ export function useFamilyByJoinCode(joinCode: string) {
 // RLS (`families_select_family_scope`) limits the read to this device's own
 // family, so `*` hands out nothing the session could not already see.
 //
-// Returns:
-//   data === true    → family still exists, session is valid
-//   data === false   → family no longer in DB, session is orphan
-//   data === null    → no familyId provided, or the check failed (skip)
+// Returns a StoredFamilyCheck (lib/stored-family-check.ts): "ok", "gone"
+// (the family row no longer exists), "removed" (this device's session ended),
+// "signed-out" (no session cookie), or null when it could not tell (skip).
 export function useValidateStoredFamily(familyId: string | undefined) {
   const supabase = createClient();
   return useQuery({
     queryKey: ["family", "validate", familyId],
-    queryFn: async (): Promise<boolean | null> => {
+    queryFn: async (): Promise<StoredFamilyCheck> => {
       if (!familyId) return null;
+      // Ask for the token first: what the server says about the session
+      // decides when there is none (see checkWithoutToken).
+      let token: string | null;
+      try {
+        token = await getFamilyToken();
+      } catch {
+        // The server could not check the session. Not a sign-out.
+        return null;
+      }
+      if (!token) return checkWithoutToken(familySessionState());
+
       const { data, error } = await supabase
         .from("families")
         .select("*")
@@ -144,7 +161,7 @@ export function useValidateStoredFamily(familyId: string | undefined) {
         console.warn("[useValidateStoredFamily] check failed:", error.message);
         return null;
       }
-      if (data === null) return false;
+      if (data === null) return "gone";
 
       // Only write when something differs: the store persists to a cookie,
       // and an unconditional setFamily would hand every subscriber a new
@@ -154,7 +171,7 @@ export function useValidateStoredFamily(familyId: string | undefined) {
       if (stored?.id === familyId && storedRowIsStale(stored, data)) {
         setFamily(data as Family);
       }
-      return true;
+      return "ok";
     },
     enabled: !!familyId,
     staleTime: 5 * 60 * 1000, // recheck once every 5 min
@@ -300,8 +317,11 @@ export function useJoinFamily() {
         body: JSON.stringify({ joinCode, deviceName, hardwareId, fingerprint }),
       });
 
+      // The reason travels with the error, so the join page can tell a wrong
+      // code from too many tries or a server that failed. It said "family
+      // not found" for all three.
       if (!response.ok) {
-        throw new Error("Family not found for that join code");
+        throw new JoinFailedError(joinFailureFromStatus(response.status));
       }
 
       const { family, device } = (await response.json()) as {

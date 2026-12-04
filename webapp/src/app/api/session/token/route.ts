@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireSession } from "@/lib/require-session";
+import { checkSession, sessionTokenFrom } from "@/lib/session";
 import { mintFamilyToken } from "@/lib/family-jwt";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,19 @@ export const dynamic = "force-dynamic";
  * Deliberately not cacheable: it's a bearer credential with an expiry.
  */
 export async function GET(request: NextRequest) {
-  const result = await requireSession(request);
+  const check = await checkSession(sessionTokenFrom(request.cookies));
+  // Never let a proxy or the browser keep any of these answers.
+  const headers = { "Cache-Control": "no-store, private" };
+
+  // The lookup failed: nothing is known about the session. Said as an error,
+  // so the browser keeps the token it has and asks again, rather than as "no
+  // session" — which used to send a wall screen to the join page over a
+  // database hiccup: no token, queries without one, a family lookup that
+  // row-level security answers with nothing, and the guard taking that for a
+  // deleted family.
+  if (check.status === "error") {
+    return NextResponse.json({ error: "session check failed", code: "session_unavailable" }, { status: 503, headers });
+  }
 
   // No session is a normal answer here, not a failure.
   //
@@ -29,26 +41,19 @@ export async function GET(request: NextRequest) {
   // answering the question with an error. It also meant every anonymous page
   // load — /join in particular — logged a console error, which is noise on a
   // path that is working exactly as intended. The smoke suite caught it.
-  if (!result.ok) {
+  //
+  // `session` says which kind: "none" when no session cookie came with the
+  // request, "revoked" when one did and it is no longer a session — the
+  // device was removed in Settings, signed out with the others, or its
+  // session ran out. The screen says so in those words (components/auth-guard.tsx).
+  if (check.status !== "valid") {
     return NextResponse.json(
-      { token: null, expiresAt: null, familyId: null },
-      { headers: { "Cache-Control": "no-store, private" } },
+      { token: null, expiresAt: null, familyId: null, session: check.status === "none" ? "none" : "revoked" },
+      { headers },
     );
   }
 
-  const { token, expiresAt } = mintFamilyToken(result.session.familyId, result.session.deviceId);
+  const { token, expiresAt } = mintFamilyToken(check.session.familyId, check.session.deviceId);
 
-  return NextResponse.json(
-    {
-      token,
-      expiresAt,
-      familyId: result.session.familyId,
-    },
-    {
-      headers: {
-        // Never let a proxy or the browser keep this.
-        "Cache-Control": "no-store, private",
-      },
-    },
-  );
+  return NextResponse.json({ token, expiresAt, familyId: check.session.familyId, session: "ok" }, { headers });
 }

@@ -6,7 +6,7 @@ import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
 import { hitLimit, hitAnonymousLimit, sessionAttemptLimit, clientIp } from "@/lib/rate-limit";
 import { insertFamilyWithRegion } from "@/lib/family-create";
-import { countFamilies, newFamilyRefusal } from "@/lib/family-gate";
+import { countFamilies, newFamiliesAllowedByEnv, newFamilyRefusal } from "@/lib/family-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +63,36 @@ export async function POST(request: NextRequest) {
   }
   const { family } = created;
 
+  // From here on a failure takes the family away again. Left behind, it is a
+  // family whose join code nobody ever saw, and on a household's server it
+  // closes the new-family gate for good: the next try is refused because
+  // "this server already has a family". delete_family, as everywhere a family
+  // is removed, so the recycle bin's triggers let the cascades through (#344).
+  const abandon = async (why: string) => {
+    console.error(`[session/create] ${why}; removing the new family again`);
+    const { error } = await supabase.rpc("delete_family", { p_family_id: family.id });
+    if (error) console.error("[session/create] could not remove the new family:", error.message);
+  };
+
+  // Counting and inserting are two requests, so two first screens at once
+  // both count none and both insert. With the gate closed only the older of
+  // the two may stay: whichever finds another family before its own steps
+  // back. A check that cannot be made refuses, as the count does.
+  if (!newFamiliesAllowedByEnv()) {
+    const { data: first, error: firstError } = await supabase
+      .from("families")
+      .select("id")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(1);
+    const firstId = (first as { id: string }[] | null)?.[0]?.id;
+    if (firstError || firstId !== family.id) {
+      await abandon(firstError ? `could not confirm it is the first family: ${firstError.message}` : "another family was created first");
+      const refusal = newFamilyRefusal(null)!;
+      return NextResponse.json(refusal.body, { status: refusal.status });
+    }
+  }
+
   const userAgent = request.headers.get("user-agent");
 
   const { data: device, error: deviceError } = await supabase
@@ -78,14 +108,21 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (deviceError) {
+    await abandon(`could not register the device: ${deviceError.message}`);
     return NextResponse.json({ error: "could not register device" }, { status: 500 });
   }
 
-  const sessionToken = await createSession({
-    familyId: family.id,
-    deviceId: (device as { id: string }).id,
-    userAgent,
-  });
+  let sessionToken: string;
+  try {
+    sessionToken = await createSession({
+      familyId: family.id,
+      deviceId: (device as { id: string }).id,
+      userAgent,
+    });
+  } catch (err) {
+    await abandon(err instanceof Error ? err.message : String(err));
+    return NextResponse.json({ error: "could not start a session" }, { status: 500 });
+  }
   // Best effort, same as the join route: a token that can't be minted must not
   // stop a family being created.
   let familyToken: { token: string; expiresAt: number } | null = null;

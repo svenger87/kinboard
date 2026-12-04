@@ -88,23 +88,44 @@ export async function createSession(params: {
 }
 
 /**
- * Resolve a token to the family it belongs to, or null.
+ * What a presented token amounts to.
  *
- * Null covers every failure identically — unknown, revoked, expired — because
- * the caller turns them all into the same 401 and there is nothing useful to
- * tell a caller who didn't present a valid session.
+ *  - `valid`: a live session, with its family.
+ *  - `none`: no token was presented at all.
+ *  - `ended`: a token was presented and is not a session (any more): unknown,
+ *    revoked, expired, or its device removed — the device was signed out.
+ *  - `error`: the lookup itself failed, so nothing is known. Not the same as
+ *    `ended`: a screen told it was signed out over a database hiccup leaves
+ *    its family for the join page (/api/session/token tells the two apart).
  */
-export async function verifySession(token: string | undefined): Promise<SessionContext | null> {
-  if (!token) return null;
+export type SessionCheck =
+  | { status: "valid"; session: SessionContext }
+  | { status: "none" }
+  | { status: "ended" }
+  | { status: "error" };
+
+export async function checkSession(token: string | undefined): Promise<SessionCheck> {
+  if (!token) return { status: "none" };
 
   const supabase = createAdminClient();
-  const { data, error } = await supabase
-    .from("device_sessions")
-    .select("id, family_id, device_id, expires_at, revoked_at, last_used_at, settings_unlocked_until")
-    .eq("token_hash", hashToken(token))
-    .maybeSingle();
+  let data: unknown;
+  try {
+    const result = await supabase
+      .from("device_sessions")
+      .select("id, family_id, device_id, expires_at, revoked_at, last_used_at, settings_unlocked_until")
+      .eq("token_hash", hashToken(token))
+      .maybeSingle();
+    if (result.error) {
+      console.error("[session] could not check a session:", result.error.message);
+      return { status: "error" };
+    }
+    data = result.data;
+  } catch (err) {
+    console.error("[session] could not check a session:", err instanceof Error ? err.message : err);
+    return { status: "error" };
+  }
 
-  if (error || !data) return null;
+  if (!data) return { status: "ended" };
 
   const row = data as {
     id: string;
@@ -116,14 +137,14 @@ export async function verifySession(token: string | undefined): Promise<SessionC
     settings_unlocked_until: string | null;
   };
 
-  if (row.revoked_at) return null;
-  if (new Date(row.expires_at).getTime() <= Date.now()) return null;
+  if (row.revoked_at) return { status: "ended" };
+  if (new Date(row.expires_at).getTime() <= Date.now()) return { status: "ended" };
   // A session always belongs to a device (both routes that create one register
   // the device first), so a null here means the device was deleted underneath
   // it. The foreign key now cascades, which should make this unreachable —
   // but this is the check that decides whether a credential is good, and
   // "removed from Settings" has to mean signed out even if a row survives.
-  if (!row.device_id) return null;
+  if (!row.device_id) return { status: "ended" };
 
   // Heartbeat, at most hourly, and deliberately not awaited: a failure to
   // record "last seen" must never fail the request it was observing.
@@ -139,11 +160,27 @@ export async function verifySession(token: string | undefined): Promise<SessionC
   }
 
   return {
-    familyId: row.family_id,
-    deviceId: row.device_id,
-    sessionId: row.id,
-    settingsUnlockedUntil: row.settings_unlocked_until ?? null,
+    status: "valid",
+    session: {
+      familyId: row.family_id,
+      deviceId: row.device_id,
+      sessionId: row.id,
+      settingsUnlockedUntil: row.settings_unlocked_until ?? null,
+    },
   };
+}
+
+/**
+ * Resolve a token to the family it belongs to, or null.
+ *
+ * Null covers every failure identically — unknown, revoked, expired, and a
+ * lookup that failed — because the caller turns them all into the same 401
+ * and there is nothing useful to tell a caller who didn't present a valid
+ * session. The one caller that must tell them apart uses checkSession.
+ */
+export async function verifySession(token: string | undefined): Promise<SessionContext | null> {
+  const result = await checkSession(token);
+  return result.status === "valid" ? result.session : null;
 }
 
 /** Sign one device out. */
