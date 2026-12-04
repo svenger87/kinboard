@@ -5,8 +5,12 @@
 //! reports presence to the server with the dashboard's session, for the
 //! other screens and automations. No radar plugged in: nothing happens.
 //!
-//! `TIEDENWERK_RADAR_PORT` names the port (tests, or two adapters);
-//! `TIEDENWERK_NO_RADAR=1` turns the search off.
+//! Only USB serial bridges are probed (ADAPTER_VENDORS), and less often the
+//! longer none answers: opening a port sets DTR, which resets an Arduino-style
+//! board on it, and the search used to do that to every USB serial device
+//! every 30 seconds. `TIEDENWERK_RADAR_PORT` names the port (tests, two
+//! adapters, or a bridge not in the list); `TIEDENWERK_NO_RADAR=1` turns the
+//! search off.
 
 use crate::{display, shell};
 use serde_json::json;
@@ -23,6 +27,18 @@ const PROBE: Duration = Duration::from_millis(1500);
 const SILENT: Duration = Duration::from_secs(10);
 /// The server hears a change at once and the state again this often.
 const REPORT_EVERY: Duration = Duration::from_secs(15);
+/// A search that found nothing waits this long before the next, doubling
+/// after each one up to SEARCH_MAX; finding a radar starts over.
+const SEARCH_FIRST: Duration = Duration::from_secs(30);
+const SEARCH_MAX: Duration = Duration::from_secs(300);
+/// USB vendors of the serial bridges an LD2410 comes on or is wired to: WCH
+/// (CH340, CH341, CH9102), Silicon Labs (CP210x), FTDI and Prolific. A board
+/// with USB of its own (an Arduino, an ESP32, a Pico) is not probed.
+const ADAPTER_VENDORS: [u16; 4] = [0x1A86, 0x10C4, 0x0403, 0x067B];
+
+pub(crate) fn is_adapter(vid: u16) -> bool {
+    ADAPTER_VENDORS.contains(&vid)
+}
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Reading {
@@ -72,8 +88,10 @@ fn find() -> Option<(String, Box<dyn serialport::SerialPort>)> {
     }
     let ports = serialport::available_ports().ok()?;
     for info in ports {
-        // Only USB adapters: a built-in COM port is never the radar.
-        if !matches!(info.port_type, serialport::SerialPortType::UsbPort(_)) {
+        // Only USB serial bridges: a built-in COM port is never the radar,
+        // and opening a board's own USB port resets the board.
+        let serialport::SerialPortType::UsbPort(usb) = &info.port_type else { continue };
+        if !is_adapter(usb.vid) {
             continue;
         }
         let Some(mut port) = open(&info.port_name) else { continue };
@@ -99,20 +117,27 @@ pub(crate) fn start(app: &AppHandle) {
         return;
     }
     let app = app.clone();
-    let _ = std::thread::Builder::new().name("radar".into()).spawn(move || loop {
-        if !shell::is_kiosk(&app) {
-            std::thread::sleep(Duration::from_secs(5));
-            continue;
-        }
-        match find() {
-            Some((name, port)) => {
-                shell::trace("radar", json!({ "port": name }));
-                display::set_radar(true);
-                read(&app, port);
-                display::set_radar(false);
-                shell::trace("radar-lost", json!({ "port": name }));
+    let _ = std::thread::Builder::new().name("radar".into()).spawn(move || {
+        let mut wait = SEARCH_FIRST;
+        loop {
+            if !shell::is_kiosk(&app) {
+                std::thread::sleep(Duration::from_secs(5));
+                continue;
             }
-            None => std::thread::sleep(Duration::from_secs(30)),
+            match find() {
+                Some((name, port)) => {
+                    shell::trace("radar", json!({ "port": name }));
+                    display::set_radar(true);
+                    read(&app, port);
+                    display::set_radar(false);
+                    shell::trace("radar-lost", json!({ "port": name }));
+                    wait = SEARCH_FIRST;
+                }
+                None => {
+                    std::thread::sleep(wait);
+                    wait = (wait * 2).min(SEARCH_MAX);
+                }
+            }
         }
     });
 }
@@ -205,6 +230,17 @@ mod tests {
         assert_eq!(next_reading(&mut buffer), None);
         buffer.extend_from_slice(&half[7..]);
         assert_eq!(next_reading(&mut buffer), Some(Reading { presence: true, distance: 90 }));
+    }
+
+    #[test]
+    fn only_serial_bridges_are_probed() {
+        for vid in [0x1A86, 0x10C4, 0x0403, 0x067B] {
+            assert!(is_adapter(vid), "{vid:04x}");
+        }
+        // Arduino, Arduino.org, Espressif, Raspberry Pi, Teensy.
+        for vid in [0x2341, 0x2A03, 0x303A, 0x2E8A, 0x16C0] {
+            assert!(!is_adapter(vid), "{vid:04x}");
+        }
     }
 
     #[test]

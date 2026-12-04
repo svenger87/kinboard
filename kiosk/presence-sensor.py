@@ -12,6 +12,7 @@ import logging
 import subprocess
 import os
 import sys
+import time
 from aio_ld2410 import LD2410
 
 
@@ -35,6 +36,7 @@ API_URL = env_var("URL", "http://localhost:3001").rstrip("/") + "/api/presence"
 SENSOR_TOKEN = env_var("PRESENCE_TOKEN")
 DEVICE_ID = None  # Auto-detected from family store cookie
 DISPLAY_OFF_DELAY = 30  # seconds after no presence before display off
+REPORT_EVERY = 15  # seconds: the state is sent again this often, a change at once
 
 logging.basicConfig(
     level=logging.INFO,
@@ -119,6 +121,31 @@ async def post_presence(session, device_id: str, presence: bool, distance: int):
         logger.warning(f"API post failed: {e}")
 
 
+class Reporter:
+    """Sends presence to the server on a change, and the state again every
+    REPORT_EVERY seconds, each POST in the background, so the read loop never
+    waits for the server. (It used to post every radar frame, several a
+    second, and wait up to 5 s for each answer while frames piled up.) The
+    desktop app does the same (desktop/src-tauri/src/radar.rs)."""
+
+    def __init__(self, post, clock=time.monotonic):
+        self.post = post  # async (presence, distance) -> None
+        self.clock = clock
+        self.last = None  # (presence, when it was sent)
+        self.tasks = set()
+
+    def offer(self, presence, distance):
+        now = self.clock()
+        if self.last is not None and self.last[0] == presence and now - self.last[1] < REPORT_EVERY:
+            return None
+        self.last = (presence, now)
+        task = asyncio.create_task(self.post(presence, distance))
+        # asyncio keeps only a weak reference to a task.
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+        return task
+
+
 class PresenceMonitor:
     def __init__(self, device_id: str):
         self.device_id = device_id
@@ -131,6 +158,7 @@ class PresenceMonitor:
         async with aiohttp.ClientSession() as session:
             logger.info(f"Opening LD2410 on {SERIAL_PORT}")
 
+            reporter = Reporter(lambda p, d: post_presence(session, self.device_id, p, d))
             async with LD2410(SERIAL_PORT, baud_rate=BAUD_RATE) as device:
                 logger.info("LD2410 connected")
 
@@ -139,8 +167,8 @@ class PresenceMonitor:
                     presence = bool(status)
                     distance = report.basic.detection_distance
 
-                    # Post every state to API
-                    await post_presence(session, self.device_id, presence, distance)
+                    # A change at once, the state every REPORT_EVERY s; never waited for.
+                    reporter.offer(presence, distance)
 
                     # Handle display on state change
                     if presence != self.last_presence:
