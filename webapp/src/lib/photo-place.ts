@@ -50,10 +50,13 @@ const MAX_POSITIONS = 200;
 type CoordPhoto = { locationCoords?: { lat: number; lng: number } | null };
 
 const outcomeCache = new Map<string, { name: string | null; expiresAt: number }>();
+/** Lookups under way, so a second photo list asking meanwhile joins them. */
+const pendingLookups = new Map<string, Promise<string | null>>();
 
 /** Test hook: forget every remembered outcome. */
 export function clearPhotoPlaceCache(): void {
   outcomeCache.clear();
+  pendingLookups.clear();
 }
 
 function positionKey(lat: number, lng: number): string {
@@ -72,6 +75,23 @@ export async function placeNameForPosition(
   const key = `${language}|${positionKey(lat, lng)}`;
   const cached = outcomeCache.get(key);
   if (cached && cached.expiresAt > now) return cached.name;
+  const pending = pendingLookups.get(key);
+  if (pending) return pending;
+  const lookup: Promise<string | null> = lookUpPlaceName(key, lat, lng, language, fetchImpl, now).finally(() => {
+    if (pendingLookups.get(key) === lookup) pendingLookups.delete(key);
+  });
+  pendingLookups.set(key, lookup);
+  return lookup;
+}
+
+async function lookUpPlaceName(
+  key: string,
+  lat: number,
+  lng: number,
+  language: string,
+  fetchImpl: typeof fetch | undefined,
+  now: number,
+): Promise<string | null> {
   const [rlat, rlng] = positionKey(lat, lng).split(",").map(Number);
   let name: string | null = null;
   try {
@@ -104,12 +124,20 @@ export async function placeNameForPosition(
  * position resolves to, or null for a photo without a position or a
  * name. Positions are de-duplicated before lookup, and lookups run a
  * few at a time so a large album does not stampede the geocoder.
+ *
+ * With `budgetMs`, the answer does not wait longer than that: what is
+ * named by then is returned and the rest is null. The lookups still
+ * under way carry on and land in the cache, so the next list names
+ * them. Without a budget, a first list after a restart on a network
+ * where the geocoders never answer waited out every connection timeout
+ * in turn — up to 200 positions, four at a time, many minutes.
  */
 export async function attachPlaceNames<T extends CoordPhoto>(
   photos: T[],
   language: string,
   fetchImpl?: typeof fetch,
   now: number = Date.now(),
+  options: { budgetMs?: number } = {},
 ): Promise<(T & { locationName: string | null })[]> {
   const keys = new Map<string, { lat: number; lng: number }>();
   for (const photo of photos) {
@@ -122,17 +150,34 @@ export async function attachPlaceNames<T extends CoordPhoto>(
   const names = new Map<string, string | null>();
   const entries = [...keys.entries()];
   const CONCURRENCY = 4;
-  for (let i = 0; i < entries.length; i += CONCURRENCY) {
-    await Promise.all(
-      entries.slice(i, i + CONCURRENCY).map(async ([key, pos]) => {
-        names.set(key, await placeNameForPosition(pos.lat, pos.lng, language, fetchImpl, now));
+  const work = (async () => {
+    for (let i = 0; i < entries.length; i += CONCURRENCY) {
+      await Promise.all(
+        entries.slice(i, i + CONCURRENCY).map(async ([key, pos]) => {
+          names.set(key, await placeNameForPosition(pos.lat, pos.lng, language, fetchImpl, now));
+        }),
+      );
+    }
+  })();
+  if (options.budgetMs === undefined) {
+    await work;
+  } else {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      work,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, options.budgetMs);
       }),
-    );
+    ]);
+    clearTimeout(timer);
   }
+  // A snapshot: names that arrive after the budget must not change the
+  // answer already handed out.
+  const resolved = new Map(names);
   return photos.map((photo) => ({
     ...photo,
     locationName: photo.locationCoords
-      ? (names.get(positionKey(photo.locationCoords.lat, photo.locationCoords.lng)) ?? null)
+      ? (resolved.get(positionKey(photo.locationCoords.lat, photo.locationCoords.lng)) ?? null)
       : null,
   }));
 }

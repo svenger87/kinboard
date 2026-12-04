@@ -85,15 +85,25 @@ export function toClientPhotos(
 }
 
 /**
+ * How long the photo list waits for place names. A geocoder that is not
+ * answering costs up to its connection timeouts per position; the list
+ * goes out after this with the names it has, and the rest are named from
+ * the cache on a later fetch.
+ */
+export const PLACE_NAMES_BUDGET_MS = 3_000;
+
+/**
  * The place name per photo id, or an empty map when the family has photo
  * information switched off — then no position is sent to any geocoder at
  * all. Names are asked for in `language`, the request's negotiated locale.
+ * Waits at most `budgetMs` for them (see PLACE_NAMES_BUDGET_MS).
  */
 export async function placeNamesFor(
   rows: FamilyPhotoRow[],
   showPhotoInfo: boolean,
   language: () => Promise<string>,
   fetchImpl?: typeof fetch,
+  budgetMs: number = PLACE_NAMES_BUDGET_MS,
 ): Promise<Map<string, string | null>> {
   const names = new Map<string, string | null>();
   if (!showPhotoInfo || !rows.some((row) => rowPosition(row))) return names;
@@ -101,6 +111,8 @@ export async function placeNamesFor(
     rows.map((row) => ({ id: row.id, locationCoords: rowPosition(row) })),
     await language(),
     fetchImpl,
+    Date.now(),
+    { budgetMs },
   );
   for (const photo of named) names.set(photo.id, photo.locationName);
   return names;

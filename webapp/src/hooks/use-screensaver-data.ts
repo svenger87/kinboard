@@ -18,6 +18,8 @@ import { aspectOf } from "@/lib/photo-fit";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
 import { photoTakenDateLabel } from "@/lib/photo-info";
+import { PhotoBlobCache, PhotoRotation, type LoadedPhoto, type PhotoLoader } from "@/lib/screensaver-photo-cache";
+import type { ScreensaverPhoto } from "@/hooks/use-photo-source";
 
 /** Delay before cleaning up old blob URLs, allowing animations to finish (ms) */
 const BLOB_CLEANUP_DELAY = 2500;
@@ -51,34 +53,6 @@ export function getDaysUntilBirthday(date: Date, now: Date = new Date()): number
 export function calculateUpcomingAge(birthDate: Date): number {
   const nextBirthday = getNextBirthday(birthDate);
   return nextBirthday.getFullYear() - birthDate.getFullYear();
-}
-
-/**
- * The order photos are shown in.
- *
- * Rotation used to pick a random index each time, excluding only the one on
- * screen — sampling with replacement. With the ~45 photos a fetch returns and
- * a 30-second rotation, that means a photo comes back around after roughly
- * ten others, about every five minutes, while a few of the fetched photos are
- * never shown at all before the hourly refetch replaces them. That is why the
- * same pictures kept turning up.
- *
- * A shuffle bag deals the whole set in a random order and only reshuffles
- * once it is exhausted, so every photo is shown before any repeats — first
- * repeat after 46 rather than 10, measured over the same pool.
- */
-function makeShuffledOrder(length: number, avoidFirst = -1): number[] {
-  const order = Array.from({ length }, (_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  // Don't open a fresh bag with the photo that's already on screen — that's
-  // the one visible repeat a shuffle can still produce, at the seam.
-  if (length > 1 && order[0] === avoidFirst) {
-    [order[0], order[order.length - 1]] = [order[order.length - 1], order[0]];
-  }
-  return order;
 }
 
 export function formatEventTime(
@@ -149,6 +123,35 @@ async function decodeBlobImage(
 }
 
 /**
+ * Load a photo as a blob, decode it, and hand out the object URL to show.
+ *
+ * The decode is part of loading, not an extra step: the URL is only handed
+ * out once the picture behind it can be painted whole, and its shape is
+ * measured so the layer that shows it starts with the right fit. A photo
+ * that cannot be decoded is a failed load, and its object URL is revoked
+ * rather than leaked. The signal aborts the download when the screensaver
+ * goes away.
+ */
+const loadPhotoBlob: PhotoLoader = async (url, signal) => {
+  const response = await fetch(url, { signal });
+  if (!response.ok) return null;
+  const blob = await response.blob();
+  const blobUrl = URL.createObjectURL(blob);
+  const decoded = await decodeBlobImage(blobUrl);
+  if (!decoded || signal.aborted) {
+    URL.revokeObjectURL(blobUrl);
+    return null;
+  }
+  return { blobUrl, aspect: aspectOf(decoded.width, decoded.height) };
+};
+
+/** The shape to fit a photo by: the source's own dimensions, else measured. */
+function loadedAspect(loaded: LoadedPhoto<ScreensaverPhoto> | null): number | null {
+  if (!loaded) return null;
+  return aspectOf(loaded.photo.width, loaded.photo.height) ?? loaded.measuredAspect;
+}
+
+/**
  * Everything the screensaver shows that is data rather than presentation: the
  * clock and date, the line before the next event, the weather, the upcoming
  * events (holidays among them), birthdays, news, the energy and Tesla values,
@@ -178,13 +181,16 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
   const familyTimeZone = useFamilyTimeZone();
   const bedtime = useCreatureBedtime();
   const nightNow = isScreensaverNight(screensaverSettings.night, date, familyTimeZone, bedtime);
-  const [currentPhotoIndex, setCurrentPhotoIndex] = useState(-1); // -1 means not initialized
-  // The shuffled running order and how far through it we are. Refs, because
-  // advancing the bag must not re-render — the rotation effect already
-  // re-runs on every photo change.
-  const photoOrder = useRef<number[]>([]);
-  const photoOrderCursor = useRef(0);
-  const [previousPhotoIndex, setPreviousPhotoIndex] = useState(-1);
+  // The photo on screen and the one fading out, each with the picture and
+  // the photo it was loaded for (lib/screensaver-photo-cache.ts), so what
+  // the information line says always belongs to what is shown — however
+  // the list has been refetched since.
+  const [current, setCurrent] = useState<LoadedPhoto<ScreensaverPhoto> | null>(null);
+  const [previous, setPrevious] = useState<LoadedPhoto<ScreensaverPhoto> | null>(null);
+  // The shuffled running order, by photo id. Not state: advancing the bag
+  // must not re-render — the rotation effect already re-runs on every
+  // photo change.
+  const [rotation] = useState(() => new PhotoRotation());
 
   // Fetch birthdays and events
   const { data: birthdays } = useBirthdays();
@@ -293,50 +299,41 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
   const showEnergyWidget = energyConfig?.show_on_screensaver && solarPower !== null;
   const showTeslaWidget = teslaConfig?.show_on_screensaver && teslaBattery !== null;
 
-  // Use source photos if available, otherwise use props or default
-  const photoUrls = useMemo(() => {
-    if (sourcePhotos && sourcePhotos.length > 0) {
-      return sourcePhotos.map((p) => p.url);
-    }
-    return photos || DEFAULT_PHOTOS;
+  // Use source photos if available, otherwise use props or default. Plain
+  // URLs passed in are their own ids.
+  const photoList = useMemo<ScreensaverPhoto[]>(() => {
+    if (sourcePhotos && sourcePhotos.length > 0) return sourcePhotos;
+    return (photos || DEFAULT_PHOTOS).map((url) => ({ id: url, url }));
   }, [sourcePhotos, photos]);
+  const photoUrls = useMemo(() => photoList.map((p) => p.url), [photoList]);
+  const photoIds = useMemo(() => photoList.map((p) => p.id), [photoList]);
 
   // Photos already reported to Unsplash this session. Their guidelines want
   // one request per display event, not one per render.
   const reportedDownloads = useRef<Set<string>>(new Set());
 
-  // Get metadata for the current photo (for Unsplash attribution)
-  const currentPhotoMetadata = useMemo(() => {
-    if (currentPhotoIndex < 0 || !sourcePhotos || sourcePhotos.length === 0) return null;
-    return sourcePhotos[currentPhotoIndex]?.metadata || null;
-  }, [currentPhotoIndex, sourcePhotos]);
+  // Metadata of the photo on screen (for Unsplash attribution and the
+  // photo-information line) — read off the loaded photo itself, never off
+  // the list by position.
+  const currentPhotoMetadata = current?.photo.metadata ?? null;
 
   // The current photo's taken-at day, for the photo-information line:
   // the day it was where it was taken, written as a number
   // ("2025/03/14"). Null for a source that cannot date its photos.
   const currentPhotoDateLabel = useMemo(() => {
-    if (currentPhotoIndex < 0 || !sourcePhotos || sourcePhotos.length === 0) return null;
-    const photo = sourcePhotos[currentPhotoIndex];
-    return photoTakenDateLabel(photo?.takenAt, photo?.takenAtUtcOffsetSec);
-  }, [currentPhotoIndex, sourcePhotos]);
+    if (!current) return null;
+    return photoTakenDateLabel(current.photo.takenAt, current.photo.takenAtUtcOffsetSec);
+  }, [current]);
 
   // Dimensions where the source reports them (the uploaded library does; the
   // other four do not). A silent source gets its answer from the loader
-  // instead: every photo is decoded before it is shown (see loadImageAsBlob),
-  // and its measured shape is remembered here, so a photo layer knows its fit
-  // from its first frame — including when it is remounted as the outgoing
-  // layer of the next crossfade — rather than measuring on load and changing
-  // its mind mid-fade. null means "nobody knows yet; measure on load".
-  const measuredAspects = useRef<Map<number, number>>(new Map());
-  const aspectAt = useCallback(
-    (index: number): number | null => {
-      if (index < 0) return null;
-      const photo = sourcePhotos?.[index];
-      const reported = photo ? aspectOf(photo.width, photo.height) : null;
-      return reported ?? measuredAspects.current.get(index) ?? null;
-    },
-    [sourcePhotos],
-  );
+  // instead: every photo is decoded before it is shown, and its measured
+  // shape travels with it, so a photo layer knows its fit from its first
+  // frame — including when it is remounted as the outgoing layer of the next
+  // crossfade — rather than measuring on load and changing its mind
+  // mid-fade. null means "nobody knows yet; measure on load".
+  const currentAspect = loadedAspect(current);
+  const previousAspect = loadedAspect(previous);
 
   // Tell Unsplash the photo was displayed.
   //
@@ -365,151 +362,89 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
     });
   }, [currentPhotoMetadata, family?.id]);
 
-  // Blob URL cache
-  const blobCache = useRef<Map<number, string>>(new Map());
-  const [currentBlobUrl, setCurrentBlobUrl] = useState<string | null>(null);
-  const [previousBlobUrl, setPreviousBlobUrl] = useState<string | null>(null);
-
-  // Load image as blob, decode it, and hand out the object URL to show.
-  //
-  // The decode is part of loading, not an extra step: the URL is only handed
-  // out once the picture behind it can be painted whole, and its shape is
-  // remembered (see measuredAspects) so the layer that shows it starts with
-  // the right fit. A photo that cannot be decoded is a failed load, and its
-  // object URL is revoked rather than leaked.
-  const loadImageAsBlob = useCallback(
-    async (url: string, index: number): Promise<string | null> => {
-      try {
-        const response = await fetch(url);
-        if (!response.ok) return null;
-        const blob = await response.blob();
-        const blobUrl = URL.createObjectURL(blob);
-        const decoded = await decodeBlobImage(blobUrl);
-        if (!decoded) {
-          URL.revokeObjectURL(blobUrl);
-          return null;
-        }
-        const aspect = aspectOf(decoded.width, decoded.height);
-        if (aspect !== null) measuredAspects.current.set(index, aspect);
-        return blobUrl;
-      } catch {
-        return null;
-      }
-    },
-    [],
-  );
-
-  // Cleanup old blob URLs to free memory
-  const cleanupOldBlobs = useCallback((keepIndices: number[]) => {
-    const toDelete: number[] = [];
-    blobCache.current.forEach((blobUrl, index) => {
-      if (!keepIndices.includes(index)) {
-        URL.revokeObjectURL(blobUrl);
-        toDelete.push(index);
-      }
-    });
-    toDelete.forEach(index => {
-      blobCache.current.delete(index);
-      measuredAspects.current.delete(index);
-    });
+  // Decoded photos by id. Made in an effect rather than during render so
+  // that its dispose (abort what is loading, revoke every object URL) runs
+  // exactly when the screensaver goes away — and a load that finishes after
+  // that revokes itself instead of leaking a full-size picture.
+  const [cache, setCache] = useState<PhotoBlobCache<ScreensaverPhoto> | null>(null);
+  useEffect(() => {
+    const created = new PhotoBlobCache<ScreensaverPhoto>(loadPhotoBlob, (url) => URL.revokeObjectURL(url));
+    setCache(created);
+    return () => created.dispose();
   }, []);
 
-  // Initialize: load first random photo
+  const photoById = useCallback(
+    (id: string | null) => (id === null ? undefined : photoList.find((p) => p.id === id)),
+    [photoList],
+  );
+
+  // Initialize: load the first photo of a freshly dealt bag
   useEffect(() => {
-    if (photoUrls.length === 0 || currentPhotoIndex !== -1) return;
-
-    photoOrder.current = makeShuffledOrder(photoUrls.length);
-    photoOrderCursor.current = 1;
-    const initIndex = photoOrder.current[0];
-
-    (async () => {
-      const blobUrl = await loadImageAsBlob(photoUrls[initIndex], initIndex);
-      if (blobUrl) {
-        blobCache.current.set(initIndex, blobUrl);
-        // Set index and blob URL together — no gap, no flicker
-        setCurrentBlobUrl(blobUrl);
-        setCurrentPhotoIndex(initIndex);
-      }
-    })();
-  }, [photoUrls, currentPhotoIndex, loadImageAsBlob]);
+    if (!cache || photoList.length === 0 || current) return;
+    let alive = true;
+    const photo = photoById(rotation.next(photoIds, null));
+    if (photo) {
+      void cache.ensure(photo).then((loaded) => {
+        if (alive && loaded) setCurrent(loaded);
+      });
+    }
+    return () => {
+      alive = false;
+    };
+  }, [cache, photoList, photoIds, current, rotation, photoById]);
 
   // Rotate photos at configured interval — preload fully before switching
   useEffect(() => {
     // No photos at night: nothing to show them, nothing to download.
-    if (nightNow || photoUrls.length <= 1 || currentPhotoIndex === -1) return;
+    if (!cache || nightNow || photoList.length <= 1 || !current) return;
+    let alive = true;
 
     const timer = setInterval(async () => {
-      // A new set of photos arrived (the hourly refetch), or the bag ran
-      // out — deal a fresh one rather than indexing into a stale order.
-      if (
-        photoOrder.current.length !== photoUrls.length ||
-        photoOrderCursor.current >= photoOrder.current.length
-      ) {
-        photoOrder.current = makeShuffledOrder(photoUrls.length, currentPhotoIndex);
-        photoOrderCursor.current = 0;
-      }
-      const nextIndex = photoOrder.current[photoOrderCursor.current];
-      photoOrderCursor.current += 1;
+      // A new set of photos arrived (a refetch), or the bag ran out — the
+      // rotation deals a fresh one rather than indexing into a stale order.
+      const photo = photoById(rotation.next(photoIds, current.photo.id));
+      if (!photo) return;
 
       // Ensure the next image is ready before switching — fetched and
-      // decoded, which loadImageAsBlob guarantees, so the incoming layer
-      // paints the finished picture from the crossfade's first frame
-      let nextBlobUrl = blobCache.current.get(nextIndex) ?? null;
-      if (!nextBlobUrl) {
-        nextBlobUrl = await loadImageAsBlob(photoUrls[nextIndex], nextIndex);
-        if (nextBlobUrl) {
-          blobCache.current.set(nextIndex, nextBlobUrl);
-        }
-      }
-
-      if (!nextBlobUrl) return; // skip transition if load failed
+      // decoded, so the incoming layer paints the finished picture from the
+      // crossfade's first frame. Shares the preload's fetch if it is still
+      // running.
+      const next = await cache.ensure(photo);
+      if (!alive || !next) return; // skip transition if load failed
 
       // Set all state atomically — React batches these, so only one render
-      setPreviousBlobUrl(currentBlobUrl);
-      setPreviousPhotoIndex(currentPhotoIndex);
-      setCurrentBlobUrl(nextBlobUrl);
-      setCurrentPhotoIndex(nextIndex);
+      setPrevious(current);
+      setCurrent(next);
 
-      // Cleanup old blobs after crossfade animation completes
+      // Cleanup old blobs after crossfade animation completes. Not cleared
+      // with the effect: it frees the photo that just faded out, and on a
+      // disposed cache it does nothing.
       setTimeout(() => {
-        cleanupOldBlobs([nextIndex, currentPhotoIndex].filter(i => i >= 0));
+        cache.retain([next.photo.id, current.photo.id]);
       }, BLOB_CLEANUP_DELAY);
     }, photoRotationMs);
 
-    return () => clearInterval(timer);
-  }, [photoUrls, currentPhotoIndex, currentBlobUrl, photoRotationMs, loadImageAsBlob, cleanupOldBlobs, nightNow]);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [cache, photoList, photoIds, current, photoRotationMs, nightNow, rotation, photoById]);
 
   // Proactively preload the next image mid-interval so it's ready when the timer fires
   useEffect(() => {
-    if (photoUrls.length <= 1 || currentPhotoIndex === -1) return;
+    if (!cache || nightNow || photoList.length <= 1 || !current) return;
 
-    const preloadTimer = setTimeout(async () => {
-      // Preload the photo that is genuinely next, not a guess. This used to
-      // pick at random, which with a set of ~45 had about a one-in-45 chance
-      // of preloading the one actually shown next — so the crossfade nearly
-      // always waited on a cold fetch anyway. The running order knows.
-      const order = photoOrder.current;
-      if (order.length === 0) return;
-      const candidateIndex = order[photoOrderCursor.current % order.length];
-      if (!blobCache.current.has(candidateIndex)) {
-        const blobUrl = await loadImageAsBlob(photoUrls[candidateIndex], candidateIndex);
-        if (blobUrl) {
-          blobCache.current.set(candidateIndex, blobUrl);
-        }
-      }
+    const preloadTimer = setTimeout(() => {
+      // Preload the photo that is genuinely next — the running order knows.
+      const photo = photoById(rotation.peek(photoIds, current.photo.id));
+      if (photo) void cache.ensure(photo);
     }, photoRotationMs / 2);
 
     return () => clearTimeout(preloadTimer);
-  }, [photoUrls, currentPhotoIndex, photoRotationMs, loadImageAsBlob]);
+  }, [cache, photoList, photoIds, current, photoRotationMs, nightNow, rotation, photoById]);
 
-  // Cleanup all blobs on unmount
-  useEffect(() => {
-    const cache = blobCache.current;
-    return () => {
-      cache.forEach(blobUrl => URL.revokeObjectURL(blobUrl));
-      cache.clear();
-    };
-  }, []);
+  const currentPhotoIndex = current ? photoIds.indexOf(current.photo.id) : -1;
+  const previousPhotoIndex = previous ? photoIds.indexOf(previous.photo.id) : -1;
 
   const formattedDate = date.toLocaleDateString(intlLocale, {
     weekday: "long",
@@ -627,9 +562,12 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
     photosLoading,
     photoIndex: currentPhotoIndex,
     previousPhotoIndex,
-    currentBlobUrl,
-    previousBlobUrl,
-    aspectAt,
+    currentPhotoKey: current?.photo.id ?? null,
+    previousPhotoKey: previous?.photo.id ?? null,
+    currentBlobUrl: current?.blobUrl ?? null,
+    previousBlobUrl: previous?.blobUrl ?? null,
+    currentAspect,
+    previousAspect,
     currentPhotoMetadata,
     currentPhotoDateLabel,
   };

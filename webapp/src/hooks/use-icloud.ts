@@ -59,8 +59,12 @@ export function useIcloudPhotos(limit = 100, enabled = true) {
     },
     enabled: enabled && !!family?.id,
     // Apple's URLs last about an hour, so the list is refreshed well inside
-    // that. This is the reason the value is not cached longer.
+    // that. This is the reason the value is not cached longer. A stale time
+    // alone refreshes nothing on a wall screen nobody touches (no focus, no
+    // remount), so the screensaver ran into dead links after an hour and
+    // stopped on one photo: the interval is what actually refetches.
     staleTime: 30 * 60 * 1000,
+    refetchInterval: 30 * 60 * 1000,
   });
 }
 

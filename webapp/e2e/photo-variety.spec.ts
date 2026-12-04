@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { shuffledIds } from "../src/lib/screensaver-photo-cache";
 import {
   DEFAULT_MONTHLY_TERMS,
   allMonthTerms,
@@ -27,17 +28,10 @@ import { preferFresh, recentPhotoIds, rememberPhotos } from "../src/lib/unsplash
 const screensaver = readFileSync(join(__dirname, "..", "src", "hooks", "use-screensaver-data.ts"), "utf8");
 const route = readFileSync(join(__dirname, "..", "src", "app", "api", "unsplash", "photos", "route.ts"), "utf8");
 
-/** The shuffle bag, mirroring makeShuffledOrder. */
+/** The shuffle bag the screensaver uses, over numeric ids for readability. */
 function makeOrder(length: number, avoidFirst = -1): number[] {
-  const order = Array.from({ length }, (_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  if (length > 1 && order[0] === avoidFirst) {
-    [order[0], order[order.length - 1]] = [order[order.length - 1], order[0]];
-  }
-  return order;
+  const ids = Array.from({ length }, (_, i) => String(i));
+  return shuffledIds(ids, avoidFirst < 0 ? null : String(avoidFirst)).map(Number);
 }
 
 test.describe("rotation order", () => {
@@ -91,10 +85,11 @@ test.describe("rotation order", () => {
 
   test("the shipped screensaver uses the bag, not random picking", () => {
     expect(screensaver).not.toContain("function getRandomIndex");
-    expect(screensaver).toContain("makeShuffledOrder");
+    expect(screensaver).toContain("new PhotoRotation()");
+    expect(screensaver).toContain("rotation.next(photoIds");
     // And the preloader loads what's genuinely next rather than a guess.
     const preload = screensaver.slice(screensaver.indexOf("Proactively preload"));
-    expect(preload.slice(0, 900)).toContain("photoOrder.current");
+    expect(preload.slice(0, 900)).toContain("rotation.peek(photoIds");
   });
 });
 

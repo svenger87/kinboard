@@ -19,6 +19,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 import { toast } from "sonner";
 import {
   useFamilyPhotos,
@@ -223,18 +224,30 @@ export function UploadSection() {
                     <AlertCircle className="size-4 text-muted-foreground" />
                   </div>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
+                {/* Deleting removes the file for good, so it asks first. The
+                    button is always shown and finger-sized: it used to appear
+                    only on hover, which a touch screen never has, as a 22 px
+                    target that deleted on a single tap. */}
+                <ConfirmDestructive
+                  title={t("deleteConfirmTitle")}
+                  description={t("deleteConfirmBody")}
+                  onConfirm={() => {
                     remove.mutate(photo.id, {
                       onError: () => toast.error(t("deleteFailed")),
                     });
                   }}
-                  aria-label={t("deleteAria")}
-                  className="absolute right-1 top-1 rounded-md bg-black/60 p-1 text-white opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
                 >
-                  <Trash2 className="size-3.5" />
-                </button>
+                  <button
+                    type="button"
+                    aria-label={t("deleteAria")}
+                    data-testid="upload-photo-delete"
+                    className="absolute right-0 top-0 grid size-11 place-items-center text-white"
+                  >
+                    <span className="grid size-7 place-items-center rounded-md bg-black/60">
+                      <Trash2 className="size-3.5" />
+                    </span>
+                  </button>
+                </ConfirmDestructive>
               </div>
             ))}
           </div>

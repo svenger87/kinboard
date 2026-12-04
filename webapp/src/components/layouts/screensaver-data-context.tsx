@@ -39,7 +39,8 @@ export function useScreensaverDataValue(data: ScreensaverData): ScreensaverData 
     showEnergyWidget, showTeslaWidget, solarPower, batterySoc, gridPower,
     teslaBattery, teslaRange, teslaChargingRate,
     photoUrls, photoCount, photosLoading, photoIndex, previousPhotoIndex,
-    currentBlobUrl, previousBlobUrl, aspectAt, currentPhotoMetadata, currentPhotoDateLabel,
+    currentPhotoKey, previousPhotoKey, currentAspect, previousAspect,
+    currentBlobUrl, previousBlobUrl, currentPhotoMetadata, currentPhotoDateLabel,
   } = data;
   return useMemo(
     () => ({
@@ -48,7 +49,8 @@ export function useScreensaverDataValue(data: ScreensaverData): ScreensaverData 
       showEnergyWidget, showTeslaWidget, solarPower, batterySoc, gridPower,
       teslaBattery, teslaRange, teslaChargingRate,
       photoUrls, photoCount, photosLoading, photoIndex, previousPhotoIndex,
-      currentBlobUrl, previousBlobUrl, aspectAt, currentPhotoMetadata, currentPhotoDateLabel,
+      currentPhotoKey, previousPhotoKey, currentAspect, previousAspect,
+      currentBlobUrl, previousBlobUrl, currentPhotoMetadata, currentPhotoDateLabel,
     }),
     [
       hours, minutes, date, nightNow, formattedDate, soon, weather, weatherFailed,
@@ -56,7 +58,8 @@ export function useScreensaverDataValue(data: ScreensaverData): ScreensaverData 
       showEnergyWidget, showTeslaWidget, solarPower, batterySoc, gridPower,
       teslaBattery, teslaRange, teslaChargingRate,
       photoUrls, photoCount, photosLoading, photoIndex, previousPhotoIndex,
-      currentBlobUrl, previousBlobUrl, aspectAt, currentPhotoMetadata, currentPhotoDateLabel,
+      currentPhotoKey, previousPhotoKey, currentAspect, previousAspect,
+      currentBlobUrl, previousBlobUrl, currentPhotoMetadata, currentPhotoDateLabel,
     ],
   );
 }
