@@ -49,14 +49,14 @@ test("Unsplash is credited, not just the photographer", () => {
 });
 
 test("the credit links back to the photographer's profile", () => {
-  const block = screensaver.slice(screensaver.indexOf("Photo metadata / attribution"));
+  const block = screensaver.slice(screensaver.indexOf("Unsplash's guidelines require crediting"));
   expect(block.slice(0, 1400)).toContain("href={currentPhotoMetadata.photographerUrl}");
   expect(block.slice(0, 1400)).toContain('rel="noopener noreferrer"');
 });
 
 test("it falls back to the plain credit when there's no profile URL", () => {
   // Immich photos have no photographer URL; they must not render a dead link.
-  const block = screensaver.slice(screensaver.indexOf("Photo metadata / attribution"));
+  const block = screensaver.slice(screensaver.indexOf("Unsplash's guidelines require crediting"));
   expect(block.slice(0, 1600)).toContain('t("photoCredit", { photographer:');
 });
 

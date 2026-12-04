@@ -42,6 +42,13 @@ test.describe("photoTakenDateLabel", () => {
     expect(photoTakenDateLabel("2025-03-14T12:00:00.000Z", undefined)).toBe("2025/03/14");
   });
 
+  test("an uploaded photo's clock reading keeps its own day at offset 0", () => {
+    // The upload route stores EXIF's zone-less 23:30 as 23:30Z. Read at the
+    // wall's zone, a Berlin wall would call it the next day; at 0 it stays.
+    expect(photoTakenDateLabel("2025-03-14T23:30:00.000Z", 0)).toBe("2025/03/14");
+    expect(photoTakenDateLabel("2025-03-14T00:15:00.000Z", 0)).toBe("2025/03/14");
+  });
+
   test("no date, no label", () => {
     expect(photoTakenDateLabel(null, null)).toBeNull();
     expect(photoTakenDateLabel(undefined, 0)).toBeNull();
@@ -420,6 +427,9 @@ test.describe("the wiring", () => {
   test("the photo sources hand their dates to the screensaver", () => {
     const source = read("src/hooks/use-photo-source.ts");
     expect(source).toContain("takenAt: photo.takenAt");
+    // Uploads store the camera's clock as UTC, so they are read at offset 0.
+    const upload = source.slice(source.indexOf('source === "upload"'));
+    expect(upload.slice(0, 900)).toContain("takenAtUtcOffsetSec: 0");
     expect(source).toContain("takenAt: photo.dateCreated");
     expect(source).toContain("takenAt: photo.date");
     expect(source).toContain("location: photo.locationName");

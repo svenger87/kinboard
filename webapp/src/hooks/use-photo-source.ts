@@ -107,6 +107,11 @@ export function usePhotoSource(): {
           width: photo.width,
           height: photo.height,
           takenAt: photo.takenAt,
+          // The upload route stores the camera's own clock reading as if it
+          // were UTC (EXIF DateTimeOriginal has no zone). Reading it back at
+          // offset 0 gives the day on the camera; the wall's zone would move
+          // an evening photo to the next day.
+          takenAtUtcOffsetSec: 0,
         }));
     }
 
