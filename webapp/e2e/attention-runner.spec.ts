@@ -1,4 +1,7 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { runAttentionForAllFamilies } from "../src/lib/attention/runner";
 import { evaluate } from "../src/lib/attention/engine";
 import { RULES } from "../src/lib/attention/rules";
 import type { Signals } from "../src/lib/attention/types";
@@ -82,4 +85,44 @@ test("every proposed item names a rule that can be switched off", () => {
   expect(items.length).toBeGreaterThan(0);
   const ids = new Set(RULES.map((r) => r.id));
   for (const item of items) expect(ids.has(item.ruleId)).toBe(true);
+});
+
+test.describe("every family, one at a time", () => {
+  const ran = (familyId: string) => ({ familyId, raised: 1, refreshed: 0, resolved: 0, unsnoozed: 0, suppressed: 0, active: 1 });
+
+  test("a family that fails is counted and logged by id, and the others still run", async () => {
+    const lines: string[] = [];
+    const out = await runAttentionForAllFamilies({}, {
+      listFamilyIds: async () => ["fam-1", "fam-2", "fam-3"],
+      runFamily: async (id) => {
+        if (id === "fam-2") throw new Error("calendar for Oma's 80th unreadable");
+        return ran(id);
+      },
+      log: (...args) => lines.push(args.join(" ")),
+    });
+    expect(out.results.map((r) => r.familyId)).toEqual(["fam-1", "fam-3"]);
+    expect(out.failed).toBe(1);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("fam-2");
+    // The id, never what the family wrote.
+    expect(lines[0]).not.toContain("Oma");
+  });
+
+  test("a failed read of the families is an error, not zero families", async () => {
+    await expect(
+      runAttentionForAllFamilies({}, {
+        listFamilyIds: async () => { throw new Error("Could not read families: timeout"); },
+        runFamily: async (id) => ran(id),
+        log: () => {},
+      }),
+    ).rejects.toThrow(/Could not read families/);
+  });
+
+  test("the cron route reports the failed count and fails when every family did", () => {
+    const route = readFileSync(join(__dirname, "..", "src", "app", "api", "cron", "evaluate-attention", "route.ts"), "utf8");
+    expect(route).toContain("const { results, failed } = await runAttentionForAllFamilies();");
+    expect(route).toMatch(/failed > 0 && results\.length === 0 \? 500 : 200/);
+    const runner = readFileSync(join(__dirname, "..", "src", "lib", "attention", "runner.ts"), "utf8");
+    expect(runner).toMatch(/if \(error\) throw new Error\(`Could not read families/);
+  });
 });

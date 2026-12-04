@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { deactivateGoneSubscriptions } from "../src/lib/push-sender";
 
 /**
  * Deactivation used to be a boolean, set for *any* 4xx. That reads
@@ -92,4 +93,66 @@ test("the test-send button only deactivates on a definitive code", () => {
     "utf8",
   );
   expect(source).toContain('result.shouldDeactivate === "gone"');
+});
+
+/**
+ * What the callers do with the verdict. A subscription the push service
+ * reports as gone (404/410, or a lone 4xx while the rest of the batch went
+ * through) comes back from sendPushToMultiple in `deactivated`. Three senders — family messages, the
+ * assistant's action requests and the debug trigger — ignored it, so a dead
+ * endpoint was retried on every message. The update now lives in one helper
+ * next to the sender, and every caller goes through it.
+ */
+
+const SRC = join(__dirname, "..", "src");
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) return sources(p);
+    return /\.tsx?$/.test(name) ? [p] : [];
+  });
+}
+
+function fakeDb(error: unknown = null) {
+  const calls: Array<{ table: string; values: unknown; ids: string[] }> = [];
+  const db = {
+    from: (table: string) => ({
+      update: (values: unknown) => ({
+        in: async (_col: string, ids: string[]) => {
+          calls.push({ table, values, ids });
+          return { error };
+        },
+      }),
+    }),
+  };
+  return { db, calls };
+}
+
+test("the gone subscriptions are switched off, and nothing is written when there are none", async () => {
+  const { db, calls } = fakeDb();
+  await deactivateGoneSubscriptions(db, [], "test");
+  expect(calls).toEqual([]);
+  await deactivateGoneSubscriptions(db, ["s1", "s2"], "test");
+  expect(calls).toEqual([{ table: "push_subscriptions", values: { is_active: false }, ids: ["s1", "s2"] }]);
+});
+
+test("a failed update never fails the send", async () => {
+  const { db } = fakeDb({ message: "permission denied" });
+  await expect(deactivateGoneSubscriptions(db, ["s1"], "test")).resolves.toBeUndefined();
+  const throwing = { from: () => { throw new Error("no connection"); } };
+  await expect(deactivateGoneSubscriptions(throwing, ["s1"], "test")).resolves.toBeUndefined();
+});
+
+test("every caller of sendPushToMultiple hands its result to deactivateGoneSubscriptions", () => {
+  const callers = sources(SRC)
+    .filter((p) => !p.endsWith(join("lib", "push-sender.ts")))
+    .map((p) => ({ file: relative(SRC, p), text: readFileSync(p, "utf8") }))
+    .filter(({ text }) => /await sendPushToMultiple\(/.test(text));
+  expect(callers.length).toBeGreaterThanOrEqual(7);
+  for (const { file, text } of callers) {
+    const sends = text.match(/await sendPushToMultiple\(/g)!.length;
+    const deactivations = (text.match(/deactivateGoneSubscriptions\([^,]+, result\.deactivated,/g) ?? []).length;
+    expect(deactivations, file).toBe(sends);
+  }
 });

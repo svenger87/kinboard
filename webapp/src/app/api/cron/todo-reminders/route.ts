@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription } from "@/lib/push-sender";
+import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription, deactivateGoneSubscriptions } from "@/lib/push-sender";
 import type { PushSubscription, NotificationPreferences } from "@/types/database";
 import { isTodoReminderDue } from "@/lib/todo-recurrence";
 import type { TurnFields } from "@/lib/todo-turns";
@@ -166,13 +166,7 @@ export async function POST(request: NextRequest) {
 
     totalSent += result.sent;
 
-    if (result.deactivated.length > 0) {
-       
-      await (supabase as any)
-        .from("push_subscriptions")
-        .update({ is_active: false })
-        .in("id", result.deactivated);
-    }
+    await deactivateGoneSubscriptions(supabase, result.deactivated, "todo-reminders");
   }
 
   console.log(`[todo-reminders] Done. Sent ${totalSent} notifications across ${familyIds.length} families`);

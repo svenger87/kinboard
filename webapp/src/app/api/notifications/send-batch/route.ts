@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription } from "@/lib/push-sender";
+import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription, deactivateGoneSubscriptions } from "@/lib/push-sender";
 import { getPushTranslator } from "@/lib/notifications/messages";
 import { getFamilyLocale } from "@/lib/family-locale";
 import type { PushSubscription, NotificationPreferences } from "@/types/database";
@@ -139,16 +139,7 @@ export async function POST(request: NextRequest) {
       icon: "/icons/icon-shopping-192.png",
     });
 
-    // Deactivate failed subscriptions
-    if (result.deactivated.length > 0) {
-       
-      await (supabase as any)
-        .from("push_subscriptions")
-        .update({ is_active: false })
-        .in("id", result.deactivated);
-
-      console.log(`[SendBatch] Deactivated ${result.deactivated.length} expired subscriptions`);
-    }
+    await deactivateGoneSubscriptions(supabase, result.deactivated, "SendBatch");
 
     console.log(`[SendBatch] Sent ${result.sent}/${eligibleSubscriptions.length} notifications for family ${familyId}`);
 

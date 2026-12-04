@@ -16,7 +16,7 @@ import { childPocketMoneyAccount, liveBookPocketMoney } from "@/lib/pocket-money
 import { decideRedemption } from "@/lib/pocket-money/rewards";
 import { liveRewardNotifier } from "@/lib/notifications/rewards";
 import type { RpcClient } from "@/lib/pocket-money/booking";
-import { sendPushToMultiple, isVapidConfigured, type DatabaseSubscription } from "@/lib/push-sender";
+import { sendPushToMultiple, isVapidConfigured, deactivateGoneSubscriptions, type DatabaseSubscription } from "@/lib/push-sender";
 import { getPushTranslator, getTranslator } from "@/lib/notifications/messages";
 import { getFamilyLocale } from "@/lib/family-locale";
 import { CONFIRM_MAX_PENDING, confirmationBudget, hitConfirmLimit, type Budget } from "@/lib/integration-limits";
@@ -106,12 +106,13 @@ export async function pushActionRequest(request: PushRequest): Promise<void> {
     const locale = await getFamilyLocale(request.familyId);
     const t = getTranslator(locale, "assistantActions") as unknown as ActionTranslator;
     const title = describeRequest(t, request.request);
-    await sendPushToMultiple(subs as DatabaseSubscription[], {
+    const result = await sendPushToMultiple(subs as DatabaseSubscription[], {
       title,
       body: getPushTranslator(locale)("assistantActionBody"),
       tag: `assistant-action-${request.requestId}`,
       url: `/assistant-actions/${request.requestId}`,
     });
+    await deactivateGoneSubscriptions(db(), result.deactivated, "assistant-actions");
   } catch (err) {
     console.error("[assistant-actions] push failed:", err);
   }

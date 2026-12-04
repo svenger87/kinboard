@@ -13,7 +13,7 @@
  */
 
 import { createAdminClient } from "@/lib/db/server";
-import { sendPushToMultiple, isVapidConfigured, type DatabaseSubscription } from "@/lib/push-sender";
+import { sendPushToMultiple, isVapidConfigured, deactivateGoneSubscriptions, type DatabaseSubscription } from "@/lib/push-sender";
 import { getPushTranslator } from "@/lib/notifications/messages";
 import { getFamilyLocale } from "@/lib/family-locale";
 import type { Message } from "@/types/database";
@@ -148,7 +148,7 @@ async function defaultPushMessage({
     const t = getPushTranslator(await getFamilyLocale(familyId));
     const title = senderLabel ? t("messageTitleFromAssistant", { name: senderLabel }) : t("messageTitle");
 
-    await sendPushToMultiple(subs as DatabaseSubscription[], {
+    const result = await sendPushToMultiple(subs as DatabaseSubscription[], {
       title,
       body,
       // Per message, so a second message does not replace the first on a phone.
@@ -156,6 +156,7 @@ async function defaultPushMessage({
       // sw.js already navigates to data.url on click — no service-worker change.
       url: `/?message=${messageId}`,
     });
+    await deactivateGoneSubscriptions(supabase, result.deactivated, "family-messages");
   } catch (err) {
     console.error("[family-messages] push failed:", err);
   }

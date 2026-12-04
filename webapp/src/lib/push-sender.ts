@@ -269,6 +269,30 @@ export async function sendPushToMultiple(
 }
 
 /**
+ * Switch off the subscriptions `sendPushToMultiple` reported as gone
+ * (`result.deactivated`). Every caller of it should call this with its
+ * result: a sender that does not keeps retrying a dead endpoint on every
+ * message. `db` is whichever admin client the caller holds. Never throws —
+ * a failed update is logged and the push that was sent stays sent.
+ */
+export async function deactivateGoneSubscriptions(db: unknown, ids: string[], context: string): Promise<void> {
+  if (ids.length === 0) return;
+  try {
+    const { error } = await (db as any)
+      .from("push_subscriptions")
+      .update({ is_active: false })
+      .in("id", ids);
+    if (error) {
+      console.error(`[${context}] Could not deactivate ${ids.length} expired subscription(s):`, error.message ?? error);
+      return;
+    }
+    console.log(`[${context}] Deactivated ${ids.length} expired subscription(s)`);
+  } catch (err) {
+    console.error(`[${context}] Could not deactivate ${ids.length} expired subscription(s):`, err);
+  }
+}
+
+/**
  * Check if VAPID keys are configured
  */
 export function isVapidConfigured(): boolean {

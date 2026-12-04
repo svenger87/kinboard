@@ -270,22 +270,50 @@ async function emitContextChange(
   }
 }
 
+export interface AllFamiliesResult {
+  results: RunResult[];
+  /** Families whose run threw; each is logged by id. */
+  failed: number;
+}
+
+export interface AllFamiliesDeps {
+  listFamilyIds: () => Promise<string[]>;
+  runFamily: (familyId: string, options: CollectOptions) => Promise<RunResult>;
+  log: (...args: unknown[]) => void;
+}
+
+const liveAllFamiliesDeps: AllFamiliesDeps = {
+  async listFamilyIds() {
+    const { data, error } = await (createAdminClient() as any).from("families").select("id");
+    // Unreadable is not "no families": a board that silently stopped thinking
+    // looks exactly like a quiet day, so the run fails instead.
+    if (error) throw new Error(`Could not read families: ${error.message ?? error}`);
+    return ((data ?? []) as Array<{ id: unknown }>).map((row) => String(row.id));
+  },
+  runFamily: runAttentionForFamily,
+  log: console.error,
+};
+
 /** Every family on the instance. One failing must not stop the others. */
 export async function runAttentionForAllFamilies(
-  options: CollectOptions = {}
-): Promise<RunResult[]> {
-  const supabase = createAdminClient();
-  const { data } = await (supabase as any).from("families").select("id");
+  options: CollectOptions = {},
+  deps: AllFamiliesDeps = liveAllFamiliesDeps,
+): Promise<AllFamiliesResult> {
+  const familyIds = await deps.listFamilyIds();
 
   const results: RunResult[] = [];
-  for (const row of data ?? []) {
+  let failed = 0;
+  for (const familyId of familyIds) {
     try {
-      results.push(await runAttentionForFamily(String(row.id), options));
-    } catch {
-      // Deliberately swallowed per family: an instance hosting five families
-      // should not lose the board for four of them because one has a broken
-      // calendar.
+      results.push(await deps.runFamily(familyId, options));
+    } catch (err) {
+      // Per family: an instance hosting five families should not lose the
+      // board for four of them because one has a broken calendar. Counted and
+      // logged by family id and error kind only: a message can quote the
+      // family's own data (an event title in a parse error).
+      failed++;
+      deps.log(`[attention] Evaluation failed for family ${familyId} (${err instanceof Error ? err.name : typeof err})`);
     }
   }
-  return results;
+  return { results, failed };
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription } from "@/lib/push-sender";
+import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription, deactivateGoneSubscriptions } from "@/lib/push-sender";
 import { formatEventTime } from "@/lib/notifications/format";
 import { getPushTranslator } from "@/lib/notifications/messages";
 import { getFamilyFormat } from "@/lib/family-locale";
@@ -11,6 +11,7 @@ import { databaseInbox, retentionCutoff } from "@/lib/notifications/inbox";
 import type { PushSubscription } from "@/types/database";
 import { clockTime, eligibleFromRead, getPreferenceColumn } from "@/lib/notifications/delivery";
 import { familyTimeZone } from "@/lib/family-time";
+import { NOTHING_SENT, deliverGroups, type GroupOutcome } from "@/lib/notifications/group-delivery";
 import {
   REWARD_DECIDED, REWARD_REQUESTED, audienceFor, batchKey, filterAudience, rewardPushPayload, type DeviceOwnerRow,
 } from "@/lib/notifications/rewards";
@@ -276,10 +277,6 @@ export async function POST(request: NextRequest) {
     groups.get(key)!.push(notif);
   }
 
-  let totalSent = 0;
-  let totalFailed = 0;
-  const processedIds: string[] = [];
-
   // Groups are keyed by family_id + notification_type, so the same family
   // can appear in more than one group per cron tick. Cache the resolved
   // locale per family so we hit `settings` at most once per family per run.
@@ -303,7 +300,12 @@ export async function POST(request: NextRequest) {
     return cached;
   }
 
-  for (const [, notifications] of Array.from(groups.entries())) {
+  // One group: everything up to the push, then the mark, then the push
+  // (lib/notifications/group-delivery.ts says why in that order).
+  async function sendGroup(
+    notifications: ScheduledNotification[],
+    claim: () => Promise<ScheduledNotification[]>,
+  ): Promise<GroupOutcome> {
     const familyId = notifications[0].family_id;
     const notificationType = notifications[0].notification_type;
 
@@ -354,9 +356,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (subscriptions.length === 0) {
-      // No recipients — mark as processed anyway
-      processedIds.push(...notifications.map((n) => n.id));
-      continue;
+      // No recipients — marked processed anyway, by deliverGroups.
+      return NOTHING_SENT;
     }
 
     // Check notification preferences
@@ -373,14 +374,20 @@ export async function POST(request: NextRequest) {
     const eligible = eligibleFromRead(subscriptions, prefsRead, notificationType, clockTime(new Date(), timeZone));
 
     if (eligible.length === 0) {
-      processedIds.push(...notifications.map((n) => n.id));
-      continue;
+      return NOTHING_SENT;
     }
 
-    // Build notification payload
     const { locale, intlLocale } = await localeForFamily(familyId);
     const t = getPushTranslator(locale);
-    const { title, body, tag, url } = buildNotificationPayload(notificationType, notifications, t, intlLocale);
+
+    // Marked processed now, before the push: from here on a failure loses
+    // this push rather than repeating it every tick. Only the rows this run
+    // won are sent, so an overlapping run cannot send them too.
+    const claimed = await claim();
+    if (claimed.length === 0) return NOTHING_SENT;
+
+    // Build notification payload
+    const { title, body, tag, url } = buildNotificationPayload(notificationType, claimed, t, intlLocale);
 
     const result = await sendPushToMultiple(eligible as DatabaseSubscription[], {
       title,
@@ -389,38 +396,36 @@ export async function POST(request: NextRequest) {
       url,
     });
 
-    totalSent += result.sent;
-    totalFailed += result.failed;
+    await deactivateGoneSubscriptions(supabase, result.deactivated, "process-notifications");
 
-    // Deactivate expired subscriptions
-    if (result.deactivated.length > 0) {
-       
-      await (supabase as any)
-        .from("push_subscriptions")
-        .update({ is_active: false })
-        .in("id", result.deactivated);
-    }
-
-    processedIds.push(...notifications.map((n) => n.id));
+    return { sent: result.sent, failed: result.failed };
   }
 
-  // Mark all processed notifications
-  if (processedIds.length > 0) {
-     
-    await (supabase as any)
-      .from("scheduled_notifications")
-      .update({ processed: true })
-      .in("id", processedIds);
-  }
+  const totals = await deliverGroups(groups.values(), sendGroup, {
+    async claim(ids) {
+      const { data, error } = await (supabase as any)
+        .from("scheduled_notifications")
+        .update({ processed: true })
+        .in("id", ids)
+        .eq("processed", false)
+        .select("id");
+      if (error) throw new Error(`could not mark ${ids.length} notification(s) processed: ${error.message ?? error}`);
+      return ((data ?? []) as Array<{ id: string }>).map((r) => r.id);
+    },
+  });
 
-  if (totalSent > 0 || totalFailed > 0) {
-    console.log(`[process-notifications] Processed ${processedIds.length} notifications, sent ${totalSent}, failed ${totalFailed}`);
+  if (totals.sent > 0 || totals.failed > 0 || totals.errors > 0) {
+    console.log(
+      `[process-notifications] Processed ${totals.processed} notifications, sent ${totals.sent}, failed ${totals.failed}` +
+        (totals.errors > 0 ? `, ${totals.errors} group(s) errored` : ""),
+    );
   }
 
   return NextResponse.json({
-    processed: processedIds.length,
-    sent: totalSent,
-    failed: totalFailed,
+    processed: totals.processed,
+    sent: totals.sent,
+    failed: totals.failed,
+    errors: totals.errors,
     timestamp: new Date().toISOString(),
   });
 }

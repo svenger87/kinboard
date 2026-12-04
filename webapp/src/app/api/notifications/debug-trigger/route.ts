@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getFamilyLocale } from "@/lib/family-locale";
 import { getPushTranslator } from "@/lib/notifications/messages";
 import { createAdminClient } from "@/lib/db/server";
-import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription } from "@/lib/push-sender";
+import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription, deactivateGoneSubscriptions } from "@/lib/push-sender";
 import type { PushSubscription } from "@/types/database";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 
@@ -138,6 +138,7 @@ export async function POST(request: NextRequest) {
             url: notif.notification_type.startsWith("todo") ? "/todos" : "/einkaufen",
           });
           totalSent += result.sent;
+          await deactivateGoneSubscriptions(supabase, result.deactivated, "debug-trigger");
         }
 
         // Mark as processed
@@ -182,6 +183,7 @@ export async function POST(request: NextRequest) {
           tag: "debug-test",
           url: "/settings/notifications",
         });
+        await deactivateGoneSubscriptions(supabase, result.deactivated, "debug-trigger");
 
         return NextResponse.json({
           message: "Test notification sent",
