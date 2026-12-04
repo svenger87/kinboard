@@ -17,7 +17,7 @@ export default function SettingsLayout({
   return (
     <PinGuard cancelHref="/">
       <SettingsAnchors />
-      <div className="settings-safe-area-top min-h-page relative">
+      <div className="min-h-page relative">
         <div className="page-gradient fixed inset-0 pointer-events-none z-[-1]" />
         {children}
       </div>

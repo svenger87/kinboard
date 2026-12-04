@@ -38,3 +38,9 @@
   padding: 16px 22px; text-align: center; box-shadow: 0 4px 18px rgba(90,70,40,.18); }
 .kb-game-sudoku #win .big { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
 .kb-game-sudoku .how { max-width: 560px; color: var(--g-faint); font-size: 13.5px; text-align: center; margin-top: 16px; line-height: 1.55; }
+
+/* iOS zooms the page when a select under 16px gets focus (see globals.css,
+   "Text fields at 16 px"); phones and touch tablets get 16px. */
+@media (max-width: 767px), (pointer: coarse) and (max-width: 1023px) {
+  .kb-game-sudoku select { font-size: 16px; }
+}

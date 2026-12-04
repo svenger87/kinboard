@@ -60,7 +60,7 @@ export function PageHeader({
       animate={{ opacity: 1, y: 0 }}
       className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
         sticky
-          ? "sticky top-[env(safe-area-inset-top,0px)] z-30 -mx-3 rounded-b-xl px-3 py-2 transition-[background-color,box-shadow] duration-200 data-[stuck]:bg-background data-[stuck]:shadow-sm"
+          ? "sticky top-[var(--safe-top)] z-30 -mx-3 rounded-b-xl px-3 py-2 transition-[background-color,box-shadow] duration-200 data-[stuck]:bg-background data-[stuck]:shadow-sm"
           : ""
       } ${className}`}
     >

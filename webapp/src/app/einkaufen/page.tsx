@@ -531,7 +531,7 @@ export default function EinkaufenPage() {
 
       {/* Pull-to-refresh indicator */}
       <div
-        className="fixed top-[88px] left-0 right-0 z-40 flex justify-center pointer-events-none"
+        className="fixed top-[calc(88px+var(--safe-top))] left-0 right-0 z-40 flex justify-center pointer-events-none"
         style={{
           transform: `translateY(${Math.min(pullDistance, PULL_THRESHOLD) - 40}px)`,
           opacity: pullDistance > 10 ? 1 : 0,

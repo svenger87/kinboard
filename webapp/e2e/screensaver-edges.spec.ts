@@ -26,7 +26,9 @@ test("news, weather, clock and cards sit 48px from the edges, with no safe-area 
   expect(code).toContain("landscape:lg:right-12 flex flex-col ${sectionGap} screensaver-slide-right");
   // Only the photo counter and the touch hint, small text in a corner, keep it.
   expect(code.match(/safe-area-inset screensaver-fade-in/g)?.length).toBe(2);
-  expect(code.match(/safe-area-inset/g)?.length).toBe(3);
+  expect(code.match(/safe-area-inset/g)?.length).toBe(2);
+  // The date line's top comes from --safe-top, the inset every page shares.
+  expect(code).toContain("paddingTop: 'var(--safe-top)'");
 });
 
 test("on a portrait screen the time is fitted to the cards' width, not the screen's", () => {

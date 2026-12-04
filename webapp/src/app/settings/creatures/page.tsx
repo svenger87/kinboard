@@ -95,7 +95,7 @@ export default function CreaturesSettingsPage() {
   const nameOf = (personId: string) => people.find((p) => p.id === personId)?.name ?? "";
 
   return (
-    <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+    <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="relative z-10 max-w-3xl mx-auto space-y-6">
         <PageHeader title={t("title")} icon={Sparkles} />
         <p className="text-sm text-muted-foreground">{t("intro")}</p>

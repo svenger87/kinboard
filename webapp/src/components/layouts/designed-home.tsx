@@ -174,9 +174,9 @@ export function DesignedHome({
       id="main-content"
       data-testid="designed-home"
       className="relative overflow-hidden hide-status-bar"
-      // The screen less the navigation bar: PageShell pads the bar's height
-      // below, so the page is exactly the screen tall and nothing scrolls.
-      style={{ height: "calc(100dvh - var(--nav-spacing))" }}
+      // The screen less the navigation bar and the top safe area: PageShell
+      // pads both, so the page is exactly the screen tall and nothing scrolls.
+      style={{ height: "calc(100dvh - var(--nav-spacing) - var(--safe-top))" }}
     >
       <div className="page-gradient pointer-events-none fixed inset-0 z-0" />
       <WeatherEffects />

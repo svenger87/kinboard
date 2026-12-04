@@ -43,3 +43,9 @@
 .kb-game-jigsaw #win { display: none; margin-top: 16px; background: var(--g-card); border: 2px solid var(--g-highlight); border-radius: 16px;
   padding: 16px 22px; text-align: center; box-shadow: 0 4px 18px rgba(90,70,40,.18); }
 .kb-game-jigsaw #win .big { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+
+/* iOS zooms the page when a select under 16px gets focus (see globals.css,
+   "Text fields at 16 px"); phones and touch tablets get 16px. */
+@media (max-width: 767px), (pointer: coarse) and (max-width: 1023px) {
+  .kb-game-jigsaw select { font-size: 16px; }
+}

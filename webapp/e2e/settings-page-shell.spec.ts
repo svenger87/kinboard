@@ -15,7 +15,9 @@ import { join, relative } from "node:path";
 const SETTINGS_DIR = "src/app/settings";
 
 /** The frame, verbatim. Widen max-w-* per page; everything else is shared. */
-const SHELL = 'className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset"';
+// No phone top padding beyond p-4: PageShell adds the top safe area above
+// every page, and p-4 is the gap under it (pt-16 left a 64px empty band).
+const SHELL = 'className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset"';
 const FULL_BLEED_SHELL = 'className="min-h-page bg-background text-foreground safe-area-inset"';
 
 function pagePaths(directory: string): string[] {

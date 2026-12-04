@@ -40,3 +40,9 @@
 .kb-game-trivia #endPanel .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .kb-game-trivia #endPanel button.ghost { background: var(--g-card); color: var(--g-ink); border: 2px solid var(--g-edge); box-shadow: none; }
 .kb-game-trivia .how { max-width: 560px; color: var(--g-faint); font-size: 13.5px; text-align: center; margin-top: 16px; line-height: 1.55; }
+
+/* iOS zooms the page when a select under 16px gets focus (see globals.css,
+   "Text fields at 16 px"); phones and touch tablets get 16px. */
+@media (max-width: 767px), (pointer: coarse) and (max-width: 1023px) {
+  .kb-game-trivia select { font-size: 16px; }
+}

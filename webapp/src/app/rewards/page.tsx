@@ -108,7 +108,7 @@ export default function RewardsPage() {
   return (
     <main
       id="main-content"
-      className="mx-auto w-full max-w-3xl space-y-6 p-6 safe-area-inset lg:max-w-5xl"
+      className="mx-auto w-full max-w-3xl space-y-6 p-6 pt-4 sm:pt-6 safe-area-inset lg:max-w-5xl"
       data-testid="rewards-page"
       data-child={active.person.id}
     >

@@ -994,7 +994,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
         <p
           data-testid="screensaver-touch-hint"
           className="absolute top-8 left-1/2 -translate-x-1/2 text-white/40 text-sm safe-area-inset screensaver-fade-in"
-          style={{ animationDelay: "2s", paddingTop: 'env(safe-area-inset-top, 0)', ...burnInStyle }}
+          style={{ animationDelay: "2s", paddingTop: 'var(--safe-top)', ...burnInStyle }}
         >
           {t("touchHint")}
         </p>

@@ -10,7 +10,8 @@ export function PageShell({ children }: { children: ReactNode }) {
   const hasNav = !isNoNavPath(pathname);
 
   return (
-    <div style={hasNav ? { paddingBottom: "var(--nav-spacing)" } : undefined}>
+    // .page-shell adds the top safe area above every page, once (globals.css).
+    <div className="page-shell" style={hasNav ? { paddingBottom: "var(--nav-spacing)" } : undefined}>
       <RouteTransition>{children}</RouteTransition>
     </div>
   );

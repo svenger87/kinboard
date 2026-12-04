@@ -234,7 +234,7 @@ export default function IntegrationsPage() {
     // it holds a table of tokens — but the frame is the common one.
     <main
       id="main-content"
-      className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset"
+      className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset"
     >
       <div className="relative z-10 mx-auto w-full max-w-3xl">
       <PageHeader icon={KeyRound} title={t("title")} subtitle={t("subtitle")} className="mb-8" />

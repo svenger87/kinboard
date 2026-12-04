@@ -43,7 +43,7 @@ export default function MediaPlayersSettingsPage() {
   const available = entities.filter((e) => !alreadyAdded.has(e.entity_id));
 
   return (
-    <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+    <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="relative z-10 max-w-2xl mx-auto flex flex-col gap-6">
         <PageHeader icon={Music} title={t("settingsTitle")} subtitle={t("settingsDescription")} />
 
