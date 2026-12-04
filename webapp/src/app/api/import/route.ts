@@ -16,6 +16,11 @@ import {
   dropOldRedemptionAccount,
   personForOldRedemptions,
 } from "@/lib/creatures/backup";
+import { remapIdsInJson } from "@/lib/backup/remap-json";
+import { PHOTO_BUCKET, linkPhotoFile, removePhotoFiles, restoredPhotoKey } from "@/lib/backup/photo-files";
+import { filesRoot } from "@/lib/files/store";
+import { verifySession } from "@/lib/session";
+import { sessionTokenFrom } from "@/lib/session-cookie";
 
 // POST /api/import — restore a family from a Tiedenwerk backup file (or a Kinboard one)
 // (Milestone D Task 3; inverts GET /api/export).
@@ -52,7 +57,13 @@ import {
 //   people → point_purchases (RFC-017 §5, the creature shop)
 //   people → creatures (RFC-017; a backup from before it has none, and gets
 //     them derived from its accounts by the migration's own rule)
+//   todos → todo_occurrences / todo_events
+//   rooms → catalogue_items; media_players, timers, context_rules, messages,
+//     birthday_contact_tombstones, layouts, family_photos (+ their files)
 //   settings (family_id only)
+//
+// A backup made before a table was exported has no key for it, and restores
+// without it, as it always did.
 //
 // NEVER imported (matches export's NEVER-exported list): families.join_code
 // (a fresh one is generated), devices, push_subscriptions,
@@ -75,6 +86,12 @@ interface TableSpec {
   forceNullColumns: string[]; // external references, always nulled
   arrayFks: string[]; // uuid[] columns, remapped element-wise, unmapped elements dropped
   /**
+   * JSON columns in which any id of a row in this backup is rewritten to its
+   * new id (lib/backup/remap-json.ts): a layout's per-child widget, the
+   * default layouts, a room named in a setting.
+   */
+  jsonFks: string[];
+  /**
    * Settings keys whose *value* is a row id from another table.
    *
    * The remap works on columns, and `settings` has none that hold ids — the
@@ -94,8 +111,6 @@ interface TableSpec {
    * an entire restore. Runs on the copied row, after the id remapping.
    */
   normalize?: (row: Record<string, unknown>) => void;
-  /** Settings rows not restored at all (counted as skipped). */
-  dropSettingKeys?: string[];
 }
 
 function spec(table: string, overrides: Partial<TableSpec> = {}): TableSpec {
@@ -107,6 +122,7 @@ function spec(table: string, overrides: Partial<TableSpec> = {}): TableSpec {
     nullableFks: [],
     forceNullColumns: [],
     arrayFks: [],
+    jsonFks: [],
     settingValueFks: [],
     ...overrides,
   };
@@ -145,6 +161,19 @@ const TABLE_SPECS: TableSpec[] = [
     requiredFks: ["person_id"],
     nullableFks: ["todo_id"],
   }),
+  // Whose turn each past day was, and whether it was done.
+  spec("todo_occurrences", {
+    requiredFks: ["todo_id"],
+    nullableFks: ["person_id", "completed_by"],
+  }),
+  // The task log. Inserting the tasks above wrote a "created" entry for each,
+  // dated now; those are replaced by the backup's own log (see the insert
+  // loop), so a restore does not read as every task being created today.
+  spec("todo_events", {
+    nullableFks: ["todo_id", "person_id"],
+    forceNullColumns: ["device_id"], // devices are never exported
+    jsonFks: ["detail"],
+  }),
   spec("subjects"),
   spec("schedules", { requiredFks: ["person_id"] }),
   spec("birthdays", { nullableFks: ["person_id"] }),
@@ -172,6 +201,27 @@ const TABLE_SPECS: TableSpec[] = [
   }),
   spec("vehicles"),
   spec("tickers"),
+  spec("rooms"),
+  spec("catalogue_items", { nullableFks: ["room_id"] }),
+  spec("media_players", { jsonFks: ["config"] }),
+  spec("timers"),
+  // Keyed by (family_id, rule_id): no id of its own.
+  spec("context_rules", { hasOwnId: false, jsonFks: ["config"] }),
+  spec("messages", {
+    // Devices are never exported, and a message's assistant request is
+    // short-lived and not either; the sender's name stays in sender_label.
+    forceNullColumns: ["sender_device_id", "acknowledged_by_device_id", "action_request_id"],
+  }),
+  // Keyed by (family_id, contact_source): no id of its own.
+  spec("birthday_contact_tombstones", { hasOwnId: false }),
+  // Which layout each screen shows is on the device (devices.layout_id), and
+  // devices are never exported: a restored family's screens join again and
+  // show the family's default layouts (`layout_defaults`, remapped below).
+  spec("layouts", { jsonFks: ["home", "screensaver"] }),
+  // The rows only; the files are linked in from this server's files folder
+  // before the insert (lib/backup/photo-files.ts), and a photo whose file is
+  // not here is left out.
+  spec("family_photos"),
   spec("pocket_money_accounts", {
     requiredFks: ["person_id"],
     // The creature's old columns (species, style, look, stages, reward mode)
@@ -230,9 +280,9 @@ const TABLE_SPECS: TableSpec[] = [
   }),
   spec("settings", {
     settingValueFks: [SETTINGS_KEYS.defaultCalendarId],
-    // The layouts it names are not in the export (pg_dumpall backups carry
-    // them), so the ids would point at nothing in the new family.
-    dropSettingKeys: [SETTINGS_KEYS.layoutDefaults],
+    // layout_defaults names layouts, a Home Assistant setting a room: ids of
+    // rows in the backup, rewritten wherever they appear in the value.
+    jsonFks: ["value"],
   }),
 ];
 
@@ -522,12 +572,6 @@ export async function POST(request: NextRequest) {
       out[column] = null;
     }
 
-    if (typeof row.key === "string" && tableSpec.dropSettingKeys?.includes(row.key)) {
-      const key = `${tableSpec.table}:${row.key}`;
-      skipCounts.set(key, (skipCounts.get(key) ?? 0) + 1);
-      return null;
-    }
-
     if (tableSpec.settingValueFks.length > 0 && typeof row.key === "string") {
       if (tableSpec.settingValueFks.includes(row.key)) {
         const mapped = resolve(row.value);
@@ -541,6 +585,10 @@ export async function POST(request: NextRequest) {
         }
         out.value = mapped;
       }
+    }
+
+    for (const column of tableSpec.jsonFks) {
+      if (column in out) out[column] = remapIdsInJson(out[column], resolve);
     }
 
     for (const column of tableSpec.arrayFks) {
@@ -557,7 +605,58 @@ export async function POST(request: NextRequest) {
     return out;
   }
 
+  // ---- The photo library's files -----------------------------------
+  // On this server's disk, under the backup's family (lib/backup/photo-files.ts).
+  // A family that still exists here keeps its photos to itself: its files
+  // are linked into a restore only for a caller signed in to it. One that
+  // doesn't exist here (the files folder was copied from the old server) has
+  // nobody else to ask.
+  const photoKeys: string[] = [];
+  let photosMissing = 0;
+  let photosNotSignedIn = 0;
+
+  async function photoFilesAllowed(): Promise<boolean> {
+    const { data: existing } = await db.from("families").select("id").eq("id", payload.family.id).maybeSingle();
+    if (!existing) return true;
+    const session = await verifySession(sessionTokenFrom(request.cookies));
+    return session?.familyId === payload.family.id;
+  }
+
+  async function carryPhotoFiles(
+    rows: Record<string, unknown>[],
+  ): Promise<{ rows: Record<string, unknown>[] } | { error: string }> {
+    const root = filesRoot();
+    if (rows.length > 0 && !(await photoFilesAllowed())) {
+      photosNotSignedIn = rows.length;
+      return { rows: [] };
+    }
+    const kept: Record<string, unknown>[] = [];
+    try {
+      for (const row of rows) {
+        const key = restoredPhotoKey(row.storage_path, payload.family.id, newFamilyId);
+        if (!root || !key || !(await linkPhotoFile(row.storage_path as string, key, root))) {
+          photosMissing++;
+          continue;
+        }
+        photoKeys.push(key);
+        // A missing thumbnail is a degraded photo, not a lost one: the
+        // screens fall back to the original, as after a failed upload.
+        const thumb = restoredPhotoKey(row.thumbnail_path, payload.family.id, newFamilyId);
+        if (thumb && (await linkPhotoFile(row.thumbnail_path as string, thumb, root))) {
+          photoKeys.push(thumb);
+          kept.push({ ...row, storage_path: key, thumbnail_path: thumb });
+        } else {
+          kept.push({ ...row, storage_path: key, thumbnail_path: null });
+        }
+      }
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : `${PHOTO_BUCKET}: could not link a file` };
+    }
+    return { rows: kept };
+  }
+
   async function rollback(): Promise<void> {
+    await removePhotoFiles(photoKeys);
     // Every imported table cascades (directly or transitively) from
     // `families.id ON DELETE CASCADE` — verified against init.sql +
     // migrations/046_vehicles.sql / migrations/041_tickers.sql / migrations/031_pocket_money.sql.
@@ -571,6 +670,16 @@ export async function POST(request: NextRequest) {
 
   for (const tableSpec of TABLE_SPECS) {
     const sourceRows = payload.data[tableSpec.table];
+    if (tableSpec.table === "todo_events" && Array.isArray(sourceRows)) {
+      // The family is new: every entry in its log so far is a "created" the
+      // task inserts above just wrote. The backup's own log replaces them. A
+      // backup from before the log was exported keeps them, as it always did.
+      const { error } = await db.from("todo_events").delete().eq("family_id", newFamilyId);
+      if (error) {
+        await rollback();
+        return NextResponse.json({ error: error.message, table: "todo_events" }, { status: 500 });
+      }
+    }
     if (!Array.isArray(sourceRows) || sourceRows.length === 0) continue;
 
     const rowsToInsert: Record<string, unknown>[] = [];
@@ -578,6 +687,14 @@ export async function POST(request: NextRequest) {
       if (!isRecord(row)) continue;
       const transformed = transformRow(row, tableSpec);
       if (transformed) rowsToInsert.push(transformed);
+    }
+    if (tableSpec.table === "family_photos") {
+      const carried = await carryPhotoFiles(rowsToInsert);
+      if ("error" in carried) {
+        await rollback();
+        return NextResponse.json({ error: carried.error, table: "family_photos" }, { status: 500 });
+      }
+      rowsToInsert.splice(0, rowsToInsert.length, ...carried.rows);
     }
     if (rowsToInsert.length === 0) continue;
 
@@ -618,13 +735,28 @@ export async function POST(request: NextRequest) {
   // JSON backup carries their URLs and not the files themselves. Say so:
   // otherwise the restore reports success and the user finds broken images
   // later, with nothing connecting the two.
-  const storageObjectCount =
-    isRecord(payload.storage) && typeof payload.storage.object_count === "number"
+  // The photo library's files are linked in above, not copied by hand, so
+  // they are not counted here; what didn't come is said below.
+  const storageObjects = isRecord(payload.storage) && Array.isArray(payload.storage.objects) ? payload.storage.objects : null;
+  const storageObjectCount = storageObjects
+    ? storageObjects.filter((o) => !(isRecord(o) && o.bucket === PHOTO_BUCKET)).length
+    : isRecord(payload.storage) && typeof payload.storage.object_count === "number"
       ? payload.storage.object_count
       : 0;
   if (storageObjectCount > 0) {
     warnings.push(
       `storage: ${storageObjectCount} uploaded image(s) are referenced but not contained in this backup — copy the storage volume too, or they will be missing`
+    );
+  }
+
+  if (photosMissing > 0) {
+    warnings.push(
+      `photos: skipped ${photosMissing} photo(s) — their files are not on this server; copy the old server's files folder here and restore again`
+    );
+  }
+  if (photosNotSignedIn > 0) {
+    warnings.push(
+      `photos: skipped ${photosNotSignedIn} photo(s) — their family is on this server, and only a restore made signed in to it may copy its photos`
     );
   }
 
