@@ -61,6 +61,17 @@ import {
 import type { DiscoveredCaldavCalendar } from "@/hooks";
 import type { Calendar } from "@/types/database";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { errorMessageKey, RequestError } from "@/lib/user-error";
+
+/** The discovery failures the page has a sentence for (api/caldav/discover). */
+const CALDAV_DISCOVER_REASONS: Record<string, string> = {
+  auth: "discoverErrors.auth",
+  not_found: "discoverErrors.notFound",
+  dns: "discoverErrors.dns",
+  refused: "discoverErrors.refused",
+  tls: "discoverErrors.tls",
+  timeout: "discoverErrors.timeout",
+};
 
 /**
  * CalDAV settings — the read/write counterpart to /settings/ics.
@@ -161,7 +172,8 @@ export default function CaldavSettingsPage() {
         new Set(calendars.filter((c) => !alreadyAddedUrls.has(c.url)).map((c) => c.url)),
       );
     } catch (err) {
-      setDiscoverError(err instanceof Error ? err.message : "Discovery failed");
+      console.error("CalDAV discovery failed", err);
+      setDiscoverError(t(errorMessageKey(err, { reasons: CALDAV_DISCOVER_REASONS, fallback: "discoverErrors.unknown" })));
     }
   };
 
@@ -187,8 +199,13 @@ export default function CaldavSettingsPage() {
         });
         added++;
       } catch (err) {
+        console.error(`CalDAV: adding ${cal.displayName} failed`, err);
+        // The name alone, or with the one reason worth saying; the server's
+        // own text stays in the console.
         failures.push(
-          `${cal.displayName}: ${err instanceof Error ? err.message : "failed"}`,
+          err instanceof RequestError && err.status === 409
+            ? t("addFailedAlreadyAdded", { name: cal.displayName })
+            : cal.displayName,
         );
       }
     }
@@ -196,7 +213,7 @@ export default function CaldavSettingsPage() {
 
     if (added > 0) toast.success(t("toastAdded", { count: added }));
     if (failures.length > 0) {
-      toast.error(t("toastAddFailed"), { description: failures.join("; ") });
+      toast.error(t("toastAddFailed"), { description: failures.join(", ") });
     }
     if (failures.length === 0) setAddOpen(false);
   };
@@ -231,7 +248,8 @@ export default function CaldavSettingsPage() {
           setEditing(null);
         },
         onError: (err) => {
-          toast.error(t("toastError"), { description: err.message });
+          console.error("CalDAV calendar update failed", err);
+          toast.error(t("toastError"));
         },
       },
     );
@@ -240,7 +258,10 @@ export default function CaldavSettingsPage() {
   const handleDelete = (calId: string) => {
     deleteCalendar.mutate(calId, {
       onSuccess: () => toast.success(t("toastDeleted")),
-      onError: (err) => toast.error(t("toastError"), { description: err.message }),
+      onError: (err) => {
+        console.error("CalDAV calendar delete failed", err);
+        toast.error(t("toastError"));
+      },
     });
   };
 
@@ -254,9 +275,8 @@ export default function CaldavSettingsPage() {
         }),
       });
     } catch (err) {
-      toast.error(t("syncErrorTitle"), {
-        description: err instanceof Error ? err.message : "",
-      });
+      console.error("CalDAV sync failed", err);
+      toast.error(t("syncErrorTitle"));
     }
   };
 

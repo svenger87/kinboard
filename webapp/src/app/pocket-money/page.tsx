@@ -238,11 +238,10 @@ export default function PocketMoneyPage() {
         },
       })
       .then(() => toast.success(t("goalRequestSent")))
-      .catch((err) =>
-        toast.error(t("goalRequestFailed"), {
-          description: err instanceof Error ? err.message : undefined,
-        }),
-      );
+      .catch((err) => {
+        console.error("pocket money: goalRequestFailed", err);
+        toast.error(t("goalRequestFailed"));
+      });
   };
 
   const openGoalEditor = (goal: PocketMoneyGoal) => {
@@ -253,11 +252,10 @@ export default function PocketMoneyPage() {
   const makeGoalPrimary = (goal: PocketMoneyGoal) => {
     updateGoal
       .mutateAsync({ id: goal.id, accountId: active.id, update: { is_primary: true } })
-      .catch((err) =>
-        toast.error(t("goalUpdateFailed"), {
-          description: err instanceof Error ? err.message : undefined,
-        }),
-      );
+      .catch((err) => {
+        console.error("pocket money: goalUpdateFailed", err);
+        toast.error(t("goalUpdateFailed"));
+      });
   };
 
   const confirmDeleteGoal = () => {
@@ -267,11 +265,10 @@ export default function PocketMoneyPage() {
     deleteGoal
       .mutateAsync({ id: goal.id, accountId: active.id })
       .then(() => toast.success(t("goalDeleted", { name: goal.name })))
-      .catch((err) =>
-        toast.error(t("goalDeleteFailed"), {
-          description: err instanceof Error ? err.message : undefined,
-        }),
-      );
+      .catch((err) => {
+        console.error("pocket money: goalDeleteFailed", err);
+        toast.error(t("goalDeleteFailed"));
+      });
   };
 
   const primaryGoal = goals.find((g) => g.is_primary && g.status === "active");

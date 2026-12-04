@@ -72,3 +72,30 @@ export function WidgetCard({
 
   return <Card className={cardClass}>{inner}</Card>;
 }
+
+/**
+ * A card whose data could not be loaded: its title, and the failure said as
+ * one, where the card would otherwise draw its empty state ("0 events this
+ * week", an empty box) as if the answer had been "nothing". The look the
+ * events, tasks and birthday cards already use for the same case.
+ */
+export function WidgetLoadFailed({
+  icon: Icon,
+  title,
+  message,
+  className,
+}: {
+  icon: LucideIcon;
+  title: string;
+  message: string;
+  className?: string;
+}) {
+  return (
+    <WidgetCard icon={Icon} title={title} className={cn("h-full", className)}>
+      <div className="flex flex-col items-center justify-center py-4 text-muted-foreground" data-testid="widget-load-failed">
+        <Icon className="mb-2 size-8 text-destructive/40" aria-hidden="true" />
+        <p className="text-sm">{message}</p>
+      </div>
+    </WidgetCard>
+  );
+}

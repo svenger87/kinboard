@@ -18,7 +18,9 @@ const SHOWN = 5;
 export function NotificationsWidget() {
   const t = useTranslations("notificationArea");
   const wall = useIsWallScreen();
-  const { rows, unread, isLoading } = useDeviceNotifications();
+  const { rows, unread, isLoading, isError, data } = useDeviceNotifications();
+  // A failed fetch is not "no notifications".
+  const failed = isError && !data;
   const on = useDeviceNotificationsOn();
   const mark = useMarkNotificationsRead();
   const shown = rows.slice(0, SHOWN);
@@ -35,7 +37,10 @@ export function NotificationsWidget() {
     >
       <div className="-mx-2 flex flex-col gap-1" data-testid="notifications-widget">
         {on.data === false && <NotificationsOff wall={wall} />}
-        {rows.length === 0 && !isLoading && on.data !== false && (
+        {failed && on.data !== false && (
+          <p className="px-2 text-sm text-muted-foreground" data-testid="widget-load-failed">{t("errorMessage")}</p>
+        )}
+        {rows.length === 0 && !isLoading && !failed && on.data !== false && (
           <p className="px-2 text-sm text-muted-foreground">{t("widgetEmpty")}</p>
         )}
         {shown.map((item) => (

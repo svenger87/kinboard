@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchIcsCalendar } from "@/lib/ics-fetcher";
 import { requireSession } from "@/lib/require-session";
+import { icsFailureReason } from "@/lib/ics-failure";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 
 // Force Node.js runtime + dynamic — node-ical's transitive deps (http,
@@ -55,6 +56,8 @@ export async function POST(request: NextRequest) {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unexpected error";
-    return NextResponse.json({ ok: false, error: message }, { status: 200 });
+    // `reason` is what the pages show a translated sentence for; `error`
+    // stays the English text, for the console.
+    return NextResponse.json({ ok: false, error: message, reason: icsFailureReason(err) }, { status: 200 });
   }
 }

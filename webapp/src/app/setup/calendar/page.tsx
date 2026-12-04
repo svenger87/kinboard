@@ -13,17 +13,20 @@ import { WizardProgress } from "@/components/setup/wizard-progress";
 import { WizardStepFooter } from "@/components/setup/wizard-step-footer";
 import { useCreateIcsCalendar, useGoogleConfigured } from "@/hooks";
 import { GoogleClientCard } from "@/components/settings/install-key-cards";
+import { icsTestReasonKey } from "@/lib/ics-failure";
 
 interface TestResult {
   ok: boolean;
   eventCount?: number;
   error?: string;
+  reason?: string;
 }
 
 const DEFAULT_COLOR = "#3b82f6";
 
 export default function SetupCalendarPage() {
   const t = useTranslations("setup.calendar");
+  const tReasons = useTranslations("settings.ics.testReasons");
   const createIcs = useCreateIcsCalendar();
   // Without a Google client nothing can connect: the same fields as Settings
   // → Google Calendar, here (RFC-024 §8, step 4). Skippable like the rest.
@@ -43,9 +46,12 @@ export default function SetupCalendarPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: url.trim() }),
       });
-      setTestResult((await res.json()) as TestResult);
-    } catch {
-      setTestResult({ ok: false, error: "Network error" });
+      const data = (await res.json()) as TestResult;
+      if (!data.ok) console.warn("ICS feed test failed:", data.error);
+      setTestResult(data);
+    } catch (err) {
+      console.error("ICS feed test failed", err);
+      setTestResult({ ok: false });
     } finally {
       setTesting(false);
     }
@@ -149,7 +155,7 @@ export default function SetupCalendarPage() {
                   ? testResult.eventCount === 0
                     ? t("testNoEvents")
                     : t("testSuccess", { count: testResult.eventCount ?? 0 })
-                  : t("testFailed", { error: testResult.error ?? "Unknown" })}
+                  : t("testFailed", { error: tReasons(icsTestReasonKey(testResult.reason)) })}
               </span>
             )}
           </div>

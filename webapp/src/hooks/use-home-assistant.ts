@@ -16,6 +16,7 @@ import type {
   HaDashboardChoice,
 } from "@/types/home-assistant";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
+import { requestErrorFrom } from "@/lib/user-error";
 
 // ============================================================================
 // Connection & Status Hooks
@@ -143,10 +144,7 @@ export function useTestHomeAssistantConnection() {
         body: JSON.stringify(settings),
       });
 
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || "Connection failed");
-      }
+      if (!response.ok) throw await requestErrorFrom(response, "Connection failed");
 
       return response.json();
     },

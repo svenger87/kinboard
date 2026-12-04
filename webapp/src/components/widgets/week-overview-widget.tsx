@@ -6,6 +6,7 @@ import { CalendarDays, ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WidgetLoadFailed } from "@/components/widget-card";
 import Link from "next/link";
 import {
   format,
@@ -82,6 +83,8 @@ export interface WeekOverviewSource {
   todos: ReturnType<typeof useTodos>["data"];
   birthdays: ReturnType<typeof useBirthdays>["data"];
   isLoading: boolean;
+  /** A request failed with nothing loaded to show. */
+  isError?: boolean;
 }
 
 /**
@@ -124,6 +127,14 @@ export function useWeekOverview(shared?: WeekOverviewSource) {
   const { entries: holidays } = useHolidayEntries(startStr, format(addDays(today, 6), "yyyy-MM-dd"), events, { eventList: true });
 
   const isLoading = shared ? shared.isLoading : ownEvents.isLoading || ownTodos.isLoading || ownBirthdays.isLoading;
+  // A failed request is not an empty week: without this the card counted the
+  // days of a fetch that never answered and said "0 events this week". Data
+  // already loaded stays on screen when a later refetch fails.
+  const isError = shared
+    ? !!shared.isError
+    : (ownEvents.isError && !ownEvents.data) ||
+      (ownTodos.isError && !ownTodos.data) ||
+      (ownBirthdays.isError && !ownBirthdays.data);
 
   // Build data for each of the 7 days
   const weekDays = useMemo(() => {
@@ -196,16 +207,20 @@ export function useWeekOverview(shared?: WeekOverviewSource) {
   };
   const maxItems = Math.max(...weekDays.map((d) => d.totalItems), 1);
 
-  return { today, isLoading, weekDays, holidays, totalWeekEvents, weekHasHoliday, holidayDayLabel, maxItems };
+  return { today, isLoading, isError, weekDays, holidays, totalWeekEvents, weekHasHoliday, holidayDayLabel, maxItems };
 }
 
 export function WeekOverviewWidget({ className }: WeekOverviewWidgetProps) {
   const t = useTranslations("weekOverviewWidget");
   const intlLocale = useIntlLocale();
-  const { isLoading, weekDays, holidays, totalWeekEvents, weekHasHoliday, holidayDayLabel, maxItems } = useWeekOverview();
+  const { isLoading, isError, weekDays, holidays, totalWeekEvents, weekHasHoliday, holidayDayLabel, maxItems } = useWeekOverview();
 
   if (isLoading) {
     return <WeekOverviewSkeleton />;
+  }
+
+  if (isError) {
+    return <WidgetLoadFailed icon={CalendarDays} title={t("title")} message={t("errorMessage")} className={className} />;
   }
 
   return (

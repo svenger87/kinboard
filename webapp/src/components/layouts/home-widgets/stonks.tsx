@@ -29,7 +29,7 @@ export function StonksHomeWidget({ box }: HomeWidgetProps) {
   const intlLocale = useIntlLocale();
   const tYahoo = useTranslations("stonks.drivers.yahoo-finance");
   const enabled = useIsPluginEnabled("stonks");
-  const { data: tickers = [] } = useTickers();
+  const { data: tickers = [], isError: tickersFailed, data: tickersLoaded } = useTickers();
   const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
@@ -49,6 +49,13 @@ export function StonksHomeWidget({ box }: HomeWidgetProps) {
 
   if (!enabled) {
     return <HomeSetUp icon={LineChart} title={t("stonksName")} description={t("stonksDisabled")} href="/settings/plugins" testId="home-stonks" />;
+  }
+  if (!tk && tickersFailed && !tickersLoaded) {
+    return (
+      <HomeCard testId="home-stonks" icon={LineChart} title={t("stonksName")} href="/stonks">
+        <HomeEmptyLine text={t("stonksLoadFailed")} />
+      </HomeCard>
+    );
   }
   if (!tk) {
     return <HomeSetUp icon={LineChart} title={t("stonksName")} description={t("stonksEmpty")} href="/stonks" testId="home-stonks" />;

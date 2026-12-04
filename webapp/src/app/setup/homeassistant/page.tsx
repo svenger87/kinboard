@@ -15,6 +15,7 @@ import {
   useSaveHomeAssistantSettings,
   useTestHomeAssistantConnection,
 } from "@/hooks";
+import { errorMessageKey } from "@/lib/user-error";
 
 export default function SetupHomeAssistantPage() {
   const t = useTranslations("setup.homeassistant");
@@ -37,7 +38,8 @@ export default function SetupHomeAssistantPage() {
       const locationName: string = res?.config?.location_name ?? "Home Assistant";
       setTestResult({ ok: true, locationName });
     } catch (err) {
-      setTestResult({ ok: false, message: err instanceof Error ? err.message : t("fail") });
+      console.error("setup/homeassistant: test failed:", err);
+      setTestResult({ ok: false, message: t(errorMessageKey(err, { statuses: { 401: "invalidToken" }, fallback: "fail" })) });
     }
   };
 

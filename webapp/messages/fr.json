@@ -108,7 +108,8 @@
       "hint": "Faites glisser l'image pour ajuster le recadrage",
       "reset": "Réinitialiser",
       "cancel": "Annuler",
-      "save": "Enregistrer"
+      "save": "Enregistrer",
+      "failed": "Impossible de recadrer l'image. Réessayez ou choisissez une autre image."
     },
     "locationAutocomplete": {
       "placeholder": "Saisir un emplacement…",
@@ -268,7 +269,8 @@
     }
   },
   "localeSwitcher": {
-    "label": "Langue"
+    "label": "Langue",
+    "changeFailed": "Impossible de changer la langue. Réessayez."
   },
   "push": {
     "newItemOne": "Nouvel article",
@@ -2068,6 +2070,7 @@
       "showToken": "Afficher le jeton",
       "hideToken": "Masquer le jeton",
       "connectionFailed": "Échec de la connexion",
+      "invalidToken": "Home Assistant n'a pas accepté le jeton d'accès.",
       "connectionSuccess": "Connexion réussie !",
       "connecting": "Connexion…",
       "connectSubmit": "Connecter",
@@ -2580,7 +2583,9 @@
       "create": "Ajouter le véhicule",
       "creating": "Ajout…",
       "save": "Enregistrer",
+      "saving": "Enregistrement…",
       "saved": "Enregistré",
+      "saveError": "Impossible d'enregistrer le véhicule. Veuillez réessayer.",
       "delete": "Supprimer le véhicule",
       "back": "Retour",
       "needsConfig": "Configuration requise",
@@ -2904,7 +2909,17 @@
       "copyUrlTitle": "Copier l'URL",
       "customColorTitle": "Couleur personnalisée",
       "editAria": "Modifier {name}",
-      "deleteAria": "Supprimer {name}"
+      "deleteAria": "Supprimer {name}",
+      "testReasons": {
+        "badUrl": "ce n'est pas une adresse de calendrier (elle commence par https:// ou webcal://)",
+        "denied": "le serveur refuse l'accès ; vérifiez qu'il s'agit du lien public ou secret",
+        "notFound": "rien à cette adresse ; le lien a peut-être expiré",
+        "http": "le serveur a répondu par une erreur",
+        "tooLarge": "le calendrier est trop volumineux",
+        "notCalendar": "cette adresse renvoie une page web, pas un calendrier",
+        "unreachable": "le serveur est injoignable",
+        "unknown": "le flux n'a pas pu être lu"
+      }
     },
     "localCalendars": {
       "title": "Calendriers locaux",
@@ -3365,6 +3380,7 @@
       "savingLabel": "Enregistrement…",
       "toastAdded": "{count, plural, one {1 calendrier ajouté} other {# calendriers ajoutés}}",
       "toastAddFailed": "Certains calendriers n'ont pas pu être ajoutés",
+      "addFailedAlreadyAdded": "{name} (déjà ajouté)",
       "toastUpdated": "Calendrier mis à jour",
       "toastDeleted": "Calendrier retiré",
       "toastError": "Une erreur est survenue",
@@ -3378,7 +3394,16 @@
       "wasteBadge": "Déchets",
       "customColorTitle": "Couleur personnalisée",
       "editAria": "Modifier {name}",
-      "deleteAria": "Retirer {name}"
+      "deleteAria": "Retirer {name}",
+      "discoverErrors": {
+        "auth": "Échec de la connexion. Vérifiez le nom d'utilisateur et le mot de passe.",
+        "notFound": "Aucun service CalDAV à cette adresse. Essayez la racine du serveur, p. ex. https://cloud.example.com/remote.php/dav",
+        "dns": "Serveur introuvable. Vérifiez le nom d'hôte.",
+        "refused": "Connexion refusée. Vérifiez le port et que le serveur fonctionne.",
+        "tls": "Le certificat du serveur a été refusé. Un certificat auto-signé doit être approuvé par le conteneur Tiedenwerk.",
+        "timeout": "Le serveur a mis trop de temps à répondre.",
+        "unknown": "Aucun calendrier n'a pu être lu à cette adresse. Vérifiez-la et réessayez."
+      }
     },
     "recycleBin": {
       "title": "Corbeille",
@@ -3435,6 +3460,8 @@
       "empty": "Aucun jeton pour l'instant",
       "emptyHint": "Créez-en un ci-dessus, puis collez-le dans Home Assistant lorsqu'il le demande.",
       "loadFailed": "Impossible de charger les jetons",
+      "createFailed": "Impossible de créer le jeton. Réessayez.",
+      "createInvalid": "Donnez au jeton un nom de 100 caractères maximum et au moins une autorisation.",
       "retry": "Réessayer",
       "created": "Créé le {date}",
       "lastUsed": "dernière utilisation le {date}",
@@ -5236,6 +5263,7 @@
       "stonksName": "Actions",
       "stonksDisabled": "Surveillez les actions, ETF et crypto en un coup d'oeil. Activez le plugin pour l'utiliser.",
       "stonksEmpty": "Ajoutez votre premier ticker pour le suivre sur le tableau de bord.",
+      "stonksLoadFailed": "Échec du chargement",
       "pocketMoneyName": "Argent de poche",
       "pocketMoneyDisabled": "Comptes d'argent de poche virtuels pour les enfants. Activez le plugin pour l'utiliser.",
       "pocketMoneyEmpty": "Configurez un compte pour commencer à suivre l'argent de poche.",
@@ -5579,6 +5607,7 @@
     "loadingAria": "Chargement du calendrier des déchets",
     "title": "Calendrier des déchets",
     "emptyState": "Aucune collecte dans les 14 prochains jours",
+    "errorMessage": "Échec du chargement",
     "calendarTooltip": "Voir dans le calendrier",
     "today": "Aujourd'hui",
     "tomorrow": "Demain",
@@ -5597,6 +5626,7 @@
   "weekOverviewWidget": {
     "loadingAria": "Chargement de l'aperçu de la semaine",
     "title": "Aperçu de la semaine",
+    "errorMessage": "Échec du chargement",
     "weekEvents": "{count} événements",
     "today": "Aujourd'hui",
     "dayAria": "{date} – {count, plural, one {# entrée} other {# entrées}}",
@@ -5650,6 +5680,7 @@
     "nextSchoolDayOn": "Prochain jour d’école : {date}",
     "loadingAria": "Chargement de l'emploi du temps",
     "title": "Emploi du temps",
+    "errorMessage": "Échec du chargement",
     "noChildTitle": "Aucun enfant configuré",
     "noChildDescription": "Marquez un membre de la famille comme enfant",
     "childSelectAria": "Emploi du temps pour {name}",
@@ -5765,6 +5796,7 @@
       "testing": "Test…",
       "ok": "Connecté à {locationName}",
       "fail": "Impossible d'atteindre cette URL avec ce jeton. Vérifiez les deux.",
+      "invalidToken": "Home Assistant n'a pas accepté le jeton d'accès.",
       "hideToken": "Masquer le jeton",
       "showToken": "Afficher le jeton"
     },
@@ -6379,6 +6411,7 @@
   },
   "photosViewer": {
     "title": "Photos",
+    "errorMessage": "Échec du chargement",
     "description": "Parcourir les photos de la famille",
     "subtitle": "{count} photos",
     "loading": "Chargement des photos…",
@@ -6919,6 +6952,7 @@
     "offLink": "Les activer dans Réglages → Notifications",
     "offWallShort": "Cet écran ne reçoit pas de notifications : Réglages → Notifications",
     "widgetEmpty": "Rien pour cet écran ces 14 derniers jours.",
+    "errorMessage": "Échec du chargement",
     "bannerMore": "+{count} autres",
     "bannerClose": "Fermer"
   }

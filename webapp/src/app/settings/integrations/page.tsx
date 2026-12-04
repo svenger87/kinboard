@@ -21,6 +21,7 @@ import {
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { copyText } from "@/lib/clipboard";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { errorMessageKey, requestErrorFrom } from "@/lib/user-error";
 
 interface TokenRow {
   id: string;
@@ -89,7 +90,7 @@ export default function IntegrationsPage() {
         relockSettings();
         return null;
       }
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `HTTP ${r.status}`);
+      if (!r.ok) throw await requestErrorFrom(r);
       return (await r.json()) as { secret: string };
     },
     onSuccess: (result) => {
@@ -98,7 +99,10 @@ export default function IntegrationsPage() {
       setName("");
       void qc.invalidateQueries({ queryKey: ["integration-tokens"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      console.error("Creating the integration token failed", e);
+      toast.error(t(errorMessageKey(e, { statuses: { 400: "createInvalid" }, fallback: "createFailed" })));
+    },
   });
 
   const revoke = useMutation({

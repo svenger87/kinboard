@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import Cropper from "react-easy-crop";
 import type { Area, Point } from "react-easy-crop";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -105,9 +106,12 @@ export function ImageCropper({
       onCropComplete(croppedImage);
       onClose();
     } catch (e) {
+      // The dialog stays open with the picture in it, so they can try again
+      // or cancel; before, the Save button simply did nothing.
       console.error("Error cropping image:", e);
+      toast.error(t("failed"));
     }
-  }, [croppedAreaPixels, image, onCropComplete, onClose]);
+  }, [croppedAreaPixels, image, onCropComplete, onClose, t]);
 
   const handleReset = useCallback(() => {
     setCrop({ x: 0, y: 0 });

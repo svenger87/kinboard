@@ -23,7 +23,7 @@ const keyOf = (e: Entry) => e.id;
 export function WasteCollectionHomeWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("wasteCollectionWidget");
   const { formatTime } = useTimeFormat();
-  const { events, today } = useHomeDataContext();
+  const { events, eventsError, today } = useHomeDataContext();
   const labels = useWasteLabels();
   const dayLabel = useWasteDayLabel();
   const entries = useMemo(() => wasteCollections(events, today), [events, today]);
@@ -62,7 +62,11 @@ export function WasteCollectionHomeWidget({ editing }: HomeWidgetProps) {
 
   return (
     <HomeCard list testId="home-widget-wasteCollection" icon={Trash2} title={t("title")} href="/calendar" editing={editing}>
-      <HomeList items={entries} keyOf={keyOf} renderItem={renderItem} empty={<HomeEmptyLine text={t("emptyState")} />} href="/calendar" />
+      {eventsError && !events ? (
+        <HomeEmptyLine text={t("errorMessage")} />
+      ) : (
+        <HomeList items={entries} keyOf={keyOf} renderItem={renderItem} empty={<HomeEmptyLine text={t("emptyState")} />} href="/calendar" />
+      )}
     </HomeCard>
   );
 }

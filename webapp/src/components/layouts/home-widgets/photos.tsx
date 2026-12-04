@@ -7,7 +7,7 @@ import { Images } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRotatingPhoto } from "@/components/widgets/photos-widget";
 import type { HomeWidgetProps } from "./shared";
-import { HomeSetUp, HOME_CARD_CORNER } from "./frame";
+import { HomeCard, HomeEmptyLine, HomeSetUp, HOME_CARD_CORNER } from "./frame";
 import { useEm } from "./rest-shared";
 
 /**
@@ -20,7 +20,7 @@ import { useEm } from "./rest-shared";
 export function PhotosHomeWidget({ box }: HomeWidgetProps) {
   const t = useTranslations("dashboard.pluginDiscover");
   const tp = useTranslations("photosViewer");
-  const { enabled, photos, isLoading, screensaverOnly, safeIdx, photo, skip } = useRotatingPhoto();
+  const { enabled, photos, isLoading, isError, screensaverOnly, safeIdx, photo, skip } = useRotatingPhoto();
   const ref = useRef<HTMLAnchorElement>(null);
   const em = useEm(ref);
 
@@ -29,6 +29,13 @@ export function PhotosHomeWidget({ box }: HomeWidgetProps) {
   }
   if (screensaverOnly) {
     return <HomeSetUp icon={Images} title={tp("screensaverOnlyTitle")} description={tp("screensaverOnlyBody")} href="/settings/photos" testId="home-photos" />;
+  }
+  if (isError) {
+    return (
+      <HomeCard testId="home-photos" icon={Images} title={t("photosName")} href="/photos">
+        <HomeEmptyLine text={tp("errorMessage")} />
+      </HomeCard>
+    );
   }
   if (!isLoading && photos.length === 0) {
     return <HomeSetUp icon={Images} title={t("photosName")} description={t("photosEmpty")} href="/settings/photos" testId="home-photos" />;

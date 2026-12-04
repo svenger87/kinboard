@@ -36,6 +36,7 @@ import type {
 } from "@/types/database";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { DEVICE_SELECT } from "@/lib/device-columns";
+import { RequestError } from "@/lib/user-error";
 
 // ===================
 // HELPERS
@@ -974,7 +975,7 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
   });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) {
-    throw new Error(data.error ?? `Request failed: ${response.status}`);
+    throw new RequestError(data.error ?? `Request failed: ${response.status}`, { status: response.status });
   }
   return data;
 }
@@ -989,12 +990,13 @@ export function useCaldavDiscover() {
         ok: boolean;
         calendars?: DiscoveredCaldavCalendar[];
         error?: string;
+        reason?: string;
       }>("/api/caldav/discover", { family_id: requireFamilyId(family), ...input });
 
       // Discovery answers 200 with ok:false for *expected* failures (bad
       // password, wrong host) so the settings form can show the reason
       // inline instead of treating it as a crash.
-      if (!result.ok) throw new Error(result.error ?? "Discovery failed");
+      if (!result.ok) throw new RequestError(result.error ?? "Discovery failed", { reason: result.reason });
       return result.calendars ?? [];
     },
   });
