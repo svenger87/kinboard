@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { createSession } from "@/lib/session";
 import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
-import { hitLimit, hitAnonymousLimit, peekLimit, sessionAttemptLimit, clientBucket } from "@/lib/rate-limit";
+import { hitAnonymousLimit, reserveAnonymousLimit, reserveLimit, sessionAttemptLimit, clientBucket } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -49,25 +49,39 @@ export async function POST(request: NextRequest) {
   // spoofable in x-forwarded-for — also cap per hardware id, which the request
   // supplies but which a single attacker cannot fan out cheaply.
   //
-  // The install-wide cap counts wrong codes only, and is looked at before
-  // the lookup but spent after it failed: a device joining with the right
-  // code never uses any of it. It bounds guessing from many addresses at
-  // once: a join code is 6 characters of 32, 32^6 = 1,073,741,824 codes, and
-  // at most 100 wrong ones a minute is 144,000 a day, so about 0.013% of the
-  // codes a day across every source together. One source can spend at most
-  // its own 10 a minute (an IPv6 client counts per /64, clientBucket), so
-  // locking the household out takes at least ten sources at once, not one.
+  // Both the per-client limit and the install-wide one count wrong codes
+  // only, and both take their slot before the lookup, in the same
+  // synchronous step as the check (lib/rate-limit.ts, Reservation): a burst
+  // of concurrent requests cannot all pass a check whose count is only
+  // raised after an await. A right code, or a database error (not a guess),
+  // gives the slots back once the lookup has answered. The install-wide slot
+  // is only taken once the client's own limits let the request through, so
+  // a client refused by its own limit spends nothing of everyone else's.
+  //
+  // The arithmetic: a join code is 6 characters of 32, 32^6 =
+  // 1,073,741,824 codes. Install-wide at most 100 lookups with a wrong code
+  // can be under way or done in any 60 seconds, a burst included: 144,000 a
+  // day sustained, about 0.013% of the codes a day across every source
+  // together. One source (an IPv6 client per /64, clientBucket) gets at most
+  // 10 of them a minute, so using up the hundred takes ten sources at once.
   const source = clientBucket(request);
-  const byIp = hitAnonymousLimit(`join:ip:${source}`, sessionAttemptLimit(10), 60_000);
-  const byHw = hitAnonymousLimit(`join:hw:${hardwareId}`, sessionAttemptLimit(10), 60_000);
-  const globalLimit = peekLimit("global:join-failed", sessionAttemptLimit(100), 60_000);
+  const byIp = reserveAnonymousLimit(`join:ip:${source}`, sessionAttemptLimit(10), 60_000);
+  const byHw = byIp.limited ? byIp : hitAnonymousLimit(`join:hw:${hardwareId}`, sessionAttemptLimit(10), 60_000);
+  const globalLimit = byIp.limited || byHw.limited
+    ? { limited: false, retryAfterMs: 0, refund: () => {} }
+    : reserveLimit("global:join-failed", sessionAttemptLimit(100), 60_000);
   if (byIp.limited || byHw.limited || globalLimit.limited) {
+    if (!byIp.limited) byIp.refund();
     const retryAfter = Math.ceil(Math.max(byIp.retryAfterMs, byHw.retryAfterMs, globalLimit.retryAfterMs) / 1000);
     return NextResponse.json(
       { error: "too many attempts, slow down" },
       { status: 429, headers: { "Retry-After": String(retryAfter) } },
     );
   }
+  const notAGuess = () => {
+    byIp.refund();
+    globalLimit.refund();
+  };
 
   const supabase = createAdminClient();
 
@@ -82,20 +96,21 @@ export async function POST(request: NextRequest) {
   const rejected = NextResponse.json({ error: "invalid join code" }, { status: 401 });
 
   // A database error is not a wrong guess and spends nothing.
-  if (familyError) return rejected;
-  if (!familyRow) {
-    hitLimit("global:join-failed", sessionAttemptLimit(100), 60_000);
+  if (familyError) {
+    notAGuess();
     return rejected;
   }
+  if (!familyRow) return rejected;
 
   const family = familyRow as { id: string; join_code_expires_at: string | null };
   if (
     family.join_code_expires_at != null &&
     new Date(family.join_code_expires_at).getTime() < Date.now()
   ) {
-    hitLimit("global:join-failed", sessionAttemptLimit(100), 60_000);
     return rejected;
   }
+  // The right code: not a guess, whatever happens next.
+  notAGuess();
 
   // Re-joining from a device we already know keeps its row rather than
   // accumulating a new one per join.

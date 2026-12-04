@@ -74,7 +74,8 @@ test("both endpoints wire the limiter in before doing any work", () => {
   const createSrc = readFileSync(join(__dirname, "..", "src", "app", "api", "session", "create", "route.ts"), "utf8");
 
   // Join caps on IP *and* hardware id, since x-forwarded-for is spoofable.
-  expect(joinSrc).toContain('hitAnonymousLimit(`join:ip:');
+  // The per-address slot is reserved, and given back for a right code.
+  expect(joinSrc).toContain('reserveAnonymousLimit(`join:ip:');
   expect(joinSrc).toContain('hitAnonymousLimit(`join:hw:');
   // Both must reject before touching the database.
   for (const [name, src] of [["join", joinSrc], ["create", createSrc]] as const) {

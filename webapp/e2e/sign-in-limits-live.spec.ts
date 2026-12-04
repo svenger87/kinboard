@@ -25,8 +25,8 @@ import { POST as unsubscribe } from "../src/app/api/notifications/unsubscribe/ro
  *
  * Needs a service-role key and POSTGREST_URL; skipped without. Families and
  * devices are `claude-sessions-scopes-*` and removed afterwards. Fills of
- * the install-wide caps run with the clock set ten minutes back, so they have
- * expired for every other spec in this worker by the time the test ends.
+ * the install-wide join cap run with the clock set back (inThePast), so they
+ * have expired for every other spec in this worker by the time the test ends.
  */
 
 const HAS_STACK = hasServiceKey() && !!(process.env.POSTGREST_URL || process.env.SUPABASE_URL);
@@ -48,10 +48,15 @@ function req(path: string, body: unknown, peer: Record<string, string> = lanPeer
 
 const fromAddress = (ip: string) => ({ [PEER_HEADER]: peerStamp(ip, false) });
 
-/** Run `fn` with Date.now ten minutes in the past: what it counts is gone once it returns. */
-async function inThePast<T>(fn: () => Promise<T>): Promise<T> {
+/**
+ * Run `fn` with Date.now `minutes` in the past: what it counts is gone once it
+ * returns. Each test takes its own offset, smaller than the one before it:
+ * a hit dated after the clock counts as live, so an earlier test's hits must
+ * lie more than a window before the next test's clock.
+ */
+async function inThePast<T>(minutes: number, fn: () => Promise<T>): Promise<T> {
   const real = Date.now;
-  const offset = 10 * 60_000;
+  const offset = minutes * 60_000;
   Date.now = () => real() - offset;
   try {
     return await fn();
@@ -117,11 +122,13 @@ test.describe("signing in", () => {
     // 120 wrong codes from one address: it is refused after its own ten,
     // and only those ten wrong codes count install-wide.
     const attacker = lanPeer("10.95");
-    for (let i = 0; i < 120; i++) {
-      await joinFamily(req("/api/session/join", { joinCode: "ZZZZZZ", hardwareId: `${PREFIX}${STAMP}-x${i}` }, attacker));
-    }
-    const res = await joinFamily(req("/api/session/join", { joinCode: family.joinCode, hardwareId: `${family.hardwareId}-b`, deviceName: "claude b" }));
-    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+    await inThePast(50, async () => {
+      for (let i = 0; i < 120; i++) {
+        await joinFamily(req("/api/session/join", { joinCode: "ZZZZZZ", hardwareId: `${PREFIX}${STAMP}-x${i}` }, attacker));
+      }
+      const res = await joinFamily(req("/api/session/join", { joinCode: family.joinCode, hardwareId: `${family.hardwareId}-b`, deviceName: "claude b" }));
+      expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+    });
   });
 
   test("recognize: a screen that is recognised never spends the install-wide budget", async () => {
@@ -134,7 +141,7 @@ test.describe("signing in", () => {
   });
 
   test("many sources guessing together are still stopped, install-wide", async () => {
-    await inThePast(async () => {
+    await inThePast(40, async () => {
       // Ten sources, ten wrong codes each: the install-wide hundred.
       for (let s = 0; s < 10; s++) {
         const peer = fromAddress(`10.93.${s}.1`);
@@ -150,6 +157,65 @@ test.describe("signing in", () => {
     // The clock back where it was, that count has expired.
     const now = await joinFamily(req("/api/session/join", { joinCode: family.joinCode, hardwareId: `${family.hardwareId}-c`, deviceName: "claude c" }));
     expect(now.status).toBe(200);
+  });
+});
+
+test.describe("a burst cannot get past the install-wide cap", () => {
+  /** Count the family lookups by join code that reach the database while `fn` runs. */
+  async function countingLookups<T>(fn: () => Promise<T>): Promise<{ result: T; lookups: number }> {
+    const real = globalThis.fetch;
+    let lookups = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (/\/families\?/.test(url) && url.includes("join_code=")) lookups++;
+      return real(input, init);
+    }) as typeof fetch;
+    try {
+      return { result: await fn(), lookups };
+    } finally {
+      globalThis.fetch = real;
+    }
+  }
+
+  test("200 concurrent wrong codes from 200 sources: at most 100 lookups reach the database, the rest are refused", async () => {
+    const { result, lookups } = await inThePast(30, () => countingLookups(() => Promise.all(
+      Array.from({ length: 200 }, (_, i) =>
+        joinFamily(req("/api/session/join", { joinCode: "ZZZZZZ", hardwareId: `${family.hardwareId}-burst-${i}` }, fromAddress(`10.92.${i >> 8}.${i & 255}`)))
+          .then((r) => r.status)),
+    )));
+    expect(lookups).toBeLessThanOrEqual(100);
+    expect(result.filter((st) => st === 401).length).toBeLessThanOrEqual(100);
+    expect(result.filter((st) => st === 429).length).toBeGreaterThanOrEqual(100);
+  });
+
+  test("50 concurrent wrong codes from one source: at most its own ten reach the database", async () => {
+    const { lookups } = await inThePast(20, () => countingLookups(() => Promise.all(
+      Array.from({ length: 50 }, (_, i) =>
+        joinFamily(req("/api/session/join", { joinCode: "ZZZZZZ", hardwareId: `${family.hardwareId}-one-${i}` }, fromAddress("10.91.0.1")))),
+    )));
+    expect(lookups).toBeLessThanOrEqual(10);
+  });
+
+  test("concurrent right codes give their slots back: the whole failure budget is still there afterwards", async () => {
+    await inThePast(10, async () => {
+      // A hundred devices joining at once, ten from each of ten addresses.
+      const joins = await Promise.all(Array.from({ length: 100 }, (_, i) =>
+        joinFamily(req("/api/session/join", { joinCode: family.joinCode, hardwareId: `${family.hardwareId}-ok-${i}`, deviceName: "claude ok" }, fromAddress(`10.90.${i % 10}.1`)))
+          .then((r) => r.status)));
+      expect(joins.filter((st) => st !== 200)).toEqual([]);
+      // Those ten addresses can go on: their own slots came back too.
+      const again = await joinFamily(req("/api/session/join", { joinCode: family.joinCode, hardwareId: `${family.hardwareId}-ok-again`, deviceName: "claude ok" }, fromAddress("10.90.0.1")));
+      expect(again.status).toBe(200);
+      // And all hundred wrong codes are still to be had, one after another.
+      let refused = 0;
+      for (let i = 0; i < 100; i++) {
+        const st = (await joinFamily(req("/api/session/join", { joinCode: "ZZZZZZ", hardwareId: `${family.hardwareId}-after-${i}` }, fromAddress(`10.89.${i % 10}.1`)))).status;
+        if (st === 429) refused++;
+      }
+      expect(refused).toBe(0);
+      const over = await joinFamily(req("/api/session/join", { joinCode: "ZZZZZZ", hardwareId: `${family.hardwareId}-over` }, fromAddress("10.89.200.1")));
+      expect(over.status).toBe(429);
+    });
   });
 });
 

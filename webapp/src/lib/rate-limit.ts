@@ -69,20 +69,6 @@ export function hitLimit(key: string, limit: number, windowMs: number): Result {
 }
 
 /**
- * Whether a trusted `key` is already at `limit`, without counting a hit. For
- * a cap on failures: looked at before the work, hit only after it failed, so
- * a success never spends any of it (see the sign-in routes).
- */
-export function peekLimit(key: string, limit: number, windowMs: number): Result {
-  const bucket = trusted.get(key);
-  if (!bucket) return { limited: false, retryAfterMs: 0 };
-  const now = nowMs();
-  const live = bucket.hits.filter((t) => now - t < windowMs);
-  if (live.length < limit) return { limited: false, retryAfterMs: 0 };
-  return { limited: true, retryAfterMs: Math.max(0, windowMs - (now - live[0])) };
-}
-
-/**
  * Register a hit against a key derived from something the client controls
  * (its address, a hardware id) and report whether it is over `limit`.
  * Anonymous traffic is kept here so it can never crowd out a trusted key.
@@ -130,7 +116,50 @@ function makeAnonymousRoom(now: number): void {
   if (oldest !== undefined) anonymous.delete(oldest);
 }
 
-function count(store: Map<string, Bucket>, key: string, limit: number, windowMs: number, now: number): Result {
+/**
+ * A hit taken before the work, given back if the work turns out not to be
+ * the kind the limit counts (a sign-in that succeeded). Taken synchronously,
+ * in the same step as the check, so concurrent requests each see the ones
+ * ahead of them: a burst cannot all pass a check whose hits are only added
+ * after an await (the settings PIN's limiter works the same way,
+ * lib/settings-pin.ts).
+ */
+export interface Reservation extends Result {
+  /**
+   * Give this hit back. Removes exactly this request's own hit, once, and
+   * only while it is still inside its window: a hit that has already aged
+   * out is not taken from a later one, and nothing goes below zero.
+   */
+  refund: () => void;
+}
+
+function reservation(store: Map<string, Bucket>, key: string, result: Result & { at?: number }): Reservation {
+  let done = result.at === undefined;
+  return {
+    limited: result.limited,
+    retryAfterMs: result.retryAfterMs,
+    refund: () => {
+      if (done) return;
+      done = true;
+      const bucket = store.get(key);
+      if (!bucket || nowMs() - result.at! >= bucket.windowMs) return;
+      const i = bucket.hits.lastIndexOf(result.at!);
+      if (i >= 0) bucket.hits.splice(i, 1);
+    },
+  };
+}
+
+/** `hitLimit`, with the hit given back by `refund()` (see Reservation). */
+export function reserveLimit(key: string, limit: number, windowMs: number): Reservation {
+  return reservation(trusted, key, hitLimit(key, limit, windowMs));
+}
+
+/** `hitAnonymousLimit`, with the hit given back by `refund()` (see Reservation). */
+export function reserveAnonymousLimit(key: string, limit: number, windowMs: number): Reservation {
+  return reservation(anonymous, key, hitAnonymousLimit(key, limit, windowMs));
+}
+
+function count(store: Map<string, Bucket>, key: string, limit: number, windowMs: number, now: number): Result & { at?: number } {
   const bucket = store.get(key) ?? { hits: [], windowMs };
   bucket.windowMs = windowMs;
   bucket.hits = bucket.hits.filter((t) => now - t < windowMs);
@@ -144,7 +173,7 @@ function count(store: Map<string, Bucket>, key: string, limit: number, windowMs:
 
   bucket.hits.push(now);
   store.set(key, bucket);
-  return { limited: false, retryAfterMs: 0 };
+  return { limited: false, retryAfterMs: 0, at: now };
 }
 
 function sweep(store: Map<string, Bucket>, windowMs: number, now: number): void {

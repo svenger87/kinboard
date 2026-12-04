@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { createSession } from "@/lib/session";
 import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
-import { hitLimit, hitAnonymousLimit, peekLimit, sessionAttemptLimit, clientBucket } from "@/lib/rate-limit";
+import { reserveAnonymousLimit, reserveLimit, sessionAttemptLimit, clientBucket } from "@/lib/rate-limit";
 import { toClientDevice } from "@/lib/device-columns";
 
 /**
@@ -38,10 +38,21 @@ interface ResumeBody {
 }
 
 export async function POST(request: NextRequest) {
-  const limited = hitAnonymousLimit(`resume:${clientBucket(request)}`, sessionAttemptLimit(10), 60_000);
-  if (limited.limited || peekLimit("global:resume-failed", sessionAttemptLimit(100), 60_000).limited) {
+  // Slots taken before any lookup, given back when it was not a failed
+  // guess (api/session/join explains why, and the arithmetic).
+  const bySource = reserveAnonymousLimit(`resume:${clientBucket(request)}`, sessionAttemptLimit(10), 60_000);
+  if (bySource.limited) {
     return NextResponse.json({ error: "too many requests" }, { status: 429 });
   }
+  const global = reserveLimit("global:resume-failed", sessionAttemptLimit(100), 60_000);
+  if (global.limited) {
+    bySource.refund();
+    return NextResponse.json({ error: "too many requests" }, { status: 429 });
+  }
+  const notAGuess = () => {
+    bySource.refund();
+    global.refund();
+  };
 
   let body: ResumeBody;
   try {
@@ -54,6 +65,7 @@ export async function POST(request: NextRequest) {
   const hardwareId = body.hardware_id?.trim();
 
   if (!deviceId || !hardwareId) {
+    notAGuess();
     return NextResponse.json(
       { error: "device_id and hardware_id are required" },
       { status: 400 },
@@ -92,6 +104,7 @@ export async function POST(request: NextRequest) {
 
   // The database failing is not a wrong guess: said as such, and not counted.
   if (lookupError) {
+    notAGuess();
     console.error("[session/resume] could not read the device:", lookupError.message);
     return NextResponse.json({ error: "could not check this device, try again" }, { status: 503 });
   }
@@ -126,6 +139,8 @@ export async function POST(request: NextRequest) {
   if (!row.hardware_id || !sameSecret(row.hardware_id, hardwareId)) {
     return notRecognised();
   }
+
+  notAGuess();
 
   const userAgent = request.headers.get("user-agent") ?? null;
 
@@ -172,8 +187,7 @@ function sameSecret(a: string, b: string): boolean {
   return timingSafeEqual(digest(a), digest(b));
 }
 
-/** One answer for an unknown device and a wrong hardware id; counted against the install-wide cap. */
+/** One answer for an unknown device and a wrong hardware id; their slots stay spent. */
 function notRecognised(): NextResponse {
-  hitLimit("global:resume-failed", sessionAttemptLimit(100), 60_000);
   return NextResponse.json({ error: "not recognised" }, { status: 401 });
 }
