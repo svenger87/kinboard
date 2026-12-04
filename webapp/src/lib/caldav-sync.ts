@@ -16,6 +16,7 @@ import {
 } from "@/lib/calendar-sync-range";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 import { eventRowChanged, syncedColumns } from "@/lib/event-sync-write";
+import { caldavCtagUnchanged } from "@/lib/calendar-full-read";
 
 /**
  * Per-calendar CalDAV sync. Shared by:
@@ -52,6 +53,8 @@ export interface CaldavCalendarRow {
   caldav_server_url: string | null;
   caldav_ctag: string | null;
   person_id: string | null;
+  /** When the events were last fully fetched; absent or null forces a full fetch. */
+  last_full_sync_at?: string | null;
 }
 
 export async function syncCaldavCalendar(
@@ -99,7 +102,11 @@ export async function syncCaldavCalendar(
   // Cheap change check before the expensive REPORT — the CalDAV analogue
   // of the ICS path's conditional GET. A server that doesn't publish a
   // CTag returns null, which never equals the stored value, so those
-  // calendars simply always do the full fetch.
+  // calendars simply always do the full fetch. Trusted only for a week
+  // after the last full fetch (lib/calendar-full-read.ts): the CTag says
+  // whether the calendar changed, not whether the sync window moved, so a
+  // calendar nobody edits would otherwise keep the rows of the day it was
+  // last edited, and repeating events would run out.
   let ctag: string | null = null;
   try {
     ctag = await fetchCaldavCtag(client, calendar.caldav_url);
@@ -113,7 +120,7 @@ export async function syncCaldavCalendar(
     );
   }
 
-  if (ctag && calendar.caldav_ctag && ctag === calendar.caldav_ctag) {
+  if (caldavCtagUnchanged(calendar.caldav_ctag, ctag, calendar.last_full_sync_at, Date.now())) {
     await (supabase as any)
       .from("calendars")
       .update({ last_synced_at: now, caldav_last_error: null })
@@ -210,6 +217,7 @@ export async function syncCaldavCalendar(
     .update({
       caldav_ctag: ctag,
       last_synced_at: now,
+      last_full_sync_at: now,
       caldav_last_error: null,
     })
     .eq("id", calendarId);
@@ -229,7 +237,7 @@ export async function syncCaldavCalendar(
 }
 
 const CALDAV_COLUMNS =
-  "id, family_id, caldav_url, caldav_server_url, caldav_ctag, person_id";
+  "id, family_id, caldav_url, caldav_server_url, caldav_ctag, person_id, last_full_sync_at";
 
 /**
  * Per-family mapping rules. They live on the `google_calendar` settings

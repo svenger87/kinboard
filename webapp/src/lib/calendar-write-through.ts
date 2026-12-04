@@ -209,6 +209,17 @@ function providerStatus(error: unknown): number | undefined {
 }
 
 /**
+ * The provider says the event is already gone (404 Not Found, 410 Gone) —
+ * for a delete, that is the result we wanted. Google answers 410 for an
+ * event deleted there earlier, e.g. on a phone before the board's sync
+ * caught up.
+ */
+export function providerAlreadyDeleted(error: unknown): boolean {
+  const status = providerStatus(error);
+  return status === 404 || status === 410;
+}
+
+/**
  * The provider half of an edit. The local row is already updated; this
  * pushes its new state. Never throws — the edit has happened in Tiedenwerk
  * either way, and the caller reports `sync` rather than pretending.
@@ -310,8 +321,7 @@ export async function syncDeletedCalendarEvent(
       try {
         await api.delete({ calendarId: calendar.google_calendar_id!, eventId: event.google_event_id });
       } catch (error) {
-        const status = providerStatus(error);
-        if (status !== 404 && status !== 410) throw error;
+        if (!providerAlreadyDeleted(error)) throw error;
       }
       return { provider: "google", synced: true };
     }

@@ -4,6 +4,7 @@ import { matchPersonForEvent, PersonMappingRule, type PersonNameCandidate } from
 import { familyMembers } from "@/lib/google-sync-person";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 import { eventRowChanged, syncedColumns } from "@/lib/event-sync-write";
+import { icsConditionalEtag } from "@/lib/calendar-full-read";
 
 /**
  * Per-calendar ICS sync helper. Shared by:
@@ -28,27 +29,17 @@ export interface IcsSyncResult {
   error?: string;
 }
 
-/**
- * How long an ETag may be trusted before we re-read the feed regardless.
- *
- * Comfortably inside ICS_WINDOW_FUTURE_DAYS, so the window can never
- * advance past the events we last parsed.
- */
-const ETAG_MAX_AGE_DAYS = 7;
-
-async function syncedRecently(
+/** When the last full parse was, or null. Only a full parse writes it, never a 304. */
+async function lastFullReadAt(
   supabase: any,
   calendarId: string,
-): Promise<boolean> {
+): Promise<string | null> {
   const { data } = await supabase
     .from("calendars")
-    .select("last_synced_at")
+    .select("last_full_sync_at")
     .eq("id", calendarId)
     .maybeSingle();
-
-  if (!data?.last_synced_at) return false;
-  const ageMs = Date.now() - new Date(data.last_synced_at).getTime();
-  return ageMs < ETAG_MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
+  return data?.last_full_sync_at ?? null;
 }
 
 export async function syncIcsCalendar(
@@ -70,10 +61,14 @@ export async function syncIcsCalendar(
   // answers 304 forever, so the window advances past events we never
   // parsed and the far end of the calendar goes quietly empty. A full
   // re-read every so often fills it in, and still leaves the ETag doing
-  // its job the rest of the time.
-  const effectiveEtag = (await syncedRecently(supabase, calendarId))
-    ? previousEtag
-    : null;
+  // its job the rest of the time. The age is the last *full* read's
+  // (lib/calendar-full-read.ts): measured from last_synced_at, which the
+  // 304 branch below bumps, it never got old enough to matter.
+  const effectiveEtag = icsConditionalEtag(
+    previousEtag,
+    await lastFullReadAt(supabase, calendarId),
+    Date.now(),
+  );
 
   let fetchResult;
   try {
@@ -87,7 +82,8 @@ export async function syncIcsCalendar(
   const now = new Date().toISOString();
 
   if (fetchResult.notModified) {
-    // Server returned 304 — no parse needed, just bump last_synced_at
+    // Server returned 304 — no parse needed, just bump last_synced_at.
+    // Not last_full_sync_at: nothing was parsed, so the window did not move.
 
     await (supabase as any)
       .from("calendars")
@@ -171,13 +167,14 @@ export async function syncIcsCalendar(
     }
   }
 
-  // Persist updated ETag + last_synced_at
+  // Persist updated ETag + last_synced_at, and that this was a full read
 
   await (supabase as any)
     .from("calendars")
     .update({
       ics_etag: fetchResult.etag,
       last_synced_at: now,
+      last_full_sync_at: now,
     })
     .eq("id", calendarId);
 
