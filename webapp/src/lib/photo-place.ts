@@ -2,73 +2,104 @@ import { placeNameFromPhotonFeature } from "@/lib/location-search";
 import { reversePhoton } from "@/lib/photon-client";
 
 /**
- * Turning a photo's position into the name of its place, server-side.
+ * Turning photo positions into place names, on the server.
  *
- * The position itself never leaves this module: it is rounded to three
- * decimals first (about a street's length — a place name needs no
- * better, and a household's photos at one place then share one cached
- * answer), sent to Photon through the integration the Location field
- * already uses, and only the name comes back. A failed lookup is a
- * photo without a place name, never a failed photo list.
+ * A photo's coordinates are the family's own business: they are rounded
+ * to three decimals here (about a street's length), resolved through
+ * Photon, and never passed on — what leaves this module is the name
+ * alone ("Kyoto", "Seattle"). Nothing is logged and nothing is stored;
+ * the name rides along in the photo list's response and is forgotten
+ * with it.
+ *
+ * Outcomes are remembered in memory: a name for a day (the Photon
+ * client's own cache lifetime), a failure for half an hour. The second
+ * matters on a board whose network cannot reach Photon at all — without
+ * it, every photo-list fetch would wait out the connection timeouts
+ * again before it could answer.
  */
 
-/** How many reverse lookups run at once — the public Photon asks for reasonable use. */
-const CONCURRENCY = 4;
+/** How far a position is rounded before it is looked up or shared. */
+const POSITION_DECIMALS = 3;
 
-/** The cache-and-lookup key for a position: the position at three decimals. */
-function placeKey(lat: number, lng: number): string {
-  return `${Math.round(lat * 1000) / 1000},${Math.round(lng * 1000) / 1000}`;
+/** A resolved name is kept for a day; a failed lookup retried in 30 min. */
+const NAME_TTL_MS = 24 * 60 * 60 * 1000;
+const FAILURE_TTL_MS = 30 * 60 * 1000;
+
+/** The most positions one photo list may resolve. */
+const MAX_POSITIONS = 200;
+
+type CoordPhoto = { locationCoords?: { lat: number; lng: number } | null };
+
+const outcomeCache = new Map<string, { name: string | null; expiresAt: number }>();
+
+/** Test hook: forget every remembered outcome. */
+export function clearPhotoPlaceCache(): void {
+  outcomeCache.clear();
 }
 
-/** The place name for one position, or null when Photon has none or cannot be asked. */
+function positionKey(lat: number, lng: number): string {
+  const f = 10 ** POSITION_DECIMALS;
+  return `${Math.round(lat * f) / f},${Math.round(lng * f) / f}`;
+}
+
+/** The place name for one position, or null when none can be found. */
 export async function placeNameForPosition(
   lat: number,
   lng: number,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl?: typeof fetch,
+  now: number = Date.now(),
 ): Promise<string | null> {
-  const [rlat, rlng] = placeKey(lat, lng).split(",").map(Number);
+  const key = positionKey(lat, lng);
+  const cached = outcomeCache.get(key);
+  if (cached && cached.expiresAt > now) return cached.name;
+  const [rlat, rlng] = key.split(",").map(Number);
+  let name: string | null = null;
   try {
     const features = await reversePhoton(rlat, rlng, fetchImpl);
     for (const feature of features) {
-      const name = placeNameFromPhotonFeature(feature);
-      if (name) return name;
+      name = placeNameFromPhotonFeature(feature);
+      if (name) break;
     }
-    return null;
   } catch {
-    return null;
+    name = null;
   }
+  outcomeCache.set(key, { name, expiresAt: now + (name ? NAME_TTL_MS : FAILURE_TTL_MS) });
+  return name;
 }
 
 /**
- * The same photos with a place name resolved for each that carries a
- * position. Positions are deduplicated before any lookup, so an album
- * of one holiday costs a handful of requests, not one per photo.
+ * The same photos, each with `locationName` filled in — the place its
+ * position resolves to, or null for a photo without a position or a
+ * name. Positions are de-duplicated before lookup, and lookups run a
+ * few at a time so a large album does not stampede the geocoder.
  */
-export async function attachPlaceNames<T extends { locationCoords?: { lat: number; lng: number } | null }>(
+export async function attachPlaceNames<T extends CoordPhoto>(
   photos: T[],
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl?: typeof fetch,
+  now: number = Date.now(),
 ): Promise<(T & { locationName: string | null })[]> {
   const keys = new Map<string, { lat: number; lng: number }>();
   for (const photo of photos) {
-    const coords = photo.locationCoords;
-    if (!coords) continue;
-    const key = placeKey(coords.lat, coords.lng);
-    if (!keys.has(key)) keys.set(key, coords);
+    if (!photo.locationCoords) continue;
+    const key = positionKey(photo.locationCoords.lat, photo.locationCoords.lng);
+    if (!keys.has(key) && keys.size < MAX_POSITIONS) {
+      keys.set(key, { lat: photo.locationCoords.lat, lng: photo.locationCoords.lng });
+    }
   }
-
   const names = new Map<string, string | null>();
   const entries = [...keys.entries()];
-  let next = 0;
-  const workers = Array.from({ length: Math.min(CONCURRENCY, entries.length) }, async () => {
-    while (next < entries.length) {
-      const [key, coords] = entries[next++];
-      names.set(key, await placeNameForPosition(coords.lat, coords.lng, fetchImpl));
-    }
-  });
-  await Promise.all(workers);
-
+  const CONCURRENCY = 4;
+  for (let i = 0; i < entries.length; i += CONCURRENCY) {
+    await Promise.all(
+      entries.slice(i, i + CONCURRENCY).map(async ([key, pos]) => {
+        names.set(key, await placeNameForPosition(pos.lat, pos.lng, fetchImpl, now));
+      }),
+    );
+  }
   return photos.map((photo) => ({
     ...photo,
-    locationName: photo.locationCoords ? (names.get(placeKey(photo.locationCoords.lat, photo.locationCoords.lng)) ?? null) : null,
+    locationName: photo.locationCoords
+      ? (names.get(positionKey(photo.locationCoords.lat, photo.locationCoords.lng)) ?? null)
+      : null,
   }));
 }

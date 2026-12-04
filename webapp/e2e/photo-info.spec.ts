@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { photoTakenDateLabel, photoInfoSegments } from "../src/lib/photo-info";
 import { placeNameFromPhotonFeature, type PhotonFeature } from "../src/lib/location-search";
 import { clearPhotonCache, reversePhoton } from "../src/lib/photon-client";
-import { attachPlaceNames } from "../src/lib/photo-place";
+import { attachPlaceNames, clearPhotoPlaceCache } from "../src/lib/photo-place";
 
 /**
  * The screensaver's photo-information line: the day a photo was taken,
@@ -99,6 +99,7 @@ test.describe("attachPlaceNames", () => {
 
   test("one lookup per place, shared by the photos taken there; none for a photo without a position", async () => {
     clearPhotonCache();
+    clearPhotoPlaceCache();
     let calls = 0;
     const counting = (async (input: RequestInfo | URL, init?: RequestInit) => {
       calls++;
@@ -119,11 +120,40 @@ test.describe("attachPlaceNames", () => {
 
   test("a failed lookup is a photo without a place name, not a failure", async () => {
     clearPhotonCache();
+    clearPhotoPlaceCache();
     const broken = (async () => {
       throw new Error("network down");
     }) as typeof fetch;
     const photos = await attachPlaceNames([{ id: "a", locationCoords: { lat: 47.6205, lng: -122.3493 } }], broken);
     expect(photos[0].locationName).toBeNull();
+  });
+
+  test("an outcome is remembered: a name for a day, a failure for half an hour", async () => {
+    clearPhotonCache();
+    clearPhotoPlaceCache();
+    let calls = 0;
+    const counting = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls++;
+      return seattle(input, init);
+    }) as typeof fetch;
+    const photo = [{ id: "a", locationCoords: { lat: 47.6205, lng: -122.3493 } }];
+    const t0 = 1_700_000_000_000;
+    await attachPlaceNames(photo, counting, t0);
+    await attachPlaceNames(photo, counting, t0 + 60_000);
+    expect(calls).toBe(1);
+
+    clearPhotonCache();
+    clearPhotoPlaceCache();
+    let failures = 0;
+    const broken = (async () => {
+      failures++;
+      throw new Error("network down");
+    }) as typeof fetch;
+    await attachPlaceNames(photo, broken, t0);
+    await attachPlaceNames(photo, broken, t0 + 10 * 60_000);
+    expect(failures).toBe(1);
+    await attachPlaceNames(photo, broken, t0 + 31 * 60_000);
+    expect(failures).toBe(2);
   });
 });
 
