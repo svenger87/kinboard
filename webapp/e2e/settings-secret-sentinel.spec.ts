@@ -77,8 +77,8 @@ test("resolving against the previous value keeps the password", () => {
   const written = publicValue as { cameras: { auth: Record<string, unknown> }[] };
   expect(written.cameras[0].auth.password).toBeUndefined(); // still out of `settings`
   expect(secretValue).not.toBeNull();
-  // and it is now where it belongs
-  expect((secretValue as any).cameras[0].auth.password).toBe("hunter2");
+  // and it is now where it belongs, under the camera's id
+  expect((secretValue as any).cameras["cam-1"].auth.password).toBe("hunter2");
 });
 
 test("a password still inline in settings is migrated, not lost", () => {
@@ -91,7 +91,7 @@ test("a password still inline in settings is migrated, not lost", () => {
   const resolved = resolveSentinels(KEY, roundTripped, inlineOnly);
   const { secretValue } = splitSecrets(KEY, resolved);
 
-  expect((secretValue as any).cameras[0].auth.password).toBe("legacy-inline-pw");
+  expect((secretValue as any).cameras["cam-1"].auth.password).toBe("legacy-inline-pw");
 });
 
 test("a genuinely new password wins over the stored one", () => {
@@ -101,7 +101,7 @@ test("a genuinely new password wins over the stored one", () => {
   const resolved = resolveSentinels(KEY, edited, previous);
   const { secretValue } = splitSecrets(KEY, resolved);
 
-  expect((secretValue as any).cameras[0].auth.password).toBe("new-password");
+  expect((secretValue as any).cameras["cam-1"].auth.password).toBe("new-password");
 });
 
 test("clearing a password still clears it", () => {
@@ -167,6 +167,7 @@ test("one camera editing does not take another camera's password with it", () =>
   const resolved = resolveSentinels(KEY, incoming, previous);
   const { secretValue } = splitSecrets(KEY, resolved);
 
-  expect((secretValue as any).cameras[0].auth.password).toBe("pw-one");
-  expect((secretValue as any).cameras[1].auth.password).toBe("pw-two");
+  // Stored under each camera's id.
+  expect((secretValue as any).cameras["cam-1"].auth.password).toBe("pw-one");
+  expect((secretValue as any).cameras["cam-2"].auth.password).toBe("pw-two");
 });
