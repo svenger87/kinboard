@@ -4,6 +4,7 @@ import {
   isIcloudHost,
   cloudKitOrigin,
   cloudKitPhoto,
+  decodeCloudKitLocation,
   fetchCloudKitPhotos,
   type CkRecord,
   parseAlbumToken,
@@ -299,5 +300,77 @@ test.describe("fetchCloudKitPhotos", () => {
     ]);
     const { photos } = await fetchCloudKitPhotos("0aBcDeFgHiJkLmNoP", 2);
     expect(photos.map((p) => p.id).sort()).toEqual(["m1", "m2"]);
+  });
+
+  test("an asset's encoded position and time zone reach its photo", async () => {
+    const placed = (id: string, masterId: string, date: number): CkRecord => ({
+      recordName: id,
+      recordType: "CPLAsset",
+      fields: {
+        masterRef: { value: { recordName: masterId } },
+        assetDate: { value: date },
+        timeZoneOffset: { value: -8 * 3600 },
+        locationEnc: { value: LOCATION_ENC },
+      } as CkRecord["fields"],
+    });
+    stub("https://ckdatabasews.icloud.com", [
+      { records: [placed("a1", "m1", 1000), master("m1", res("resJPEGFull", 1920))] },
+    ]);
+    const { photos } = await fetchCloudKitPhotos("0aBcDeFgHiJkLmNoP", 10);
+    expect(photos).toHaveLength(1);
+    expect(photos[0].locationCoords?.lat).toBeCloseTo(47.6205, 4);
+    expect(photos[0].dateCreatedUtcOffsetSec).toBe(-8 * 3600);
+  });
+});
+
+// A locationEnc value in the shape CPL writes: a base64 binary plist of a
+// flat dictionary. The position in it is a public landmark's (the Space
+// Needle), written for this test — no real photo's position belongs in a
+// test suite.
+const LOCATION_ENC =
+  "YnBsaXN0MDDYAQIDBAUGBwgJCgsMDQ4PEFNhbHRWY291cnNlV2hvcnpBY2NTbGF0U2xvblVzcGVlZFl0aW1lc3RhbXBXdmVydEFjYyNAZwAAAAAAACO/8AAAAAAAACNAFAAAAAAAACNAR89si0OVgSPAXpZa7mMfiiMAAAAAAAAAACNBxeea4AAAACNACAAAAAAAAAgZHSQsMDQ6RExVXmdweYKLAAAAAAAAAQEAAAAAAAAAEQAAAAAAAAAAAAAAAAAAAJQ=";
+
+test.describe("decodeCloudKitLocation", () => {
+  test("reads the position out of the encoded dictionary", () => {
+    const coords = decodeCloudKitLocation(LOCATION_ENC)!;
+    expect(coords.lat).toBeCloseTo(47.6205, 4);
+    expect(coords.lng).toBeCloseTo(-122.3493, 4);
+  });
+
+  test("anything absent, malformed or implausible is no location", () => {
+    expect(decodeCloudKitLocation(undefined)).toBeNull();
+    expect(decodeCloudKitLocation(null)).toBeNull();
+    expect(decodeCloudKitLocation("")).toBeNull();
+    expect(decodeCloudKitLocation(42)).toBeNull();
+    expect(decodeCloudKitLocation("not a plist at all")).toBeNull();
+    // A plist of a dictionary without a position in it.
+    expect(
+      decodeCloudKitLocation("YnBsaXN0MDDSAQIDBFZjb3Vyc2VVc3BlZWQjv/AAAAAAAAAjAAAAAAAAAAAIDRQaIwAAAAAAAAEBAAAAAAAAAAUAAAAAAAAAAAAAAAAAAAAs"),
+    ).toBeNull();
+    // A position outside the world, and the null island at 0,0.
+    expect(
+      decodeCloudKitLocation("YnBsaXN0MDDSAQIDBFNsYXRTbG9uI0BWwAAAAAAAI0AkAAAAAAAACA0RFR4AAAAAAAABAQAAAAAAAAAFAAAAAAAAAAAAAAAAAAAAJw=="),
+    ).toBeNull();
+    expect(
+      decodeCloudKitLocation("YnBsaXN0MDDSAQIDA1NsYXRTbG9uIwAAAAAAAAAACA0RFQAAAAAAAAEBAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAe"),
+    ).toBeNull();
+  });
+});
+
+test.describe("cloudKitPhoto with an asset's facts", () => {
+  test("carries the decoded position and the place's own UTC offset", () => {
+    const p = cloudKitPhoto(master("m1", res("resJPEGFull", 1920)), 1_700_000_000_000, {
+      locationEnc: LOCATION_ENC,
+      tzOffsetSec: -8 * 3600,
+    })!;
+    expect(p.locationCoords?.lat).toBeCloseTo(47.6205, 4);
+    expect(p.locationCoords?.lng).toBeCloseTo(-122.3493, 4);
+    expect(p.dateCreatedUtcOffsetSec).toBe(-8 * 3600);
+  });
+
+  test("an asset without the facts gives a photo without them", () => {
+    const p = cloudKitPhoto(master("m1", res("resJPEGFull", 1920)), 1_700_000_000_000)!;
+    expect(p.locationCoords).toBeNull();
+    expect(p.dateCreatedUtcOffsetSec).toBeNull();
   });
 });

@@ -22,6 +22,19 @@ export interface ScreensaverPhoto {
    */
   width?: number | null;
   height?: number | null;
+  /**
+   * When the photo was taken, as an ISO instant, where the source knows
+   * it — the screensaver's photo-information line is built from it.
+   * Sources that cannot say leave it out, and the line leaves the photo
+   * alone.
+   */
+  takenAt?: string | null;
+  /**
+   * The taken-at place's own UTC offset in seconds, when the source
+   * knows it too (iCloud does): the day the line names is the day it
+   * was there. See lib/photo-info.
+   */
+  takenAtUtcOffsetSec?: number | null;
   metadata?: {
     photographer?: string;
     photographerUrl?: string;
@@ -93,6 +106,12 @@ export function usePhotoSource(): {
           url: photo.url!,
           width: photo.width,
           height: photo.height,
+          takenAt: photo.takenAt,
+          // The upload route stores the camera's own clock reading as if it
+          // were UTC (EXIF DateTimeOriginal has no zone). Reading it back at
+          // offset 0 gives the day on the camera; the wall's zone would move
+          // an evening photo to the next day.
+          takenAtUtcOffsetSec: 0,
         }));
     }
 
@@ -100,7 +119,9 @@ export function usePhotoSource(): {
       return icloudPhotos.map((photo) => ({
         id: photo.id,
         url: photo.url,
-        metadata: { description: photo.caption },
+        takenAt: photo.dateCreated,
+        takenAtUtcOffsetSec: photo.dateCreatedUtcOffsetSec ?? null,
+        metadata: { description: photo.caption, location: photo.locationName ?? null },
       }));
     }
 
@@ -130,6 +151,7 @@ export function usePhotoSource(): {
     return immichPhotos.map((photo) => ({
       id: photo.id,
       url: photo.url,
+      takenAt: photo.date,
     }));
   }, [source, immichPhotos, unsplashPhotos, dlnaPhotos, icloudPhotos, uploaded]);
 

@@ -106,7 +106,7 @@ export default function ScreensaverSettingsPage() {
     });
   };
 
-  const updateDisplayOption = (field: "showNews" | "largeDetails" | "showBirthdays" | "showNextEvent" | "night" | "showForecast" | "showLessons" | "showTrivia" | "weatherEffects", value: boolean) => {
+  const updateDisplayOption = (field: "showNews" | "largeDetails" | "showBirthdays" | "showNextEvent" | "night" | "showForecast" | "showLessons" | "showTrivia" | "showPhotoInfo" | "weatherEffects", value: boolean) => {
     updateSettings.mutate({ key: "screensaver", value: { ...settings, [field]: value } });
   };
 
@@ -218,6 +218,13 @@ export default function ScreensaverSettingsPage() {
               </p>
             </div>
             <Switch id="screensaver-weather-effects" checked={settings.weatherEffects ?? false} onCheckedChange={(value) => updateDisplayOption("weatherEffects", value)} disabled={updateSettings.isPending} />
+          </div>
+          <div id="photo-info" data-setting="photo-info" className="flex items-center justify-between gap-4">
+            <div>
+              <Label htmlFor="screensaver-photo-info">{t("showPhotoInfoLabel")}</Label>
+              <p className="text-xs text-muted-foreground">{t("showPhotoInfoDescription")}</p>
+            </div>
+            <Switch id="screensaver-photo-info" checked={settings.showPhotoInfo ?? true} onCheckedChange={(value) => updateDisplayOption("showPhotoInfo", value)} disabled={updateSettings.isPending} />
           </div>
           <div id="lists" data-setting="lists" className="flex items-center justify-between gap-4">
             <div>

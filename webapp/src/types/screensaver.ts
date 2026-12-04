@@ -49,6 +49,11 @@ export interface ScreensaverSettings {
   // until only the correct one is left (bank: the
   // Open Trivia DB, baked into the app — no network needed).
   showTrivia?: boolean;
+  // The line of facts under a screensaver photo — the day it was
+  // taken, the place, its caption — for the sources that know them.
+  // On unless switched off; the Unsplash credit that shares the line
+  // is not governed by it (that one is a condition of the photos).
+  showPhotoInfo?: boolean;
   // Home's weather effects (snow, rain, frost...) over the photos too, with
   // the thresholds from Settings -> Weather; separate from Home's own switch.
   weatherEffects?: boolean;
@@ -176,6 +181,7 @@ export const DEFAULT_SCREENSAVER_SETTINGS: ScreensaverSettings = {
   showForecast: false,
   showLessons: false,
   showTrivia: false,
+  showPhotoInfo: true,
   weatherEffects: false,
   overlayOpacity: SCREENSAVER_OVERLAY_OPACITY_DEFAULT,
   panelColor: "black",
