@@ -84,6 +84,7 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   // freshly generated ids, so it grants no more than session/create does.
   // Rate-limited for the same reason.
   "import/route.ts": "creates a new family; a fresh install has no session yet",
+  "import/archive/route.ts": "restores a family from a backup archive: on a fresh install there is no session yet; once a family exists it requires one itself",
 
   // A single boolean — "does any family exist here?" — asked by /join to tell
   // a fresh install from one with families, before any session can exist.

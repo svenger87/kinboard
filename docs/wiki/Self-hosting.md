@@ -323,8 +323,27 @@ The image carries the same check as its own `HEALTHCHECK` (every 30 s, 10 s time
 
 Two options, at different levels:
 
-- **Family-level JSON export** — Settings → **Data & safety** → **Download backup**. Downloads everything the app manages for your family (events, todos, shopping, recipes, meal plans, notes, birthdays, schedules, settings) as one JSON file, excluding credentials and device data. Good for a quick "just in case" snapshot before a risky change, or for migrating a family between installs. Not a full restore mechanism by itself — there's no matching "import" flow yet, so treat it as a reference/manual-recovery backup, not a one-click restore.
+- **Family backup** — Settings → **Data & safety** → **Download backup**. Downloads everything your family has stored as one `.zip` file: the events, tasks, lists, recipes, notes, settings and the rest as `tiedenwerk-backup.json`, and every uploaded file (the photo library, recipe, vehicle, goal, catalogue, birthday and people pictures) under `files/`, each listed in the JSON with its size and SHA-256. Credentials and device data are never in it. It restores in one step: open Tiedenwerk on a new device, choose **Restore from a backup** and pick the `.zip` (see [Restoring a family backup](#restoring-a-family-backup)). Good before a risky change and for moving one family to another install. The file is as large as your photo library — a few gigabytes is normal.
 - **Full backup (`pg_dump` + the storage directory)** — see below. This is the restorable backup: every family on the instance, all integration credentials, everything. It is **two** things, and the second one is easy to miss: uploaded files — photos your family has added, recipe pictures, vehicle images — are not in the database. They sit on disk under `${DATA_DIR}/storage/`, and a `pg_dump` alone will not bring them back.
+
+## Restoring a family backup
+
+Open Tiedenwerk on a device that isn't signed in, choose **Restore from a backup** and pick the `.zip` from **Download backup**. The page shows how much has been uploaded, then that the family is being restored; keep it open until it says the family is back. A large photo library takes a while both ways, mostly the upload.
+
+- **Who can restore.** On a server with no family yet, anyone who can reach it — the same as creating the first family. On a server that already has one, only when `TIEDENWERK_ALLOW_NEW_FAMILIES=true` is set, and then a `.zip` only from a device signed in to this server (so a stranger can't fill its disk with uploads). One restore runs at a time, and a restore that would leave less than 1 GB free on the disk is refused before it starts.
+- **What is checked.** Every file in the archive must be listed in its `tiedenwerk-backup.json` with exactly that size and SHA-256, and the archive must be complete. A download that was cut short, a changed file, a file the list doesn't name or a name pointing outside its folder is refused, and nothing is restored: no family, no files. The archive is a plain, uncompressed `.zip` (photos are already compressed), so Windows Explorer and macOS Finder open it to look inside, but a backup that was unpacked and zipped again is no longer one Tiedenwerk restores — keep the file you downloaded.
+- **Backups from before.** A `.json` backup from an earlier release still restores as it did. Its photos are not in the file: they come from this server's files folder when the family's files are there (a restore on the same server, or on one the old files folder was copied to), otherwise they are left out and the restore says how many.
+
+### Behind a reverse proxy
+
+Tiedenwerk itself takes an archive of any size, streamed to disk, but the upload has to arrive within five minutes (Node's limit for one request, the same for every request to the server). On your home network that is several gigabytes; over a slow internet uplink it may not be, so restore from a device on the same network as the server. A proxy in front of Tiedenwerk often has limits of its own, and the upload then fails part way with *HTTP 413* or a broken connection:
+
+- **nginx, SWAG, Nginx Proxy Manager, Synology**: nginx refuses bodies over 1 MB unless told otherwise. Set `client_max_body_size 0;` (no limit) in the server block (SWAG's example on [HTTPS](HTTPS#swag-or-nginx-proxy-manager-on-unraid) has it; in Nginx Proxy Manager it goes in the host's *Advanced* tab). `proxy_request_buffering off;` beside it passes the upload through instead of writing it to the proxy's own disk first, and long uploads need `proxy_read_timeout 600s;` and `client_body_timeout 600s;`.
+- **Traefik v3**: the entrypoint's `respondingTimeouts.readTimeout` is 60 seconds by default and ends any upload that takes longer. Raise it, for example `--entrypoints.websecure.transport.respondingTimeouts.readTimeout=10m`.
+- **Caddy**: no limit by default; nothing to set.
+- **Cloudflare Tunnel** (and anything else proxied through Cloudflare): Cloudflare accepts at most 100 MB per request on its free and Pro plans, so a backup larger than that cannot be restored through it. Restore over your own network instead (the server's address and port), and switch the tunnel back on afterwards.
+
+Downloading a backup needs nothing special: it is an ordinary file download, and the browser shows its progress.
 
 ## Backups
 

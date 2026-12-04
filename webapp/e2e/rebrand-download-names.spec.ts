@@ -10,10 +10,11 @@ import { join } from "node:path";
  */
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
 
-test("the export downloads as tiedenwerk-export-<date>.json", () => {
+test("the backup downloads as tiedenwerk-backup-<date>.zip, its document alone as tiedenwerk-export-<date>.json", () => {
   expect(read("src/app/settings/page.tsx")).toContain(
-    'a.download = `tiedenwerk-export-${format(new Date(), "yyyy-MM-dd")}.json`;',
+    'a.download = `tiedenwerk-backup-${format(new Date(), "yyyy-MM-dd")}.zip`;',
   );
+  expect(read("src/app/api/export/archive/route.ts")).toContain('filename="tiedenwerk-backup-${doc.exported_at.slice(0, 10)}.zip"');
   const route = read("src/app/api/export/route.ts");
   expect(route).toContain('filename="tiedenwerk-export-${filenameDate}.json"');
   expect(route).not.toMatch(/filename="kinboard/);

@@ -1,3 +1,4 @@
+import { ownStorageObject } from "@/lib/backup/archive";
 import { withSourceAddresses } from "@/lib/recipe-image-keep";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
@@ -49,10 +50,20 @@ import { familyMatchesSession, requireSession } from "@/lib/require-session";
  * somewhere else — a recipe imported from a website keeps the publisher's
  * CDN link — is not ours and is left out.
  */
+/** The columns that hold a URL of an uploaded picture. */
+const IMAGE_COLUMNS = ["image_url", "thumbnail_url", "avatar_url"] as const;
+
+/**
+ * The stored files the family's rows refer to. Only the family's own
+ * (lib/backup/archive.ts ownStorageObject): a URL column can name any key,
+ * and the backup archive packs every object listed here. Anything else is
+ * counted in `foreign` and left out.
+ */
 function collectStorageObjects(
+  familyId: string,
   tables: Record<string, Array<Record<string, unknown>> | null | undefined>,
-): Array<{ table: string; row_id: string; bucket: string; path: string }> {
-  const objects: Array<{ table: string; row_id: string; bucket: string; path: string }> = [];
+): { objects: Array<{ table: string; row_id: string; bucket: string; path: string; column: string }>; foreign: number } {
+  const all: Array<{ table: string; row_id: string; bucket: string; path: string; column: string }> = [];
 
   for (const [table, rows] of Object.entries(tables)) {
     for (const row of rows ?? []) {
@@ -61,29 +72,34 @@ function collectStorageObjects(
       if (table === "family_photos") {
         for (const key of [row.storage_path, row.thumbnail_path]) {
           if (typeof key === "string" && key) {
-            objects.push({ table, row_id: typeof row.id === "string" ? row.id : "", bucket: "family-photos", path: key });
+            const column = key === row.storage_path ? "storage_path" : "thumbnail_path";
+            all.push({ table, row_id: typeof row.id === "string" ? row.id : "", bucket: "family-photos", path: key, column });
           }
         }
         continue;
       }
-      const url = row.image_url;
-      if (typeof url !== "string") continue;
+      for (const column of IMAGE_COLUMNS) {
+        const url = row[column];
+        if (typeof url !== "string") continue;
 
-      // Both the absolute form (external base configured) and the relative
-      // fallback publicStorageUrl emits when it isn't.
-      const match = url.match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/);
-      if (!match) continue;
+        // Both the absolute form (external base configured) and the relative
+        // fallback publicStorageUrl emits when it isn't.
+        const match = url.match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/);
+        if (!match) continue;
 
-      objects.push({
-        table,
-        row_id: typeof row.id === "string" ? row.id : "",
-        bucket: match[1],
-        path: decodeURI(match[2]),
-      });
+        all.push({
+          table,
+          row_id: typeof row.id === "string" ? row.id : "",
+          bucket: match[1],
+          path: decodeURI(match[2]),
+          column,
+        });
+      }
     }
   }
 
-  return objects;
+  const own = all.filter((o) => ownStorageObject(familyId, o));
+  return { objects: own, foreign: all.length - own.length };
 }
 
 export async function GET(request: NextRequest) {
@@ -326,11 +342,15 @@ export async function GET(request: NextRequest) {
     item_catalog = withSourceAddresses(item_catalog, keptSources);
     pocket_money_goals = withSourceAddresses(pocket_money_goals, keptSources);
 
-    const storageObjects = collectStorageObjects({
+    const { objects: storageObjects, foreign: foreignObjects } = collectStorageObjects(familyId, {
+      people,
       recipes,
       vehicles,
       pocket_money_goals,
       catalogue_items,
+      birthdays,
+      shopping_items,
+      item_catalog,
       family_photos,
     });
 
@@ -346,6 +366,8 @@ export async function GET(request: NextRequest) {
         included: false,
         object_count: storageObjects.length,
         objects: storageObjects,
+        // Files a row names that are not this family's own: left out.
+        ...(foreignObjects > 0 ? { foreign_count: foreignObjects } : {}),
         note:
           storageObjects.length > 0
             ? "Uploaded images are stored as files, not database rows, so they are not in this backup. Copy the storage volume alongside it, or these images will be missing after a restore."

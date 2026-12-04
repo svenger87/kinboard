@@ -271,7 +271,9 @@ On the *SSL* tab request a Let's Encrypt certificate and switch on *Force
 SSL*. It sends `X-Forwarded-Proto` on its own.
 
 For both: live updates pass through (they honour Tiedenwerk's
-`X-Accel-Buffering: no`). `SITE_URL` and moving screens as
+`X-Accel-Buffering: no`). `client_max_body_size 0;` lets a family backup be
+restored through the proxy; Nginx Proxy Manager needs it in the host's
+*Advanced* tab ([Restoring a family backup](Self-hosting#behind-a-reverse-proxy)). `SITE_URL` and moving screens as
 [above](#whichever-way-you-choose). **Not tested by us.**
 
 ## Synology DSM's reverse proxy
@@ -299,7 +301,9 @@ all-in-one image or the one-file install, run `cloudflare/cloudflared` with
 your tunnel token as its own container and point the tunnel's public
 hostname at `http://<your server>:3001`.
 
-Cloudflare sends `X-Forwarded-Proto` and passes live updates through.
+Cloudflare sends `X-Forwarded-Proto` and passes live updates through. It
+accepts at most 100 MB per upload, so restore a larger family backup over
+your own network ([Restoring a family backup](Self-hosting#behind-a-reverse-proxy)).
 Cloudflare Access can put a login in front; exempt the paths an AI assistant
 calls if you connect one
 ([A login page in front of Tiedenwerk](AI-Assistants-Self-Hosting#a-login-page-in-front-of-tiedenwerk)).

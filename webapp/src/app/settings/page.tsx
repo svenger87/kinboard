@@ -255,27 +255,22 @@ export default function SettingsPage() {
     }
   };
 
-  const handleExport = async () => {
+  // One .zip with the document and every uploaded file (/api/export/archive),
+  // streamed straight to the browser's own download, which shows its
+  // progress: a photo library is gigabytes, and a fetch would hold all of it
+  // in memory first. The button stays busy for a moment so it isn't pressed
+  // twice while the download starts.
+  const handleExport = () => {
     if (!family?.id || isExporting) return;
     setIsExporting(true);
-    try {
-      const res = await fetch(`/api/export?family_id=${family.id}`);
-      if (!res.ok) throw new Error(`Export failed: ${res.status}`);
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `tiedenwerk-export-${format(new Date(), "yyyy-MM-dd")}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      console.error("settings: export failed:", err);
-      toast.error(t("exportFailed"));
-    } finally {
-      setIsExporting(false);
-    }
+    const a = document.createElement("a");
+    a.href = `/api/export/archive?family_id=${encodeURIComponent(family.id)}`;
+    a.download = `tiedenwerk-backup-${format(new Date(), "yyyy-MM-dd")}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast(t("exportStarted"));
+    setTimeout(() => setIsExporting(false), 5000);
   };
 
   const statusDot = (color: string) => (

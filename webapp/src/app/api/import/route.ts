@@ -17,8 +17,9 @@ import {
   personForOldRedemptions,
 } from "@/lib/creatures/backup";
 import { remapIdsInJson } from "@/lib/backup/remap-json";
-import { PHOTO_BUCKET, diskFileAccess, linkPhotoFile, removePhotoFiles, restoredPhotoKey, type DiskFileAccess } from "@/lib/backup/photo-files";
-import { filesRoot } from "@/lib/files/store";
+import { PHOTO_BUCKET, diskFileAccess, linkPhotoFile, restoredPhotoKey, type DiskFileAccess } from "@/lib/backup/photo-files";
+import { archiveFilesFor } from "@/lib/backup/archive-context";
+import { filesRoot, isBucket, placeObject, removeObjects, type Bucket } from "@/lib/files/store";
 import { verifySession } from "@/lib/session";
 import { sessionTokenFrom } from "@/lib/session-cookie";
 
@@ -298,7 +299,7 @@ interface ExportPayload {
   storage?: {
     included: boolean;
     object_count: number;
-    objects: Array<{ table: string; row_id: string; bucket: string; path: string }>;
+    objects: Array<{ table: string; row_id: string; bucket: string; path: string; column?: string }>;
     note: string;
   };
 }
@@ -379,18 +380,26 @@ function validatePayload(body: unknown): { payload: ExportPayload } | { error: s
       // trap the trim fix closed.
       family: { id: family.id, name: family.name.trim() },
       data: data as Record<string, unknown[]>,
+      // Which uploaded files the backup refers to (and, in an archive,
+      // carries). Read as untrusted like everything else: every use checks it.
+      storage: isRecord(body.storage) ? (body.storage as ExportPayload["storage"]) : undefined,
     },
   };
 }
 
 export async function POST(request: NextRequest) {
+  // The files of a backup archive, when /api/import/archive is the caller
+  // (in process, with the archive's JSON document as the body). It has
+  // metered and checked the request already.
+  const archive = archiveFilesFor(request);
+
   // A 25 MB write that anyone can issue, so meter it the way
   // /api/session/create meters family creation. Restoring a backup is
   // something a person does once, twice if the first attempt failed — nobody
   // legitimately does it in a loop.
   const ip = clientIp(request);
-  const limit = hitAnonymousLimit(`import:ip:${ip}`, 3, 60_000);
-  const globalLimit = hitLimit("global:import", 12, 60_000);
+  const limit = archive ? { limited: false, retryAfterMs: 0 } : hitAnonymousLimit(`import:ip:${ip}`, 3, 60_000);
+  const globalLimit = archive ? { limited: false, retryAfterMs: 0 } : hitLimit("global:import", 12, 60_000);
   if (limit.limited || globalLimit.limited) {
     return NextResponse.json(
       { error: "too many attempts, slow down" },
@@ -606,64 +615,138 @@ export async function POST(request: NextRequest) {
     return out;
   }
 
-  // ---- The photo library's files -----------------------------------
-  // On this server's disk, under the backup's family (lib/backup/photo-files.ts).
+  // ---- Uploaded files ----------------------------------------------
+  // From the archive when the backup is one (/api/import/archive staged and
+  // checked them; lib/backup/archive-context.ts), always under the restored
+  // family's own keys and never over an existing file. For a plain JSON
+  // backup, or a file the archive lacks, the photo library falls back to
+  // this server's disk, under the backup's family (lib/backup/photo-files.ts).
   // Which files a caller may have linked out of the files folder: lib/backup/
-  // photo-files.ts diskFileAccess, which fails closed.
-  const photoKeys: string[] = [];
+  // photo-files.ts diskFileAccess, which fails closed. The archive's own
+  // files need no such rule: they are the caller's own bytes.
+  const placedKeys: Array<{ bucket: Bucket; key: string }> = [];
   let photosMissing = 0;
   let photosRefused = 0;
   let photosRefusedReason = "unchecked" as Exclude<DiskFileAccess, true>;
+  let filesFromArchive = 0;
+  let diskAccess: DiskFileAccess | undefined;
 
   async function photoFilesAllowed(): Promise<DiskFileAccess> {
+    if (diskAccess !== undefined) return diskAccess;
     const { data: existing, error } = await db.from("families").select("id").eq("id", payload.family.id).maybeSingle();
     const session = !error && existing ? await verifySession(sessionTokenFrom(request.cookies)) : null;
-    return diskFileAccess({
+    return (diskAccess = diskFileAccess({
       lookupFailed: !!error,
       familyExists: !!existing,
       familiesAtStart,
       sessionFamily: session?.familyId,
       backupFamily: payload.family.id,
-    });
+    }));
+  }
+
+  /** One file of the photo library under its restored key: "placed", or why not. */
+  async function carryPhoto(oldKey: unknown, newKey: string, root: string | null): Promise<"placed" | "missing" | "refused"> {
+    const staged = typeof oldKey === "string" ? archive?.get(PHOTO_BUCKET, oldKey) : undefined;
+    if (staged) {
+      if ((await placeObject(PHOTO_BUCKET, newKey, staged)) !== "placed") return "missing";
+      placedKeys.push({ bucket: PHOTO_BUCKET, key: newKey });
+      filesFromArchive++;
+      return "placed";
+    }
+    if (!root || typeof oldKey !== "string") return "missing";
+    const access = await photoFilesAllowed();
+    if (access !== true) {
+      photosRefusedReason = access;
+      return "refused";
+    }
+    if (!(await linkPhotoFile(oldKey, newKey, root))) return "missing";
+    placedKeys.push({ bucket: PHOTO_BUCKET, key: newKey });
+    return "placed";
   }
 
   async function carryPhotoFiles(
     rows: Record<string, unknown>[],
   ): Promise<{ rows: Record<string, unknown>[] } | { error: string }> {
     const root = filesRoot();
-    const allowed = rows.length > 0 ? await photoFilesAllowed() : true;
-    if (allowed !== true) {
-      photosRefused = rows.length;
-      photosRefusedReason = allowed;
-      return { rows: [] };
-    }
     const kept: Record<string, unknown>[] = [];
     try {
       for (const row of rows) {
         const key = restoredPhotoKey(row.storage_path, payload.family.id, newFamilyId);
-        if (!root || !key || !(await linkPhotoFile(row.storage_path as string, key, root))) {
-          photosMissing++;
+        const photo = key ? await carryPhoto(row.storage_path, key, root) : "missing";
+        if (photo !== "placed") {
+          if (photo === "refused") photosRefused++;
+          else photosMissing++;
           continue;
         }
-        photoKeys.push(key);
         // A missing thumbnail is a degraded photo, not a lost one: the
         // screens fall back to the original, as after a failed upload.
         const thumb = restoredPhotoKey(row.thumbnail_path, payload.family.id, newFamilyId);
-        if (thumb && (await linkPhotoFile(row.thumbnail_path as string, thumb, root))) {
-          photoKeys.push(thumb);
+        if (thumb && (await carryPhoto(row.thumbnail_path, thumb, root)) === "placed") {
           kept.push({ ...row, storage_path: key, thumbnail_path: thumb });
         } else {
           kept.push({ ...row, storage_path: key, thumbnail_path: null });
         }
       }
     } catch (err) {
-      return { error: err instanceof Error ? err.message : `${PHOTO_BUCKET}: could not link a file` };
+      return { error: err instanceof Error ? err.message : `${PHOTO_BUCKET}: could not store a file` };
     }
     return { rows: kept };
   }
 
+  // The other uploaded pictures (recipes, vehicles, goals, the catalogue,
+  // birthdays) are rows with an image URL. From an archive, each file goes
+  // under the restored family's key and its row's URL with it. Only a file
+  // under the backup's own family's key is placed: one under any other key
+  // (another family's, or none) is left out and counted, so a hand-made
+  // archive cannot write into another family's files. Without the file, the
+  // URL is kept as it was, as before.
+  const storageObjects = isRecord(payload.storage) && Array.isArray(payload.storage.objects)
+    ? payload.storage.objects.filter(isRecord)
+    : [];
+  let picturesNotCarried = 0;
+  let picturesRefused = 0;
+
+  async function carryPictures(): Promise<string | null> {
+    const rowsById = new Map<string, Record<string, unknown>>();
+    for (const [table, rows] of Object.entries(payload.data)) {
+      if (!Array.isArray(rows)) continue;
+      for (const row of rows) if (isRecord(row) && typeof row.id === "string") rowsById.set(`${table}:${row.id}`, row);
+    }
+    try {
+      for (const object of storageObjects) {
+        const { table, row_id: rowId, bucket, path: oldKey } = object;
+        if (bucket === PHOTO_BUCKET || typeof bucket !== "string" || typeof oldKey !== "string" || !isBucket(bucket)) continue;
+        const staged = archive?.get(bucket, oldKey);
+        if (!staged) {
+          picturesNotCarried++;
+          continue;
+        }
+        const newKey = restoredPhotoKey(oldKey, payload.family.id, newFamilyId);
+        if (!newKey) {
+          picturesRefused++;
+          continue;
+        }
+        const placed = await placeObject(bucket, newKey, staged);
+        if (placed === "placed") placedKeys.push({ bucket, key: newKey });
+        filesFromArchive++;
+        const row = rowsById.get(`${table}:${rowId}`);
+        const column = typeof object.column === "string" ? object.column : "image_url";
+        if (row && typeof row[column] === "string") {
+          row[column] = (row[column] as string).replace(
+            /(\/storage\/v1\/object\/public\/)[^/]+\/.+$/,
+            (_m, prefix: string) => `${prefix}${bucket}/${encodeURI(newKey)}`,
+          );
+        }
+      }
+    } catch (err) {
+      return err instanceof Error ? err.message : "could not store a file";
+    }
+    return null;
+  }
+
   async function rollback(): Promise<void> {
-    await removePhotoFiles(photoKeys);
+    // Files first: they are only reachable through the rows about to go.
+    for (const { bucket, key } of placedKeys) await removeObjects(bucket, [key]).catch(() => {});
     // Every imported table cascades (directly or transitively) from
     // `families.id ON DELETE CASCADE` — verified against init.sql +
     // migrations/046_vehicles.sql / migrations/041_tickers.sql / migrations/031_pocket_money.sql.
@@ -673,6 +756,12 @@ export async function POST(request: NextRequest) {
     // delete has the recycle bin's triggers bin the cascaded rows instead of
     // deleting them, leaving them behind with no family (#344).
     await db.rpc("delete_family", { p_family_id: newFamilyId });
+  }
+
+  const picturesError = await carryPictures();
+  if (picturesError) {
+    await rollback();
+    return NextResponse.json({ error: picturesError, table: "storage" }, { status: 500 });
   }
 
   for (const tableSpec of TABLE_SPECS) {
@@ -738,16 +827,14 @@ export async function POST(request: NextRequest) {
       `settings: stripped secret fields from ${scrubbedSettingsCount} row(s) — reconnect those integrations after import`
     );
   }
-  // Uploaded images are files in Supabase Storage, not database rows, so a
-  // JSON backup carries their URLs and not the files themselves. Say so:
-  // otherwise the restore reports success and the user finds broken images
-  // later, with nothing connecting the two.
-  // The photo library's files are linked in above, not copied by hand, so
-  // they are not counted here; what didn't come is said below.
-  const storageObjects = isRecord(payload.storage) && Array.isArray(payload.storage.objects) ? payload.storage.objects : null;
-  const storageObjectCount = storageObjects
-    ? storageObjects.filter((o) => !(isRecord(o) && o.bucket === PHOTO_BUCKET)).length
-    : isRecord(payload.storage) && typeof payload.storage.object_count === "number"
+  // A plain JSON backup carries the pictures' URLs and not the files. Say
+  // so: otherwise the restore reports success and the user finds broken
+  // images later, with nothing connecting the two. The photo library is
+  // counted on its own, below. A version 2 backup without an object list
+  // (none was ever written) is taken at its count.
+  const storageObjectCount = storageObjects.length > 0 || !isRecord(payload.storage)
+    ? picturesNotCarried
+    : typeof payload.storage.object_count === "number"
       ? payload.storage.object_count
       : 0;
   if (storageObjectCount > 0) {
@@ -759,6 +846,11 @@ export async function POST(request: NextRequest) {
   if (photosMissing > 0) {
     warnings.push(
       `photos: skipped ${photosMissing} photo(s) — their files are not on this server; copy the old server's files folder here and restore again`
+    );
+  }
+  if (picturesRefused > 0) {
+    warnings.push(
+      `storage: left out ${picturesRefused} picture(s) of the archive — their files are not under this backup's family`
     );
   }
   if (photosRefused > 0) {
@@ -776,5 +868,7 @@ export async function POST(request: NextRequest) {
     join_code: joinCode,
     name: payload.family.name,
     warnings,
+    // How many uploaded files came out of the archive (0 for a JSON backup).
+    files_restored: filesFromArchive,
   });
 }
