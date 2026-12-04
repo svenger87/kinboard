@@ -100,12 +100,9 @@ export function getProvider(id: string): NewsProvider | undefined {
 // in the `news_custom_feeds` setting rather than this catalog, which
 // stays a curated list the maintainer vouches for.
 //
-// The distinction matters for more than tidiness. Both server-side
-// fetches — the feed itself and reader mode — are constrained to hosts
-// derived from sources. For catalog entries that set is fixed and
-// audited; for custom feeds it is whatever a family typed, so those
-// hosts are only ever trusted for the family that added them. See
-// api/news/article/route.ts.
+// A custom feed is fetched only for the family that added it. Reader
+// mode is not limited to these hosts: it opens an article from any public
+// site for a signed-in screen (api/news/article/route.ts).
 
 export const CUSTOM_FEED_PREFIX = "custom:";
 
@@ -136,53 +133,5 @@ export function customFeedAsProvider(feed: CustomFeed): NewsProvider {
     homepage = undefined;
   }
   return { id: feed.id, name: feed.name, url: feed.url, lang: "en", homepage };
-}
-
-/**
- * Widen a feed host to the domain its articles probably live on.
- *
- * Feeds are usually served from a subdomain — `feeds.example.com` — while
- * the articles they link to sit on `example.com` or `www.example.com`.
- * Allowing only the literal feed host would make reader mode fail on most
- * custom feeds, so one label is stripped.
- *
- * Not stripped when that would leave a public suffix: `bbc.co.uk` must not
- * widen to `co.uk`, which would allow every British site at once. Two
- * labels ending in a country-code TLD are treated as the registrable
- * domain and left alone. This is a deliberate approximation of the Public
- * Suffix List — pulling in the real list for a self-hosted family
- * dashboard's optional feed feature isn't worth the dependency, and
- * erring toward "don't widen" only costs a fallback to opening the link.
- */
-const SUFFIX_LABELS = new Set(["co", "com", "org", "net", "ac", "gov", "edu", "gouv"]);
-
-export function parentDomain(host: string): string | null {
-  const labels = host.split(".");
-  if (labels.length < 3) return null;
-
-  const parent = labels.slice(1);
-  if (parent.length === 2 && parent[1].length <= 3 && SUFFIX_LABELS.has(parent[0])) {
-    return null;
-  }
-  return parent.join(".");
-}
-
-/** Hosts reader mode may fetch on behalf of a family that added feeds. */
-export function customFeedHosts(feeds: ReadonlyArray<CustomFeed>): string[] {
-  const hosts = new Set<string>();
-  for (const f of feeds) {
-    let host: string;
-    try {
-      host = new URL(f.url).hostname.toLowerCase();
-    } catch {
-      // A malformed stored URL contributes no host rather than throwing;
-      // it simply never matches, which is the safe direction.
-      continue;
-    }
-    hosts.add(host);
-    const parent = parentDomain(host);
-    if (parent) hosts.add(parent);
-  }
-  return [...hosts];
 }
 

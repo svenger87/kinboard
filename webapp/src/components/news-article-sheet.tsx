@@ -54,12 +54,9 @@ export function NewsArticleSheet({
   const { data, isLoading, isError } = useQuery({
     queryKey: ["news-article", url, familyId],
     queryFn: async (): Promise<ArticleResult> => {
-      // The family id lets the server widen reader mode to hosts this
-      // household added itself; catalog articles never need it.
-      const r = await fetch(
-        `/api/news/article?url=${encodeURIComponent(url!)}` +
-          (familyId ? `&family_id=${encodeURIComponent(familyId)}` : ""),
-      );
+      // Any site: the server reads it if it can, and says not readable
+      // (shown below with a link to open it in a new tab) if it can't.
+      const r = await fetch(`/api/news/article?url=${encodeURIComponent(url!)}`);
       if (!r.ok) throw new Error(`reader: ${r.status}`);
       return r.json();
     },

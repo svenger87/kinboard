@@ -3,8 +3,6 @@ import { parseFeed } from "../src/lib/rss-parser";
 import { isPrivateOrLoopbackHostname } from "../src/lib/validate-external-url";
 import { safeFetch, BlockedAddressError } from "../src/lib/safe-fetch";
 import {
-  parentDomain,
-  customFeedHosts,
   isCustomFeedId,
   customFeedAsProvider,
   CUSTOM_FEED_PREFIX,
@@ -16,11 +14,8 @@ import {
  * No browser and no running stack — same arrangement as
  * calendar-layout.spec.ts, which explains why unit tests live under e2e/.
  *
- * Two things are being guarded here. The parser, because it now has to
- * cope with whatever a user pastes rather than eleven feeds the project
- * chose; and `parentDomain`, because it is the one piece of this feature
- * that widens what the server is willing to fetch, so its edges matter
- * more than its happy path.
+ * The parser is guarded here, because it now has to cope with whatever a
+ * user pastes rather than eleven feeds the project chose.
  */
 
 const RSS = `<?xml version="1.0" encoding="UTF-8"?>
@@ -119,39 +114,6 @@ test.describe("parseFeed", () => {
     ).join("");
     const feed = parseFeed(`<rss version="2.0"><channel><title>T</title>${items}</channel></rss>`, 5);
     expect(feed!.items).toHaveLength(5);
-  });
-});
-
-test.describe("reader-mode host scoping", () => {
-  test("widens a feed subdomain to its parent domain", () => {
-    // Articles almost never live on the host that serves the feed.
-    expect(parentDomain("feeds.example.com")).toBe("example.com");
-    expect(parentDomain("rss.news.example.org")).toBe("news.example.org");
-  });
-
-  test("refuses to widen to a public suffix", () => {
-    // The bug this prevents: allowing `co.uk` would make reader mode
-    // willing to fetch every British website.
-    expect(parentDomain("bbc.co.uk")).toBeNull();
-    expect(parentDomain("example.com")).toBeNull();
-    expect(parentDomain("example.gouv.fr")).toBeNull();
-    expect(parentDomain("localhost")).toBeNull();
-  });
-
-  test("still widens a subdomain of a two-part suffix", () => {
-    expect(parentDomain("feeds.bbc.co.uk")).toBe("bbc.co.uk");
-  });
-
-  test("collects hosts from a family's feeds, skipping malformed URLs", () => {
-    const hosts = customFeedHosts([
-      { id: "custom:1", name: "A", url: "https://feeds.example.com/rss" },
-      { id: "custom:2", name: "B", url: "not a url" },
-      { id: "custom:3", name: "C", url: "https://example.org/feed" },
-    ]);
-    expect(hosts).toContain("feeds.example.com");
-    expect(hosts).toContain("example.com");
-    expect(hosts).toContain("example.org");
-    expect(hosts).toHaveLength(3);
   });
 });
 

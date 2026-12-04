@@ -28,6 +28,32 @@ async function loadCamera(familyId: string, cameraId: string): Promise<CameraCon
   return settings.cameras?.find((c: CameraConfig) => c.id === cameraId) ?? null;
 }
 
+/**
+ * A go2rtc stream name: letters, digits, `_` and `-`. go2rtc reads anything
+ * else in `src` — `rtsp://…`, `http://…`, `ffmpeg:…` — as a source to dial,
+ * so a value that is not a plain name is never passed on.
+ */
+const STREAM_NAME = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * Whether one of the family's cameras plays this named stream: a WebRTC
+ * camera whose URL is this route with `src=<name>`, the documented way to
+ * use a stream defined in go2rtc.yaml. A name no camera uses is not one the
+ * household set up, so it is not asked for.
+ */
+async function familyUsesStream(familyId: string, name: string): Promise<boolean> {
+  const settings = await getMergedSetting<CameraSettings>(familyId, SETTINGS_KEYS.cameras);
+  return (settings?.cameras ?? []).some((c: CameraConfig) => {
+    if (c.stream_type !== "webrtc" || !c.enabled || typeof c.stream_url !== "string") return false;
+    try {
+      const url = new URL(c.stream_url, "http://localhost");
+      return url.pathname.replace(/\/+$/, "").endsWith("/api/cameras/webrtc") && url.searchParams.get("src") === name;
+    } catch {
+      return false;
+    }
+  });
+}
+
 // Proxy WebRTC signaling to go2rtc to avoid CORS issues.
 //
 // Two ways in. `camera_id` is the one the viewer uses: the camera's own URL is
@@ -35,7 +61,8 @@ async function loadCamera(familyId: string, cameraId: string): Promise<CameraCon
 // be played live without its credentials ever reaching the browser — and
 // without this route becoming somewhere a caller can name an arbitrary host
 // and have go2rtc dial it. `src` is the older form, naming a stream defined in
-// go2rtc.yaml; it stays for installations already configured that way.
+// go2rtc.yaml; it stays for installations already configured that way, and
+// takes only a plain stream name that one of the family's WebRTC cameras uses.
 //
 // Both are behind a session. The `src` form used to be open on the argument
 // that stream names are unguessable, which they are not — the names shipped in
@@ -64,6 +91,10 @@ export async function POST(request: NextRequest) {
       { error: "camera_id or src is required" },
       { status: 400 }
     );
+  } else if (!STREAM_NAME.test(src) || !(await familyUsesStream(auth.session.familyId, src))) {
+    // The older form names a stream, nothing else: a URL here would have
+    // go2rtc connect wherever it points.
+    return NextResponse.json({ error: "Unknown stream" }, { status: 400 });
   }
 
   // Detect client location and use appropriate stream
