@@ -349,6 +349,21 @@ export function LayoutEditor({ layout, onReload }: { layout: Layout; onReload: (
   };
 
   /**
+   * The inspector's − and + buttons: the selected box moved (x, y) or
+   * resized (w, h) by one step, by the same rules as the arrow keys and
+   * Alt+arrows (moveBy, resizeBy); one change, or the reason it was not done.
+   */
+  const stepBox = (field: "x" | "y" | "w" | "h", by: -1 | 1): ArrangeReason | null => {
+    if (!ownGrid || !selected) return null;
+    const across = field === "x" || field === "w" ? by : 0;
+    const down = field === "y" || field === "h" ? by : 0;
+    const result = (field === "w" || field === "h" ? resizeBy : moveBy)(items, [selected.id], across, down, ownGrid.rows, on);
+    if (!result.ok) return result.reason;
+    commit(result.items);
+    return null;
+  };
+
+  /**
    * Home's "Fit": every box under its minimum for this layout's area grown
    * to it, what is below moved down and steps taken back from boxes with
    * room to spare (fitItems, home-fit.ts); one change. False when it cannot.
@@ -717,6 +732,7 @@ export function LayoutEditor({ layout, onReload }: { layout: Layout; onReload: (
           onRemove={remove}
           onArrange={arrange}
           onBox={placeBox}
+          onStep={stepBox}
           onFit={surface === "home" ? fitHome : undefined}
         />
       </div>

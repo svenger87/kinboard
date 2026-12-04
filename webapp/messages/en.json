@@ -3823,6 +3823,18 @@
             "yName": "Distance from the top edge, in steps",
             "wName": "Width in steps",
             "hName": "Height in steps",
+            "less": {
+              "x": "Move left by one step",
+              "y": "Move up by one step",
+              "w": "One step narrower",
+              "h": "One step shorter"
+            },
+            "more": {
+              "x": "Move right by one step",
+              "y": "Move down by one step",
+              "w": "One step wider",
+              "h": "One step taller"
+            },
             "refused": {
               "out_of_bounds": "Not applied: the widget would leave the screen, or the value is not a whole number.",
               "below_minimum": "Not applied: the widget would be smaller than its minimum.",

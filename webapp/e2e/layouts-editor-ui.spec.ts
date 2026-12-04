@@ -61,10 +61,11 @@ const savedItem = (widget: string) => saved().find((i) => i.widget === widget);
 async function openEditor(
   browser: Browser,
   id = layoutId,
-  { session = {}, canvas = true }: { session?: Record<string, string>; canvas?: boolean } = {},
+  { session = {}, canvas = true, touch = false }: { session?: Record<string, string>; canvas?: boolean; touch?: boolean } = {},
 ): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width: 1440, height: 900 },
+    hasTouch: touch,
     serviceWorkers: "block",
     reducedMotion: "reduce",
     storageState: await api.storageState(),
@@ -639,6 +640,133 @@ test("the resize corner leaves a small box room to be grabbed: a 4x4 and a 16x8 
     await page.mouse.move(h.x + h.width / 2 + 2 * s, h.y + h.height / 2, { steps: 10 });
     await page.mouse.up();
     await expect.poll(async () => boxOf(small)).toEqual({ x: 26, y: 40, w: 6, h: 4 });
+    await page.context().close();
+  } finally {
+    await restore();
+  }
+});
+
+/**
+ * A finger on the screen, through the browser's own input pipeline (Chromium's
+ * DevTools protocol): touch events, pointer events and gestures as a touch
+ * screen sends them, not script-made events. From `from`, `steps` moves to `to`, lifted there.
+ */
+async function touchDrag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, steps = 12) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from.x, y: from.y }] });
+  for (let i = 1; i <= steps; i++) {
+    const x = from.x + ((to.x - from.x) * i) / steps;
+    const y = from.y + ((to.y - from.y) * i) / steps;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+}
+
+/** How far the resize corner reaches across (along the box's bottom row) and up and down (along its right column), in screen pixels. */
+async function cornerReach(page: Page, item: Locator) {
+  const b = (await item.locator("[data-editor-box]").boundingBox())!;
+  return page.evaluate(({ r, bt }) => {
+    const hits = (x: number, y: number) => !!document.elementFromPoint(x, y)?.closest(".react-resizable-handle");
+    let across = 0;
+    let down = 0;
+    for (let x = r - 80; x <= r + 80; x++) if (hits(x, bt - 2)) across++;
+    for (let y = bt - 80; y <= bt + 80; y++) if (hits(r - 2, y)) down++;
+    return { across, down };
+  }, { r: b.x + b.width, bt: b.y + b.height });
+}
+
+test("on a touch screen a tap selects a box, its corner is a 44px target and a drag on it resizes; a drag on the box still moves it", async ({ browser, browserName }) => {
+  test.skip(browserName !== "chromium", "touch through Chromium's DevTools protocol");
+  const restore = await seedLayout([
+    { id: "clock", widget: "clock", x: 0, y: 20, w: 16, h: 8, text: "M" },
+    { id: "photoCount", widget: "photoCount", x: 24, y: 40, w: 4, h: 4, text: "M" },
+  ]);
+  try {
+    const page = await openEditor(browser, layoutId, { touch: true });
+    const s = await step(page);
+    const clock = page.locator("[data-editor-item=clock]");
+    const small = page.locator("[data-editor-item=photoCount]");
+    // A tap selects: there is no hover on a touch screen to show the corner.
+    const c = (await clock.locator("[data-editor-box]").boundingBox())!;
+    await touchDrag(page, { x: c.x + c.width / 2, y: c.y + c.height / 2 }, { x: c.x + c.width / 2, y: c.y + c.height / 2 }, 1);
+    await expect(clock).toHaveAttribute("data-selected", "true");
+    await expect(page.getByTestId("inspector-title")).toBeVisible();
+    // The corner: at least 44 screen pixels each way, a finger's width.
+    const reach = await cornerReach(page, clock);
+    expect(reach.across, JSON.stringify(reach)).toBeGreaterThanOrEqual(44);
+    expect(reach.down, JSON.stringify(reach)).toBeGreaterThanOrEqual(44);
+    // Dragged two steps right and one down: two steps wider, one taller.
+    const corner = { x: c.x + c.width - 4, y: c.y + c.height - 4 };
+    await touchDrag(page, corner, { x: corner.x + 2 * s, y: corner.y + s });
+    await expect.poll(async () => boxOf(clock)).toEqual({ x: 0, y: 20, w: 18, h: 9 });
+    // The box itself, dragged by its middle, moves.
+    const m = (await clock.locator("[data-editor-box]").boundingBox())!;
+    const mid = { x: m.x + m.width / 3, y: m.y + m.height / 3 };
+    await touchDrag(page, mid, { x: mid.x + 2 * s, y: mid.y });
+    await expect.poll(async () => boxOf(clock)).toEqual({ x: 2, y: 20, w: 18, h: 9 });
+
+    // A small box, selected: the corner reaches out past it to stay 44px, and its middle still moves it.
+    const sb = (await small.locator("[data-editor-box]").boundingBox())!;
+    await touchDrag(page, { x: sb.x + sb.width / 2, y: sb.y + sb.height / 2 }, { x: sb.x + sb.width / 2, y: sb.y + sb.height / 2 }, 1);
+    await expect(small).toHaveAttribute("data-selected", "true");
+    const smallReach = await cornerReach(page, small);
+    expect(smallReach.across, JSON.stringify(smallReach)).toBeGreaterThanOrEqual(44);
+    expect(smallReach.down, JSON.stringify(smallReach)).toBeGreaterThanOrEqual(44);
+    const under = await page.evaluate(({ x, y }) => !document.elementFromPoint(x, y)?.closest(".react-resizable-handle"), { x: sb.x + sb.width / 2, y: sb.y + sb.height / 2 });
+    expect(under).toBe(true);
+    // Its corner, grabbed outside the box where only the larger target reaches: two steps wider.
+    const out = { x: sb.x + sb.width + 6, y: sb.y + sb.height + 6 };
+    await touchDrag(page, out, { x: out.x + 2 * s, y: out.y });
+    await expect.poll(async () => boxOf(small)).toEqual({ x: 24, y: 40, w: 6, h: 4 });
+    await page.context().close();
+  } finally {
+    await restore();
+  }
+});
+
+test("the inspector's - and + buttons move and resize the selected box a step at a time, within its minimum", async ({ browser }) => {
+  const restore = await seedLayout([
+    { id: "clock", widget: "clock", x: 0, y: 20, w: 16, h: 8, text: "M" },
+    { id: "date", widget: "date", x: 18, y: 20, w: 12, h: 4, text: "M" },
+  ]);
+  try {
+    const page = await openEditor(browser);
+    const clock = page.locator("[data-editor-item=clock]");
+    await clock.locator("[data-editor-box]").click();
+    // Each a finger's size.
+    for (const field of ["x", "y", "w", "h"]) {
+      for (const way of ["less", "more"]) {
+        const b = (await page.getByTestId(`inspector-${field}-${way}`).boundingBox())!;
+        expect(Math.min(b.width, b.height), `${field}-${way}`).toBeGreaterThanOrEqual(44);
+      }
+    }
+    await page.getByTestId("inspector-w-more").click();
+    await expect.poll(async () => boxOf(clock)).toEqual({ x: 0, y: 20, w: 17, h: 8 });
+    await page.getByTestId("inspector-h-more").click();
+    await page.getByTestId("inspector-y-more").click();
+    await expect.poll(async () => boxOf(clock)).toEqual({ x: 0, y: 21, w: 17, h: 9 });
+    await page.getByTestId("inspector-x-more").click();
+    await expect(page.getByTestId("inspector-x")).toHaveValue("1");
+    // Onto the date (x 18): refused, said under the fields, nothing moved.
+    await page.getByTestId("inspector-w-more").click();
+    await expect(page.getByTestId("inspector-box-error")).toHaveAttribute("data-reason", "overlap");
+    await expect.poll(async () => boxOf(clock)).toEqual({ x: 1, y: 21, w: 17, h: 9 });
+    // Down to the clock's minimum (16x8) and no further.
+    await page.getByTestId("inspector-w-less").click();
+    await page.getByTestId("inspector-h-less").click();
+    await expect.poll(async () => boxOf(clock)).toEqual({ x: 1, y: 21, w: 16, h: 8 });
+    await expect(page.getByTestId("inspector-box-error")).toHaveCount(0);
+    await page.getByTestId("inspector-h-less").click();
+    await expect(page.getByTestId("inspector-box-error")).toHaveAttribute("data-reason", "below_minimum");
+    // Off the screen's left edge: refused.
+    await page.getByTestId("inspector-x-less").click();
+    await page.getByTestId("inspector-x-less").click();
+    await expect(page.getByTestId("inspector-box-error")).toHaveAttribute("data-reason", "out_of_bounds");
+    await expect.poll(async () => boxOf(clock)).toEqual({ x: 0, y: 21, w: 16, h: 8 });
+    // One undo takes back one step.
+    await page.keyboard.press("Control+z");
+    await expect.poll(async () => boxOf(clock)).toEqual({ x: 1, y: 21, w: 16, h: 8 });
     await page.context().close();
   } finally {
     await restore();
