@@ -4,7 +4,7 @@ import { POST as servicesPost } from "../src/app/api/homeassistant/services/rout
 import { GET as historyGet } from "../src/app/api/homeassistant/history/route";
 import { GET as statisticsGet } from "../src/app/api/homeassistant/statistics/route";
 import { GET as cameraGet } from "../src/app/api/homeassistant/camera/route";
-import { STUB_FAMILY, routeDbAnswer, rows, stubCookie, useRouteDbStub } from "./helpers/route-db-stub";
+import { STUB_FAMILY, routeDbAnswer, rows, stubCookie, installRouteDbStub } from "./helpers/route-db-stub";
 
 /**
  * The Home Assistant routes put parts of the request into the path of a
@@ -19,7 +19,7 @@ import { STUB_FAMILY, routeDbAnswer, rows, stubCookie, useRouteDbStub } from "./
  * upstream saw nothing.
  */
 
-useRouteDbStub();
+installRouteDbStub();
 
 const HA = "http://ha.route-paths.invalid";
 const realFetch = globalThis.fetch;

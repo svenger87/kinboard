@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { NextRequest } from "next/server";
 import { POST as webrtcPost } from "../src/app/api/cameras/webrtc/route";
-import { STUB_FAMILY, routeDbAnswer, rows, stubCookie, useRouteDbStub } from "./helpers/route-db-stub";
+import { STUB_FAMILY, routeDbAnswer, rows, stubCookie, installRouteDbStub } from "./helpers/route-db-stub";
 
 /**
  * /api/cameras/webrtc has two forms. `camera_id` looks the camera up in the
@@ -15,7 +15,7 @@ import { STUB_FAMILY, routeDbAnswer, rows, stubCookie, useRouteDbStub } from "./
  * stand-in database and a stand-in go2rtc that records what it is asked.
  */
 
-useRouteDbStub();
+installRouteDbStub();
 
 const GO2RTC = "http://go2rtc.webrtc-src.invalid";
 const realFetch = globalThis.fetch;

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { NextRequest } from "next/server";
 import { GET as imageGet } from "../src/app/api/immich/image/route";
-import { STUB_FAMILY, routeDbAnswer, rows, stubCookie, useRouteDbStub } from "./helpers/route-db-stub";
+import { STUB_FAMILY, routeDbAnswer, rows, stubCookie, installRouteDbStub } from "./helpers/route-db-stub";
 
 /**
  * /api/immich/image passes a photo from the family's Immich through to a
@@ -16,7 +16,7 @@ import { STUB_FAMILY, routeDbAnswer, rows, stubCookie, useRouteDbStub } from "./
  * Runs in process against a stand-in database and a stand-in Immich.
  */
 
-useRouteDbStub();
+installRouteDbStub();
 
 const IMMICH = "http://immich.image-proxy.invalid";
 const ASSET = "0b6f8a3e-2a4c-4d7e-9f10-123456789abc";

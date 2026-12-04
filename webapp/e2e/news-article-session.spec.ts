@@ -6,7 +6,7 @@ import { JSDOM } from "jsdom";
 import { GET as articleGet } from "../src/app/api/news/article/route";
 import { TtlCache } from "../src/lib/ttl-cache";
 import { isPrivateOrLoopbackHostname } from "../src/lib/validate-external-url";
-import { SESSION_ROW, STUB_FAMILY, routeDbAnswer, stubCookie, useRouteDbStub } from "./helpers/route-db-stub";
+import { SESSION_ROW, STUB_FAMILY, routeDbAnswer, stubCookie, installRouteDbStub } from "./helpers/route-db-stub";
 
 /**
  * Reader mode (/api/news/article) makes the server fetch a news page.
@@ -25,7 +25,7 @@ import { SESSION_ROW, STUB_FAMILY, routeDbAnswer, stubCookie, useRouteDbStub } f
  * request that got past it is recorded in `pages`.
  */
 
-useRouteDbStub();
+installRouteDbStub();
 
 const realFetch = globalThis.fetch;
 let pages: string[] = [];
