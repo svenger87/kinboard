@@ -4070,6 +4070,12 @@ export type Database = {
         }
         Returns: boolean
       }
+      todo_last_award_day: {
+        Args: {
+          p_todo: string
+        }
+        Returns: string
+      }
       todo_log: {
         Args: {
           t: Database["public"]["Tables"]["todos"]["Row"]
