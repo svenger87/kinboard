@@ -56,3 +56,37 @@ export function toCalendarEvent(
     recurrence_rule: event.recurrence_rule ?? undefined,
   };
 }
+
+/**
+ * The last instant an event covers: one millisecond before its end, or its
+ * start for a zero-length event.
+ *
+ * An end is exclusive. A film from 20:00 to 00:00 ends as the next day
+ * begins and is not on that day at all, but reading `end` as a day put it
+ * on both — in the week's all-day row across two days, in two month cells,
+ * and in the next day's list. One millisecond earlier is the right day for
+ * every all-day form too: the inclusive ends every writer stores today
+ * (12:00 UTC or local 23:59:59.999 of the last day) and the exclusive
+ * local midnight of old imported rows. lib/school-day-rule.ts's
+ * lastDayCovered applies the same rule on the server.
+ */
+export function lastCoveredInstant(event: { start: Date; end: Date }): Date {
+  const start = event.start.getTime();
+  const end = event.end.getTime();
+  return end > start ? new Date(end - 1) : event.start;
+}
+
+const localDayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+/** Whether any part of the event falls on `day` (local days). */
+export function eventCoversDay(event: { start: Date; end: Date }, day: Date): boolean {
+  const first = localDayStart(event.start).getTime();
+  const last = localDayStart(lastCoveredInstant(event)).getTime();
+  const d = localDayStart(day).getTime();
+  return d >= first && d <= last;
+}
+
+/** Whether the event covers more than one local day. */
+export function spansSeveralDays(event: { start: Date; end: Date }): boolean {
+  return localDayStart(lastCoveredInstant(event)).getTime() > localDayStart(event.start).getTime();
+}
