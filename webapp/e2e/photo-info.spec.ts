@@ -135,6 +135,29 @@ test.describe("the printed place: town and country", () => {
     expect(fromNominatim({ city: "Singapore", country: "Singapore" })).toBe("Singapore");
   });
 
+  test("a name offered in two scripts is printed once, in the first", () => {
+    // Nominatim, asked in Chinese, answers some fields with both
+    // script forms joined by "; " — the country as "美国;美國". The
+    // label must not name the country twice (the shapes below are
+    // its real answers for Honolulu and Paris).
+    expect(
+      fromNominatim({ city: "檀香山", county: "Honolulu County", state: "夏威夷州", country: "美国;美國" }),
+    ).toBe("檀香山, 美国");
+    expect(
+      fromNominatim({ city: "巴黎", state: "法兰西岛大区;法蘭西島大區", country: "法国;法國" }),
+    ).toBe("巴黎, 法国");
+    // The doubling can ride on the place level too, when no town is named.
+    expect(fromNominatim({ state: "夏威夷州;夏威夷州", country: "美国;美國" })).toBe("夏威夷州, 美国");
+  });
+
+  test("the country is not repeated when a level already names it", () => {
+    expect(
+      fromNominatim({ city: "Honolulu", county: "Honolulu County", state: "Hawaii", country: "United States" }),
+    ).toBe("Honolulu, United States");
+    expect(fromNominatim({ state: "United States", country: "United States" })).toBe("United States");
+    expect(fromPhoton({ city: "Singapore", country: "SINGAPORE" })).toBe("Singapore");
+  });
+
   test("one level on its own is printed as it stands", () => {
     expect(fromPhoton({ country: "Japan" })).toBe("Japan");
     expect(fromPhoton({ state: "Washington", country: "United States" })).toBe("Washington, United States");
