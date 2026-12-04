@@ -39,7 +39,7 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { useFamilyStore } from "@/stores/family-store";
 import { useDevices, useUpdateDevice, useDeleteDevice, usePeople } from "@/hooks/use-supabase-queries";
-import { useSetDeviceOwner } from "@/hooks/use-device-owner";
+import { useSetDeviceKiosk, useSetDeviceOwner } from "@/hooks/use-device-owner";
 import {
   Select,
   SelectContent,
@@ -99,6 +99,7 @@ export default function DevicesSettingsPage() {
   const updateDevice = useUpdateDevice();
   const deleteDevice = useDeleteDevice();
   const setOwner = useSetDeviceOwner();
+  const setKiosk = useSetDeviceKiosk();
   const { data: people = [] } = usePeople();
   const { data: layouts } = useLayouts();
   const { data: layoutDefaults } = useLayoutDefaults();
@@ -149,18 +150,22 @@ export default function DevicesSettingsPage() {
     }
   };
 
+  // Removing a device and the kiosk switch are routes of their own, behind
+  // the settings PIN on the server; "pin_required" puts the PIN screen back up.
   const handleDeleteDevice = async (id: string) => {
     try {
       await deleteDevice.mutateAsync(id);
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.message === "pin_required") return;
       toast.error(t("deleteFailed"));
     }
   };
 
   const handleToggleKiosk = async (id: string, isKiosk: boolean) => {
     try {
-      await updateDevice.mutateAsync({ id, is_kiosk: isKiosk });
-    } catch {
+      await setKiosk.mutateAsync({ id, isKiosk });
+    } catch (err) {
+      if (err instanceof Error && err.message === "pin_required") return;
       toast.error(t("settingFailed"));
     }
   };
@@ -420,7 +425,7 @@ export default function DevicesSettingsPage() {
                                 aria-label={t("kioskToggleAria", { name: device.name })}
                                 checked={device.is_kiosk ?? false}
                                 onCheckedChange={(checked) => handleToggleKiosk(device.id, checked)}
-                                disabled={updateDevice.isPending}
+                                disabled={setKiosk.isPending}
                               />
                             </div>
                           </TooltipTrigger>

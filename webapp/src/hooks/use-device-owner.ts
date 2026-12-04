@@ -46,6 +46,42 @@ export function useSetDeviceOwner() {
   });
 }
 
+/**
+ * Switch a device to a wall screen, or back. A parent's setting under
+ * Settings -> Devices: PUT /api/devices/[id]/kiosk checks the settings PIN,
+ * and is the only way to write it (migrations/116_device_removal_server_only.sql).
+ */
+export function useSetDeviceKiosk() {
+  const qc = useQueryClient();
+  const familyId = useFamilyStore((s) => s.family?.id);
+  return useMutation({
+    mutationFn: async ({ id, isKiosk }: { id: string; isKiosk: boolean }) => {
+      const r = await fetch(`/api/devices/${id}/kiosk`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_kiosk: isKiosk }),
+      });
+      if (!r.ok) {
+        if (await isPinRequired(r)) {
+          relockSettings();
+          throw new Error("pin_required");
+        }
+        const body = (await r.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? `device: ${r.status}`);
+      }
+      return ((await r.json()) as { device: Device }).device;
+    },
+    onSuccess: (device) => {
+      if (familyId) {
+        qc.invalidateQueries({ queryKey: queryKeys.devices(familyId) });
+        qc.invalidateQueries({ queryKey: ["layouts", familyId, "device", device.id] });
+      }
+      const { device: current, setDevice } = useFamilyStore.getState();
+      if (current?.id === device.id) setDevice(device);
+    },
+  });
+}
+
 const noSubscribe = () => () => {};
 const serverStart = () => false;
 

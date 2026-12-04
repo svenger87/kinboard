@@ -9,7 +9,8 @@ import { dbContainer } from "./whole-database";
  * against the stack's database: the column and what deleting the person does
  * to it, that the migration runs again on the next boot without a change, and
  * the grants -- a family token can still write everything else about a device
- * (the heartbeat, a rename, the kiosk switch) but not who it belongs to.
+ * (the heartbeat, a rename) but not who it belongs to, nor whether it is a wall
+ * screen (116_device_removal_server_only.sql).
  *
  * In a family of its own, removed afterwards. Needs a running stack:
  * FAMILY_CODE says there is one (e2e.yml sets it).
@@ -84,7 +85,9 @@ test("the grants migration runs again on the next boot and changes nothing", () 
   // from scratch (077's writes, narrowed, and the reads). Not 077 again: it
   // would hand the identifiers back to the browser until 106 ran, and a spec
   // running beside this one would see that.
-  const files = ["migrations/106_device_identifier_columns.sql"]
+  // 116_device_removal_server_only.sql after it, as on a boot: it takes the
+  // delete and the kiosk switch back from the browser.
+  const files = ["migrations/106_device_identifier_columns.sql", "migrations/116_device_removal_server_only.sql"]
     .map((f) => readFileSync(join(process.cwd(), "docker", f), "utf8"));
   const grants = () => psql(`SELECT string_agg(grantee || ':' || privilege_type || ':' || column_name, ',' ORDER BY grantee, privilege_type, column_name)
     FROM information_schema.column_privileges WHERE table_name = 'devices' AND grantee IN ('anon', 'authenticated')`);
@@ -98,11 +101,14 @@ test("the grants migration runs again on the next boot and changes nothing", () 
 // layout_id (086_layouts.sql, written only by the server): which layout it shows.
 // display_policy (099_device_display_policy.sql, PUT /api/devices/[id]/display): a wall screen's display rules.
 const SERVER_WRITES = new Set(["person_id", "screen", "layout_id", "display_policy"]);
+// is_kiosk (116_device_removal_server_only.sql, PUT /api/devices/[id]/kiosk):
+// read by the browser, inserted with a new row as before, updated only by the server.
+const SERVER_UPDATES = new Set(["is_kiosk"]);
 // Neither read nor written by the browser (106_device_identifier_columns.sql):
 // what the session routes check before they hand out a session.
 const SERVER_ONLY = new Set(["hardware_id", "fingerprint", "fingerprint_history"]);
 
-test("grants: a family token writes every column of a device but person_id, screen, layout_id, display_policy and the identifiers; anon nothing", () => {
+test("grants: a family token writes every column of a device but person_id, screen, layout_id, display_policy, is_kiosk (insert only) and the identifiers; anon nothing", () => {
   const cols = psql(`SELECT column_name FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'devices' ORDER BY ordinal_position`).split("\n");
   expect(cols).toContain("person_id");
@@ -113,7 +119,8 @@ test("grants: a family token writes every column of a device but person_id, scre
         || '|' || has_column_privilege('${role}', 'public.devices', '${col}', 'INSERT')
         || '|' || has_column_privilege('${role}', 'public.devices', '${col}', 'SELECT')`);
       const want = role === "anon" || SERVER_ONLY.has(col) ? "false|false|false"
-        : SERVER_WRITES.has(col) ? "false|false|true" : "true|true|true";
+        : SERVER_WRITES.has(col) ? "false|false|true"
+        : SERVER_UPDATES.has(col) ? "false|true|true" : "true|true|true";
       expect(can, `${role} ${col}`).toBe(want);
     }
     // Not through a table-level grant either.
@@ -126,9 +133,9 @@ test("grants: a family token writes every column of a device but person_id, scre
   expect(psql(`SELECT count(*) FROM pg_policies WHERE tablename = 'devices' AND policyname = 'devices_family_scope'`)).toBe("1");
 });
 
-test("a family token: the heartbeat, a rename and the kiosk switch still write; who it belongs to does not", () => {
+test("a family token: the heartbeat and a rename still write; who it belongs to does not", () => {
   const beat = asFamily("authenticated", FAMILY,
-    `UPDATE devices SET last_seen = now(), name = 'claude-owner-phone', is_kiosk = false WHERE id = '${DEVICE}' RETURNING id;`);
+    `UPDATE devices SET last_seen = now(), name = 'claude-owner-phone' WHERE id = '${DEVICE}' RETURNING id;`);
   expect(beat.ok, beat.out).toBe(true);
   expect(beat.out).toContain(DEVICE);
 

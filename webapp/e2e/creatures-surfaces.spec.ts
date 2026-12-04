@@ -260,19 +260,25 @@ test.describe("Belongs to is a parent's setting", () => {
     expect(grant).toBeGreaterThan(-1);
     expect(grant).toBeGreaterThan(sql.indexOf("REVOKE INSERT, UPDATE ON TABLE"));
     // Nothing that sorts after it grants the column back. Only
-    // 106_device_identifier_columns.sql names a privilege on devices since
-    // (it narrows the browser's reads and writes), and none of its writes
-    // names person_id.
+    // 106_device_identifier_columns.sql grants on devices since (it narrows
+    // the browser's reads and writes), and none of its writes names
+    // person_id; 116_device_removal_server_only.sql only takes privileges away.
     const all = readdirSync(join(join(ROOT, "docker"), "migrations")).map((f) => `migrations/${f}`).filter((f) => /^migrations\/\d{3}_.*\.sql$/.test(f)).sort();
     const later = all.slice(all.indexOf("migrations/077_device_owner.sql") + 1);
     const NARROWS = "migrations/106_device_identifier_columns.sql";
+    const REVOKES = "migrations/116_device_removal_server_only.sql";
     expect(later).toContain(NARROWS);
+    expect(later).toContain(REVOKES);
     for (const f of later) {
       const code = codeOnly(read(`docker/${f}`), { sql: true });
       if (f === NARROWS) {
         const writes = code.split(";").filter((st) => /\bGRANT\b/i.test(st) && /\b(INSERT|UPDATE|ALL)\b/i.test(st) && /\bdevices\b/.test(st));
         expect(writes.length, f).toBeGreaterThan(0);
         for (const st of writes) expect(st, f).not.toMatch(/\bperson_id\b/);
+        continue;
+      }
+      if (f === REVOKES) {
+        expect(code, f).not.toMatch(/\bGRANT\b/i);
         continue;
       }
       expect(code, f).not.toMatch(/(GRANT|REVOKE)[^;]*ON (TABLE )?(public\.)?devices\b/i);
