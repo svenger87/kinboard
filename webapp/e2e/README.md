@@ -84,6 +84,16 @@ raised, or joins start answering 429. For `next dev` both go in
 the stack specs, in the order and with the settings they need. It is the
 reference when a stack spec behaves differently on your machine.
 
+Which specs it runs is worked out, not listed (`e2e/ci-stack.ts`,
+`scripts/ci-stack-specs.mjs`): every browser spec and the whole `unit`
+project, in two halves; first, one at a time, the `*-migration` specs that
+use the database; phone-only specs in `mobile`; and a hand-picked set of
+layout specs in WebKit. A new spec runs there without being registered. One
+that needs something the CI stack doesn't have (a real Home Assistant, a dev
+server, a database it may empty) goes into `NOT_ON_THE_CI_STACK` with the
+reason; `ci-stack.spec.ts` fails on a spec that is in neither, and on a
+spec named in the workflow by hand.
+
 ## Writing a spec
 
 - **Prefer calling a function over reading source text.** A spec that imports

@@ -24,8 +24,11 @@ export default defineConfig({
   outputDir: "./e2e/results",
   timeout: 60_000,
   forbidOnly: !!process.env.CI,
+  // A retry keeps one bad moment on a runner from failing the job, but a
+  // test that needed one is flaky: e2e/flaky-reporter.ts lists it in the job
+  // summary and as a warning on the pull request, and the job stays green.
   retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }], ["./e2e/flaky-reporter.ts"]] : "list",
   use: {
     baseURL: BASE_URL,
     screenshot: "only-on-failure",

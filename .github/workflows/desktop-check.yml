@@ -1,0 +1,52 @@
+name: Desktop app check
+
+# The desktop app (desktop/, Tauri) is built only when a release is cut
+# (desktop.yml), so a change to its Rust code merged without ever being
+# compiled. This compiles it and runs its unit tests on every pull request
+# that touches desktop/, on the Ubuntu the Linux release build uses, with
+# the same system packages. No bundle, no signing, no secrets.
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["desktop/**", ".github/workflows/desktop-check.yml"]
+  push:
+    branches: [main]
+    paths: ["desktop/**", ".github/workflows/desktop-check.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Desktop app compiles and its tests pass (Linux)
+    # As desktop.yml's Linux build: the oldest supported Ubuntu.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Tauri's Linux prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl file libayatana-appindicator3-dev \
+            libfuse2 librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev patchelf
+      # target/ between runs, keyed on Cargo.lock and the toolchain: a cold
+      # build of the dependencies is most of the time this job takes.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: cargo check
+        run: cargo check --locked --all-targets
+      # The tests are plain functions (frame parsing, display policy, the
+      # lock); none opens a window, so no display is needed.
+      - name: cargo test
+        run: cargo test --locked

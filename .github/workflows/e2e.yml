@@ -36,10 +36,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Two runners side by side: Chromium runs the suite, WebKit the layout
-  # specs. Until 2026-11-10 they ran one after the other on one runner, after
-  # installing both engines' system packages (205 apt packages, 13 min, mostly
-  # WebKit's gstreamer), for 45 min in all. Each now installs only its own.
+  # Runners side by side: Chromium runs the suite in two halves, WebKit the
+  # layout specs. Until 2026-11-10 they ran one after the other on one runner,
+  # after installing both engines' system packages (205 apt packages, 13 min,
+  # mostly WebKit's gstreamer), for 45 min in all. Each now installs only its
+  # own. Each half boots a stack of its own: since December 2026 the suite is
+  # every spec that needs a stack (scripts/ci-stack-specs.mjs), not a list
+  # written by hand that 53 browser specs were missing from.
   smoke:
     name: ${{ matrix.name }}
     strategy:
@@ -47,8 +50,13 @@ jobs:
       matrix:
         include:
           - engine: chromium
-            name: Boot stack + smoke
+            shard: 1
+            name: Boot stack + smoke (1 of 2)
+          - engine: chromium
+            shard: 2
+            name: Boot stack + smoke (2 of 2)
           - engine: webkit
+            shard: 1
             name: Boot stack + WebKit layout
     # Not ubuntu-latest: that became 26.04 in November 2026, and Playwright
     # 1.59 has no Chromium for it ("does not support chromium on
@@ -244,7 +252,7 @@ jobs:
       # mid-migration: a point redemption inserted between creatures-migration's
       # backfill and its NOT NULL failed the run (2026-11-19).
       - name: Run the migration specs, one at a time
-        if: matrix.engine == 'chromium'
+        if: matrix.engine == 'chromium' && matrix.shard == 1
         env:
           FAMILY_CODE: DEMO01
           PLAYWRIGHT_BASE_URL: http://localhost:3001
@@ -252,12 +260,9 @@ jobs:
           TIEDENWERK_SERVICE_ROLE_KEY="$(grep -E '^SERVICE_ROLE_KEY=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
           echo "::add-mask::$TIEDENWERK_SERVICE_ROLE_KEY"
           export TIEDENWERK_SERVICE_ROLE_KEY SUPABASE_URL="http://localhost:3001" POSTGREST_URL="http://localhost:3010"
-          npx playwright test e2e/image-url-migration-live.spec.ts e2e/catalogue-migration.spec.ts e2e/rooms-migration.spec.ts e2e/oauth-migration.spec.ts e2e/holiday-region-migration.spec.ts e2e/creatures-migration.spec.ts --project=desktop --project=unit --workers=1
+          # Every unit spec named *-migration that talks to the stack's database (e2e/ci-stack.ts).
+          npx playwright test $(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs serial) --project=desktop --project=unit --workers=1
 
-      # calendar-layout.spec.ts is pure logic (no browser, no stack) but
-      # rides along here because Playwright is the only test runner in
-      # the project — it costs a couple of seconds.
-      #
       # pocket-money-live and event-search-live call the SQL functions and
       # PostgREST directly with the service role, which is the only place CI
       # runs migrations/063_pocket_money_booking.sql's guards (overdraw,
@@ -284,7 +289,17 @@ jobs:
           echo "::add-mask::$TIEDENWERK_SERVICE_ROLE_KEY"
           echo "::add-mask::$JWT_SECRET"
           export TIEDENWERK_SERVICE_ROLE_KEY JWT_SECRET SUPABASE_URL="http://localhost:3001" POSTGREST_URL="http://localhost:3010"
-          npx playwright test e2e/smoke.spec.ts e2e/same-origin-live.spec.ts e2e/calendar-layout.spec.ts e2e/rls-coverage.spec.ts e2e/health-endpoint.spec.ts e2e/home-hero-layout.spec.ts e2e/dialog-ceiling-layout.spec.ts e2e/timer-widget-layout.spec.ts e2e/task-events-ui.spec.ts e2e/tasks-widget-ui.spec.ts e2e/weather-rain-chance-ui.spec.ts e2e/location-autocomplete-ui.spec.ts e2e/media-widget-layout.spec.ts e2e/messages-broadcast.spec.ts e2e/message-state.spec.ts e2e/automation-layout.spec.ts e2e/media-browse-flow.spec.ts e2e/meal-plan-read-only.spec.ts e2e/mcp-oauth-flow.spec.ts e2e/soft-delete-integration.spec.ts e2e/pocket-money-live.spec.ts e2e/event-search-live.spec.ts e2e/holiday-region-ui.spec.ts e2e/holiday-widget-ui.spec.ts e2e/school-sync-ui.spec.ts e2e/school-holiday-sync-db.spec.ts e2e/school-holidays-grants.spec.ts e2e/todo-turns-db.spec.ts e2e/todo-done-by-db.spec.ts e2e/point-adjustments-db.spec.ts e2e/family-delete-db.spec.ts e2e/todo-turns-ui.spec.ts e2e/camera-takeover-grants.spec.ts e2e/route-transition-layout.spec.ts e2e/calendar-day-tap-layout.spec.ts e2e/holiday-widgets-ui.spec.ts e2e/timetable-holidays-ui.spec.ts e2e/schedule-page-holidays-ui.spec.ts e2e/calendar-school-holidays-ui.spec.ts e2e/time-zone-ui.spec.ts e2e/settings-search-ui.spec.ts e2e/timer-pause-ui.spec.ts e2e/timer-presets-ui.spec.ts e2e/timer-alarm-ui.spec.ts e2e/pocket-money-grants.spec.ts e2e/creature-reactions-live.spec.ts e2e/creature-mood-live.spec.ts e2e/creatures-live.spec.ts e2e/creatures-surfaces-live.spec.ts e2e/device-owner-db.spec.ts e2e/device-owner-pin.spec.ts e2e/emoji-picker-ui.spec.ts e2e/creature-shop-live.spec.ts e2e/creature-shop-ui-live.spec.ts e2e/stale-chunk-recovery-ui.spec.ts e2e/reward-decisions-live.spec.ts e2e/assistant-trust-live.spec.ts e2e/shopping-phone-layout.spec.ts e2e/pocket-money-realtime-live.spec.ts e2e/calendar-repeat.spec.ts e2e/event-series-live.spec.ts e2e/weather-effects-ui.spec.ts e2e/motion-ui.spec.ts e2e/festivals-ui.spec.ts e2e/birthday-theme-ui.spec.ts e2e/creatures-on-home-ui.spec.ts e2e/shop-prices-ui.spec.ts e2e/growth-points-ui.spec.ts e2e/restore.spec.ts e2e/restore-reason-ui.spec.ts e2e/layouts-db.spec.ts e2e/layouts-api-live.spec.ts e2e/layouts-screensaver-live.spec.ts e2e/layouts-editor-ui.spec.ts e2e/layouts-settings-ui.spec.ts e2e/screensaver-preview-ui.spec.ts e2e/settings-sticky-header-ui.spec.ts e2e/nav-icons-only-ui.spec.ts e2e/creatures-weather-ui.spec.ts e2e/barcode-scanner-ui.spec.ts e2e/join-header-layout.spec.ts e2e/pwa-no-service-worker.spec.ts e2e/desktop-notifications-db.spec.ts e2e/desktop-notifications-live.spec.ts e2e/birthday-year-known-db.spec.ts e2e/birthday-contact-source-db.spec.ts e2e/news-session-family-live.spec.ts --project=desktop --project=unit e2e/notification-area-db.spec.ts e2e/notification-area-live.spec.ts e2e/session-states-live.spec.ts e2e/device-removal-db.spec.ts e2e/device-removal-pin-live.spec.ts e2e/todo-plain-tick-db.spec.ts e2e/phone-top-and-fields.spec.ts
+          # Every browser spec but the few e2e/ci-stack.ts opts out (with the
+          # reason), and the whole unit project but the migrations above: a
+          # unit spec that needs the stack runs here, one that doesn't costs a
+          # second. Split in two halves, one per runner.
+          specs="$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs chromium)"
+          npx playwright test $specs --project=desktop --project=unit --shard=${{ matrix.shard }}/2
+          # Specs that only mean something on a phone skip in desktop. The
+          # script exits non-zero when there are none.
+          if [ "${{ matrix.shard }}" = 1 ] && mobile="$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs mobile)"; then
+            npx playwright test $mobile --project=mobile
+          fi
 
       # A job of its own (the matrix above) so a WebKit-only failure reads as one at a glance rather
       # than as "the smoke suite is flaky". Most of the suite reads source files
@@ -302,21 +317,17 @@ jobs:
         # pocket-money-realtime-live reads the live-update stream as a family
         # from Node, as the smoke step does.
         #
-        # layouts-screensaver-live checks a designed screensaver's boxes to the
-        # pixel, so it runs here too. layouts-editor-ui and layouts-settings-ui
-        # do not: the app navigates to the same URL again shortly after a page
-        # loads, which WebKit does late enough to interrupt the settings spec's
-        # next page.goto and to remount the editor under the editor spec's
-        # first drag (#378). Both run under Chromium in the smoke step.
+        # The list is chosen by hand, in e2e/ci-stack.ts (WEBKIT), with why
+        # two layout specs are not on it.
         run: |
           export SUPABASE_URL="http://localhost:3001"
-          npx playwright test e2e/same-origin-live.spec.ts e2e/home-hero-layout.spec.ts e2e/dialog-ceiling-layout.spec.ts e2e/timer-widget-layout.spec.ts e2e/media-widget-layout.spec.ts e2e/messages-broadcast.spec.ts e2e/automation-layout.spec.ts e2e/holiday-region-ui.spec.ts e2e/time-zone-ui.spec.ts e2e/holiday-widget-ui.spec.ts e2e/school-sync-ui.spec.ts e2e/route-transition-layout.spec.ts e2e/calendar-day-tap-layout.spec.ts e2e/holiday-widgets-ui.spec.ts e2e/timetable-holidays-ui.spec.ts e2e/schedule-page-holidays-ui.spec.ts e2e/calendar-school-holidays-ui.spec.ts e2e/settings-search-ui.spec.ts e2e/creatures-surfaces-live.spec.ts e2e/emoji-picker-ui.spec.ts e2e/creature-shop-ui-live.spec.ts e2e/stale-chunk-recovery-ui.spec.ts e2e/reward-decisions-live.spec.ts e2e/assistant-trust-live.spec.ts e2e/shopping-phone-layout.spec.ts e2e/pocket-money-realtime-live.spec.ts e2e/motion-ui.spec.ts e2e/festivals-ui.spec.ts e2e/birthday-theme-ui.spec.ts e2e/layouts-screensaver-live.spec.ts e2e/join-header-layout.spec.ts e2e/pwa-no-service-worker.spec.ts e2e/phone-top-and-fields.spec.ts --project=webkit
+          npx playwright test $(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs webkit) --project=webkit
 
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ matrix.engine }}-${{ github.run_attempt }}
+          name: playwright-report-${{ matrix.engine }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: webapp/playwright-report/
           retention-days: 7
 
@@ -324,7 +335,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-results-${{ matrix.engine }}-${{ github.run_attempt }}
+          name: playwright-results-${{ matrix.engine }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: webapp/e2e/results/
           retention-days: 7
 
@@ -344,7 +355,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: stack-logs-${{ matrix.engine }}-${{ github.run_attempt }}
+          name: stack-logs-${{ matrix.engine }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: /tmp/stack-logs/
           retention-days: 7
 
