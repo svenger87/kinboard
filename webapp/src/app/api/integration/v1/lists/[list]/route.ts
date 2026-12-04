@@ -5,11 +5,13 @@ import { logApiError } from "@/lib/api-error";
 import { familyTimeZone } from "@/lib/family-time";
 import {
   LISTS,
+  MAX_ITEMS,
   QUANTITY_COLUMNS,
   RECURRENCE_COLUMNS,
   isListId,
   itemDue,
   itemSummary,
+  readListRows,
   toListItem,
   type ListItem,
 } from "@/lib/integration-lists";
@@ -26,9 +28,6 @@ import { liveShoppingSyncDeps, reconcileShoppingList } from "@/lib/integration-s
 import { destructiveLimitResponse } from "@/lib/integration-limits";
 
 export const dynamic = "force-dynamic";
-
-/** Enough for a household's list; beyond this something is wrong, not busy. */
-export const MAX_ITEMS = 500;
 
 /**
  * GET/POST /api/integration/v1/lists/{list}
@@ -57,26 +56,20 @@ export async function GET(
       .filter(Boolean)
       .join(", ");
 
-    let query = (supabase as any)
-      .from(def.table)
-      .select(columns)
-      .eq("family_id", context.familyId)
-      .limit(MAX_ITEMS);
-
-    // Only one of the two tables has a recycle bin; asking the other for
-    // deleted_at would be an error, not an empty filter.
-    if (def.softDeletes) query = query.is("deleted_at", null);
-
-    const { data, error } = await query;
-    if (error) {
+    // Open items first, then the most recent ticked ones, at most MAX_ITEMS,
+    // and `has_more` when the cap cut anything (readListRows).
+    let page: Awaited<ReturnType<typeof readListRows>>;
+    try {
+      page = await readListRows(supabase, def, context.familyId, columns, MAX_ITEMS);
+    } catch (error) {
       await logApiError(`integration/lists/${list}`, error);
       return NextResponse.json({ error: "Could not read the list", code: "internal_error" }, { status: 500 });
     }
 
     // A recurring task's status depends on what "today" is for the family.
     const at = { now: new Date(), timeZone: list === "tasks" ? await familyTimeZone(context.familyId) : null };
-    const items: ListItem[] = ((data ?? []) as Record<string, unknown>[]).map((r) => toListItem(def, r, at));
-    return NextResponse.json({ list, items });
+    const items: ListItem[] = page.rows.map((r) => toListItem(def, r, at));
+    return NextResponse.json({ list, items, has_more: page.has_more });
   });
 }
 

@@ -53,7 +53,7 @@ family's screens (`announcements:write`).
 
 | Tool | What it does | Permission | Notes |
 |---|---|---|---|
-| `list_calendar_events` | Events overlapping a date and time range | `family:read` | Reads |
+| `list_calendar_events` | Events overlapping a date and time range | `family:read` | Reads. At most 500 events, earliest first; `has_more` says the range held more |
 | `search_calendar_events` | Find appointments by name: the title, place or description contains the words, ignoring case | `family:read` | Reads. From today to 365 days ahead unless a range is given (at most 370 days); at most 100 events, earliest first |
 | `list_writable_calendars` | The calendars an event can be added to, including connected Google and CalDAV calendars | `family:read` | Reads. An event is always created on a calendar picked from this list |
 | `create_calendar_event` | Add a timed or all-day event, optionally for someone | `calendar:write` | Adds, outside Tiedenwerk: written through to Google or CalDAV when the calendar is connected; the assistant is told to report a sync failure. Without a time it asks first (all day, or when?); without a person it adds the event, then asks once who it's for |
@@ -106,7 +106,7 @@ own permission.
 
 | Tool | What it does | Permission | Notes |
 |---|---|---|---|
-| `list_tasks` | The active tasks, with whether they're done and when they're due; for a task people take turns at, who takes part and whose turn it is today | `family:read` | Reads |
+| `list_tasks` | The tasks (not those in the recycle bin), with whether they're done and when they're due; for a task people take turns at, who takes part and whose turn it is today | `family:read` | Reads. Open tasks first, then done ones, newest first; at most 500, and `has_more` says older done tasks were left out |
 | `create_task` | Add a task. Optionally for someone, with a due date, repeating (once, daily, weekly, every other week, monthly, or on picked weekdays), with a priority (high, medium, low), an icon and points (0 to 10,000). A repeating task can also go round between people who take turns | `tasks:write` | Adds. The assistant never invents a due date, an assignee or a repetition; when you left them out it asks once afterwards |
 | `create_tasks` | Add several tasks at once, up to 15, each with the same choices as `create_task`: a morning routine, a packing list, the chores for the week | `tasks:write` | Adds. All are added or none: if one of them can't be saved, none is, and the assistant hears which one and why. It shows you the list and waits for your yes before adding them |
 | `complete_task` | Mark a task done. A repeating task is done for today, in the family's time zone, and comes due again on its next day | `tasks:write` | Changes. A child's task with points awards them, just as ticking it off on a screen does |
@@ -150,7 +150,7 @@ for example) it asks once for the whole list, not task by task.
 
 | Tool | What it does | Permission | Notes |
 |---|---|---|---|
-| `list_shopping_items` | The shopping list, with how much of each item | `family:read` | Reads |
+| `list_shopping_items` | The shopping list, with how much of each item | `family:read` | Reads. Items still to buy first, then ticked-off ones; at most 500, and `has_more` says older ticked-off items were left out |
 | `add_shopping_item` | Add an item, optionally with a quantity ("2", "500 g", "1 Packung") | `shopping:write` | Adds, outside Tiedenwerk when Bring! sync is on. If the item is already on the list and not ticked off, it is merged into it instead (see below) |
 | `check_shopping_item` | Mark an item bought | `shopping:write` | Changes |
 | `uncheck_shopping_item` | Mark an item not bought | `shopping:write` | Changes |
@@ -195,9 +195,9 @@ see the list and use the + button on the item that's already there.
 
 | Tool | What it does | Permission | Notes |
 |---|---|---|---|
-| `list_notes` | The 100 newest notes | `notes:read` | Reads |
+| `list_notes` | The 100 newest notes, each typed or drawn | `notes:read` | Reads. `has_more` says there are older ones. A drawn note is handwriting: the assistant sees that it is there, not what it says |
 | `create_note` | Add a note | `notes:write` | Adds |
-| `update_note` | Change a note's text, or pin or unpin it | `notes:write` | Changes. The previous text is not kept |
+| `update_note` | Change a note's text, or pin or unpin it | `notes:write` | Changes. The previous text is not kept. A drawn note can be pinned or unpinned, but its text can't be edited |
 | `delete_note` | Delete a note | `notes:write` | Changes. Goes to the recycle bin; `restore_note` brings it back |
 
 > "Make a note: the plumber comes on Friday at 8." · "Notier: Der Klempner kommt Freitag um 8."

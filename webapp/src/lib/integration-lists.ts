@@ -22,6 +22,7 @@
 import { dayKeyIn, isRecurring, isTodoOpen } from "@/lib/todo-recurrence";
 import { formatQuantity } from "@/lib/shopping-merge";
 import { todayPerson } from "@/lib/todo-turns";
+import { takePage } from "@/lib/integration-page";
 
 export type ListId = "shopping" | "tasks";
 
@@ -145,6 +146,48 @@ export function toListItem(
   }
   if (task.track_completion) item.track_completion = true;
   return item;
+}
+
+/** The most items one GET /lists/{list} returns. */
+export const MAX_ITEMS = 500;
+
+/**
+ * The rows of a list, open items first, newest first within each group, at
+ * most `max` of them, and whether more exist.
+ *
+ * Without an order the database hands back whichever 500 rows it likes, and
+ * ticked items are never cleared on their own — a family past 500 rows lost
+ * open tasks from Home Assistant and from `list_tasks` at random. Ordering
+ * by the done column first means the cap only ever cuts the oldest ticked
+ * items, and open ones are dropped only if there are more than `max` open
+ * items, which `has_more` then says.
+ *
+ * A repeating task's done column stays false (it is done until due again,
+ * which toListItem derives), so it always sorts with the open items. A null
+ * `checked` is unticked, hence nulls first. Newest first is the order the
+ * task and shopping pages use; `id` breaks ties so the cut is stable.
+ */
+export async function readListRows(
+  db: any,
+  def: ListDef,
+  familyId: string,
+  columns: string,
+  max = MAX_ITEMS,
+): Promise<{ rows: Record<string, unknown>[]; has_more: boolean }> {
+  let query = db
+    .from(def.table)
+    .select(columns)
+    .eq("family_id", familyId);
+  // Only one of the two tables has a recycle bin; asking the other for
+  // deleted_at would be an error, not an empty filter.
+  if (def.softDeletes) query = query.is("deleted_at", null);
+  const { data, error } = await query
+    .order(def.doneColumn, { ascending: true, nullsFirst: true })
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: true })
+    .limit(max + 1);
+  if (error) throw error;
+  return takePage((data ?? []) as Record<string, unknown>[], max);
 }
 
 /** Trim, reject empty, and bound — free text on its way to a database column. */

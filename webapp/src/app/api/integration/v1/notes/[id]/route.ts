@@ -3,7 +3,7 @@ import { withIntegrationAuth } from "@/lib/integration-route";
 import { destructiveLimitResponse } from "@/lib/integration-limits";
 import { createAdminClient } from "@/lib/db/server";
 import { logApiError } from "@/lib/api-error";
-import { notePatch } from "@/lib/note-patch";
+import { notePatch, notePatchRefusal } from "@/lib/note-patch";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +75,28 @@ export async function PATCH(
 
     try {
       const supabase = createAdminClient();
+
+      // A drawn note has no text to edit (notePatchRefusal), so a patch with
+      // `content` looks at the note's kind first. A missing or binned note
+      // still answers 404, below or here.
+      if ("content" in result.patch) {
+        const { data: current, error: readErr } = await (supabase as any)
+          .from("notes")
+          .select("kind")
+          .eq("id", id)
+          .eq("family_id", context.familyId)
+          .is("deleted_at", null)
+          .maybeSingle();
+        if (readErr) throw readErr;
+        if (!current) {
+          return NextResponse.json({ error: "no such note", code: "not_found" }, { status: 404 });
+        }
+        const refusal = notePatchRefusal(current.kind, result.patch);
+        if (refusal) {
+          return NextResponse.json({ error: refusal, code: "conflict" }, { status: 409 });
+        }
+      }
+
       const { data, error } = await (supabase as any)
         .from("notes")
         .update(result.patch)

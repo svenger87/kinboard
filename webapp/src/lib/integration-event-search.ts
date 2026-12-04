@@ -2,6 +2,7 @@ import { familyDateKey } from "@/lib/family-time";
 import { zonedWallTimeToUtc } from "@/lib/integration-event-input";
 import type { createAdminClient } from "@/lib/db/server";
 import { VISIBLE_CALENDARS } from "@/lib/google-calendar-reconcile";
+import { takePage } from "@/lib/integration-page";
 
 /**
  * The real admin client, not a narrowed interface: a method the client
@@ -160,7 +161,22 @@ export async function eventsOverlapping(
   start: Date,
   end: Date,
 ): Promise<ListedEvent[]> {
-  if (calendarIds.length === 0) return [];
+  return (await eventsOverlappingPage(db, calendarIds, start, end)).events;
+}
+
+/**
+ * eventsOverlapping, plus whether the window held more than RANGE_LIMIT
+ * events: GET /calendar/events says so with `has_more`, so a client reading
+ * a busy window knows to ask for a narrower one rather than take the first
+ * 500 as all of them. One row more than the cap is read to tell.
+ */
+export async function eventsOverlappingPage(
+  db: SearchDb,
+  calendarIds: string[],
+  start: Date,
+  end: Date,
+): Promise<{ events: ListedEvent[]; has_more: boolean }> {
+  if (calendarIds.length === 0) return { events: [], has_more: false };
   const { data, error } = await (db as any)
     .from("events")
     .select(LISTED_EVENT_COLUMNS)
@@ -168,7 +184,9 @@ export async function eventsOverlapping(
     .lt("start_at", end.toISOString())
     .gt("end_at", start.toISOString())
     .order("start_at", { ascending: true })
-    .limit(RANGE_LIMIT);
+    .order("id", { ascending: true })
+    .limit(RANGE_LIMIT + 1);
   if (error) throw error;
-  return (data ?? []) as ListedEvent[];
+  const page = takePage((data ?? []) as ListedEvent[], RANGE_LIMIT);
+  return { events: page.rows, has_more: page.has_more };
 }
