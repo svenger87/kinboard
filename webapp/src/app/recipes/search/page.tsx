@@ -42,6 +42,7 @@ import {
 import { formatRecipeTime } from "@/lib/recipe-time";
 import { formatNumber } from "@/i18n/format-number";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { pressable } from "@/lib/pressable";
 
 // Difficulty colors
 const DIFFICULTY_COLORS: Record<string, { bg: string; text: string }> = {
@@ -204,10 +205,10 @@ export default function RecipeSearchPage() {
                             className={`overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all ${
                               isImported ? "ring-2 ring-success/50" : ""
                             }`}
-                            onClick={() => {
+                            {...pressable(() => {
                               setSelectedRecipe(recipe);
                               setShowPreview(true);
-                            }}
+                            })}
                           >
                             {/* Image */}
                             <div className="relative h-48 bg-muted">

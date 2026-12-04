@@ -71,6 +71,16 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
+ * The `behavior` for a scroll started from code (scrollIntoView, scrollTo,
+ * scrollBy): a glide only when the device animates fully, a jump otherwise.
+ * A literal smooth behaviour would ignore the Animations setting
+ * (scroll-motion-source.spec.ts).
+ */
+export function scrollBehavior(): ScrollBehavior {
+  return motionLevel() === "full" ? "smooth" : "auto";
+}
+
+/**
  * Inline in <body> ahead of the app, so the attribute is there before the
  * first frame and a Pi set to "off" never starts an animation. Mirrors
  * resolveMotion(); the motion spec runs both on the same inputs.

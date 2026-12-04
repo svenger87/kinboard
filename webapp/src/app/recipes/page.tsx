@@ -646,7 +646,7 @@ function RecipeCard({
             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
 
             {/* Favorite Button */}
-            <button
+            <button aria-label={t("favoriteAria", { title: recipe.title })} aria-pressed={!!recipe.is_favorite}
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -758,7 +758,7 @@ function RecipeListItem({
                   {recipe.title}
                 </h2>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button
+                  <button aria-label={t("favoriteAria", { title: recipe.title })} aria-pressed={!!recipe.is_favorite}
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -772,7 +772,7 @@ function RecipeListItem({
                       }`}
                     />
                   </button>
-                  <button
+                  <button aria-label={t("deleteAria", { title: recipe.title })}
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();

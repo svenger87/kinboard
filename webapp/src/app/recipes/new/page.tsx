@@ -43,6 +43,7 @@ import {
 } from "@/hooks";
 import { RecipeTagInput } from "@/components/recipe-tag-input";
 import type { RecipeInstruction } from "@/types/database";
+import { pressable } from "@/lib/pressable";
 
 // Ingredient input type
 interface IngredientInput {
@@ -216,7 +217,7 @@ export default function NewRecipePage() {
             >
               <Card
                 className="p-6 cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all"
-                onClick={() => setMode("import")}
+                {...pressable(() => setMode("import"))}
               >
                 <LinkIcon className="size-8 text-primary mb-4" />
                 <h2 className="text-lg font-semibold mb-2">{t("new.cardImportTitle")}</h2>
@@ -227,7 +228,7 @@ export default function NewRecipePage() {
 
               <Card
                 className="p-6 cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all"
-                onClick={() => setMode("manual")}
+                {...pressable(() => setMode("manual"))}
               >
                 <ChefHat className="size-8 text-primary mb-4" />
                 <h2 className="text-lg font-semibold mb-2">{t("new.cardManualTitle")}</h2>

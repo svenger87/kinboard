@@ -16,6 +16,7 @@ import type { HAEntity, DashboardCard } from "@/types/home-assistant";
 import { EntityDetailSheet } from "../entity-detail-sheet";
 import { formatNumber } from "@/i18n/format-number";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { pressable } from "@/lib/pressable";
 
 const SENSOR_DEVICE_CLASS_KEYS = [
   "battery",
@@ -115,7 +116,7 @@ export function SensorCard({ card, entity }: SensorCardProps) {
     <>
       <div
         className="rounded-2xl border border-border bg-card elev-sm p-4 hover:border-primary/30 transition-all cursor-pointer"
-        onClick={() => setDetailOpen(true)}
+        {...pressable(() => setDetailOpen(true))}
       >
         <div className="flex items-start justify-between mb-2">
           <div className={`p-2.5 rounded-xl bg-muted ${colorClass}`}>

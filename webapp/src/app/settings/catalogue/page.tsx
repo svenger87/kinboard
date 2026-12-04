@@ -198,7 +198,7 @@ function DeviceImagePicker({
           }}
           placeholder={t("imageSearch")}
         />
-        <Button type="button" onClick={() => void search()} disabled={searching || !query.trim()}>
+        <Button aria-label={t("imageSearch")} type="button" onClick={() => void search()} disabled={searching || !query.trim()}>
           {searching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
         </Button>
       </div>

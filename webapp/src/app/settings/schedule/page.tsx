@@ -160,6 +160,7 @@ import {
 import type { Subject, Json } from "@/types/database";
 import { DEFAULT_PACK_ITEMS, type PackItemConfig } from "@/lib/schedule-pack-items";
 import { useTimeFormat } from "@/hooks/use-time-format";
+import { pressable } from "@/lib/pressable";
 
 // Pack items configuration type
 
@@ -858,7 +859,7 @@ export default function ScheduleSettingsPage() {
                       key={subject.id}
                       className="flex items-center gap-2 px-3 py-1.5 rounded-full border cursor-pointer hover:bg-muted/50 transition-colors"
                       style={{ borderColor: subject.color }}
-                      onClick={() => openEditSubjectDialog(subject)}
+                      {...pressable(() => openEditSubjectDialog(subject))}
                     >
                       <IconComponent
                         className="size-4"
@@ -1076,7 +1077,7 @@ export default function ScheduleSettingsPage() {
                                       >
                                         {t("popoverEdit")}
                                       </Button>
-                                      <Button
+                                      <Button aria-label={t("slotDeleteAria")}
                                         variant="destructive"
                                         size="sm"
                                         onClick={() =>
@@ -1091,7 +1092,7 @@ export default function ScheduleSettingsPage() {
                                 </PopoverContent>
                               </Popover>
                             ) : (
-                              <button
+                              <button aria-label={t("slotAddAria", { day: dayName(dayIndex), period: period.num })}
                                 className="w-full h-16 rounded-lg border border-dashed border-border/50 hover:border-primary/50 hover:bg-primary/5 transition-colors flex items-center justify-center"
                                 onClick={() => openSlotDialog(dayIndex + 1, period.num)}
                               >

@@ -868,7 +868,7 @@ export function EntityDetailSheet({
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="text-sm font-medium">{t("history24hHeading")}</h3>
-                    <Button
+                    <Button aria-label={tHomeAutomation("refreshAria")}
                       variant="ghost"
                       size="sm"
                       onClick={() => refetchHistory()}

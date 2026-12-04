@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { usePhotoSource } from "@/hooks";
+import { scrollBehavior } from "@/lib/motion";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -395,7 +396,7 @@ function initJigsaw(
     el("winText").textContent =
       opts.t("winText", { count: moves });
     winEl.style.display = "block";
-    winEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    winEl.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
     [523, 659, 784, 1047].forEach((f, k) => later(() => blip(f), k * 130));
     renderStats();
   }

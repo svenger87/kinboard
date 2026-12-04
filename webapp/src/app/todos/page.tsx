@@ -138,6 +138,7 @@ import { DoneByPicker } from "@/components/done-by-picker";
 import { asksWhoDidIt } from "@/lib/done-by";
 import { useFestivalLook } from "@/hooks/use-festival";
 import { formatDay } from "@/lib/format-day";
+import { pressable } from "@/lib/pressable";
 
 // Priority types and config
 type Priority = "low" | "medium" | "high";
@@ -1305,7 +1306,7 @@ export default function TodosPage() {
                                   {/* Content - clickable for editing */}
                                   <div
                                     className="flex-1 min-w-0 cursor-pointer"
-                                    onClick={() => openEditDialog(task)}
+                                    {...pressable(() => openEditDialog(task))}
                                   >
                                     <div className="flex items-center gap-2 min-w-0">
                                       {task.icon && <span className="shrink-0 text-xl" aria-hidden="true">{task.icon}</span>}

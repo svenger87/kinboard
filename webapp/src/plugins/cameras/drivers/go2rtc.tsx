@@ -612,7 +612,7 @@ function Go2rtcConfigForm() {
                   onChange={(e) => setStreamUrl(e.target.value)}
                   className="pr-10"
                 />
-                <button
+                <button aria-label={showUrls ? t("hideUrlsAria") : t("showUrlsAria")} aria-pressed={showUrls}
                   type="button"
                   onClick={() => setShowUrls(!showUrls)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"

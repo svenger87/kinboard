@@ -28,6 +28,7 @@ import { useTranslations } from "next-intl";
 import { useHomeAssistantEntities, useAddDashboardCard } from "@/hooks";
 import { humanizeDomain } from "@/lib/ha-entity-display";
 import type { HAEntity, DashboardCard } from "@/types/home-assistant";
+import { pressable } from "@/lib/pressable";
 
 type DomainLabelKey =
   | "sensor" | "binary_sensor" | "switch" | "input_boolean" | "light" | "vacuum"
@@ -371,12 +372,13 @@ interface EntityRowProps {
 }
 
 function EntityRow({ entity, isSelected, isAdding, onToggle, onAdd }: EntityRowProps) {
+  const t = useTranslations("homeAutomation.entityBrowser");
   return (
     <div
       className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors ${
         isSelected ? "bg-primary/10 border-primary" : "hover:bg-accent"
       }`}
-      onClick={onToggle}
+      {...pressable(onToggle)} role="checkbox" aria-checked={isSelected}
     >
       <div
         className={`size-5 rounded border flex items-center justify-center ${
@@ -400,7 +402,7 @@ function EntityRow({ entity, isSelected, isAdding, onToggle, onAdd }: EntityRowP
         {entity.attributes.unit_of_measurement && ` ${entity.attributes.unit_of_measurement}`}
       </Badge>
 
-      <Button
+      <Button aria-label={t("addAria", { name: entity.name })}
         variant="ghost"
         size="sm"
         className="shrink-0"
