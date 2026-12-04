@@ -12,10 +12,8 @@ import {
   getHours,
   getMinutes,
   differenceInMinutes,
-  differenceInDays,
   startOfDay,
   endOfDay,
-  isWithinInterval,
   isWeekend,
   addDays,
 } from "date-fns";
@@ -28,6 +26,7 @@ import { useTranslations } from "next-intl";
 import { Card, CardContent } from "@/components/ui/card";
 import { personStrongTint, personText } from "@/lib/person-color";
 import { layoutDayEvents, visibleHourRange } from "@/lib/calendar-layout";
+import { eventCoversDay, lastCoveredInstant, spansSeveralDays } from "@/lib/calendar-event";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { useWeekStart } from "@/hooks/use-week-start";
@@ -113,6 +112,11 @@ const FIT_LOOK: Record<keyof typeof PAGE_LOOK, string> = {
 };
 
 const PAGE_HOUR_HEIGHT = 60; // pixels per hour on the page
+
+// Multi-day, and which days an event is on: by its last covered instant,
+// so an event ending at 00:00 stays on its own day (lib/calendar-event.ts).
+const isMultiDayEvent = spansSeveralDays;
+const eventOccursOnDay = eventCoversDay;
 const MAX_TASK_DOTS = 4;
 /** Gap between side-by-side events, as a fraction of the day column. */
 const COLUMN_GAP = 0.02;
@@ -144,23 +148,6 @@ export function WeekView({
   const weekStart = firstDay ? startOfDay(firstDay) : startOfWeek(currentDate, { weekStartsOn });
   const weekEnd = firstDay ? endOfDay(addDays(weekStart, 6)) : endOfWeek(currentDate, { weekStartsOn });
   const weekDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
-
-  // Check if event is multi-day
-  const isMultiDayEvent = (event: CalendarEvent) => {
-    return differenceInDays(endOfDay(event.end), startOfDay(event.start)) >= 1;
-  };
-
-  // Check if an event occurs on a specific day (handles multi-day events)
-  const eventOccursOnDay = (event: CalendarEvent, day: Date) => {
-    const dayStart = startOfDay(day);
-    const dayEnd = endOfDay(day);
-    const eventStart = startOfDay(event.start);
-    const eventEnd = endOfDay(event.end);
-
-    return isWithinInterval(dayStart, { start: eventStart, end: eventEnd }) ||
-           isWithinInterval(dayEnd, { start: eventStart, end: eventEnd }) ||
-           (eventStart <= dayStart && eventEnd >= dayEnd);
-  };
 
   // Get all-day and multi-day events for the week
   const allDayAndMultiDayEvents = useMemo(() => {
@@ -240,7 +227,10 @@ export function WeekView({
     // At least 24px, or in a box whose hours are shorter, an hour.
     const height = Math.max((duration / 60) * HOUR_HEIGHT, fit ? Math.min(24, HOUR_HEIGHT) : 24);
 
-    return { top, height };
+    // The minimum height must not push a late event out of the grid: a
+    // 23:45-23:55 block is drawn ending at midnight rather than past it.
+    const gridBottom = (endHour - startHour) * HOUR_HEIGHT;
+    return { top: Math.max(0, Math.min(top, gridBottom - height)), height };
   };
 
   // Current time indicator position (computed once per render, no deps needed)
@@ -378,7 +368,7 @@ export function WeekView({
                 })}
                 {dayEvents.slice(0, maxAllDay).map((event) => {
                   const isStart = isSameDay(event.start, day);
-                  const isEnd = isSameDay(event.end, day);
+                  const isEnd = isSameDay(lastCoveredInstant(event), day);
                   const isMultiDay = isMultiDayEvent(event);
 
                   return (

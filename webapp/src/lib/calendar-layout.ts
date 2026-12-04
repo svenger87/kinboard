@@ -171,9 +171,18 @@ export function visibleHourRange(
     // at 22:15 needs the 22:00 row to be drawn.
     //
     // Callers pass single-day timed events only (anything crossing
-    // midnight is rendered in the all-day row instead), so `end` is
-    // always on the same calendar day as `start`.
+    // midnight is rendered in the all-day row instead), but the end used
+    // here can still fall on the next day: an event may end at 00:00, and
+    // the minimum slot stretches a 23:45-23:55 event to 00:09. Read as an
+    // hour, either was 0, the grid stopped at 22:00 and the event was drawn
+    // below it. Past the start's day means the grid runs to midnight.
     const end = new Date(slotEnd(event));
+    const startDay = new Date(event.start.getFullYear(), event.start.getMonth(), event.start.getDate());
+    const nextDay = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + 1);
+    if (end.getTime() >= nextDay.getTime()) {
+      endHour = 24;
+      continue;
+    }
     const endsOnTheHour = end.getMinutes() === 0 && end.getSeconds() === 0;
     endHour = Math.max(endHour, endsOnTheHour ? end.getHours() : end.getHours() + 1);
   }

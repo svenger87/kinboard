@@ -13,9 +13,6 @@ import {
   isSameMonth,
   isSameDay,
   isToday,
-  startOfDay,
-  endOfDay,
-  differenceInDays,
   getISOWeek,
   isWeekend,
 } from "date-fns";
@@ -39,6 +36,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
+import { eventCoversDay, spansSeveralDays } from "@/lib/calendar-event";
 
 interface CalendarEvent {
   id: string;
@@ -71,15 +69,13 @@ interface MonthViewProps {
 const MAX_EVENTS_PER_CELL = 3;
 const MAX_TASK_DOTS = 4;
 
+// By the event's last covered instant, so one ending at 00:00 stays in its
+// own day's cell (lib/calendar-event.ts).
 const isMultiDayOrAllDay = (event: CalendarEvent) => {
-  return event.allDay || differenceInDays(endOfDay(event.end), startOfDay(event.start)) >= 1;
+  return event.allDay || spansSeveralDays(event);
 };
 
-const eventOccursOnDay = (event: CalendarEvent, day: Date) => {
-  const dayStart = startOfDay(day);
-  const dayEnd = endOfDay(day);
-  return dayStart <= endOfDay(event.end) && dayEnd >= startOfDay(event.start);
-};
+const eventOccursOnDay = eventCoversDay;
 
 export function MonthView({
   currentDate,

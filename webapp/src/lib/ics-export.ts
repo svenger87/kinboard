@@ -152,27 +152,19 @@ export function buildVEventLines(
   lines.push(`DTSTAMP:${dtstamp}`);
 
   if (event.all_day) {
-    // end_at's storage convention depends on the event's origin, and
-    // only two of the four need the RFC 5545 §3.6.1 exclusive-end +1:
+    // RFC 5545 §3.6.1 wants an exclusive DTEND: the day after the last.
+    // Every writer today stores the INCLUSIVE last day, so it gets +1:
     //
-    //  1. Tiedenwerk-native events (calendar/page.tsx handleAddEvent):
-    //     local 23:59:59.999 of the INCLUSIVE last day → +1.
-    //  2. Google-Calendar-synced events: noon UTC of the INCLUSIVE last
-    //     day (a different inclusive convention, same need for +1).
-    //  3. Inbound-ICS-subscribed calendars (ics-fetcher.ts mapInstance /
-    //     ics-sync.ts): the RAW parsed DTEND from the source feed,
-    //     passed straight through with no adjustment. RFC 5545 already
-    //     defines DTEND as EXCLUSIVE (local midnight of the day AFTER
-    //     the last event day) — re-adding +1 here would double-extend
-    //     the event by a day on the outbound feed.
-    //  4. CalDAV-synced events: same as #3 — caldav-client.ts parses
-    //     server bodies with the identical node-ical path, so the raw
-    //     exclusive DTEND lands in end_at untouched.
+    //  - Tiedenwerk's own events (calendar/page.tsx handleAddEvent) and
+    //    the Integration API: local 23:59:59.999 of the last day.
+    //  - Google sync, and ICS and CalDAV imports (ics-fetcher.ts
+    //    allDayEndAnchor, which CalDAV shares through caldav-client.ts):
+    //    12:00 UTC of the last day.
     //
-    // Distinguish #3/#4 by local wall-clock time: only the raw-exclusive
-    // convention lands on local midnight; both inclusive conventions
-    // land on 23:59:59 local or noon UTC. When it's local midnight,
-    // that day already IS the exclusive end — emit as-is, no +1.
+    // Rows imported from ICS or CalDAV before allDayEndAnchor still hold
+    // the feed's raw DTEND, already exclusive: local midnight of the day
+    // after. Only that form lands on local midnight, so a midnight end is
+    // emitted as it is — adding a day would stretch the event by one.
     const dtend = isLocalMidnight(event.end_at, timeZone)
       ? icsDate(event.end_at, true, timeZone)
       : localDayPlusOne(event.end_at, timeZone);

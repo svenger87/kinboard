@@ -150,7 +150,7 @@ import { useHolidayRegion } from "@/hooks/use-holiday-region";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { useWeekStart } from "@/hooks/use-week-start";
 
-import { TASK_UNASSIGNED_COLOR, toCalendarEvent as rowToCalendarEvent, type CalendarEvent } from "@/lib/calendar-event";
+import { TASK_UNASSIGNED_COLOR, eventCoversDay, toCalendarEvent as rowToCalendarEvent, type CalendarEvent } from "@/lib/calendar-event";
 import { formatDay } from "@/lib/format-day";
 
 /** Which occurrences of a repeating event a change or a delete is for. */
@@ -724,19 +724,9 @@ export default function CalendarPage() {
     }
   };
 
-  // Check if an event occurs on a specific day (handles multi-day events)
-  const eventOccursOnDay = (event: CalendarEvent, day: Date) => {
-    const dayStart = startOfDay(day);
-    const dayEnd = endOfDay(day);
-    const eventStart = startOfDay(event.start);
-    const eventEnd = endOfDay(event.end);
-
-    return (
-      (dayStart >= eventStart && dayStart <= eventEnd) ||
-      (dayEnd >= eventStart && dayEnd <= eventEnd) ||
-      (eventStart <= dayStart && eventEnd >= dayEnd)
-    );
-  };
+  // Whether an event is on a day, multi-day events included; an event
+  // ending at 00:00 is not on the next day (lib/calendar-event.ts).
+  const eventOccursOnDay = eventCoversDay;
 
   // Get events for a specific day (including multi-day events)
   const getEventsForDay = (day: Date) => {
