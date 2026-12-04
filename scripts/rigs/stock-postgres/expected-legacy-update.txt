@@ -10,3 +10,10 @@
 # 107_integration_sync.sql's and 111_family_photos_place.sql's lines went
 # once ghcr.io/…/tiedenwerk:main carried them.)
 
+# 113_rotation_restore.sql: where a person binned from a chore rotation stood,
+# so a restore puts them back. A table in the server-only tiedenwerk schema
+# without RLS, like desktop_notifications and server_identity there: PostgREST
+# does not serve the schema, no role but its owner has a grant on it, and only
+# the people trigger (SECURITY DEFINER) reads or writes it
+# (rotation-restore-db.spec.ts).
+> ^rls\|tiedenwerk\.todo_rotation_leaves\|f\|f$

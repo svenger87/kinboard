@@ -113,7 +113,8 @@ export const RECYCLE_BIN_SETTING_KEY = "recycle_bin";
 /**
  * `people` deletes cascade to schedules and pocket-money accounts, and those
  * cascades are cancelled along with the delete — so a restored person comes
- * back whole. Worth surfacing in the UI so restoring a person does not look
+ * back whole. The chore rotations they were taken out of take them back too,
+ * at the place they stood (`docker/migrations/113_rotation_restore.sql`). Worth surfacing in the UI so restoring a person does not look
  * like it will leave their data behind.
  */
 export const RESTORES_DEPENDENTS: RecyclableTable[] = ["people", "recipes", "birthdays"];
