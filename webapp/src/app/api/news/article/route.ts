@@ -8,6 +8,7 @@ import { isDemoMode, findDemoArticle } from "@/lib/demo-news";
 import { safeFetch, BlockedAddressError } from "@/lib/safe-fetch";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { browserCompatibleUserAgent } from "@/lib/user-agent";
+import { decodeBody } from "@/lib/http-text";
 
 // Extracts the main article content from a news URL using Mozilla
 // Readability (the same library that powers Firefox Reader View),
@@ -54,8 +55,10 @@ const ALLOWED_HOSTS = new Set(
 // We also allow the canonical-content host of each provider in case the
 // RSS uses a different subdomain than the article URL — e.g. RSS lives
 // on `feeds.bbci.co.uk` but articles are on `www.bbc.com`. Pre-seed
-// known mappings; unknown hosts are still allowed (any URL the user
-// gets from /api/news has been through the catalog), but we log them.
+// known mappings. Any other host is refused ("host-not-allowed") and the
+// client opens the link in a new tab instead — so a feed whose items point
+// at arbitrary sites (Hacker News) never opens in reader mode. A family's
+// own feeds add their hosts for that family only (isHostAllowed below).
 const HOST_ALIASES: Record<string, string[]> = {
   "feeds.bbci.co.uk": ["www.bbc.com", "www.bbc.co.uk"],
   "rss.nytimes.com": ["www.nytimes.com"],
@@ -138,7 +141,8 @@ async function fetchArticle(
       }
       chunks.push(value);
     }
-    const html = new TextDecoder().decode(Buffer.concat(chunks));
+    // In the page's charset: header, then <meta charset>, else UTF-8.
+    const html = decodeBody(Buffer.concat(chunks), response.headers.get("content-type"));
 
     // Build a virtual DOM scoped to the article URL so relative links
     // resolve against the publisher's origin.

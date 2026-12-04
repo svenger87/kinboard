@@ -10,6 +10,7 @@ import { loadCustomFeeds } from "@/lib/news-custom-feeds";
 import { parseFeed } from "@/lib/rss-parser";
 import { validateExternalUrl } from "@/lib/validate-external-url";
 import { safeFetch } from "@/lib/safe-fetch";
+import { readCappedText } from "@/lib/http-text";
 import { isDemoMode, getDemoNewsItems } from "@/lib/demo-news";
 import { browserCompatibleUserAgent } from "@/lib/user-agent";
 import { requireSession, familyMatchesSession } from "@/lib/require-session";
@@ -38,6 +39,10 @@ const providerCache: Map<string, { items: NewsItem[]; expiresAt: number }> = new
 // takes more of what has already been fetched rather than fetching more.
 const MAX_ITEMS_PER_SOURCE = 50;
 const MAX_ITEMS_TOTAL = 150;
+
+// The discover route's ceiling, for the same reason (it says why it truncates
+// rather than refuses): a custom feed is any URL a family typed.
+const MAX_FEED_BYTES = 8 * 1024 * 1024;
 
 /**
  * Feed parsing moved to `lib/rss-parser` when custom feeds arrived —
@@ -87,7 +92,8 @@ async function fetchProvider(provider: NewsProvider): Promise<NewsItem[]> {
       // Stale cache wins over hard failure
       return cached?.items ?? [];
     }
-    const xml = await response.text();
+    // Capped, and in the feed's own charset (lib/http-text.ts).
+    const xml = await readCappedText(response, MAX_FEED_BYTES);
     const items = toNewsItems(xml, provider);
     providerCache.set(provider.id, {
       items,
