@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
+import { requireCronAuth } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
-
-const CRON_SECRET = process.env.CRON_SECRET;
 
 /**
  * Empties the recycle bin of everything past its family's retention window.
@@ -16,14 +15,8 @@ const CRON_SECRET = process.env.CRON_SECRET;
  * reads `settings.recycle_bin.retentionDays` per family; 0 means keep forever.
  */
 export async function POST(request: NextRequest) {
-  if (!CRON_SECRET) {
-    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
-  }
-
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireCronAuth(request);
+  if (denied) return denied;
 
   const supabase = createAdminClient();
 

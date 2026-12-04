@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runAttentionForAllFamilies } from "@/lib/attention/runner";
 import { recordHeartbeat } from "@/lib/heartbeat";
+import { requireCronAuth } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
-
-const CRON_SECRET = process.env.CRON_SECRET;
 
 /**
  * POST /api/cron/evaluate-attention
@@ -23,14 +22,8 @@ const CRON_SECRET = process.env.CRON_SECRET;
  * call, repeatedly, until the board said something different.
  */
 export async function POST(request: NextRequest) {
-  if (!CRON_SECRET) {
-    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
-  }
-
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireCronAuth(request);
+  if (denied) return denied;
 
   await recordHeartbeat();
 

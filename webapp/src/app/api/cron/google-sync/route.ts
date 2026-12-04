@@ -6,8 +6,7 @@ import type { PersonMappingRule } from "@/lib/calendar-person-matcher";
 import { getMergedSetting, splitSecrets, upsertSecrets } from "@/lib/integration-secrets";
 import { reconcileGoogleCalendars } from "@/lib/google-calendar-reconcile";
 import { syncGoogleCalendarEvents } from "@/lib/google-calendar-sync";
-
-const CRON_SECRET = process.env.CRON_SECRET;
+import { requireCronAuth } from "@/lib/cron-auth";
 
 interface GoogleCalendarSettings {
   access_token: string;
@@ -208,16 +207,8 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
 // POST: Batch sync all families with auto_sync enabled
 export async function POST(request: NextRequest) {
   // Validate cron secret
-  if (!CRON_SECRET) {
-    console.error("[google-sync-cron] CRON_SECRET not configured");
-    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
-  }
-
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {
-    console.warn("[google-sync-cron] Unauthorized access attempt");
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireCronAuth(request);
+  if (denied) return denied;
 
   console.log("[google-sync-cron] Starting batch sync");
 

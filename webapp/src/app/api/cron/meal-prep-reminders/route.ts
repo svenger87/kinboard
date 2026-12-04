@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
+import { requireCronAuth } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
-
-const CRON_SECRET = process.env.CRON_SECRET;
 
 interface MealPlanEntryRow {
   id: string;
@@ -71,14 +70,8 @@ function entryTitle(entry: MealPlanEntryRow): string {
  * double-firing even after today's row was already delivered).
  */
 export async function POST(request: NextRequest) {
-  if (!CRON_SECRET) {
-    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
-  }
-
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireCronAuth(request);
+  if (denied) return denied;
 
   const supabase = createAdminClient();
   const timeZone = householdTimeZone();

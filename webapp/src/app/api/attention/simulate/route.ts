@@ -4,10 +4,9 @@ import { evaluate } from "@/lib/attention/engine";
 import { RULES } from "@/lib/attention/rules";
 import { createAdminClient } from "@/lib/db/server";
 import type { FamilyRuleState } from "@/lib/attention/engine";
+import { requireCronAuth } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
-
-const CRON_SECRET = process.env.CRON_SECRET;
 
 /**
  * POST /api/attention/simulate — what would the board say at a given moment?
@@ -27,13 +26,8 @@ const CRON_SECRET = process.env.CRON_SECRET;
  * children's timetables, what is in the house — and answers over HTTP.
  */
 export async function POST(request: NextRequest) {
-  if (!CRON_SECRET) {
-    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
-  }
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireCronAuth(request);
+  if (denied) return denied;
 
   let body: { family_id?: string; at?: string; time_zone?: string; rules?: Record<string, boolean> };
   try {

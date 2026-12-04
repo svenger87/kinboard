@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { logApiError } from "@/lib/api-error";
 import { liveSchoolSyncDeps } from "@/lib/school-sync/live";
 import { runSchoolSyncCron } from "@/lib/school-sync/cron";
+import { requireCronAuth } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
-
-const CRON_SECRET = process.env.CRON_SECRET;
 
 /**
  * Syncs school holidays from OpenHolidays for every family that has it on --
@@ -15,13 +14,8 @@ const CRON_SECRET = process.env.CRON_SECRET;
  * asking one small API at 03:00. The run itself is runSchoolSyncCron.
  */
 export async function POST(request: NextRequest) {
-  if (!CRON_SECRET) {
-    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
-  }
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireCronAuth(request);
+  if (denied) return denied;
 
   const deps = liveSchoolSyncDeps();
   if (!deps.installEnabled) return NextResponse.json({ skipped: "SCHOOL_HOLIDAY_SYNC=off" });

@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { logApiError } from "@/lib/api-error";
 import { autoSyncFamilies, syncBringFamily } from "@/lib/bring-sync";
+import { requireCronAuth } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
-
-const CRON_SECRET = process.env.CRON_SECRET;
 
 /**
  * Reads each family's selected Bring! list into its shopping list (#407):
@@ -13,13 +12,8 @@ const CRON_SECRET = process.env.CRON_SECRET;
  * One family at a time; one family's failure never stops the run.
  */
 export async function POST(request: NextRequest) {
-  if (!CRON_SECRET) {
-    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
-  }
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireCronAuth(request);
+  if (denied) return denied;
 
   let families: string[];
   try {

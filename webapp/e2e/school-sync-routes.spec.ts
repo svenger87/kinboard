@@ -162,7 +162,7 @@ test("the routes take the family from the session and fetch at most once a minut
 
 test("the cron route is behind CRON_SECRET, honours the off switch, and only syncs families that are due", () => {
   const route = codeOnly(read("src/app/api/cron/sync-school-holidays/route.ts"));
-  expect(route).toContain("`Bearer ${CRON_SECRET}`");
+  expect(route).toContain("const denied = await requireCronAuth(request);");
   expect(route).toContain("deps.installEnabled");
   expect(route).toContain("runSchoolSyncCron(deps)");
   // The run itself (e2e/school-sync-cron.spec.ts drives it with a fake store).
