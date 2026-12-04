@@ -136,7 +136,8 @@ export default function RecipesPage() {
 
   // Handle import
   const handleImport = async () => {
-    if (!importUrl.trim()) return;
+    // A second Enter while the first import runs would import the recipe twice.
+    if (!importUrl.trim() || importRecipe.isPending) return;
 
     try {
       await importRecipe.mutateAsync(importUrl);

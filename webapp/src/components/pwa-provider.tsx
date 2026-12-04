@@ -6,6 +6,7 @@ import { usePWA, useIdleTimeout } from "@/hooks";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Download, RefreshCw } from "lucide-react";
+import { hasUnsavedWork } from "@/lib/unsaved-work";
 
 /**
  * How long the device has to go untouched before a pending update installs
@@ -26,6 +27,9 @@ const UPDATE_IDLE_DELAY_MS = 5 * 60 * 1000;
  */
 const AUTO_UPDATE_COOLDOWN_MS = 30 * 60 * 1000;
 const AUTO_UPDATE_MARKER_KEY = "pwa-auto-update-last-attempt";
+
+/** While work in progress holds the automatic update back, how often to look again. */
+const UNSAVED_RECHECK_MS = 60 * 1000;
 
 /**
  * PWA Provider component that handles service worker registration
@@ -67,16 +71,30 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
   // a stale build indefinitely. Waiting for idle keeps the polite behaviour
   // for someone actually holding a phone: the reload only lands once they've
   // put it down.
+  //
+  // Not over work in progress: an open dialog, a half-written note or a
+  // typed task title (lib/unsaved-work.ts) would be lost to the reload, so
+  // it waits and looks again every minute while the device stays idle.
   const hasAppliedRef = useRef(false);
   useEffect(() => {
     if (!isUpdateAvailable || !isIdle || hasAppliedRef.current) return;
 
-    const lastAttempt = Number(localStorage.getItem(AUTO_UPDATE_MARKER_KEY) ?? 0);
-    if (Date.now() - lastAttempt < AUTO_UPDATE_COOLDOWN_MS) return;
+    /** True when there is nothing more to do (applied, or in the cooldown); false to look again later. */
+    const tryApply = () => {
+      const lastAttempt = Number(localStorage.getItem(AUTO_UPDATE_MARKER_KEY) ?? 0);
+      if (Date.now() - lastAttempt < AUTO_UPDATE_COOLDOWN_MS) return true;
+      if (hasUnsavedWork(document)) return false;
 
-    hasAppliedRef.current = true;
-    localStorage.setItem(AUTO_UPDATE_MARKER_KEY, String(Date.now()));
-    updateServiceWorker();
+      hasAppliedRef.current = true;
+      localStorage.setItem(AUTO_UPDATE_MARKER_KEY, String(Date.now()));
+      updateServiceWorker();
+      return true;
+    };
+    if (tryApply()) return;
+    const id = setInterval(() => {
+      if (tryApply()) clearInterval(id);
+    }, UNSAVED_RECHECK_MS);
+    return () => clearInterval(id);
   }, [isUpdateAvailable, isIdle, updateServiceWorker]);
 
   // Show install toast after a delay (only on first visit)

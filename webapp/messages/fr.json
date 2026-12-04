@@ -5694,6 +5694,7 @@
     "skipStep": "Ignorer pour l'instant",
     "continue": "Continuer",
     "back": "Retour",
+    "stateLoadFailed": "La configuration n'a pas pu être chargée. Vérifiez la connexion et réessayez.",
     "stepLabel": "Étape {current} sur {total}",
     "checklist": {
       "title": "Terminer la configuration de Tiedenwerk",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { useCreatePerson } from "@/hooks";
 import { safeRandomUUID } from "@/lib/uuid";
 import { personRoleLabel } from "@/lib/person-role";
+import { saveDraftsOnce } from "@/lib/setup-people-save";
 
 interface Draft {
   id: string;
@@ -47,6 +48,9 @@ export default function SetupPeoplePage() {
   const createPerson = useCreatePerson();
   const [drafts, setDrafts] = useState<Draft[]>([makeDraft(0)]);
   const [saving, setSaving] = useState(false);
+  // Drafts already created, so pressing Continue again after a partial
+  // failure sends only the ones that did not make it.
+  const saved = useRef<ReadonlySet<string>>(new Set());
 
   const updateDraft = (id: string, patch: Partial<Draft>) => {
     setDrafts((ds) => ds.map((d) => (d.id === id ? { ...d, ...patch } : d)));
@@ -61,16 +65,16 @@ export default function SetupPeoplePage() {
     if (valid.length === 0) return; // nothing to save; the WizardStepFooter's Skip handles the no-data path
     setSaving(true);
     try {
-      await Promise.all(
-        valid.map((d) =>
-          createPerson.mutateAsync({
-            name: d.name.trim(),
-            color: d.color,
-            is_child: d.isChild,
-            birth_date: d.birthDate || null,
-          }),
-        ),
+      const round = await saveDraftsOnce(valid, saved.current, (d) =>
+        createPerson.mutateAsync({
+          name: d.name.trim(),
+          color: d.color,
+          is_child: d.isChild,
+          birth_date: d.birthDate || null,
+        }),
       );
+      saved.current = round.saved;
+      if (round.errors.length > 0) throw round.errors[0];
     } catch (err) {
       console.error("setup/people: save failed:", err);
       toast.error(t("saveError"));

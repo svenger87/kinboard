@@ -113,7 +113,8 @@ export default function LocalCalendarsSettingsPage() {
 
   const handleSave = () => {
     const name = form.name.trim();
-    if (!name) return;
+    // A second Enter while the first save runs would create the calendar twice.
+    if (!name || createCalendar.isPending || updateCalendar.isPending) return;
     const callbacks = (message: string) => ({
       onSuccess: () => {
         toast.success(message);
