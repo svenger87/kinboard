@@ -49,8 +49,8 @@ test("device_sessions is explicitly revoked and granted to service_role", () => 
 
 test("deleting a device takes its sessions with it", () => {
   // ON DELETE SET NULL here meant removing a device in Settings left a working
-  // credential behind. The database is the only place that can guarantee this:
-  // devices are deleted straight from the browser through PostgREST.
+  // credential behind. The database is the only place that can guarantee this,
+  // whoever deletes the device (DELETE /api/devices/[id] since 116).
   const body = sql("migrations/013_device_sessions_cascade.sql");
   expect(body).toMatch(
     /FOREIGN KEY \(device_id\) REFERENCES public\.devices\(id\) ON DELETE CASCADE/i,

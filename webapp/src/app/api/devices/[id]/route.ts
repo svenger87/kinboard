@@ -69,3 +69,44 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!data) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ device: data });
 }
+
+/**
+ * DELETE /api/devices/[id]
+ *
+ * Removes a device from the family. Its sessions go with it
+ * (device_sessions cascades on the device), so that screen is signed out and
+ * shows that it was removed the next time it asks for its session.
+ *
+ * Behind the settings PIN like the rest of Settings -> Devices, and the only
+ * way to do it: the browser roles hold no DELETE privilege on devices
+ * (migrations/116_device_removal_server_only.sql), so a child's phone cannot
+ * sign the kitchen display out. One exception: a device removing itself
+ * ("Leave family" in Settings), which signs out nobody but the screen it is
+ * asked on, needs no PIN, as it never did.
+ *
+ * The device must be the session's family's; any other id is a 404, asked
+ * after the PIN, so the answer without it says nothing about which ids exist.
+ */
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const auth = await requireSession(request);
+  if (!auth.ok) return auth.response;
+
+  const self = auth.session.deviceId !== null && auth.session.deviceId.toLowerCase() === id.toLowerCase();
+  if (!self) {
+    const locked = await requireSettingsUnlock(auth.session);
+    if (locked) return locked;
+  }
+  if (!UUID.test(id)) return NextResponse.json({ error: "not found" }, { status: 404 });
+
+  const db = createAdminClient() as any;
+  const { data, error } = await db
+    .from("devices")
+    .delete()
+    .eq("id", id)
+    .eq("family_id", auth.session.familyId)
+    .select("id");
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!data || data.length === 0) return NextResponse.json({ error: "not found" }, { status: 404 });
+  return NextResponse.json({ removed: true });
+}

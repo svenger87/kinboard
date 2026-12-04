@@ -457,16 +457,28 @@ export function useUpdateDevice() {
   });
 }
 
+/**
+ * Remove a device from the family: DELETE /api/devices/[id], which checks the
+ * settings PIN unless the device removes itself ("Leave family"). The browser
+ * roles cannot delete a device themselves
+ * (migrations/116_device_removal_server_only.sql). "pin_required" puts the
+ * PIN screen back up.
+ */
 export function useDeleteDevice() {
-  const supabase = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async (id: string) => {
-       
-      const { error } = await supabase.from("devices").delete().eq("id", id);
-      if (error) throw error;
+      const r = await fetch(`/api/devices/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!r.ok) {
+        if (await isPinRequired(r)) {
+          relockSettings();
+          throw new Error("pin_required");
+        }
+        const body = (await r.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? `device: ${r.status}`);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.devices(requireFamilyId(family)) });

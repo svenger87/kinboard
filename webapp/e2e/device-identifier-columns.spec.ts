@@ -256,7 +256,7 @@ test.describe("against a running stack", () => {
     expect(beat.status, JSON.stringify(beat.body)).toBe(200);
     expect((beat.body as { id: string }[])[0].id).toBe(A.id);
     const rename = await call(`/rest/v1/devices?id=eq.${A.id}&select=${DEVICE_SELECT}`, {
-      method: "PATCH", body: { name: "claude-devids-a", is_kiosk: false, has_presence_sensor: false }, prefer: "return=representation",
+      method: "PATCH", body: { name: "claude-devids-a", has_presence_sensor: false }, prefer: "return=representation",
     });
     expect(rename.status, JSON.stringify(rename.body)).toBe(200);
     // src/hooks/use-layouts.ts
