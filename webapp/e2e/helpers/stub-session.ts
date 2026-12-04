@@ -17,6 +17,15 @@ import { SESSION_COOKIE } from "../../src/lib/session";
  */
 
 export const STUB_DB = "http://session-stub.invalid";
+
+/** Whether a request goes to the stub database: by its parsed origin, not by a prefix of the string. */
+export function isStubDbUrl(url: string): boolean {
+  try {
+    return new URL(url).origin === STUB_DB;
+  } catch {
+    return false;
+  }
+}
 export const STUB_FAMILY_ID = "c1a0de00-5e55-4000-8000-00000000f001";
 export const stubSessionCookie = `${SESSION_COOKIE}=stub-session-token`;
 
@@ -50,7 +59,7 @@ export function withStubSession(): void {
 /** The stub database's answer, or undefined for a request that is not for it. */
 export function stubSessionAnswer(input: RequestInfo | URL, init?: RequestInit): Response | undefined {
   const url = String(input instanceof Request ? input.url : input);
-  if (!url.startsWith(STUB_DB)) return undefined;
+  if (!isStubDbUrl(url)) return undefined;
   const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
   if (method !== "GET" && method !== "HEAD") return new Response(null, { status: 204 });
   const rows = new URL(url).pathname.endsWith("/device_sessions") ? [SESSION_ROW] : [];

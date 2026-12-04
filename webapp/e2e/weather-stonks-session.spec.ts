@@ -9,7 +9,7 @@ import { GET as quoteGet } from "../src/app/api/stonks/quote/route";
 import { GET as chartGet } from "../src/app/api/stonks/chart/route";
 import { GET as searchGet } from "../src/app/api/stonks/search/route";
 import { fetchWeather } from "../src/lib/attention/external-signals";
-import { STUB_DB, STUB_FAMILY_ID, stubSessionAnswer, stubSessionCookie, withStubSession } from "./helpers/stub-session";
+import { isStubDbUrl, STUB_FAMILY_ID, stubSessionAnswer, stubSessionCookie, withStubSession } from "./helpers/stub-session";
 
 /**
  * The weather routes spend the household's OpenWeatherMap key, and the quote
@@ -54,7 +54,7 @@ test.beforeAll(() => {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     // The family's weather location, for the rain signal.
-    if (url.startsWith(STUB_DB) && url.includes("weather_location")) {
+    if (isStubDbUrl(url) && new URL(url).searchParams.get("key") === "eq.weather_location") {
       return new Response(JSON.stringify([{ value: { type: "city", city: "Hamburg" } }]), { headers: { "content-type": "application/json" } });
     }
     const db = stubSessionAnswer(input, init);
