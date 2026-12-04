@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
 import { parseReward } from "@/lib/pocket-money/rewards";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,9 @@ export async function POST(request: NextRequest) {
     .insert({ ...parsed.fields, family_id: auth.session.familyId })
     .select()
     .single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("rewards", error);
+    return apiError("could not save the reward", "internal_error");
+  }
   return NextResponse.json({ reward: data }, { status: 201 });
 }

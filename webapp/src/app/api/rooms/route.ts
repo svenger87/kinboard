@@ -4,6 +4,7 @@ import { familyIdFrom } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { ROOM_ICONS } from "@/types/home-assistant";
 import type { RoomInsert } from "@/types/database";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -45,8 +46,8 @@ export async function GET(request: NextRequest) {
     .order("name", { ascending: true });
 
   if (error) {
-    console.error("[rooms] list error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("rooms", error);
+    return apiError("could not load the rooms", "internal_error");
   }
   return NextResponse.json({ rooms: data ?? [] });
 }
@@ -132,8 +133,8 @@ export async function POST(request: NextRequest) {
     if ((error as { code?: string }).code === "23505") {
       return NextResponse.json({ error: "already_exists" }, { status: 409 });
     }
-    console.error("[rooms] insert error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("rooms", error);
+    return apiError("could not save the room", "internal_error");
   }
 
   return NextResponse.json({ room }, { status: 201 });

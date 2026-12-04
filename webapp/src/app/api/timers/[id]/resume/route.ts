@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { familyIdFrom, rowInFamily } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { resumeTimer } from "@/lib/timers";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -35,8 +36,8 @@ export async function POST(
 
   const { timer, error } = await resumeTimer(supabase, familyId, id);
   if (error) {
-    console.error("[timers] resume error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("timers/resume", error);
+    return apiError("could not resume the timer", "internal_error");
   }
   if (!timer) {
     return NextResponse.json({ error: "the timer is not paused" }, { status: 409 });

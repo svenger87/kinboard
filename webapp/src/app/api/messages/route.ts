@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { familyIdFrom } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { MAX_MESSAGE_BODY, parseMessageText, sendFamilyMessage } from "@/lib/family-messages";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -28,8 +29,8 @@ export async function GET(request: NextRequest) {
     .order("created_at", { ascending: false });
 
   if (error) {
-    console.error("[messages] list error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("messages", error);
+    return apiError("could not load the messages", "internal_error");
   }
   return NextResponse.json({ messages: data ?? [] });
 }

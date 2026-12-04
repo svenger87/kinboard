@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { familyIdFrom } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +34,8 @@ export async function GET(request: NextRequest) {
     .maybeSingle();
 
   if (error) {
-    console.error("[camera-takeover] read error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("camera-takeover", error);
+    return apiError("could not read the camera takeover", "internal_error");
   }
   return NextResponse.json({ takeover: data ?? null });
 }
