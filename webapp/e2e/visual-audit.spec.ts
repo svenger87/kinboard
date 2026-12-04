@@ -15,10 +15,10 @@ import { test, expect } from "@playwright/test";
 import path from "path";
 import { establishSession } from "./session";
 
+// Without a family there is nothing to screenshot. This skips rather than
+// throws: an import-time throw stops Playwright collecting every other spec
+// file too, so a bare `npx playwright test` on a fresh clone found 0 tests.
 const FAMILY_CODE = process.env.FAMILY_CODE ?? "";
-if (!FAMILY_CODE) {
-  throw new Error("FAMILY_CODE env var must be set to a 6-character family join code");
-}
 const DEVICE_NAME = "Tiedenwerk Visual Audit";
 const SCREENSHOT_DIR = path.join(__dirname, "screenshots");
 
@@ -79,6 +79,7 @@ const ROUTES = [
 
 test.describe("Visual Audit", () => {
   test.describe.configure({ mode: "serial" });
+  test.skip(!FAMILY_CODE, "FAMILY_CODE must be set to a family join code on a running stack");
 
   test.beforeEach(async ({ page, context }) => {
     await establishSession(page, FAMILY_CODE, DEVICE_NAME);

@@ -10,8 +10,8 @@ import { searchEvents, type SearchDb } from "../src/lib/integration-event-search
  * RegExp`, whose identity escapes happen to agree with PostgreSQL's ARE for
  * this escape set; this spec is the evidence that they really do.
  *
- * Needs a stack: KINBOARD_SERVICE_ROLE_KEY and SUPABASE_URL (or
- * NEXT_PUBLIC_SUPABASE_URL) for its PostgREST, e.g. Kong on :8130 here.
+ * Needs a stack: KINBOARD_SERVICE_ROLE_KEY and POSTGREST_URL (or the
+ * pre-1.15 SUPABASE_URL) for its PostgREST, e.g. :3010 here.
  * Skipped without them, unless FAMILY_CODE says a stack is there; CI's smoke
  * job (e2e.yml) runs it. It creates one calendar, `claude-search-live`, in
  * the first family, puts its probe events there and searches only that
@@ -19,10 +19,11 @@ import { searchEvents, type SearchDb } from "../src/lib/integration-event-search
  * afterwards, including any left over from an interrupted run.
  */
 
-const HAS_STACK = hasServiceKey() && !!(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
+// The admin client asks PostgREST at POSTGREST_URL, or the pre-1.15 SUPABASE_URL (lib/db/api-base.ts).
+const HAS_STACK = hasServiceKey() && !!(process.env.POSTGREST_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
 // FAMILY_CODE promises a stack (e2e.yml sets it), so there a missing key fails
 // in beforeAll rather than skipping the whole file green.
-test.skip(!HAS_STACK && !process.env.FAMILY_CODE, "needs KINBOARD_SERVICE_ROLE_KEY and SUPABASE_URL for a running stack");
+test.skip(!HAS_STACK && !process.env.FAMILY_CODE, "needs KINBOARD_SERVICE_ROLE_KEY and POSTGREST_URL for a running stack");
 test.describe.configure({ mode: "serial" });
 
 const CALENDAR_NAME = "claude-search-live";

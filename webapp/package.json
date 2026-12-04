@@ -22,6 +22,8 @@
     "visual-audit": "npx playwright test e2e/visual-audit.spec.ts",
     "visual-audit:desktop": "npx playwright test e2e/visual-audit.spec.ts --project=desktop",
     "visual-audit:mobile": "npx playwright test e2e/visual-audit.spec.ts --project=mobile",
+    "test": "playwright test --project=unit",
+    "test:stack": "playwright test --project=unit --project=desktop",
     "test:e2e": "npx playwright test",
     "test:e2e:smoke": "npx playwright test e2e/smoke.spec.ts",
     "test:e2e:smoke:desktop": "npx playwright test e2e/smoke.spec.ts --project=desktop"

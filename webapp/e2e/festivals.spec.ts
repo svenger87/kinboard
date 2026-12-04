@@ -51,6 +51,22 @@ const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 const BERLIN = "Europe/Berlin";
 const first = (id: FestivalId, year: number, country?: string | null) => festivalDates(id, year, country)[0];
 
+/**
+ * A hand-kept table must reach this year, or today's festival is missing:
+ * that fails. Reaching less than two years ahead is a reminder to top it up,
+ * written into the report as a warning rather than a red test, so the unit
+ * project (and every pull request) does not go red on a new year's day for a
+ * table nobody touched.
+ */
+function expectTableCovers(name: string, lastYear: number, topUp: string) {
+  const year = new Date().getFullYear();
+  expect(lastYear, `${name} ends before this year: ${topUp}`).toBeGreaterThanOrEqual(year);
+  if (lastYear < year + 2) {
+    test.info().annotations.push({ type: "warning", description: `${name} ends in ${lastYear}: ${topUp}` });
+    console.warn(`warning: ${name} ends in ${lastYear}: ${topUp}`);
+  }
+}
+
 test("Easter: Gregorian and Julian computus, Palm Sunday to Easter Monday", () => {
   expect(westernEaster(2026)).toBe("2026-04-05");
   expect(westernEaster(2027)).toBe("2027-03-28");
@@ -121,12 +137,11 @@ test("the Umm al-Qura days ICU gets a day wrong, as published", () => {
   expect(festivalDates("eid-al-fitr", 2033).map((w) => w.start)).toEqual(["2033-01-02", "2033-12-23"]);
 });
 
-test("the Chinese and Umm al-Qura tables: always two years ahead of today", () => {
-  // Fails in time, as the Diwali table does: run scripts/festival-reference-dates.py and top them up.
+test("the Chinese and Umm al-Qura tables: they reach this year, and warn two years ahead", () => {
   const tables = { LUNAR_NEW_YEAR, DRAGON_BOAT, MID_AUTUMN, RAMADAN, EID_AL_FITR, EID_AL_ADHA };
   for (const [name, table] of Object.entries(tables)) {
     const last = Math.max(...table.map((d) => Number(d.slice(0, 4))));
-    expect(last, `${name} needs topping up`).toBeGreaterThanOrEqual(new Date().getFullYear() + 2);
+    expectTableCovers(name, last, "run scripts/festival-reference-dates.py and top it up");
     expect([...table].sort(), name).toEqual(table);
   }
 });
@@ -139,12 +154,11 @@ test("an Islamic festival can fall twice in one Gregorian year", () => {
   expect(twice[1].start > "2033-12-15").toBe(true);
 });
 
-test("the Diwali table: the checked years, and always two years ahead of today", () => {
+test("the Diwali table: the checked years; it reaches this year, and warns two years ahead", () => {
   expect(first("diwali", 2026)).toEqual({ start: "2026-11-06", end: "2026-11-10" });
   expect(DIWALI[2027]).toBe("2027-10-29");
-  // Fails in time (RFC-020 §3.2): top the table up before this goes red.
-  const last = Math.max(...Object.keys(DIWALI).map(Number));
-  expect(last, "the Diwali table needs topping up").toBeGreaterThanOrEqual(new Date().getFullYear() + 2);
+  // RFC-020 §3.2: top the table up from published calendars before it runs out.
+  expectTableCovers("the Diwali table", Math.max(...Object.keys(DIWALI).map(Number)), "top it up from published calendars (RFC-020 §3.2)");
   for (const [year, day] of Object.entries(DIWALI)) {
     expect(day.startsWith(`${year}-1`), day).toBe(true); // October or November
   }
@@ -364,12 +378,11 @@ test("King's Day: 27 April, the 26th when the 27th is a Sunday, as the region da
   expect(first("kings-day", 2025).start).toBe("2025-04-26");
 });
 
-test("the Holi table: the checked years, and always two years ahead of today", () => {
+test("the Holi table: the checked years; it reaches this year, and warns two years ahead", () => {
   expect(first("holi", 2026)).toEqual({ start: "2026-03-03", end: "2026-03-04" });
   expect(HOLI[2027]).toBe("2027-03-22");
-  // Fails in time (RFC-020 §3.2, as for Diwali): top the table up before this goes red.
-  const last = Math.max(...Object.keys(HOLI).map(Number));
-  expect(last, "the Holi table needs topping up").toBeGreaterThanOrEqual(new Date().getFullYear() + 2);
+  // RFC-020 §3.2, as for Diwali: top the table up from published calendars before it runs out.
+  expectTableCovers("the Holi table", Math.max(...Object.keys(HOLI).map(Number)), "top it up from published calendars (RFC-020 §3.2)");
   for (const [year, day] of Object.entries(HOLI)) {
     expect(day.startsWith(`${year}-0`), day).toBe(true);
     expect(day >= `${year}-02-25` && day <= `${year}-03-31`, day).toBe(true);

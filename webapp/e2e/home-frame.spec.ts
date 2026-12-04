@@ -2,6 +2,7 @@ import { expect, test, type Browser } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { psql, psqlRow, sqlText } from "./helpers/assistant-connect";
+import { postJoin } from "./session";
 import { builtInHome } from "../src/lib/layouts/built-in";
 import { homeArea } from "../src/lib/layouts/home-area";
 import { gridFor } from "../src/lib/layouts/grid";
@@ -405,8 +406,8 @@ test.describe("drawn on a family's data", () => {
       test.setTimeout(240_000);
       const fam = psqlRow(`SELECT id FROM families WHERE join_code = ${sqlText(CODE!)}`);
       const hw = `claude-hh-frame-${browserName}-${Date.now()}`;
-      const ctx = await browser.newContext({ viewport: { width: c.width, height: c.height }, serviceWorkers: "block", reducedMotion: "reduce" });
-      const joined = await (await ctx.request.post(`${BASE}/api/session/join`, { data: { joinCode: CODE, deviceName: hw, hardwareId: hw } })).json();
+      const ctx = await browser.newContext({ baseURL: BASE, viewport: { width: c.width, height: c.height }, serviceWorkers: "block", reducedMotion: "reduce" });
+      const joined = await (await postJoin(ctx.request, { joinCode: CODE, deviceName: hw, hardwareId: hw })).json();
       const layout = psqlRow(
         `INSERT INTO layouts (family_id, name, width, height, grid, home) VALUES ('${fam}', '${hw}', ${c.width}, ${c.height}, 48, ${sqlText(c.home())}::jsonb) RETURNING id`,
       );

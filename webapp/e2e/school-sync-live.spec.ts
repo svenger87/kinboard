@@ -16,14 +16,15 @@ import type { SyncFetch } from "../src/lib/school-sync/openholidays";
  * the same name and dates as a fetched one survives every sync path, and
  * every failure leaves the family's rows byte-identical.
  *
- * Needs a stack: KINBOARD_SERVICE_ROLE_KEY and SUPABASE_URL (or
- * NEXT_PUBLIC_SUPABASE_URL), e.g. Kong on :8130 here. Skipped without them,
+ * Needs a stack: KINBOARD_SERVICE_ROLE_KEY and POSTGREST_URL (or the
+ * pre-1.15 SUPABASE_URL), e.g. :3010 here. Skipped without them,
  * unless FAMILY_CODE says a stack is there. The family it makes is deleted
  * again; settings and school_holidays cascade.
  */
 
-const HAS_STACK = hasServiceKey() && !!(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
-test.skip(!HAS_STACK && !process.env.FAMILY_CODE, "needs KINBOARD_SERVICE_ROLE_KEY and SUPABASE_URL for a running stack");
+// The admin client asks PostgREST at POSTGREST_URL, or the pre-1.15 SUPABASE_URL (lib/db/api-base.ts).
+const HAS_STACK = hasServiceKey() && !!(process.env.POSTGREST_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
+test.skip(!HAS_STACK && !process.env.FAMILY_CODE, "needs KINBOARD_SERVICE_ROLE_KEY and POSTGREST_URL for a running stack");
 test.describe.configure({ mode: "serial" });
 
 const NOW = new Date("2026-10-02T10:00:00Z");

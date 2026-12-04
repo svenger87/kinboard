@@ -32,9 +32,13 @@ From `webapp/`. Browser specs need the browsers once:
 `npx playwright install chromium webkit`.
 
 ```bash
-# The fast suite: every spec that needs no stack, in the unit project.
-# The same set the "Specs" check runs on every pull request.
-npx playwright test --project=unit $(ls e2e/*.spec.ts | grep -vE '/(smoke|secrets|restore|health-endpoint|visual-audit)\.spec\.ts$')
+# The fast suite: every spec in the unit project, no stack needed. The same
+# set the "Specs" check runs there on every pull request.
+npm test
+
+# Against a running stack (see below): the unit specs plus every browser
+# spec, in Chromium at desktop size.
+FAMILY_CODE=DEMO01 npm run test:stack
 
 # One file, in whichever projects it belongs to
 npx playwright test e2e/festivals.spec.ts
@@ -46,10 +50,9 @@ npx playwright test e2e/festivals.spec.ts -g "Holi"
 npx playwright test e2e/home-hero-layout.spec.ts --project=webkit
 ```
 
-`npx playwright test` with no file list currently collects nothing unless
-`FAMILY_CODE` is set: `visual-audit.spec.ts` (a screenshot tool, below) throws
-when the file is loaded, and that stops the whole run before any test starts.
-This is being fixed; until then, name the files as above.
+A spec file must never throw while it is loaded: one that does stops
+Playwright collecting every other file too, and the run finds 0 tests. A spec
+that needs something it doesn't have skips (`test.skip(!FAMILY_CODE, …)`).
 
 ### Against a running stack
 

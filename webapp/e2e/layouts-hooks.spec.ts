@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { codeOnly } from "./source-helpers";
+import { GRID, LAYOUT_GRID } from "../src/lib/layouts/grid";
 
 /**
  * The hooks that find the layout a screen shows. Source guards: there is no
@@ -65,8 +66,9 @@ test("create, save and duplicate send grid: LAYOUT_GRID, so the server can refus
   }
 });
 
-test("LAYOUT_GRID is the 48 columns of the grid", async () => {
-  const { LAYOUT_GRID, GRID } = await import("../src/lib/layouts/grid");
+// A static import: an `await import()` of a module this file has not loaded
+// already reaches Node untranspiled ("Unexpected token 'export'").
+test("LAYOUT_GRID is the 48 columns of the grid", () => {
   expect(LAYOUT_GRID).toBe(48);
   expect(LAYOUT_GRID).toBe(GRID.COLUMNS);
 });

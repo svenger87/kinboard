@@ -3,6 +3,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { execFileSync } from "node:child_process";
 import { establishSession } from "./session";
+import { dbContainer } from "./whole-database";
 import {
   isRemoteImage, keepRemoteImage, KeepImageError, KEEP_IMAGE_USER_AGENT, KEPT_IMAGE_EDGE, MAX_REMOTE_IMAGE_BYTES, remoteCandidates,
   withSourceAddresses, type KeepImageDeps,
@@ -227,7 +228,7 @@ test.describe("against a running server and the internet", () => {
   test.describe.configure({ timeout: 600_000 });
 
   const psql = (sql: string) =>
-    execFileSync("docker", ["exec", "-i", process.env.DB_CONTAINER ?? "kbfresh-db", "psql", "-U", "postgres", "-d", "postgres", "-tA", "-q", "-c", sql], { encoding: "utf8" }).trim();
+    execFileSync("docker", ["exec", "-i", dbContainer(), "psql", "-U", "postgres", "-d", "postgres", "-tA", "-q", "-c", sql], { encoding: "utf8" }).trim();
   const TITLE = "claude-keep-image";
   const cleanup = () => {
     psql(`DELETE FROM recipes WHERE title LIKE '${TITLE}%'`);

@@ -1,4 +1,5 @@
 import { test, expect, request as playwrightRequest } from "@playwright/test";
+import { postJoin } from "./session";
 
 /**
  * A screen signed in before the rename stays signed in after the update and
@@ -29,9 +30,7 @@ test.describe("a device from before the rename", () => {
     // Sign a device in the way the join screen does, and take its token.
     const api = await playwrightRequest.newContext({ baseURL: origin });
     const hardwareId = `claude-rename-${Date.now()}`;
-    const join = await api.post("/api/session/join", {
-      data: { joinCode: FAMILY_CODE, hardwareId, deviceName: "claude-rename" },
-    });
+    const join = await postJoin(api, { joinCode: FAMILY_CODE, hardwareId, deviceName: "claude-rename" });
     expect(join.status(), await join.text()).toBe(200);
     const joined = (await join.json()) as { family: { id: string }; device: { id: string } };
     const token = (await api.storageState()).cookies.find((c) => c.name === "tiedenwerk_session")?.value;

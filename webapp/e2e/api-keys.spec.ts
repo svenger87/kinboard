@@ -271,11 +271,18 @@ test.describe("every reader asks the resolver", () => {
     });
   const VARS = Object.values(API_KEY_ENV).flat();
 
-  /** The variables `src` reads from the environment by name: `env.X`, `env["X"]`, or `{ X } = process.env`. */
+  /**
+   * The variables `src` reads from the environment by name: `env.X`,
+   * `env["X"]`, `{ X } = process.env`, or the house helper from
+   * src/lib/env.ts, `env("X")` / `env("NEW", "X")` / `envFrom(source, "X")`.
+   */
   function envReads(src: string): string[] {
     const found = new Set<string>();
     for (const v of VARS) {
       if (new RegExp(`env(\\.|\\[["'\`])${v}\\b`).test(src)) found.add(v);
+    }
+    for (const m of src.matchAll(/\benv(?:From)?\s*\(([^()]*)\)/g)) {
+      for (const v of VARS) if (new RegExp(`["'\`]${v}["'\`]`).test(m[1])) found.add(v);
     }
     for (const m of src.matchAll(/\{([^{}]*)\}\s*=\s*(?:process\.)?env\b/g)) {
       for (const v of VARS) if (new RegExp(`\\b${v}\\b`).test(m[1])) found.add(v);
@@ -296,6 +303,9 @@ test.describe("every reader asks the resolver", () => {
     expect(envReads('const id = process.env["GOOGLE_CLIENT_ID"];')).toEqual(["GOOGLE_CLIENT_ID"]);
     expect(envReads("const { PRESENCE_SENSOR_TOKEN: t, OTHER } = process.env;")).toEqual(["PRESENCE_SENSOR_TOKEN"]);
     expect(envReads("const { GOOGLE_CLIENT_SECRET } = env;")).toEqual(["GOOGLE_CLIENT_SECRET"]);
+    expect(envReads('const k = env("OPENWEATHERMAP_API_KEY");')).toEqual(["OPENWEATHERMAP_API_KEY"]);
+    expect(envReads('const t = env("TIEDENWERK_PRESENCE", "PRESENCE_SENSOR_TOKEN");')).toEqual(["PRESENCE_SENSOR_TOKEN"]);
+    expect(envReads("const id = envFrom(process.env, 'GOOGLE_CLIENT_ID');")).toEqual(["GOOGLE_CLIENT_ID"]);
     // A name in a comment or a string is not a read.
     expect(envReads("// set OPENWEATHERMAP_API_KEY in .env\nconst name = 'PRESENCE_SENSOR_TOKEN';")).toEqual([]);
   });
