@@ -19,6 +19,12 @@ const SHA256_HEX = /^[0-9a-f]{64}$/;
  * "duplicate". /api/photos/upload checks the same thing itself and is the
  * answer that counts; this one only saves the trip.
  *
+ * A photo whose EXIF this build has never read (uploaded before
+ * migrations/111, exif_read_at NULL) is not reported, so the drop sends
+ * it once more: the upload route still answers "duplicate" and stores
+ * nothing new, but fills in the date and place the row is missing from
+ * the original file. After that it is reported like any other.
+ *
  * Answers for the caller's own family only, and only with hashes it was
  * given, so it tells nobody anything they didn't already have the bytes for.
  */
@@ -45,7 +51,8 @@ export async function POST(request: NextRequest) {
     .from("family_photos")
     .select("content_sha256")
     .eq("family_id", familyId)
-    .in("content_sha256", hashes);
+    .in("content_sha256", hashes)
+    .not("exif_read_at", "is", null);
 
   if (error) {
     console.error("[photos/duplicates] lookup failed:", error);

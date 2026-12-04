@@ -427,9 +427,10 @@ test.describe("the wiring", () => {
   test("the photo sources hand their dates to the screensaver", () => {
     const source = read("src/hooks/use-photo-source.ts");
     expect(source).toContain("takenAt: photo.takenAt");
-    // Uploads store the camera's clock as UTC, so they are read at offset 0.
+    // Uploads are read at their own offset, or at 0 when the camera wrote
+    // none (the clock stored as UTC) — e2e/upload-photo-place.spec.ts.
     const upload = source.slice(source.indexOf('source === "upload"'));
-    expect(upload.slice(0, 900)).toContain("takenAtUtcOffsetSec: 0");
+    expect(upload.slice(0, 1400)).toContain("takenAtUtcOffsetSec: photo.takenAtUtcOffsetSec ?? 0");
     expect(source).toContain("takenAt: photo.dateCreated");
     expect(source).toContain("takenAt: photo.date");
     expect(source).toContain("location: photo.locationName");

@@ -293,7 +293,7 @@ function UploadProgress({
       case "done":
         return t("status.done");
       case "duplicate":
-        return t("status.duplicate");
+        return item.reason === "filled" ? t("status.duplicateFilled") : t("status.duplicate");
       case "failed":
         return t("status.failed");
       case "rejected":

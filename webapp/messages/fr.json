@@ -2444,6 +2444,7 @@
           "uploading": "Envoi…",
           "done": "Ajoutée",
           "duplicate": "Déjà dans la bibliothèque — ignorée",
+          "duplicateFilled": "Déjà dans la bibliothèque — date ou lieu manquant ajouté",
           "failed": "Échec",
           "heic": "HEIC n'est pas encore pris en charge",
           "size": "Plus de {max}",

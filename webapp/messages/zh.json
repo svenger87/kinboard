@@ -2444,6 +2444,7 @@
           "uploading": "正在上传…",
           "done": "已添加",
           "duplicate": "已在图库中 — 已跳过",
+          "duplicateFilled": "已在图库中 — 已补充缺少的日期或地点",
           "failed": "失败",
           "heic": "尚不支持 HEIC",
           "size": "超过 {max}",

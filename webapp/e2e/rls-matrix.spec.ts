@@ -74,14 +74,14 @@ const OWNED_THROUGH: Record<string, string> = {
 const INSTANCE_WIDE = new Set(["instance_settings"]);
 /**
  * Tables the browser must not read at all, its own family's rows included:
- * no grant to anon or authenticated (the REVOKEs in 005, 012, 020, 065, 093
- * and 106), so only the server's service role reaches them. Every other table with row-level
+ * no grant to anon or authenticated (the REVOKEs in 005, 012, 020, 065, 093,
+ * 106 and 111), so only the server's service role reaches them. Every other table with row-level
  * security must let a family read its own rows. Pinned here, not read from
  * the database under test, so a grant lost or gained there fails this spec
  * instead of redefining what it expects.
  */
 const SERVER_ONLY = new Set([
-  "birthday_contact_tombstones", "bring_removals", "device_sessions", "instance_settings", "integration_secrets",
+  "birthday_contact_tombstones", "bring_removals", "device_sessions", "family_photos", "instance_settings", "integration_secrets",
   "integration_sync_runs", "kept_images", "ledger_sync_mirror", "oauth_credentials", "shopping_sync_items",
 ]);
 
