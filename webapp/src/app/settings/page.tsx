@@ -745,13 +745,16 @@ export default function SettingsPage() {
                 // local cookie — otherwise the next visit to /join
                 // re-recognizes this device by fingerprint and shows a
                 // "Welcome back" rejoin card, making "leave" feel
-                // broken. The mutation throws if it fails; we swallow
-                // the error so the local cookie still clears (better
-                // to be logged out client-side than stuck).
+                // broken. A wall screen leaving needs the settings PIN
+                // (DELETE /api/devices/[id]): "pin_required" puts the PIN
+                // screen back up and the screen stays in the family. Any
+                // other failure is swallowed so the local cookie still
+                // clears (better to be logged out client-side than stuck).
                 if (device?.id) {
                   try {
                     await deleteDevice.mutateAsync(device.id);
                   } catch (err) {
+                    if (err instanceof Error && err.message === "pin_required") return;
                     console.error("leave-family: device delete failed:", err);
                   }
                 }

@@ -80,9 +80,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
  * Behind the settings PIN like the rest of Settings -> Devices, and the only
  * way to do it: the browser roles hold no DELETE privilege on devices
  * (migrations/116_device_removal_server_only.sql), so a child's phone cannot
- * sign the kitchen display out. One exception: a device removing itself
- * ("Leave family" in Settings), which signs out nobody but the screen it is
- * asked on, needs no PIN, as it never did.
+ * sign the kitchen display out. One exception: a device that is not a wall
+ * screen removing itself ("Leave family" in Settings) needs no PIN, as it
+ * never did -- it signs out nobody but the screen it is asked on. A wall
+ * screen (is_kiosk) leaving asks for the PIN like removing it from another
+ * screen does, since it is the family's screen, not one person's. Whether it
+ * is one is read from its own row, never from the request.
  *
  * The device must be the session's family's; any other id is a 404, asked
  * after the PIN, so the answer without it says nothing about which ids exist.
@@ -92,14 +95,25 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
 
+  const db = createAdminClient() as any;
   const self = auth.session.deviceId !== null && auth.session.deviceId.toLowerCase() === id.toLowerCase();
-  if (!self) {
+  let needsPin = !self;
+  if (self) {
+    const { data: own, error: ownErr } = await db
+      .from("devices")
+      .select("is_kiosk")
+      .eq("id", id)
+      .eq("family_id", auth.session.familyId)
+      .maybeSingle();
+    if (ownErr) return NextResponse.json({ error: ownErr.message }, { status: 500 });
+    needsPin = own?.is_kiosk === true;
+  }
+  if (needsPin) {
     const locked = await requireSettingsUnlock(auth.session);
     if (locked) return locked;
   }
   if (!UUID.test(id)) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-  const db = createAdminClient() as any;
   const { data, error } = await db
     .from("devices")
     .delete()

@@ -16,7 +16,8 @@ import { PUT as setKiosk } from "../src/app/api/devices/[id]/kiosk/route";
  * database, in process with real session cookies: DELETE /api/devices/[id]
  * and PUT /api/devices/[id]/kiosk ask for the settings PIN like every other
  * setting under Settings -> Devices; with no PIN set they behave as those do
- * (unlocked); a device may remove itself ("Leave family") without it; a
+ * (unlocked); a device that is not a wall screen may remove itself
+ * ("Leave family") without it, a wall screen only with it; a
  * removed device's session ends with it; another family's device is a 404
  * once unlocked, and the same 403 as any id before.
  *
@@ -48,6 +49,8 @@ let parent: Screen; // made the family
 let kitchen: Screen;
 let phone: Screen;
 let spare: Screen;
+let wallNoPin: Screen; // a wall screen leaving before any PIN is set
+let wall: Screen; // a wall screen leaving once the PIN is set
 let stranger: Screen & { family: string };
 const made: string[] = [];
 
@@ -110,6 +113,9 @@ test.beforeAll(async () => {
   kitchen = await join(`${P}-kitchen`);
   phone = await join(`${P}-phone`);
   spare = await join(`${P}-spare`);
+  wallNoPin = await join(`${P}-wall-nopin`);
+  wall = await join(`${P}-wall`);
+  await db.from("devices").update({ is_kiosk: true }).in("id", [wallNoPin.device, wall.device]);
   stranger = await createFamilyScreen(`${P}-stranger`);
 });
 
@@ -145,6 +151,13 @@ test("no settings PIN set: like the other device settings, nothing is asked", as
   expect(await exists(spare.device)).toBe(false);
   // Its session went with it: that screen is signed out.
   expect(await signedIn(spare)).toBe(false);
+});
+
+test("no settings PIN set: a wall screen leaves the family without being asked", async () => {
+  const del = await remove(wallNoPin, wallNoPin.device);
+  expect(del.status, await del.clone().text()).toBe(200);
+  expect(await exists(wallNoPin.device)).toBe(false);
+  expect(await signedIn(wallNoPin)).toBe(false);
 });
 
 test("with a PIN, not entered: 403 pin_required, and the kitchen display stays", async () => {
@@ -222,7 +235,28 @@ test("with the right PIN: the kiosk switch writes, a bad body is refused, and th
   expect(await signedIn(kitchen)).toBe(false);
 });
 
-test("Leave family: a device removes itself without the PIN", async () => {
+test("Leave family on a wall screen: PIN required, a wrong one refused, the right one removes it", async () => {
+  await lockAll();
+  const locked = await remove(wall, wall.device);
+  expect(locked.status).toBe(403);
+  expect((await locked.json()).error).toBe("pin_required");
+  expect(await exists(wall.device)).toBe(true);
+  expect(await signedIn(wall)).toBe(true);
+
+  const wrong = await pin(wall, "verify", "0000");
+  expect((await wrong.json()).valid).toBe(false);
+  expect((await remove(wall, wall.device)).status).toBe(403);
+  expect(await exists(wall.device)).toBe(true);
+
+  const right = await pin(wall, "verify", PIN);
+  expect((await right.json()).valid).toBe(true);
+  const del = await remove(wall, wall.device);
+  expect(del.status, await del.clone().text()).toBe(200);
+  expect(await exists(wall.device)).toBe(false);
+  expect(await signedIn(wall)).toBe(false);
+});
+
+test("Leave family: a device that is not a wall screen removes itself without the PIN", async () => {
   await lockAll();
   const del = await remove(phone, phone.device);
   expect(del.status, await del.clone().text()).toBe(200);

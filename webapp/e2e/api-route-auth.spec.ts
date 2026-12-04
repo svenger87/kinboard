@@ -371,6 +371,9 @@ test("a route that still takes family_id checks it against the session", () => {
     // is looked up in auth.session.familyId; the body carries only
     // `{ display_policy }` (lib/desktop-display-policy.ts checks its fields).
     "devices/[id]/display/route.ts",
+    // Whether a device is a wall screen: the same shape, the device is looked
+    // up in auth.session.familyId; the body carries only `{ is_kiosk }`.
+    "devices/[id]/kiosk/route.ts",
     "screen/route.ts",
     // The weather routes and the city search (the Weather widget, its map
     // and Settings -> Weather): the regex matches auth.session.familyId, whose
