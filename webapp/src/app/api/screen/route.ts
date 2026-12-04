@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { parseDeviceScreen } from "@/lib/device-screen";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,10 @@ export async function POST(request: NextRequest) {
     .eq("family_id", familyId)
     .select("id")
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("screen", error);
+    return apiError("could not save the screen", "internal_error");
+  }
   if (!data) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ screen });
 }

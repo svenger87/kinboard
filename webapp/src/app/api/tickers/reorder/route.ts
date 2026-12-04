@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { familyIdFrom } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -45,8 +46,8 @@ export async function POST(request: NextRequest) {
       .eq("id", item.id)
       .eq("family_id", familyId);
     if (error) {
-      console.error("[tickers] reorder error:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      await logApiError("tickers/reorder", error);
+      return apiError("could not save the order", "internal_error");
     }
     updated++;
   }

@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
 import { UUID } from "@/lib/home/action-requests";
 import { parseDisplayPolicyInput } from "@/lib/desktop-display-policy";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +57,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     .eq("family_id", familyId)
     .select(DEVICE_SELECT)
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("devices/display", error);
+    return apiError("could not save the display settings", "internal_error");
+  }
   if (!data) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ device: data });
 }

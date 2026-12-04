@@ -4,6 +4,7 @@ import { familyIdFrom, rowInFamily } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { ROOM_ICONS } from "@/types/home-assistant";
 import type { Room } from "@/types/database";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -115,8 +116,8 @@ export async function PATCH(
     if ((error as { code?: string }).code === "23505") {
       return NextResponse.json({ error: "already_exists" }, { status: 409 });
     }
-    console.error("[rooms] update error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("rooms", error);
+    return apiError("could not save the room", "internal_error");
   }
   return NextResponse.json({ room });
 }
@@ -156,8 +157,8 @@ export async function DELETE(
     .eq("family_id", familyId);
 
   if (error) {
-    console.error("[rooms] delete error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("rooms", error);
+    return apiError("could not delete the room", "internal_error");
   }
   return NextResponse.json({ ok: true });
 }

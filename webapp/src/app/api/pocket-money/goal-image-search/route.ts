@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { searchWebImages } from "@/lib/pocket-money/web-image-search";
 import { requireSession } from "@/lib/require-session";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +47,8 @@ export async function GET(request: NextRequest) {
     .limit(TOTAL_RESULT_CAP);
 
   if (error) {
-    console.error("[pocket-money] image search:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("pocket-money/goal-image-search", error);
+    return apiError("the picture search is unavailable", "internal_error");
   }
 
   const catalogResults: ResultRow[] = (catalogRows ?? []).map(

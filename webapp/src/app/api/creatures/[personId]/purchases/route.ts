@@ -5,6 +5,7 @@ import type { RpcClient } from "@/lib/pocket-money/booking";
 import { buyItem } from "@/lib/creatures/purchases";
 import { readShopPrices } from "@/lib/pocket-money/creatures/shop";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .eq("family_id", auth.session.familyId)
     .eq("key", SETTINGS_KEYS.shopPrices)
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("creatures/purchases", error);
+    return apiError("could not read the shop prices", "internal_error");
+  }
 
   const result = await buyItem(db as unknown as RpcClient, {
     familyId: auth.session.familyId,

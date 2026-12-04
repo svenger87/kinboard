@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { familyIdFrom, rowInFamily } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -93,8 +94,8 @@ export async function PATCH(
     .is("acknowledged_at", null);
 
   if (error) {
-    console.error("[messages] acknowledge error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("messages/acknowledge", error);
+    return apiError("could not mark the message as read", "internal_error");
   }
 
   const { data, error: readError } = await supabase

@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { isPrice, shopItem } from "@/lib/pocket-money/creatures/shop";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,9 @@ export async function PUT(request: NextRequest) {
             { family_id: familyId, key: SETTINGS_KEYS.shopPrices, value: prices, updated_at: new Date().toISOString() },
             { onConflict: "family_id,key" },
           );
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("creatures/shop-prices", error);
+    return apiError("could not save the prices", "internal_error");
+  }
   return NextResponse.json({ prices });
 }
