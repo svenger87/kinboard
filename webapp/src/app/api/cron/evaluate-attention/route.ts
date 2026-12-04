@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
   await recordHeartbeat();
 
   try {
-    const results = await runAttentionForAllFamilies();
+    const { results, failed } = await runAttentionForAllFamilies();
     const total = results.reduce(
       (acc, r) => ({
         raised: acc.raised + r.raised,
@@ -46,7 +46,10 @@ export async function POST(request: NextRequest) {
       }),
       { raised: 0, resolved: 0, unsnoozed: 0, suppressed: 0, active: 0 }
     );
-    return NextResponse.json({ families: results.length, ...total });
+    // Every family failing is the job failing; some failing is reported in
+    // `failed` (and logged per family) while the others' boards stay current.
+    const status = failed > 0 && results.length === 0 ? 500 : 200;
+    return NextResponse.json({ families: results.length, failed, ...total }, { status });
   } catch (err) {
     // Reported rather than swallowed: unlike a missed notification, a board
     // that has silently stopped thinking looks exactly like a quiet day.

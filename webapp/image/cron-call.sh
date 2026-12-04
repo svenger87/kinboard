@@ -18,4 +18,11 @@ if [ -z "$secret" ]; then
     exit 1
   }
 fi
-exec curl -sS -X POST -H "Authorization: Bearer $secret" "${TIEDENWERK_CRON_BASE:-${KINBOARD_CRON_BASE:-http://localhost:3000}}/api/cron/$route"
+
+# --fail-with-body: a 401 or 500 is a failed job (exit 22), with the route's
+# answer still printed for the job log; without it curl exits 0 on any status
+# and ofelia records success. --max-time: the internal scheduler's
+# CALL_TIMEOUT_MS (lib/schedule/start.ts), 30 minutes, so a hung route frees
+# its job the same way on either path. Alpine's curl is 8.x; --fail-with-body
+# needs 7.76.
+exec curl -sS --fail-with-body --max-time 1800 -X POST -H "Authorization: Bearer $secret" "${TIEDENWERK_CRON_BASE:-${KINBOARD_CRON_BASE:-http://localhost:3000}}/api/cron/$route"
