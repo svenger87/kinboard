@@ -3,6 +3,7 @@ import asyncio
 import ctypes
 import logging
 import sys
+import time
 import serial
 from aio_ld2410 import LD2410
 import aiohttp
@@ -28,6 +29,7 @@ SENSOR_TOKEN = env_var("PRESENCE_TOKEN")
 DEVICE_ID = sys.argv[1] if len(sys.argv) > 1 else ""
 DISPLAY_OFF_DELAY = 30
 WATCHDOG_TIMEOUT = 30  # Restart connection if no data for this many seconds
+REPORT_EVERY = 15  # seconds: the state is sent again this often, a change at once
 
 logging.basicConfig(
     level=logging.INFO,
@@ -39,6 +41,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Posted, not sent: SendMessageW to HWND_BROADCAST waits for every top-level
+# window to handle it, and one hung window blocked this script for good.
 SC_MONITORPOWER = 0xF170
 HWND_BROADCAST = 0xFFFF
 WM_SYSCOMMAND = 0x0112
@@ -64,9 +68,9 @@ def set_display_power(on):
             inp.ii.mi.dy = 1
             inp.ii.mi.dwFlags = MOUSEEVENTF_MOVE
             ctypes.windll.user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(inp))
-            ctypes.windll.user32.SendMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, -1)
+            ctypes.windll.user32.PostMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, -1)
         else:
-            ctypes.windll.user32.SendMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, 2)
+            ctypes.windll.user32.PostMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, 2)
         logger.info("Display %s", "ON" if on else "OFF")
     except Exception as e:
         logger.error("Display control failed: %s", e)
@@ -101,6 +105,31 @@ async def post_presence(session, device_id, presence, distance):
     except Exception as e:
         logger.warning("API post failed: %s", e)
 
+
+class Reporter:
+    """Sends presence to the server on a change, and the state again every
+    REPORT_EVERY seconds, each POST in the background, so the read loop never
+    waits for the server. (It used to post every radar frame, several a
+    second, and wait up to 5 s for each answer while frames piled up.) The
+    desktop app does the same (desktop/src-tauri/src/radar.rs)."""
+
+    def __init__(self, post, clock=time.monotonic):
+        self.post = post  # async (presence, distance) -> None
+        self.clock = clock
+        self.last = None  # (presence, when it was sent)
+        self.tasks = set()
+
+    def offer(self, presence, distance):
+        now = self.clock()
+        if self.last is not None and self.last[0] == presence and now - self.last[1] < REPORT_EVERY:
+            return None
+        self.last = (presence, now)
+        task = asyncio.create_task(self.post(presence, distance))
+        # asyncio keeps only a weak reference to a task.
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+        return task
+
 class PresenceMonitor:
     def __init__(self, device_id, serial_port):
         self.device_id = device_id
@@ -112,6 +141,7 @@ class PresenceMonitor:
     async def run(self):
         async with aiohttp.ClientSession() as session:
             logger.info("Opening LD2410 on %s", self.serial_port)
+            reporter = Reporter(lambda p, d: post_presence(session, self.device_id, p, d))
             try:
                 async with LD2410(self.serial_port, baud_rate=BAUD_RATE) as device:
                     logger.info("LD2410 connected")
@@ -119,7 +149,7 @@ class PresenceMonitor:
                         status = report.basic.target_status
                         presence = bool(status)
                         distance = report.basic.detection_distance
-                        await post_presence(session, self.device_id, presence, distance)
+                        reporter.offer(presence, distance)
                         if presence != self.last_presence:
                             self.last_presence = presence
                             logger.info("Presence: %s (%dcm)", "ON" if presence else "OFF", distance)
