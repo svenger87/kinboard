@@ -444,6 +444,57 @@ test.describe("the language a place is named in", () => {
   });
 });
 
+test.describe("attachPlaceNames with a budget: the iCloud list's wait", () => {
+  const SLOW_MS = 800;
+
+  /** Photon: Seattle at once, Paris only after SLOW_MS. Counts its calls. */
+  function geocoder() {
+    const calls: string[] = [];
+    const impl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      const slow = url.includes("48.857");
+      if (slow) await new Promise((r) => setTimeout(r, SLOW_MS));
+      const properties = slow ? { city: "Paris", country: "France" } : { city: "Seattle", country: "United States" };
+      return new Response(JSON.stringify({ features: [{ geometry: { coordinates: [0, 0] }, properties }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+    return { impl, calls };
+  }
+
+  const photos = [
+    { id: "fast", locationCoords: { lat: 47.621, lng: -122.349 } },
+    { id: "slow", locationCoords: { lat: 48.857, lng: 2.352 } },
+  ];
+
+  test.beforeEach(() => {
+    clearPhotonCache();
+    clearNominatimCache();
+    clearPhotoPlaceCache();
+  });
+
+  test("the answer comes back within the budget with the names it has; the rest are null", async () => {
+    const g = geocoder();
+    const started = Date.now();
+    const named = await attachPlaceNames(photos, "en", g.impl, Date.now(), { budgetMs: 200 });
+    expect(Date.now() - started).toBeLessThan(SLOW_MS);
+    expect(named[0].locationName).toBe("Seattle, United States");
+    expect(named[1].locationName).toBeNull();
+  });
+
+  test("a name that arrives after the budget is in the cache for the next list, without asking again", async () => {
+    const g = geocoder();
+    await attachPlaceNames(photos, "en", g.impl, Date.now(), { budgetMs: 200 });
+    // The late lookup finishes in the background.
+    await new Promise((r) => setTimeout(r, SLOW_MS + 200));
+    const named = await attachPlaceNames(photos, "en", g.impl);
+    expect(named[1].locationName).toBe("Paris, France");
+    expect(g.calls).toHaveLength(2);
+  });
+});
+
 test.describe("the wiring", () => {
   const read = (path: string) => readFileSync(path, "utf8");
 
@@ -478,7 +529,12 @@ test.describe("the wiring", () => {
     expect(route).not.toContain("locationCoords: photo.locationCoords");
     // The names are resolved in the language the asking screen reads.
     expect(route).toContain("getLocale");
-    expect(route).toContain("attachPlaceNames(photos, locale)");
+    // …and the list waits only the shared budget for them, as the
+    // uploaded photos' list does, so a geocoder the network cannot
+    // reach cannot hold the list — and the screensaver — for minutes
+    // after a restart.
+    expect(route).toContain("attachPlaceNames(photos, locale, undefined, Date.now(), { budgetMs: PLACE_NAMES_BUDGET_MS })");
+    expect(route).toContain('import { PLACE_NAMES_BUDGET_MS } from "@/lib/photo-facts"');
   });
 
   test("the resolver asks Photon first and Nominatim when Photon cannot answer", () => {

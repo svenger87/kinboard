@@ -3,6 +3,7 @@ import { getLocale } from "next-intl/server";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { getSharedAlbumPhotos } from "@/lib/icloud-album";
+import { PLACE_NAMES_BUDGET_MS } from "@/lib/photo-facts";
 import { attachPlaceNames } from "@/lib/photo-place";
 
 interface IcloudSettings {
@@ -69,8 +70,15 @@ export async function GET(request: NextRequest) {
     // the place's own script that the screen may not even be able to
     // draw.
     const locale = await getLocale();
+    // The list waits only the shared budget for its names, as the
+    // uploaded photos' list does: with a geocoder this network cannot
+    // reach, waiting for all of them — up to 200 positions, each
+    // costing its connection timeouts — made the first list after a
+    // restart take minutes, and the screensaver waited with it. What
+    // is not named by then is named from the cache on a later fetch;
+    // the lookups carry on without the list.
     const named = showPhotoInfo
-      ? await attachPlaceNames(photos, locale)
+      ? await attachPlaceNames(photos, locale, undefined, Date.now(), { budgetMs: PLACE_NAMES_BUDGET_MS })
       : photos.map((photo) => ({ ...photo, locationName: null }));
     // The coordinates a name was resolved from stay on the server: the
     // client is handed the name and nothing else.
