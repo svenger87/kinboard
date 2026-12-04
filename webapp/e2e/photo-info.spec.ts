@@ -151,11 +151,12 @@ test.describe("reversePhoton", () => {
     }) as typeof fetch;
 
     const t0 = 1_700_000_000_000;
-    const features = await reversePhoton(47.621, -122.349, impl, t0);
+    const features = await reversePhoton(47.621, -122.349, "en", impl, t0);
     expect(features).toHaveLength(1);
     expect(urls[0]).toContain("/reverse?lat=47.621&lon=-122.349");
+    expect(urls[0]).toContain("lang=en");
 
-    await reversePhoton(47.621, -122.349, impl, t0 + 60_000);
+    await reversePhoton(47.621, -122.349, "en", impl, t0 + 60_000);
     expect(urls).toHaveLength(1);
   });
 });
@@ -173,16 +174,17 @@ test.describe("reverseNominatim", () => {
     }) as typeof fetch;
 
     const t0 = 1_700_000_000_000;
-    const address = await reverseNominatim(48.857, 2.352, impl, t0);
+    const address = await reverseNominatim(48.857, 2.352, "en", impl, t0);
     expect(address).toEqual({ city: "Paris", country: "France" });
     expect(seen[0].url).toContain("nominatim.openstreetmap.org/reverse?lat=48.857&lon=2.352");
     expect(seen[0].url).toContain("format=jsonv2");
     expect(seen[0].url).toContain("zoom=10");
     expect(seen[0].url).toContain("addressdetails=1");
+    expect(seen[0].url).toContain("accept-language=en");
     // The policy's price of admission: a User-Agent saying who is asking.
     expect(seen[0].userAgent).toContain("Tiedenwerk");
 
-    await reverseNominatim(48.857, 2.352, impl, t0 + 60_000);
+    await reverseNominatim(48.857, 2.352, "en", impl, t0 + 60_000);
     expect(seen).toHaveLength(1);
   });
 
@@ -193,7 +195,7 @@ test.describe("reverseNominatim", () => {
         status: 200,
         headers: { "Content-Type": "application/json" },
       })) as typeof fetch;
-    expect(await reverseNominatim(0.5, -25.5, impl)).toBeNull();
+    expect(await reverseNominatim(0.5, -25.5, "en", impl)).toBeNull();
   });
 });
 
@@ -220,6 +222,7 @@ test.describe("attachPlaceNames", () => {
         { id: "b", locationCoords: { lat: 47.62051, lng: -122.34931 } },
         { id: "c", locationCoords: null },
       ],
+      "en",
       counting,
     );
     expect(calls).toBe(1);
@@ -233,7 +236,7 @@ test.describe("attachPlaceNames", () => {
     const broken = (async () => {
       throw new Error("network down");
     }) as typeof fetch;
-    const photos = await attachPlaceNames([{ id: "a", locationCoords: { lat: 47.6205, lng: -122.3493 } }], broken);
+    const photos = await attachPlaceNames([{ id: "a", locationCoords: { lat: 47.6205, lng: -122.3493 } }], "en", broken);
     expect(photos[0].locationName).toBeNull();
   });
 
@@ -248,8 +251,8 @@ test.describe("attachPlaceNames", () => {
     }) as typeof fetch;
     const photo = [{ id: "a", locationCoords: { lat: 47.6205, lng: -122.3493 } }];
     const t0 = 1_700_000_000_000;
-    await attachPlaceNames(photo, counting, t0);
-    await attachPlaceNames(photo, counting, t0 + 60_000);
+    await attachPlaceNames(photo, "en", counting, t0);
+    await attachPlaceNames(photo, "en", counting, t0 + 60_000);
     expect(calls).toBe(1);
 
     clearPhotonCache();
@@ -262,11 +265,11 @@ test.describe("attachPlaceNames", () => {
       else photonCalls++;
       throw new Error("network down");
     }) as typeof fetch;
-    await attachPlaceNames(photo, broken, t0);
-    await attachPlaceNames(photo, broken, t0 + 10 * 60_000);
+    await attachPlaceNames(photo, "en", broken, t0);
+    await attachPlaceNames(photo, "en", broken, t0 + 10 * 60_000);
     expect(photonCalls).toBe(1);
     expect(nominatimCalls).toBe(1);
-    await attachPlaceNames(photo, broken, t0 + 31 * 60_000);
+    await attachPlaceNames(photo, "en", broken, t0 + 31 * 60_000);
     expect(photonCalls).toBe(2);
     expect(nominatimCalls).toBe(2);
   });
@@ -308,7 +311,7 @@ test.describe("the reserve geocoder", () => {
       urls.push(String(input));
       return base(input, init);
     }) as typeof fetch;
-    const photos = await attachPlaceNames([{ id: "a", locationCoords: { lat: 48.8566, lng: 2.3522 } }], impl);
+    const photos = await attachPlaceNames([{ id: "a", locationCoords: { lat: 48.8566, lng: 2.3522 } }], "en", impl);
     expect(photos[0].locationName).toBe("Paris, France");
     // Photon was asked first, Nominatim second.
     expect(urls[0]).toContain("photon.komoot.io");
@@ -322,6 +325,7 @@ test.describe("the reserve geocoder", () => {
     clearPhotoPlaceCache();
     const photos = await attachPlaceNames(
       [{ id: "a", locationCoords: { lat: 48.8566, lng: 2.3522 } }],
+      "en",
       router("nameless"),
     );
     expect(photos[0].locationName).toBe("Paris, France");
@@ -337,9 +341,76 @@ test.describe("the reserve geocoder", () => {
       if (String(input).includes("nominatim")) nominatimCalls++;
       return base(input, init);
     }) as typeof fetch;
-    const photos = await attachPlaceNames([{ id: "a", locationCoords: { lat: 48.8566, lng: 2.3522 } }], impl);
+    const photos = await attachPlaceNames([{ id: "a", locationCoords: { lat: 48.8566, lng: 2.3522 } }], "en", impl);
     expect(photos[0].locationName).toBe("Paris, France");
     expect(nominatimCalls).toBe(0);
+  });
+});
+
+test.describe("the language a place is named in", () => {
+  // Stub geocoders answering the way the real services do when asked
+  // in a language: Nominatim reads the preference in its URL and gives
+  // that language's names. Photon is down, as it is from the author's
+  // house, so Nominatim is the one answering.
+  const bilingual = () => {
+    const urls: string[] = [];
+    const impl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.includes("nominatim")) {
+        const address = url.includes("accept-language=zh")
+          ? { city: "巴黎", country: "法国" }
+          : { city: "Paris", country: "France" };
+        return new Response(JSON.stringify({ address }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      throw new Error("connection timed out");
+    }) as typeof fetch;
+    return { impl, urls };
+  };
+
+  test("both geocoders are asked in the board's language, English behind it", async () => {
+    clearPhotonCache();
+    clearNominatimCache();
+    clearPhotoPlaceCache();
+    const { impl, urls } = bilingual();
+    const photos = await attachPlaceNames([{ id: "a", locationCoords: { lat: 48.8566, lng: 2.3522 } }], "zh", impl);
+    expect(photos[0].locationName).toBe("巴黎, 法国");
+    // Photon keeps no Chinese names, so it is asked in English;
+    // Nominatim is offered Chinese first, English behind it.
+    expect(urls[0]).toContain("lang=en");
+    expect(urls[1]).toContain("accept-language=zh,en");
+  });
+
+  test("a language Photon does keep is asked for as itself", async () => {
+    clearPhotonCache();
+    const urls: string[] = [];
+    const impl = (async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return new Response(JSON.stringify({ features: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+    await reversePhoton(48.857, 2.352, "fr", impl);
+    expect(urls[0]).toContain("lang=fr");
+  });
+
+  test("names are remembered per language: two boards, two answers, no sharing", async () => {
+    clearPhotonCache();
+    clearNominatimCache();
+    clearPhotoPlaceCache();
+    const { impl, urls } = bilingual();
+    const photo = [{ id: "a", locationCoords: { lat: 48.8566, lng: 2.3522 } }];
+    expect((await attachPlaceNames(photo, "zh", impl))[0].locationName).toBe("巴黎, 法国");
+    expect((await attachPlaceNames(photo, "en", impl))[0].locationName).toBe("Paris, France");
+    // Each language was looked up for itself...
+    expect(urls.filter((u) => u.includes("nominatim"))).toHaveLength(2);
+    // ...and asking in Chinese again is answered from the memory.
+    expect((await attachPlaceNames(photo, "zh", impl))[0].locationName).toBe("巴黎, 法国");
+    expect(urls.filter((u) => u.includes("nominatim"))).toHaveLength(2);
   });
 });
 
@@ -371,6 +442,9 @@ test.describe("the wiring", () => {
     expect(route).toContain("attachPlaceNames");
     expect(route).toContain("locationName: photo.locationName");
     expect(route).not.toContain("locationCoords: photo.locationCoords");
+    // The names are resolved in the language the asking screen reads.
+    expect(route).toContain("getLocale");
+    expect(route).toContain("attachPlaceNames(photos, locale)");
   });
 
   test("the resolver asks Photon first and Nominatim when Photon cannot answer", () => {

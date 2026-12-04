@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getLocale } from "next-intl/server";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { getSharedAlbumPhotos } from "@/lib/icloud-album";
@@ -62,8 +63,14 @@ export async function GET(request: NextRequest) {
 
   try {
     const { streamName, photos } = await getSharedAlbumPhotos(settings.token, limit, settings.format ?? "legacy");
+    // Place names are resolved in the language this screen is reading —
+    // the request's negotiated locale — so a board in Chinese is given
+    // Chinese names and one in English English ones, never a name in
+    // the place's own script that the screen may not even be able to
+    // draw.
+    const locale = await getLocale();
     const named = showPhotoInfo
-      ? await attachPlaceNames(photos)
+      ? await attachPlaceNames(photos, locale)
       : photos.map((photo) => ({ ...photo, locationName: null }));
     // The coordinates a name was resolved from stay on the server: the
     // client is handed the name and nothing else.

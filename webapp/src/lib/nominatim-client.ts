@@ -18,6 +18,12 @@ import type { NominatimAddress } from "@/lib/location-search";
  *     second, so requests are spaced a little over a second apart,
  *     however many screens ask at once.
  *
+ * Names are asked for in the language the board is reading, with
+ * English behind it (accept-language: "zh,en", say): left to itself
+ * the service answers in the place's own language, and a name in a
+ * script the board has no font for — Thai, say — prints as blank
+ * boxes. The cache is kept per language for the same reason.
+ *
  * NOMINATIM_URL points it at another Nominatim, a self-hosted one say;
  * the default is OpenStreetMap's public instance.
  */
@@ -89,15 +95,17 @@ async function spaced<T>(fn: () => Promise<T>): Promise<T> {
  * which is the size of name a photo frame prints — or null when it has
  * none (the middle of an ocean, say). The caller rounds the position
  * first (the photo code asks at three decimals, a street's worth), so
- * a household's photos at one place share one cached answer.
+ * a household's photos at one place share one cached answer, kept
+ * apart per language asked in.
  */
 export async function reverseNominatim(
   lat: number,
   lon: number,
+  language: string,
   fetchImpl: typeof fetch = fetch,
   now: number = Date.now(),
 ): Promise<NominatimAddress | null> {
-  const key = `${lat},${lon}`;
+  const key = `${language}|${lat},${lon}`;
   const hit = cache.get(key);
   if (hit && now - hit.at < CACHE_TTL_MS) {
     // Refresh its place in the eviction order.
@@ -106,8 +114,11 @@ export async function reverseNominatim(
     return hit.address;
   }
 
+  // The board's language first, English behind it: the service takes
+  // the first of the two it has a name in.
+  const preference = language === "en" ? "en" : `${language},en`;
   const address = await spaced(async () => {
-    const url = `${nominatimBaseUrl()}/reverse?lat=${lat}&lon=${lon}&format=jsonv2&zoom=10&addressdetails=1`;
+    const url = `${nominatimBaseUrl()}/reverse?lat=${lat}&lon=${lon}&format=jsonv2&zoom=10&addressdetails=1&accept-language=${preference}`;
     const response = await fetchImpl(url, {
       headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
       signal: AbortSignal.timeout(TIMEOUT_MS),

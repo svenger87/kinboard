@@ -22,6 +22,14 @@ import { reversePhoton } from "@/lib/photon-client";
  * own client, which caches and paces itself to that service's usage
  * policy. A name from either reads the same.
  *
+ * The name is asked for in the language the asking screen is reading
+ * (the route hands over its negotiated locale): left to themselves
+ * the geocoders answer in the place's own language, and a name is only
+ * worth printing in a language — and a script — the board can show.
+ * English stands behind the board's language in both requests.
+ * Outcomes are remembered per language as well as per place, so two
+ * boards reading differently never share a name.
+ *
  * Outcomes are remembered in memory: a name for a day (the geocoder
  * clients' own cache lifetime), a failure for half an hour. The second
  * matters on a board whose network cannot reach a geocoder at all —
@@ -53,20 +61,21 @@ function positionKey(lat: number, lng: number): string {
   return `${Math.round(lat * f) / f},${Math.round(lng * f) / f}`;
 }
 
-/** The place name for one position, or null when none can be found. */
+/** The place name for one position, in the language asked for, or null. */
 export async function placeNameForPosition(
   lat: number,
   lng: number,
+  language: string,
   fetchImpl?: typeof fetch,
   now: number = Date.now(),
 ): Promise<string | null> {
-  const key = positionKey(lat, lng);
+  const key = `${language}|${positionKey(lat, lng)}`;
   const cached = outcomeCache.get(key);
   if (cached && cached.expiresAt > now) return cached.name;
-  const [rlat, rlng] = key.split(",").map(Number);
+  const [rlat, rlng] = positionKey(lat, lng).split(",").map(Number);
   let name: string | null = null;
   try {
-    const features = await reversePhoton(rlat, rlng, fetchImpl);
+    const features = await reversePhoton(rlat, rlng, language, fetchImpl);
     for (const feature of features) {
       name = composePlaceLabel(placePartsFromPhotonFeature(feature));
       if (name) break;
@@ -80,7 +89,7 @@ export async function placeNameForPosition(
     // address parts are picked over the same way, so the name reads the
     // same whichever service gave it.
     try {
-      const address = await reverseNominatim(rlat, rlng, fetchImpl);
+      const address = await reverseNominatim(rlat, rlng, language, fetchImpl);
       if (address) name = composePlaceLabel(placePartsFromNominatimAddress(address));
     } catch {
       name = null;
@@ -98,6 +107,7 @@ export async function placeNameForPosition(
  */
 export async function attachPlaceNames<T extends CoordPhoto>(
   photos: T[],
+  language: string,
   fetchImpl?: typeof fetch,
   now: number = Date.now(),
 ): Promise<(T & { locationName: string | null })[]> {
@@ -115,7 +125,7 @@ export async function attachPlaceNames<T extends CoordPhoto>(
   for (let i = 0; i < entries.length; i += CONCURRENCY) {
     await Promise.all(
       entries.slice(i, i + CONCURRENCY).map(async ([key, pos]) => {
-        names.set(key, await placeNameForPosition(pos.lat, pos.lng, fetchImpl, now));
+        names.set(key, await placeNameForPosition(pos.lat, pos.lng, language, fetchImpl, now));
       }),
     );
   }

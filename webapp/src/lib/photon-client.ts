@@ -1,4 +1,4 @@
-import { placeFromPhoton, type LocationResult, type PhotonFeature } from "@/lib/location-search";
+import { PHOTON_LANGUAGES, placeFromPhoton, type LocationResult, type PhotonFeature } from "@/lib/location-search";
 import { appUserAgent } from "@/lib/user-agent";
 
 /**
@@ -125,13 +125,23 @@ export async function searchPhoton(
  * it, nearest first. The caller rounds the position first (the photo
  * code asks at three decimals, a street's worth), so a household's
  * photos at one place share one cached answer.
+ *
+ * The name is asked for in the language the board is reading. Photon
+ * keeps names in only a few languages (PHOTON_LANGUAGES); a board
+ * reading another is asked in English instead — the fallback every
+ * board can read — rather than the place's own language, which a
+ * board may have no font for (a Thai beach named in Thai prints as
+ * blank boxes on a screen with no Thai in it). The language rides in
+ * the URL, so the shared cache keeps each language's answers apart.
  */
 export async function reversePhoton(
   lat: number,
   lon: number,
+  language: string,
   fetchImpl: typeof fetch = fetch,
   now: number = Date.now(),
 ): Promise<PhotonFeature[]> {
-  const url = `${photonBaseUrl()}/reverse?lat=${lat}&lon=${lon}`;
+  const lang = (PHOTON_LANGUAGES as readonly string[]).includes(language) ? language : "en";
+  const url = `${photonBaseUrl()}/reverse?lat=${lat}&lon=${lon}&lang=${lang}`;
   return fetchPhotonFeatures(url, fetchImpl, now);
 }
