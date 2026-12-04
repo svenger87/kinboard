@@ -443,6 +443,37 @@ test.describe("the notes plugin's wiring", () => {
     expect(home).toContain("!hasPinnedNote ? undefined");
   });
 
+  test("the wall card's dismiss stands in the open, and the drawn card shares the screensaver's crop", () => {
+    const card = read(join(SRC, "components", "pinned-note-card.tsx"));
+    // A wall panel is touch: nothing on it hovers, so the ✕ cannot
+    // wait for a hover to appear. It stands in the open on both
+    // dresses — a white disc over the card's top-right corner, the
+    // full 44 px a finger needs — one per dress the card can wear.
+    expect(card).not.toContain("group-hover");
+    expect(card).not.toContain("opacity-0");
+    expect(card).toContain("bg-white/90");
+    expect(card).toContain("-top-2 -right-2");
+    expect(card).toContain("size-11");
+    expect(card.split('data-testid="pinned-note-dismiss"')).toHaveLength(3);
+    // Its tap is the unpin write for the picked note — the same
+    // mutation the list's and the editor's unpin make.
+    expect(card).toContain("onClick={dismiss}");
+    expect(card).toContain("updateNote.mutate({ id: pick.id, pinned: false })");
+    // The drawn card paints through the one fitted view, capped as
+    // the screensaver's is: both surfaces draw the ink crop
+    // (noteContentBox) at the crop's own shape (noteViewFitStyle),
+    // so the note wears the same crop beside the clock as in its
+    // screensaver turn.
+    expect(card).toContain("maxHeight={NOTE_MAX_HEIGHT[placement]}");
+    const saver = read(join(SRC, "components", "screensaver.tsx"));
+    expect(saver).toContain('maxHeight="min(16rem, 28vh)"');
+    const canvas = read(join(SRC, "components", "note-canvas.tsx"));
+    expect(canvas).toContain("noteContentBox(strokes)");
+    expect(canvas).toContain("noteViewFitStyle(box, maxHeight)");
+    // And the screensaver stays passive: the dismiss lives on Home.
+    expect(saver).not.toContain("pinned-note-dismiss");
+  });
+
   test("every string the notes show exists in all four languages", () => {
     const paths = [
       "nav.notes",
