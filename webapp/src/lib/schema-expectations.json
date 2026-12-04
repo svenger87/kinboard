@@ -218,6 +218,7 @@
     "created_at",
     "description",
     "end_at",
+    "ends_on",
     "google_event_id",
     "id",
     "location",
@@ -227,6 +228,7 @@
     "series_exception",
     "series_id",
     "start_at",
+    "starts_on",
     "title",
     "updated_at"
   ],

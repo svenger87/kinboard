@@ -930,6 +930,7 @@ export type Database = {
           created_at: string | null
           description: string | null
           end_at: string
+          ends_on: string | null
           google_event_id: string | null
           id: string
           location: string | null
@@ -939,6 +940,7 @@ export type Database = {
           series_exception: boolean
           series_id: string | null
           start_at: string
+          starts_on: string | null
           title: string
           updated_at: string | null
         }
@@ -950,6 +952,7 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           end_at: string
+          ends_on?: string | null
           google_event_id?: string | null
           id?: string
           location?: string | null
@@ -959,6 +962,7 @@ export type Database = {
           series_exception?: boolean
           series_id?: string | null
           start_at: string
+          starts_on?: string | null
           title: string
           updated_at?: string | null
         }
@@ -970,6 +974,7 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           end_at?: string
+          ends_on?: string | null
           google_event_id?: string | null
           id?: string
           location?: string | null
@@ -979,6 +984,7 @@ export type Database = {
           series_exception?: boolean
           series_id?: string | null
           start_at?: string
+          starts_on?: string | null
           title?: string
           updated_at?: string | null
         }
@@ -3791,6 +3797,18 @@ export type Database = {
           p_version?: number
         }
         Returns: number
+      }
+      event_all_day_days: {
+        Args: {
+          p_start: string
+          p_end: string
+          p_zone: string
+        }
+        Returns: {
+          kind: string
+          starts_on: string
+          ends_on: string
+        }
       }
       event_series_end: {
         Args: {
