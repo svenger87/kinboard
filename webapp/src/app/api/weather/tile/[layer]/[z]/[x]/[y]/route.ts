@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { openWeatherKeyForRequest } from "@/lib/api-keys";
+import { resolveOpenWeatherKey } from "@/lib/api-keys";
+import { requireSession } from "@/lib/require-session";
 
 /**
  * Proxy for OpenWeatherMap's map tiles.
@@ -47,9 +48,12 @@ export async function GET(
   { params }: { params: Promise<{ layer: string; z: string; x: string; y: string }> },
 ) {
   const { layer, z, x, y } = await params;
+  // Only a signed-in screen: the key's quota is the household's.
+  const auth = await requireSession(request);
+  if (!auth.ok) return auth.response;
 
   // The family's own key from Settings, else the server's (lib/api-keys.ts).
-  const apiKey = await openWeatherKeyForRequest(request);
+  const apiKey = await resolveOpenWeatherKey(auth.session.familyId);
   if (!apiKey) {
     return NextResponse.json({ error: "Weather API not configured" }, { status: 503 });
   }

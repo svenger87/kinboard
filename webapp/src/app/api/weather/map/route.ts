@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { openWeatherKeyForRequest } from "@/lib/api-keys";
+import { resolveOpenWeatherKey } from "@/lib/api-keys";
+import { requireSession } from "@/lib/require-session";
 
 // The layer keys the UI uses. The mapping to OpenWeatherMap's own names
 // (`precipitation_new` and friends) belongs to the tile proxy, which is
@@ -8,6 +9,9 @@ const WEATHER_MAP_LAYERS = ["precipitation", "clouds", "temperature", "wind", "p
 
 // Get map configuration for a location
 export async function GET(request: NextRequest) {
+  // Only a signed-in screen: the key's quota is the household's.
+  const auth = await requireSession(request);
+  if (!auth.ok) return auth.response;
   const searchParams = request.nextUrl.searchParams;
   const lat = searchParams.get("lat");
   const lon = searchParams.get("lon");
@@ -43,7 +47,7 @@ export async function GET(request: NextRequest) {
   // whatever the server's configuration, and answering 500 for it sent
   // people looking for a server fault that wasn't there. 503 rather than
   // 500 — the service isn't broken, it isn't set up.
-  if (!(await openWeatherKeyForRequest(request))) {
+  if (!(await resolveOpenWeatherKey(auth.session.familyId))) {
     return NextResponse.json(
       { error: "Weather API not configured" },
       { status: 503 },

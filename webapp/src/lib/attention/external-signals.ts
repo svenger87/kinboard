@@ -1,4 +1,8 @@
 import { createAdminClient } from "@/lib/db/server";
+import { resolveOpenWeatherKey } from "@/lib/api-keys";
+import { familyTimeZone } from "@/lib/family-time";
+import { readFamilyWeather } from "@/lib/integration-weather";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import type { SignalHome, SignalWeather } from "./types";
 
 /**
@@ -59,48 +63,32 @@ async function readSecret(familyId: string, key: string, field: string): Promise
 }
 
 /**
- * Today's chance of rain, from the same forecast the weather widget shows.
+ * Today's chance of rain, from the same provider requests (and cache) as the
+ * weather widget and the assistant's weather (lib/integration-weather.ts), so
+ * the board and the widget cannot disagree about the weather.
  *
- * Routed through Tiedenwerk's own forecast endpoint rather than OpenWeatherMap
- * directly, so the board and the widget cannot disagree about the weather —
- * and so the API key stays in exactly one place.
+ * Asked directly with the family's key (its own from Settings, else the
+ * server's), not through /api/weather/forecast over HTTP: that route answers
+ * only a signed-in screen, and this runs on the server's schedule with no
+ * session at all. Temperatures stay Celsius whatever the family shows.
  */
 export async function fetchWeather(familyId: string): Promise<SignalWeather | undefined> {
-  const location = await readSetting<{ city?: string; lat?: number; lon?: number }>(
-    familyId,
-    "weather_location"
-  );
-  if (!location) return undefined;
-
-  const params = new URLSearchParams();
-  if (typeof location.lat === "number" && typeof location.lon === "number") {
-    params.set("lat", String(location.lat));
-    params.set("lon", String(location.lon));
-  } else if (location.city) {
-    params.set("city", location.city);
-  } else {
-    return undefined;
-  }
-
   try {
-    const base = process.env.INTERNAL_BASE_URL ?? "http://localhost:3000";
-    const response = await fetch(`${base}/api/weather/forecast?${params}`, {
-      signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
-      cache: "no-store",
+    const result = await readFamilyWeather({
+      setting: (key) => (key === SETTINGS_KEYS.weatherUnits ? Promise.resolve(null) : readSetting(familyId, key)),
+      timeZone: () => familyTimeZone(familyId),
+      apiKey: () => resolveOpenWeatherKey(familyId),
+      fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS) }),
+      now: () => new Date(),
     });
-    if (!response.ok) return undefined;
-
-    const body = await response.json();
-    // `daily`, not `forecast`; and each day carries `condition`, not
-    // `description`. Guessing either produces an adapter that returns
-    // undefined forever and a rain rule that never once fires.
-    const today = Array.isArray(body?.daily) ? body.daily[0] : null;
+    if (result.status !== 200) return undefined;
+    const today = result.body.daily[0];
     if (!today) return undefined;
 
     return {
-      temperatureMin: numberOrNull(today.tempMin),
-      temperatureMax: numberOrNull(today.tempMax),
-      precipitationChance: numberOrNull(today.precipProbability),
+      temperatureMin: numberOrNull(today.temp_min),
+      temperatureMax: numberOrNull(today.temp_max),
+      precipitationChance: numberOrNull(today.rain_chance_pct),
       condition: typeof today.condition === "string" ? today.condition : null,
     };
   } catch {

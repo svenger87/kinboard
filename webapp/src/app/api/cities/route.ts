@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { openWeatherKeyForRequest } from "@/lib/api-keys";
+import { resolveOpenWeatherKey } from "@/lib/api-keys";
+import { requireSession } from "@/lib/require-session";
 
 // Geo endpoint is at a different path tier than the weather/forecast API
 // (`/geo/1.0` vs `/data/2.5`), so it gets its own override. In production
@@ -18,6 +19,9 @@ interface GeocodingResult {
 }
 
 export async function GET(request: NextRequest) {
+  // Only a signed-in screen: the key's quota is the household's.
+  const auth = await requireSession(request);
+  if (!auth.ok) return auth.response;
   const searchParams = request.nextUrl.searchParams;
   const query = searchParams.get("q");
 
@@ -26,7 +30,7 @@ export async function GET(request: NextRequest) {
   }
 
   // The family's own key from Settings, else the server's (lib/api-keys.ts).
-  const apiKey = await openWeatherKeyForRequest(request);
+  const apiKey = await resolveOpenWeatherKey(auth.session.familyId);
   if (!apiKey) {
     return NextResponse.json({ configured: false }, { status: 200 });
   }

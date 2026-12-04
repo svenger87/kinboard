@@ -370,6 +370,14 @@ test("a route that still takes family_id checks it against the session", () => {
     // `{ display_policy }` (lib/desktop-display-policy.ts checks its fields).
     "devices/[id]/display/route.ts",
     "screen/route.ts",
+    // The weather routes and the city search (the Weather widget, its map
+    // and Settings -> Weather): the regex matches auth.session.familyId, whose
+    // OpenWeatherMap key they use; the requests carry a place, never a family.
+    "weather/route.ts",
+    "weather/forecast/route.ts",
+    "weather/map/route.ts",
+    "weather/tile/[layer]/[z]/[x]/[y]/route.ts",
+    "cities/route.ts",
     // Presence takes a device id, then looks it up with the family id from
     // the session. The request never supplies a family id.
     "presence/route.ts",
@@ -482,13 +490,19 @@ test("the allowlist is the only thing keeping those routes out of the scan", () 
 const PUBLIC_FIXED_HOST_FETCH: Record<string, string> = {
   // Each of these builds its URL from a compiled-in host; the request decides
   // at most a path segment or a query value on that host, never where the
-  // request goes. They serve the join screen, the demo or a signed-out board.
+  // request goes, and none spends a key or quota of the household's.
+  //
+  // Not here, deliberately: the weather routes (current, forecast, map, map
+  // tiles, city search) and the quote routes (quote, chart, search). They
+  // spend the household's OpenWeatherMap key, or ask Yahoo on its behalf, and
+  // no screen calls them before it has joined (the join screen shows no
+  // weather or quotes), so they require a session. The attention board's rain
+  // signal, which runs on the server's schedule without one, asks the
+  // provider directly (lib/attention/external-signals.ts).
   "bring/catalog/route.ts": "web.getbring.com only; the request picks the catalogue's locale",
   "changelog/route.ts": "api.github.com, the project's own releases; nothing from the request",
   "version-check/route.ts": "api.github.com, the project's own latest release; nothing from the request",
-  "cities/route.ts": "OpenWeather geocoding only; the request supplies the search text",
   "recipes/search/route.ts": "chefkoch.de only; the request supplies the search text and paging",
-  "weather/tile/[layer]/[z]/[x]/[y]/route.ts": "tile.openweathermap.org only; layer is mapped, z/x/y are range-checked integers",
 };
 
 /** `fetch(` as a call of its own or on a global object, not `handler.fetch(`. */
@@ -504,13 +518,28 @@ const OTHER_OUTBOUND = [
   /\b(?:https?)\s*\.\s*(?:get|request)\s*\(/,
   /\b(?:net|tls)\s*\.\s*(?:connect|createConnection)\s*\(/,
 ];
-const OUTBOUND_MODULE = /(?:from\s*|require\s*\(\s*|import\s*\(\s*)["'](?:node:)?(?:undici|http|https|net|tls|dgram)["']/;
+// yahoo-finance2 is a client for Yahoo's quote service: importing it is
+// fetching from it.
+const OUTBOUND_MODULE = /(?:from\s*|require\s*\(\s*|import\s*\(\s*)["'](?:(?:node:)?(?:undici|http|https|net|tls|dgram)|yahoo-finance2)["']/;
+/**
+ * A function that takes its fetch as a parameter defaulting to the global one
+ * (`fetchImpl: typeof fetch = fetch`, lib/weather-provider.ts): it calls the
+ * parameter, which FETCH_CALL cannot see, and the network all the same.
+ */
+const INJECTED_FETCH = /=\s*(?:globalThis\.)?fetch\s*[,)]/;
 
-function fetchesOutbound(source: string): boolean {
+/**
+ * In a lib, `node:net` is mostly imported for isIP (lib/rate-limit.ts,
+ * lib/client-ip.ts); a connection it opens is still caught by OTHER_OUTBOUND.
+ */
+const LIB_OUTBOUND_MODULE = /(?:from\s*|require\s*\(\s*|import\s*\(\s*)["'](?:(?:node:)?(?:undici|http|https|tls)|yahoo-finance2)["']/;
+
+function fetchesOutbound(source: string, modules: RegExp = OUTBOUND_MODULE): boolean {
   const v = views(source);
   // Module names live in strings, so look for them where strings are kept.
-  if (OUTBOUND_MODULE.test(v.noComments)) return true;
+  if (modules.test(v.noComments)) return true;
   if (OTHER_OUTBOUND.some((re) => re.test(v.code))) return true;
+  if (INJECTED_FETCH.test(v.code)) return true;
   for (const m of v.code.matchAll(FETCH_CALL)) {
     const rest = v.noComments.slice(m.index! + m[0].length);
     if (!CONSTANT_ARG.test(rest)) return true;
@@ -518,17 +547,66 @@ function fetchesOutbound(source: string): boolean {
   return false;
 }
 
+const LIB = join(__dirname, "..", "src", "lib");
+
+/** The `@/lib/...` modules a source imports, resolved to files. */
+function libImports(source: string): string[] {
+  const found: string[] = [];
+  for (const m of views(source).noComments.matchAll(/(?:from\s*|import\s*\(\s*)["']@\/lib\/([^"']+)["']/g)) {
+    for (const candidate of [`${m[1]}.ts`, `${m[1]}.tsx`, `${m[1]}/index.ts`]) {
+      const file = join(LIB, candidate);
+      try {
+        if (statSync(file).isFile()) {
+          found.push(file);
+          break;
+        }
+      } catch {
+        // not this one
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * Whether a route makes the server fetch something: in its own code, or in a
+ * lib module it imports directly. The weather and quote routes did all their
+ * fetching in lib/weather-provider.ts and lib/stonks/yahoo.ts, so a scan of
+ * the route file alone never saw them and never asked them for a session.
+ * One level deep: a route that reaches the network through a chain of libs
+ * is not seen, which the named checks below cover for the ones that matter.
+ */
+function routeFetchesOutbound(source: string): boolean {
+  return fetchesOutbound(source) || libImports(source).some((file) => fetchesOutbound(readFileSync(file, "utf8"), LIB_OUTBOUND_MODULE));
+}
+
 function unguardedOutbound(): string[] {
   return routeFiles(ROOT)
     .map((f) => f.slice(ROOT.length + 1))
     .filter((rel) => {
       const source = readFileSync(join(ROOT, rel), "utf8");
-      return fetchesOutbound(source) && !guarded(source, rel);
+      return routeFetchesOutbound(source) && !guarded(source, rel);
     });
 }
 
+/**
+ * Routes the lib-level scan finds that fetch, or import a lib that does, and
+ * answer before any session can exist because the protocol says so. Also
+ * public in PUBLIC_BY_DESIGN; listed again here because fetching is the
+ * further question.
+ */
+const PUBLIC_OUTBOUND_BY_PROTOCOL: Record<string, string> = {
+  // A client id may be the URL of the client's metadata document (OAuth
+  // client ID metadata documents); the assistant has no session yet. Fetched
+  // through safeFetch, bounded in size and time, cached, and rate-limited.
+  "oauth/authorize/route.ts": "fetches an OAuth client's metadata document through safeFetch, before any session can exist",
+  // Imports lib/oauth/clients.ts to parse a registration; the fetch in that
+  // module is resolveClient's, which this route does not call.
+  "oauth/register/route.ts": "imports the OAuth clients module for parsing only; fetches nothing",
+};
+
 test("every API route that fetches a non-constant URL requires a session", () => {
-  const unguarded = unguardedOutbound().filter((rel) => !(rel in PUBLIC_FIXED_HOST_FETCH));
+  const unguarded = unguardedOutbound().filter((rel) => !(rel in PUBLIC_FIXED_HOST_FETCH) && !(rel in PUBLIC_OUTBOUND_BY_PROTOCOL));
   expect(unguarded).toEqual([]);
 });
 
@@ -536,7 +614,8 @@ test("the fixed-host allowlist is exactly what the outbound scan finds", () => {
   // Same reasoning as the allowlist check above: an entry for a route that no
   // longer fetches, or no longer exists, reads as a decision while deciding
   // nothing. And the scan must find them, or it has gone vacuous.
-  expect(unguardedOutbound().sort()).toEqual(Object.keys(PUBLIC_FIXED_HOST_FETCH).sort());
+  expect(unguardedOutbound().sort()).toEqual([...Object.keys(PUBLIC_FIXED_HOST_FETCH), ...Object.keys(PUBLIC_OUTBOUND_BY_PROTOCOL)].sort());
+  for (const rel of Object.keys(PUBLIC_OUTBOUND_BY_PROTOCOL)) expect(PUBLIC_BY_DESIGN, rel).toHaveProperty([rel]);
 });
 
 test("no allowlisted fixed-host route uses safeFetch", () => {
@@ -567,10 +646,24 @@ test("the outbound scan tells a built URL from a constant one", () => {
   expect(fetchesOutbound("http.get(target, cb)")).toBe(true);
   expect(fetchesOutbound("https.request(opts)")).toBe(true);
   expect(fetchesOutbound("net.connect(port, host)")).toBe(true);
+  // A fetch handed in as a parameter that defaults to the global one is a fetch.
+  expect(fetchesOutbound("async function get(u, fetchImpl = fetch) { return fetchImpl(u); }")).toBe(true);
+  expect(fetchesOutbound('import YahooFinance from "yahoo-finance2";')).toBe(true);
   // Words in comments and strings are not code.
   expect(fetchesOutbound("// this route used to call safeFetch(url)")).toBe(false);
   expect(fetchesOutbound("/* fetch(url) */ const a = 1;")).toBe(false);
   expect(fetchesOutbound('const hint = "call fetch(url) yourself";')).toBe(false);
+});
+
+test("a route that fetches through a lib is seen as fetching", () => {
+  // The weather and quote routes never called fetch themselves: the request
+  // left through lib/weather-provider.ts and lib/stonks/yahoo.ts, so the scan
+  // above missed them, and they answered without a session.
+  for (const rel of ["weather/route.ts", "weather/forecast/route.ts", "stonks/quote/route.ts", "stonks/chart/route.ts", "stonks/search/route.ts"]) {
+    expect(routeFetchesOutbound(readFileSync(join(ROOT, rel), "utf8")), rel).toBe(true);
+  }
+  // And a lib that only reads the database or an address does not count.
+  expect(routeFetchesOutbound('import { createAdminClient } from "@/lib/db/server";\nimport { rateLimit } from "@/lib/rate-limit";')).toBe(false);
 });
 
 test("guarded means every handler calls a boundary, not that the file mentions one", () => {

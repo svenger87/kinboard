@@ -218,10 +218,13 @@ test("A's own keys: stored server-side, shown masked, used by A only", async () 
   const { count: onB } = await db.from("integration_secrets").select("key", { count: "exact", head: true }).eq("family_id", B.id);
   expect(onB).toBe(0);
 
-  // The weather: A's key for A, the server's for B and for no session at all.
+  // The weather: A's key for A, the server's for B, and no key at all
+  // spent for a request without a session.
   expect(await weatherKeyFor(A.cookie)).toBe(OWN_WEATHER);
   expect(await weatherKeyFor(B.cookie)).toBe(ENV_WEATHER);
-  expect(await weatherKeyFor(undefined)).toBe(ENV_WEATHER);
+  asked.length = 0;
+  expect((await weatherGet(req("/api/weather?city=Hamburg&lang=en&units=metric"))).status).toBe(401);
+  expect(asked).toEqual([]);
   asked.length = 0;
   expect((await forecastGet(req("/api/weather/forecast?city=Hamburg&lang=en&units=metric", { cookie: A.cookie }))).status).toBe(200);
   expect((await citiesGet(req("/api/cities?q=Hamb", { cookie: A.cookie }))).status).toBe(200);

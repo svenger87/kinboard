@@ -6,12 +6,16 @@ import { fetchAirQuality, withoutPartialLastDay } from "../src/lib/weather-provi
 import { locationDateKey, todayRange } from "../src/lib/weather-today";
 import { compassPoint, windArrowRotation } from "../src/lib/wind-direction";
 import { aqiOnCard } from "../src/lib/air-quality";
+import { stubSessionAnswer, stubSessionCookie, withStubSession } from "./helpers/stub-session";
 
 /**
  * What the free OpenWeatherMap plan gives the Weather card beyond the basics:
  * today's real range, the wind's direction, air quality, and a forecast
- * without a half-day at its end. No stack: the provider is a stub `fetch`.
+ * without a half-day at its end. No stack: the provider is a stub `fetch`,
+ * and so is the session the routes ask for (helpers/stub-session.ts).
  */
+
+withStubSession();
 
 const KEY = "owm-test-key";
 const H = 3600;
@@ -52,6 +56,8 @@ async function withProvider<T>(answers: { air?: Answer; weather?: unknown }, fn:
   const before = process.env.OPENWEATHERMAP_API_KEY;
   process.env.OPENWEATHERMAP_API_KEY = KEY;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const db = stubSessionAnswer(input, init);
+    if (db) return db;
     const url = String(input);
     requests.push({ url, init });
     const path = new URL(url).pathname;
@@ -71,7 +77,7 @@ async function withProvider<T>(answers: { air?: Answer; weather?: unknown }, fn:
   }
 }
 
-const current = async () => (await currentRoute(new NextRequest("https://kb.example.com/api/weather?city=Hamburg&lang=en&units=metric"))).json();
+const current = async () => (await currentRoute(new NextRequest("https://kb.example.com/api/weather?city=Hamburg&lang=en&units=metric", { headers: { cookie: stubSessionCookie } }))).json();
 
 test.describe("air quality", () => {
   test("comes with the current weather: one more provider request, cached like it, by the provider's coordinates", async () => {
@@ -165,7 +171,7 @@ test.describe("today's range", () => {
 test.describe("the forecast's last day", () => {
   test("a last day the forecast reaches only for its first hours is left out", async () => {
     await withProvider({}, async () => {
-      const res = await forecastRoute(new NextRequest("https://kb.example.com/api/weather/forecast?city=Hamburg&lang=en&units=metric"));
+      const res = await forecastRoute(new NextRequest("https://kb.example.com/api/weather/forecast?city=Hamburg&lang=en&units=metric", { headers: { cookie: stubSessionCookie } }));
       const body = await res.json();
       // Wed (from 17:00) to Sun; Monday has only 02:00-14:00 and is dropped.
       expect(body.daily.map((d: { date: string }) => d.date)).toEqual(["2026-10-07", "2026-10-08", "2026-10-09", "2026-10-10", "2026-10-11"]);

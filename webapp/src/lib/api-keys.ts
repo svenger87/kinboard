@@ -1,7 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import type { NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { sessionTokenFrom, verifySession } from "@/lib/session";
 import { deleteSecrets, upsertSecrets } from "@/lib/integration-secrets";
 import {
   API_KEY_FIELDS,
@@ -75,27 +73,6 @@ async function resolve(
 /** The OpenWeatherMap key for a family, or for nobody (environment only). */
 export async function resolveOpenWeatherKey(familyId: string | null, deps?: ResolveDeps): Promise<string | undefined> {
   return (await resolve("openweathermap", familyId, deps)).values?.[0];
-}
-
-/**
- * The OpenWeatherMap key for whoever sent this request.
- *
- * The weather routes answer without a session, as they always have, and then
- * get the server's key; with one, they get the family's. The family comes
- * only from the session cookie, never from the request's parameters, so no
- * one can spend another family's key by naming it.
- */
-export async function openWeatherKeyForRequest(request: NextRequest, deps?: ResolveDeps): Promise<string | undefined> {
-  let familyId: string | null = null;
-  const token = sessionTokenFrom(request.cookies);
-  if (token) {
-    try {
-      familyId = (await verifySession(token))?.familyId ?? null;
-    } catch {
-      familyId = null;
-    }
-  }
-  return resolveOpenWeatherKey(familyId, deps);
 }
 
 export interface GoogleClient {
