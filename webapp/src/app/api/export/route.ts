@@ -12,7 +12,7 @@ import { familyMatchesSession, requireSession } from "@/lib/require-session";
 // DB access.
 //
 // FK-respecting import order, if this payload is ever replayed:
-//   families → people → calendars → events
+//   families → people → calendars → event_series → events
 //   recipes → recipe_ingredients / recipe_tags → recipe_tag_assignments
 //   meal_plans → meal_plan_entries
 //   birthdays → birthday_gift_ideas
@@ -120,6 +120,12 @@ export async function GET(request: NextRequest) {
     );
     const calendars = await fetchAll(db, (q, from, to) =>
       q.from("calendars").select("*").eq("family_id", familyId).order("id").range(from, to)
+    );
+    // A repeating event's rule (migrations/082_event_series.sql). Its
+    // occurrences are rows in events that name it by (series_id,
+    // calendar_id), so without it no backup of a family with one restored.
+    const event_series = await fetchAll(db, (q, from, to) =>
+      q.from("event_series").select("*").eq("family_id", familyId).order("id").range(from, to)
     );
     const calendarIds = calendars.map((c: Record<string, unknown>) => c.id as string);
     const events = await fetchAllByIds(db, "events", "calendar_id", calendarIds);
@@ -287,6 +293,7 @@ export async function GET(request: NextRequest) {
       data: {
         people,
         calendars,
+        event_series,
         events,
         todos,
         todo_point_awards,

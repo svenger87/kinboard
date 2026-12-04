@@ -38,7 +38,7 @@ import {
 // FK-respecting import order (mirrors + extends the comment atop
 // src/app/api/export/route.ts — extended here with the concrete
 // column-level dependencies that determine table insertion order):
-//   families → people → calendars → events / todos
+//   families → people → calendars → event_series → events; people → todos
 //   birthdays → birthday_gift_ideas
 //   notes
 //   recipes → recipe_ingredients / recipe_tags → recipe_tag_assignments
@@ -113,20 +113,33 @@ function spec(table: string, overrides: Partial<TableSpec> = {}): TableSpec {
 }
 
 // Insertion order — every table GET /api/export writes under `data` MUST
-// appear here (self-review requirement, Task 3 Step 4). 27 tables, same
-// count as the export payload's `data` keys.
+// appear here, and every column holding another row's id must be remapped:
+// e2e/backup-coverage.spec.ts holds both lists to the schema.
 const TABLE_SPECS: TableSpec[] = [
   spec("people"),
   spec("calendars", { nullableFks: ["person_id"] }),
+  // A repeating event's rule; its occurrences below name it by (series_id,
+  // calendar_id), both remapped, so they stay in the restored series.
+  spec("event_series", { requiredFks: ["calendar_id"], nullableFks: ["person_id"] }),
   spec("events", {
     hasFamilyId: false, // scoped via calendar_id, no family_id column
     requiredFks: ["calendar_id"],
-    nullableFks: ["person_id"],
+    // series_id is null when its series is not in the backup: one made
+    // before event_series was exported (detachSeriesWithoutRow, below).
+    nullableFks: ["person_id", "series_id"],
     forceNullColumns: ["google_event_id"], // foreign account, never valid post-import
+    normalize: (row) => {
+      if (row.series_id === null) {
+        row.series_day = null;
+        row.series_exception = false;
+      }
+    },
   }),
   spec("todos", {
-    nullableFks: ["person_id"],
+    nullableFks: ["person_id", "last_completed_by"],
     forceNullColumns: ["source_device_id"], // devices are never exported
+    // Whose turn it is goes round these people (migrations/066_todo_turns.sql).
+    arrayFks: ["rotation_person_ids"],
   }),
   spec("todo_point_awards", {
     requiredFks: ["person_id"],
@@ -244,6 +257,28 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+/**
+ * Occurrences whose series is not in the backup, let go of it: returns how
+ * many. A backup made before event_series was exported carries series_id on
+ * every occurrence of a repeating event and no series at all; restoring the
+ * id would fail the whole restore on events_series_fkey. The occurrences come
+ * back as single events, and the warning says so.
+ */
+function detachSeriesWithoutRow(data: Record<string, unknown[]>): number {
+  const series = new Set(
+    (Array.isArray(data.event_series) ? data.event_series : [])
+      .filter(isRecord)
+      .map((row) => row.id),
+  );
+  let detached = 0;
+  for (const row of Array.isArray(data.events) ? data.events : []) {
+    if (!isRecord(row) || row.series_id == null || series.has(row.series_id)) continue;
+    row.series_id = null;
+    detached++;
+  }
+  return detached;
+}
+
 // Validates request shape. Returns either the parsed payload or an
 // { error, status } describing why it was rejected (Step 1).
 function validatePayload(body: unknown): { payload: ExportPayload } | { error: string; status: number } {
@@ -348,6 +383,7 @@ export async function POST(request: NextRequest) {
   payload.data.settings = withHolidayRegion(payload.data.settings ?? [], () => crypto.randomUUID());
   personForOldRedemptions(payload.data);
   creaturesForOldBackup(payload.data);
+  const detachedOccurrences = detachSeriesWithoutRow(payload.data);
 
   const supabase = createAdminClient();
   const db = supabase as any;
@@ -562,6 +598,11 @@ export async function POST(request: NextRequest) {
   for (const [key, count] of skipCounts) {
     const [table, column] = key.split(":");
     warnings.push(`${table}: skipped ${count} row(s) — unresolved ${column}`);
+  }
+  if (detachedOccurrences > 0) {
+    warnings.push(
+      `events: ${detachedOccurrences} occurrence(s) of repeating events restored as single events — this backup has no repeat rules (made before they were included); set the repeat again to keep them going`
+    );
   }
   if (droppedSettingsCount > 0) {
     warnings.push(
