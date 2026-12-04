@@ -189,6 +189,78 @@ test("a one-off is as before: ticked pays, un-ticked takes it back, once each", 
   expect(awards(todo)).toBe(0);
 });
 
+/** The statement as a screen's token runs it: the browser role and its family claim. */
+function asScreen(family: string, sql: string): { ok: boolean; out: string } {
+  try {
+    const out = psql(`BEGIN;
+      SELECT set_config('request.jwt.claims', '{"family_id":"${family}","role":"authenticated"}', true) IS NULL;
+      SET LOCAL ROLE authenticated;
+      ${sql}
+      COMMIT;`);
+    return { ok: true, out };
+  } catch (e) {
+    return { ok: false, out: String((e as { stderr?: string }).stderr ?? e) };
+  }
+}
+
+test("a screen's tick, as the browser's role, is judged and paid the same", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Hoover', 'weekly', '${f.mira}', 5) RETURNING id;`);
+  const screenTick = () => asScreen(f.id, `UPDATE todos SET last_completed = now(), last_completed_day = (now() AT TIME ZONE 'UTC')::date WHERE id = '${todo}';`);
+  expect(screenTick()).toMatchObject({ ok: true });
+  expect(screenTick()).toMatchObject({ ok: true });
+  expect(awardedDaysAgo(todo)).toBe("0");
+  // The helper that reads awards is the server's, not the browser's.
+  expect(asScreen(f.id, `SELECT public.todo_last_award_day('${todo}');`).ok).toBe(false);
+});
+
+test("a tick in the same write as a change to how the task repeats is refused", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Hoover', 'weekly', '${f.mira}', 5) RETURNING id;`);
+  tick(todo);
+  for (const change of ["recurrence = 'daily'", "track_completion = true", `rotation_person_ids = ARRAY['${f.mira}', '${f.jonas}']::uuid[]`]) {
+    const write = asScreen(f.id, `UPDATE todos SET ${change}, last_completed = now() + INTERVAL '1 second',
+      last_completed_day = (now() AT TIME ZONE 'UTC')::date + 3 WHERE id = '${todo}';`);
+    expect(write.ok, change).toBe(false);
+    expect(write.out, change).toMatch(/a tick cannot change how the task repeats/);
+  }
+  expect(awardedDaysAgo(todo)).toBe("0");
+});
+
+test("switching the repetition away and back, or moving the last tick back, does not open the window again", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Hoover', 'weekly', '${f.mira}', 5) RETURNING id;`);
+  tick(todo);
+  passDay(todo);
+  // Each its own write, as the browser's role may send them.
+  for (const write of [
+    "recurrence = 'daily'",
+    "last_completed = '2000-01-01T00:00:00Z'",
+    "last_completed_day = '2000-01-01'",
+    "recurrence = 'weekly'",
+  ]) {
+    expect(asScreen(f.id, `UPDATE todos SET ${write} WHERE id = '${todo}';`), write).toMatchObject({ ok: true });
+  }
+  tick(todo);
+  // Paid yesterday, weekly: not again until six more days have passed.
+  expect(awardedDaysAgo(todo)).toBe("1");
+  for (let day = 2; day <= 7; day++) {
+    passDay(todo);
+    tick(todo);
+  }
+  expect(awardedDaysAgo(todo)).toBe("7,0");
+});
+
+test("a screen cannot move the day of a task that takes turns, either, without a tick", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, rotation_person_ids, track_completion, points)
+    VALUES ('${f.id}', 'Dishes', 'daily', ARRAY['${f.mira}', '${f.jonas}']::uuid[], true, 3) RETURNING id;`);
+  tick(todo);
+  expect(asScreen(f.id, `UPDATE todos SET last_completed_day = last_completed_day + 1 WHERE id = '${todo}';`)).toMatchObject({ ok: true });
+  expect(psql(`SELECT (now() AT TIME ZONE 'UTC')::date - last_completed_day FROM todos WHERE id = '${todo}';`)).toBe("0");
+  expect(awardedDaysAgo(todo)).toBe("0");
+});
+
 test("the database's \"due\" is the screens' for every kind of repetition", () => {
   // [recurrence, last done, made, due date, today]
   const cases: [string, string | null, string, string | null, string][] = [];
