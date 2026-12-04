@@ -28,10 +28,13 @@ import { NoteView } from "@/components/note-canvas";
  * The pin belongs to as many notes as the family pins; the wall has
  * room for one, and pinnedWallNote makes the pick (the most recently
  * updated pinned note) — the screensaver takes the same pick, so the
- * two never show different notes. The ✕ in the corner unpins that
- * note, the same write the Notes page's unpin makes; it is a sibling
- * of the card's link rather than nested inside it, because a button
- * inside a link is not a button. The card itself opens the Notes page.
+ * two never show different notes. The ✕ unpins that note, the same
+ * write the Notes page's unpin makes; it is a sibling of the card's
+ * link rather than nested inside it, because a button inside a link
+ * is not a button, and it stands in the open — a white disc over
+ * the card's corner — because a wall panel is touch: nothing on it
+ * hovers, so a control that waits for a hover never appears. The
+ * card itself opens the Notes page.
  *
  * Two placements, one card: in the Classic header (placement="header"
  * — beside the clock on a landscape panel, under it in portrait; the
@@ -100,7 +103,7 @@ export function PinnedNoteCard({ placement }: { placement: "header" | "card" }) 
 
   if (!sticky) {
     return (
-      <div className={`group relative ${frame}`}>
+      <div className={`relative ${frame}`}>
         <Link
           href="/notes"
           className="block rounded-xl border border-border bg-card p-4 elev-sm transition-shadow hover:elev-md"
@@ -117,7 +120,7 @@ export function PinnedNoteCard({ placement }: { placement: "header" | "card" }) 
           aria-label={t("dismiss")}
           title={t("dismiss")}
           onClick={dismiss}
-          className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full text-muted-foreground opacity-70 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+          className="pointer-events-auto absolute -top-2 -right-2 z-10 flex size-11 items-center justify-center rounded-full bg-white/90 text-stone-800 elev-sm transition-colors hover:bg-white"
         >
           <X className="size-5" aria-hidden="true" />
         </button>
@@ -126,7 +129,7 @@ export function PinnedNoteCard({ placement }: { placement: "header" | "card" }) 
   }
 
   return (
-    <div className={`group relative -rotate-1 ${frame}`}>
+    <div className={`relative -rotate-1 ${frame}`}>
       <Link
         href="/notes"
         className="block rounded-md p-4 elev-lg transition-shadow hover:elev-xl"
@@ -140,7 +143,7 @@ export function PinnedNoteCard({ placement }: { placement: "header" | "card" }) 
         aria-label={t("dismiss")}
         title={t("dismiss")}
         onClick={dismiss}
-        className="absolute top-1 right-1 flex size-11 items-center justify-center rounded-full text-stone-700/80 opacity-70 transition-opacity hover:bg-black/5 hover:text-stone-900 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+        className="pointer-events-auto absolute -top-2 -right-2 z-10 flex size-11 items-center justify-center rounded-full bg-white/90 text-stone-800 elev-sm transition-colors hover:bg-white"
       >
         <X className="size-5" aria-hidden="true" />
       </button>
