@@ -13,6 +13,25 @@ import type { FullConfig, Reporter, Suite, TestCase } from "@playwright/test/rep
  *
  * Outside GitHub Actions it prints the same list to the console.
  */
+/**
+ * A markdown table cell, in one pass: a backslash or a pipe is escaped (the
+ * backslash first, or `\|` in a title would come out as an escaped
+ * backslash and a cell break), and a line break becomes a space.
+ */
+export function markdownCell(s: string): string {
+  return s.replace(/[\\|]|\r\n|[\r\n]/g, (c) => (c === "\\" ? "\\\\" : c === "|" ? "\\|" : " "));
+}
+
+/** The data of a GitHub workflow command (`::warning ...::<data>`). */
+export function commandData(s: string): string {
+  return s.replace(/[%\r\n]/g, (c) => (c === "%" ? "%25" : c === "\r" ? "%0D" : "%0A"));
+}
+
+/** A property value of a workflow command (`file=`, `title=`): also `:` and `,`. */
+export function commandProperty(s: string): string {
+  return s.replace(/[%\r\n:,]/g, (c) => ({ "%": "%25", "\r": "%0D", "\n": "%0A", ":": "%3A", ",": "%2C" })[c]!);
+}
+
 export default class FlakyReporter implements Reporter {
   private root: Suite | null = null;
 
@@ -40,18 +59,18 @@ export default class FlakyReporter implements Reporter {
     if (process.env.GITHUB_ACTIONS === "true") {
       for (const r of rows) {
         // Workflow commands are one line; the title is data, so escape it.
-        const msg = `[${r.project}] ${r.title} passed only on try ${r.tries}`.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
-        console.log(`::warning file=webapp/${r.file},line=${r.at.split(":").pop()},title=Flaky test::${msg}`);
+        const msg = commandData(`[${r.project}] ${r.title} passed only on try ${r.tries}`);
+        const file = commandProperty(`webapp/${r.file}`);
+        console.log(`::warning file=${file},line=${r.at.split(":").pop()},title=Flaky test::${msg}`);
       }
     }
     const summary = process.env.GITHUB_STEP_SUMMARY;
     if (summary) {
-      const cell = (s: string) => s.replace(/\|/g, "\\|");
       appendFileSync(
         summary,
         `### ${rows.length} flaky test${rows.length === 1 ? "" : "s"}: passed only after a retry\n\n` +
           "| Project | Test | Where | Passed on try |\n|---|---|---|---|\n" +
-          rows.map((r) => `| ${r.project} | ${cell(r.title)} | \`${r.at}\` | ${r.tries} |`).join("\n") +
+          rows.map((r) => `| ${markdownCell(r.project)} | ${markdownCell(r.title)} | \`${markdownCell(r.at)}\` | ${r.tries} |`).join("\n") +
           "\n\n",
       );
     }
