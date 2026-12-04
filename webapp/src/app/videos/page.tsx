@@ -7,7 +7,7 @@ import { Clapperboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSetting } from "@/hooks/use-supabase-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
-import { videoServices, type VideoLaunchMode } from "@/lib/videos";
+import { parseVideoSites, type VideoLaunchMode } from "@/lib/videos";
 import { useVideoLaunchMode } from "@/hooks/use-video-launch-mode";
 
 /**
@@ -28,7 +28,7 @@ const INTRO: Record<VideoLaunchMode, string> = {
 export default function VideosPage() {
   const t = useTranslations("videos");
   const { data: saved } = useSetting(SETTINGS_KEYS.videosServices, null);
-  const services = videoServices(saved);
+  const services = parseVideoSites(saved);
   const mode = useVideoLaunchMode();
   const blocked = mode === "blocked-kiosk" || mode === "blocked-strict";
 
@@ -60,7 +60,7 @@ export default function VideosPage() {
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {services.map((service) => (
-              <ServiceTile key={service.url} url={service.url} mode={mode}>
+              <ServiceTile key={service.id} url={service.url} mode={mode}>
                 <span
                   className="flex size-12 shrink-0 items-center justify-center rounded-lg text-xl font-bold text-white"
                   style={{ backgroundColor: service.color }}
