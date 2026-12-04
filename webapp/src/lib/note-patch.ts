@@ -55,3 +55,19 @@ export function notePatch(body: Record<string, unknown>): NotePatchOk | NotePatc
 
   return { ok: true, patch };
 }
+
+/**
+ * Why a patch cannot apply to a note of this kind, or null when it can.
+ *
+ * A drawn note (migration 108) is strokes with empty `content`, and the board
+ * draws the strokes, never the text: writing `content` onto one would answer
+ * ok and change nothing anyone sees. So a patch carrying `content` is refused
+ * for a drawn note — the whole patch, not just that field, so a caller is not
+ * left guessing which half happened. `pinned` alone applies to either kind.
+ */
+export function notePatchRefusal(kind: string | null | undefined, patch: Record<string, unknown>): string | null {
+  if (kind === "drawn" && "content" in patch) {
+    return "this note is drawn, so it has no text to edit; only `pinned` can change";
+  }
+  return null;
+}

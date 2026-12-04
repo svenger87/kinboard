@@ -11,7 +11,7 @@ import { parseEventInput } from "@/lib/integration-event-input";
 import { familyTimeZone } from "@/lib/family-time";
 import { familyPersonId } from "@/lib/integration-tasks";
 import {
-  defaultSearchWindow, eventsOverlapping, familyCalendarIds, parseSearchQuery, searchEvents,
+  defaultSearchWindow, eventsOverlappingPage, familyCalendarIds, parseSearchQuery, searchEvents,
 } from "@/lib/integration-event-search";
 
 export const dynamic = "force-dynamic";
@@ -105,7 +105,7 @@ export async function GET(request: NextRequest) {
       // filter keeps the family check explicit and impossible to misread.
       const calendarIds = await familyCalendarIds(supabase, context.familyId);
       if (calendarIds.length === 0) {
-        return NextResponse.json({ events: [] });
+        return NextResponse.json(query?.ok ? { events: [] } : { events: [], has_more: false });
       }
 
       if (query?.ok) {
@@ -115,8 +115,9 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ events });
       }
 
-      const data = await eventsOverlapping(supabase, calendarIds, range.start!, range.end!);
-      return NextResponse.json({ events: data });
+      // At most RANGE_LIMIT; `has_more` says the window held more.
+      const page = await eventsOverlappingPage(supabase, calendarIds, range.start!, range.end!);
+      return NextResponse.json({ events: page.events, has_more: page.has_more });
     } catch (err) {
       await logApiError("integration/calendar/events", err);
       return NextResponse.json(

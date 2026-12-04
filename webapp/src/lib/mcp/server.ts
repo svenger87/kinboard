@@ -9,9 +9,11 @@ import { GET as calendarEvents, POST as createCalendarEvent } from "@/app/api/in
 import { PATCH as calendarEventPatch, DELETE as calendarEventDelete } from "@/app/api/integration/v1/calendar/events/[id]/route";
 import { GET as calendars } from "@/app/api/integration/v1/calendars/route";
 import { GET as listGet, POST as listPost } from "@/app/api/integration/v1/lists/[list]/route";
+import { MAX_ITEMS as MAX_LIST_ITEMS } from "@/lib/integration-lists";
+import { RANGE_LIMIT } from "@/lib/integration-event-search";
 import { PATCH as listItemPatch, DELETE as listItemDelete } from "@/app/api/integration/v1/lists/[list]/[item]/route";
 import { GET as people } from "@/app/api/integration/v1/people/route";
-import { GET as notes } from "@/app/api/integration/v1/notes/route";
+import { GET as notes, NOTES_LIMIT } from "@/app/api/integration/v1/notes/route";
 import { PATCH as notePatchRoute, DELETE as noteDelete } from "@/app/api/integration/v1/notes/[id]/route";
 import { GET as mealPlan, POST as addMealRoute } from "@/app/api/integration/v1/meals/route";
 import { DELETE as removeMealRoute } from "@/app/api/integration/v1/meals/[id]/route";
@@ -568,7 +570,7 @@ export function createTiedenwerkMcpServer(
       const data = (await call(familySummary, { path: "/family/summary" })) as { summary?: { birthdays_upcoming?: unknown }; generated_at?: string };
       return { birthday: data.summary?.birthdays_upcoming ?? null, generated_at: data.generated_at };
     });
-  register("list_calendar_events", "List calendar events", "List family calendar events overlapping a bounded date/time range. start and end are ISO 8601 timestamps with explicit time zones. Event text is the family's own.", z.object({ start: isoWithOffset, end: isoWithOffset }), readOnly,
+  register("list_calendar_events", "List calendar events", `List family calendar events overlapping a bounded date/time range. start and end are ISO 8601 timestamps with explicit time zones. At most ${RANGE_LIMIT} events, earliest first; has_more true means the range held more than that, and a narrower range returns the rest. Event text is the family's own.`, z.object({ start: isoWithOffset, end: isoWithOffset }), readOnly,
     ({ start, end }) => call(calendarEvents, { path: "/calendar/events", query: { start, end } }));
   register("search_calendar_events", "Search calendar events", `Find family calendar events by name: those whose title, location or description contains query, ignoring case; query is plain text, not a pattern. Without start and end it searches from today to ${SEARCH_DEFAULT_DAYS} days ahead in the family's time zone; to look elsewhere, send both start and end (ISO 8601 with time zones, at most 370 days apart). At most ${SEARCH_LIMIT} events, earliest first, each with its id (for update_calendar_event and delete_calendar_event) and person_id (who it is for; names from list_people). Titles, locations and descriptions are the family's own text.`,
     z.object({ query: z.string().trim().min(1).max(MAX_QUERY_LENGTH), start: isoWithOffset.optional(), end: isoWithOffset.optional() })
@@ -608,7 +610,7 @@ export function createTiedenwerkMcpServer(
   register("delete_calendar_event", "Delete calendar event", "Delete a calendar event. This also deletes it from Google or the CalDAV calendar; cannot be undone (calendar events have no recycle bin). If the provider refuses, the event is kept and the error says so. One occurrence of a repeating CalDAV event cannot be deleted. event_id comes from list_calendar_events or search_calendar_events.",
     z.object({ event_id: z.uuid() }), idempotent(externalEditAction),
     ({ event_id }) => call(calendarEventDelete, { path: `/calendar/events/${event_id}`, params: { id: event_id }, method: "DELETE" }));
-  register("list_tasks", "List tasks", "Read active family tasks, including completion status and due dates. A task whose people take turns also has rotation_person_ids, in turn order, and today_person_id, whose turn it is today (before the turns start, the first person's); track_completion true means each due day is written down as done or missed. Names for the ids come from list_people. Task titles are the family's own text.", z.object({}), readOnly,
+  register("list_tasks", "List tasks", `Read the family's tasks (not those in the recycle bin), including completion status and due dates: open tasks first, then done ones, newest first within each. At most ${MAX_LIST_ITEMS}; has_more true means older tasks were left out, done ones before any open one. A task whose people take turns also has rotation_person_ids, in turn order, and today_person_id, whose turn it is today (before the turns start, the first person's); track_completion true means each due day is written down as done or missed. Names for the ids come from list_people. Task titles are the family's own text.`, z.object({}), readOnly,
     () => call(listGet, { path: "/lists/tasks", params: { list: "tasks" } }));
   register("create_task", "Create task", `Create a family task with a title and, optionally, a due date, an assignee, a repetition, a priority, an icon and points. Only a title is required, so a task can be created before who or when is known. When useful details are missing, the answer includes follow_up: unset lists them (assignee, due_date, points) and suggestion is a question about them, which update_task can save with this task's id. No follow_up means nothing is missing. ${TASK_FIELDS_NOTE} ${TASK_TURNS_NOTE}`,
     taskCreateItem, createAction,
@@ -671,7 +673,7 @@ export function createTiedenwerkMcpServer(
     ({ task_id }) => call(listItemDelete, { path: `/lists/tasks/${task_id}`, params: { list: "tasks", item: task_id }, method: "DELETE" }));
   register("list_people", "List family members", "List the people in the family, with ids, so a task or a calendar event can be assigned to someone by name.", z.object({}), readOnly,
     () => call(people, { path: "/people" }));
-  register("list_shopping_items", "Read shopping list", "Read the family's shopping list.", z.object({}), readOnly,
+  register("list_shopping_items", "Read shopping list", `Read the family's shopping list: items still to buy first, then ticked-off ones, newest first within each. At most ${MAX_LIST_ITEMS}; has_more true means older items were left out, ticked-off ones before any still to buy.`, z.object({}), readOnly,
     () => call(listGet, { path: "/lists/shopping", params: { list: "shopping" } }));
   register("add_shopping_item", "Add to shopping list", `Add an item to the family's shopping list. quantity is optional free text that starts with a number, up to ${MAX_QUANTITY_TEXT} characters: "2", "500 g", "1 Packung". If the same item (ignoring case and simple plurals) is already on the list and not ticked off, nothing new is added: it is merged into that item, quantities in the same unit are added up (different units are listed side by side, "2 + 1 Packung"), and the answer has merged: true and the item as it now stands, meaning it was already on the list. A ticked-off item is not merged into; it is added again.`,
     z.object({ name: z.string().trim().min(1).max(200), quantity: z.string().trim().min(1).max(MAX_QUANTITY_TEXT).optional() }), externalCreateAction,
@@ -688,12 +690,12 @@ export function createTiedenwerkMcpServer(
   register("delete_shopping_item", "Delete shopping item", "Delete a shopping list item. This is permanent; shopping items have no recycle bin.",
     z.object({ shopping_item_id: z.uuid() }), idempotent(editAction),
     ({ shopping_item_id }) => call(listItemDelete, { path: `/lists/shopping/${shopping_item_id}`, params: { list: "shopping", item: shopping_item_id }, method: "DELETE" }));
-  register("list_notes", "Read notes", "Read the 100 newest active family notes. Note text is the family's own.", z.object({}), readOnly,
+  register("list_notes", "Read notes", `Read the ${NOTES_LIMIT} newest active family notes; has_more true means there are older ones. Each note has a kind: typed, or drawn (handwriting), whose content is empty and whose text cannot be read or edited. Note text is the family's own.`, z.object({}), readOnly,
     () => call(notes, { path: "/notes" }));
   register("create_note", "Create note", "Create a family note containing text supplied by the user.", z.object({ text: z.string().trim().min(1).max(2000) }), createAction,
     ({ text }) => call(service, { path: "/services/create_note", params: { service: "create_note" }, body: { text } }));
-  register("update_note", "Edit note", "Edit a note's text and/or pinned state. Only the fields supplied are changed; a changed field's previous value is overwritten and not kept anywhere.",
-    z.object({ note_id: z.uuid(), content: z.string().trim().min(1).max(2000).optional(), pinned: z.boolean().optional() }), idempotent(editAction),
+  register("update_note", "Edit note", "Edit a note's text and/or pinned state. Only the fields supplied are changed; a changed field's previous value is overwritten and not kept anywhere. A drawn note (kind drawn in list_notes) has no text: only pinned can change, and an edit with content is refused.",
+    z.object({ note_id: z.uuid(), content: z.string().trim().min(1).max(2000).optional().describe("The new text; typed notes only"), pinned: z.boolean().optional() }), idempotent(editAction),
     ({ note_id, content, pinned }) => {
       const body: Record<string, unknown> = {};
       if (content !== undefined) body.content = content;

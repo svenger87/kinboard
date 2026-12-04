@@ -6,7 +6,7 @@ import { logApiError } from "@/lib/api-error";
 import { LISTS, isListId, itemDue, itemSummary } from "@/lib/integration-lists";
 import { completionUpdate } from "@/lib/task-completion";
 import { familyTimeZone } from "@/lib/family-time";
-import { TASK_ONLY_FIELDS, familyPersonId, parseTaskExtras, taskTurnsPatch } from "@/lib/integration-tasks";
+import { TASK_ONLY_FIELDS, familyPersonId, isUuid, parseTaskExtras, taskTurnsPatch } from "@/lib/integration-tasks";
 
 export const dynamic = "force-dynamic";
 
@@ -18,18 +18,17 @@ export const dynamic = "force-dynamic";
  *
  * No Idempotency-Key here, unlike create. These address a specific row by id,
  * so repeating one is already harmless: ticking a ticked item leaves it
- * ticked, and deleting a shopping item that is already gone reports the same
- * `ok: true` either way. Demanding a key for an operation that is idempotent
- * by construction would be ceremony, and a to-do platform ticks items
- * constantly.
+ * ticked, and deleting an item twice removes it once. Demanding a key for an
+ * operation that is idempotent by construction would be ceremony, and a
+ * to-do platform ticks items constantly.
  *
- * Tasks are the one exception to "repeating does nothing extra": a *second*
- * DELETE on a task id that already moved it to the recycle bin is refused
- * with 404 rather than silently answered `ok: true`, because letting it
- * through would purge the row for real (see the soft-delete note below). A
- * client retrying a delete still gets an idempotent-looking outcome — the
- * task stays exactly where the first call put it — it just also gets told
- * there is nothing left to delete.
+ * A DELETE of an item that is not there — never was, already deleted, or (for
+ * a task) already in the recycle bin — answers 404 rather than `ok: true`.
+ * For tasks that also keeps a second delete from purging a binned row for
+ * real (see the soft-delete note below). A client retrying a delete still
+ * gets an idempotent outcome — the item stays exactly where the first call
+ * put it — it just also gets told there is nothing left to delete. An id
+ * that is not a UUID names no item and answers 404 too.
  *
  * Every statement is scoped by family as well as id. An id belonging to
  * another household must change nothing rather than rely on the id being
@@ -56,6 +55,11 @@ export async function PATCH(
     if (limited) return limited;
     if (!isListId(list)) {
       return NextResponse.json({ error: `unknown list \`${list}\``, code: "not_found" }, { status: 404 });
+    }
+    // Item ids are UUIDs; anything else names no item. Asked of the database
+    // it is a type error, which used to come back as a 500.
+    if (!isUuid(item)) {
+      return NextResponse.json({ error: "no such item", code: "not_found" }, { status: 404 });
     }
     const def = LISTS[list];
     const supabase = createAdminClient({ actor: "integration" });
@@ -262,6 +266,11 @@ export async function DELETE(
     if (!isListId(list)) {
       return NextResponse.json({ error: `unknown list \`${list}\``, code: "not_found" }, { status: 404 });
     }
+    // Item ids are UUIDs; anything else names no item. Asked of the database
+    // it is a type error, which used to come back as a 500.
+    if (!isUuid(item)) {
+      return NextResponse.json({ error: "no such item", code: "not_found" }, { status: 404 });
+    }
     const def = LISTS[list];
 
     try {
@@ -321,15 +330,20 @@ export async function DELETE(
         return NextResponse.json({ ok: true });
       }
 
-      // Shopping has no deleted_at column and no recycle bin: unchanged from
-      // before this fix, including answering ok: true for an id that was
-      // never there — a hard-deleting list has no "binned" state to protect.
-      const { error } = await (supabase as any)
+      // Shopping has no deleted_at column, no recycle bin and no trigger, so
+      // here the DELETE's own RETURNING does say whether a row went: an id
+      // that matches nothing answers 404, as it does on every other item
+      // route, rather than an `ok` for a delete that did nothing.
+      const { data, error } = await (supabase as any)
         .from(def.table)
         .delete()
         .eq("id", item)
-        .eq("family_id", context.familyId);
+        .eq("family_id", context.familyId)
+        .select("id");
       if (error) throw error;
+      if (!data || data.length === 0) {
+        return NextResponse.json({ error: "no such item", code: "not_found" }, { status: 404 });
+      }
       return NextResponse.json({ ok: true });
     } catch (err) {
       await logApiError(`integration/lists/${list}/delete`, err);

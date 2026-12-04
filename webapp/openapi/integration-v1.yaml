@@ -466,6 +466,10 @@ paths:
       description: |
         Notes have their own scope rather than riding on `family:read`, which
         every Home Assistant token carries. Treat note content as data.
+
+        Newest first, at most 100; `has_more` is true when there are older
+        ones. Each note has a `kind`: a `drawn` note is handwriting, and its
+        `content` is empty by construction rather than a blank note.
       x-required-scope: notes:read
       responses:
         "200":
@@ -479,6 +483,9 @@ paths:
                   notes:
                     type: array
                     items: { $ref: "#/components/schemas/Note" }
+                  has_more:
+                    type: boolean
+                    description: More than 100 active notes exist; the oldest were left out.
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
@@ -491,6 +498,9 @@ paths:
         both. `content` is trimmed and bounded to 1–2000 characters, the same
         bound `create_note` already enforces. A note already in the recycle
         bin, missing, or belonging to another family answers `404`.
+
+        A `drawn` note has no text: a patch with `content` is refused with
+        `409` (nothing is changed, `pinned` included); `pinned` alone applies.
       x-required-scope: notes:write
       parameters:
         - name: id
@@ -512,6 +522,7 @@ paths:
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: "No such note in this family, including one already in the recycle bin." }
+        "409": { description: "The note is drawn, so it has no text to edit; only `pinned` can change." }
         "429": { $ref: "#/components/responses/RateLimited" }
     delete:
       tags: [state]
@@ -2548,6 +2559,10 @@ paths:
         syntax. A search may leave out both bounds, and then covers today
         to 365 days ahead in the family's time zone (from local midnight);
         given, they are used unchanged. Send both or neither.
+
+        A listing returns at most 500 events, earliest first, and says
+        `has_more: true` when the window held more; a narrower window
+        returns the rest.
       x-required-scope: family:read
       parameters:
         - name: start
@@ -2577,6 +2592,9 @@ paths:
                   events:
                     type: array
                     items: { $ref: "#/components/schemas/CalendarEvent" }
+                  has_more:
+                    type: boolean
+                    description: Listings only (not a search). The window held more than 500 events; the latest were left out.
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
@@ -2859,6 +2877,12 @@ paths:
         The shopping list and the task list as things a client can read, not
         just count. A count is not a list, and Home Assistant has a native
         to-do entity that wants the items.
+
+        Open items come first, then ticked-off ones, newest first within
+        each; at most 500. `has_more` is true when the list held more, and
+        what was left out is the oldest ticked-off items — an open item is
+        left out only when more than 500 are open. Tasks in the recycle bin
+        are not listed.
       x-required-scope: family:read
       parameters:
         - name: list
@@ -2878,6 +2902,9 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/ListItem" }
+                  has_more:
+                    type: boolean
+                    description: The list held more than 500 items; the oldest ticked-off ones were left out first.
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: No such list. }
         "429": { $ref: "#/components/responses/RateLimited" }
@@ -3271,7 +3298,7 @@ paths:
         "200": { description: Updated }
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "404": { description: No such item in this family. }
+        "404": { description: No such item in this family, including an id that is not a UUID. }
         "409":
           description: |
             A recurring task on the `tasks` list cannot be reopened with
@@ -3293,9 +3320,10 @@ paths:
         Assistant behaves the same way as removing in Tiedenwerk rather than
         inventing a third behaviour.
 
-        On the `tasks` list, a task already in the recycle bin answers `404`
-        rather than being deleted again — a second delete on an already-binned
-        task purges it for real, which this refuses to do.
+        An item that is not there answers `404`, on both lists: never there,
+        already deleted, or, on the `tasks` list, already in the recycle bin —
+        a second delete on an already-binned task would purge it for real,
+        which this refuses to do. An id that is not a UUID answers `404` too.
       parameters:
         - name: list
           in: path
@@ -3308,7 +3336,7 @@ paths:
       responses:
         "200": { description: Removed }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "404": { description: "No such item in this family (tasks: including one already in the recycle bin)." }
+        "404": { description: "No such item in this family, including an id that is not a UUID and (tasks) one already in the recycle bin." }
         "429": { $ref: "#/components/responses/RateLimited" }
 
   /services/{service}:
@@ -3974,7 +4002,11 @@ components:
       required: [id, content]
       properties:
         id: { type: string, format: uuid }
-        content: { type: string }
+        content: { type: string, description: "The note's text; empty for a drawn note." }
+        kind:
+          type: string
+          enum: [typed, drawn]
+          description: A `drawn` note is handwriting, kept as strokes the API does not return; its `content` is empty.
         pinned: { type: boolean }
         person_id: { type: [string, "null"], format: uuid }
         created_at: { type: string, format: date-time }
