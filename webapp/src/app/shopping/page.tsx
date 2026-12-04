@@ -471,8 +471,14 @@ export default function ShoppingPage() {
     const newQuantity = Math.max(0, (item.quantity || 1) + delta);
     if (newQuantity === 0) {
       await handleDeleteItem(id);
-    } else {
+      return;
+    }
+    // Without a catch a failed change was an unhandled rejection: no word to
+    // the user, and (before the hook rolled back) the new number stayed.
+    try {
       await updateItem.mutateAsync({ id, quantity: newQuantity });
+    } catch {
+      toast.error(t("toastUpdateFailed"));
     }
   };
 

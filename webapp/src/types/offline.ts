@@ -25,6 +25,12 @@ export interface OfflineQueueOperation {
   lastError?: string;
   status: "pending" | "syncing" | "failed";
   /**
+   * When a drain marked this row "syncing" (ms since epoch). A row still
+   * syncing long after that was left by a page that went away mid-drain
+   * (offline-db.ts staleSyncingIds) and is put back to "pending".
+   */
+  syncStartedAt?: number;
+  /**
    * Queue rows this operation was merged from, including its own id.
    *
    * mergeOperations collapses several queued operations on one item into a

@@ -19,6 +19,7 @@ import {
   getQueueStats,
   mergeOperations,
   updateLastSyncTime,
+  recoverStaleSyncing,
 } from "@/lib/offline-db";
 import { useOnlineStatus } from "./use-online-status";
 import { useFamilyStore } from "@/stores/family-store";
@@ -190,8 +191,9 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
     []
   );
 
-  // Process the entire queue
-  const processQueue = useCallback(async (): Promise<SyncResult> => {
+  // Process the entire queue. `retryFailed`: also send the rows that have used
+  // up their retries — only when someone asked (the banner's Retry).
+  const processQueue = useCallback(async ({ retryFailed = false }: { retryFailed?: boolean } = {}): Promise<SyncResult> => {
     // The module-level set is what actually prevents concurrent drains —
     // the ref only ever covered this one instance, and there are five.
     if (!familyId || syncInProgressRef.current || drainingFamilies.has(familyId)) {
@@ -210,8 +212,13 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
     };
 
     try {
+      // Rows a reloaded page left on "syncing" were never sent; they go
+      // back in line first. Under the lock, so this tab's own drain is not
+      // the one being recovered.
+      await recoverStaleSyncing(familyId);
+
       // Get and merge pending operations
-      const pending = await getPendingOperations(familyId);
+      const pending = await getPendingOperations(familyId, { retryFailed });
       const { operations, discarded } = mergeOperations(pending);
 
       // Rows that merged away to nothing — an item created and deleted while
@@ -227,7 +234,7 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
         // the survivor, so the badge reflects what is actually happening.
         const sourceIds = operation.mergedFrom ?? [operation.id];
         for (const id of sourceIds) {
-          await updateQueueOperation(id, { status: "syncing" });
+          await updateQueueOperation(id, { status: "syncing", syncStartedAt: Date.now() });
         }
 
         const { success, error } = await executeOperation(operation);
@@ -318,10 +325,30 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
     [isOnline, processQueue, refreshStats]
   );
 
-  // Initial stats load
+  // Initial stats load. Rows an earlier page left on "syncing" are put back
+  // first, so they count and get sent: with nothing else going on (online,
+  // no reconnect to trigger the auto-sync below) that is the only way they
+  // ever would.
   useEffect(() => {
-    refreshStats();
-  }, [refreshStats]);
+    if (!familyId) return;
+    let cancelled = false;
+    void (async () => {
+      let recovered = 0;
+      try {
+        recovered = await recoverStaleSyncing(familyId);
+      } catch (error) {
+        console.error("Failed to recover the offline queue:", error);
+      }
+      if (cancelled) return;
+      await refreshStats();
+      if (recovered > 0 && opts.autoSync && isOnline) void processQueue();
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Once per family: a later reconnect is the effect below's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [familyId]);
 
   // Auto-sync when coming back online
   useEffect(() => {
