@@ -7,7 +7,8 @@ import { RECYCLABLE, describeDeletedRow, type RecyclableTable } from "@/lib/recy
  * restore it — never purge.
  *
  * Only the kinds an assistant can delete are reachable: tasks, notes, meal
- * plan entries and birthdays. Recipes, people, subjects, gift ideas and
+ * plan entries and birthdays. A note's text shows only to a token that may
+ * read notes (HIDDEN_NOTE_TITLE). Recipes, people, subjects, gift ideas and
  * pocket-money goals stay in the Settings bin only.
  *
  * Every query runs with the service role, which bypasses RLS — and with it
@@ -68,13 +69,23 @@ function mealDetail(row: Record<string, unknown>, familyId: string): string | nu
 }
 
 /**
+ * A deleted note's title for a token that may not read notes. A note's bin
+ * title is the start of its text, and the listing only needs family:read;
+ * without notes:read the text would come out here when GET /notes refuses
+ * it. The id, the type and when it was deleted are enough to restore it.
+ */
+export const HIDDEN_NOTE_TITLE = "Note";
+
+/**
  * The family's deleted rows of one type, or of all four, newest deletion
- * first, at most MAX_DELETED_ITEMS in all.
+ * first, at most MAX_DELETED_ITEMS in all. A note's text is in its title only
+ * with `noteText` (the token holds notes:read); otherwise HIDDEN_NOTE_TITLE.
  */
 export async function listDeletedItems(
   familyId: string,
   type: RestoreType | null,
   db: RecycleDb = createAdminClient(),
+  { noteText = false }: { noteText?: boolean } = {},
 ): Promise<DeletedItem[]> {
   const items: DeletedItem[] = [];
   for (const name of type ? [type] : RESTORE_TYPE_NAMES) {
@@ -94,7 +105,8 @@ export async function listDeletedItems(
     for (const row of (data ?? []) as Record<string, unknown>[]) {
       const { id, title, subtitle, deleted_at } = describeDeletedRow(table, row);
       const detail = viaMealPlan(table) ? mealDetail(row, familyId) : null;
-      items.push({ id, type: name, title, subtitle, detail, deleted_at });
+      const shown = name === "note" && !noteText ? HIDDEN_NOTE_TITLE : title;
+      items.push({ id, type: name, title: shown, subtitle, detail, deleted_at });
     }
   }
   items.sort((a, b) => b.deleted_at.localeCompare(a.deleted_at) || a.id.localeCompare(b.id));

@@ -1370,6 +1370,8 @@ test.describe("list_deleted_items", () => {
     const description = (registeredTools(server).list_deleted_items as unknown as { description: string }).description;
     expect(description).toContain("Titles are the family's own text.");
     expect(description).toContain("detail");
+    // The tool says what a token without notes:read gets for a note.
+    expect(description).toContain('only with notes:read; otherwise just "Note"');
   });
 });
 

@@ -685,7 +685,11 @@ test.describe("services/add_pocket_money books at once for Home Assistant, and n
           select() { return chain; },
           eq() { return chain; },
           is() { return chain; },
-          async maybeSingle() { return { data: { id: ACCOUNT }, error: null }; },
+          async maybeSingle() {
+            return table === "people"
+              ? { data: { id: ENNO, name: "Enno", is_child: true }, error: null }
+              : { data: { id: ACCOUNT, currency: "EUR", balance_cents: 1000 }, error: null };
+          },
           then(resolve: (v: unknown) => void) { resolve({ data: [{ id: ENNO, name: "Enno" }], error: null }); },
         };
         return chain;

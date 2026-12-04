@@ -5,6 +5,7 @@ import {
   MAX_DELETED_ITEMS,
   RESTORE_TYPES,
   RESTORE_TYPE_NAMES,
+  HIDDEN_NOTE_TITLE,
   isRestoreType,
   listDeletedItems,
   restoreDeletedItem,
@@ -147,7 +148,7 @@ test.describe("types", () => {
 test.describe("listing", () => {
   test("this family's deleted rows of every type, newest deletion first, with the bin's titles", async () => {
     const f = household();
-    const items = await listDeletedItems(OURS, null, f.db);
+    const items = await listDeletedItems(OURS, null, f.db, { noteText: true });
     expect(items).toEqual([
       { id: R(12), type: "note", title: "—", subtitle: null, detail: null, deleted_at: at(5) },
       { id: R(31), type: "birthday", title: "Oma", subtitle: "1950-04-12", detail: null, deleted_at: at(4) },
@@ -155,6 +156,25 @@ test.describe("listing", () => {
       { id: R(11), type: "note", title: "x".repeat(120), subtitle: null, detail: null, deleted_at: at(2) },
       { id: R(1), type: "task", title: "Clean the car", subtitle: null, detail: null, deleted_at: at(1) },
     ]);
+  });
+
+  test("a note's text only for a token that may read notes; otherwise it is just \"Note\"", async () => {
+    for (const type of [null, "note"] as const) {
+      const withText = await listDeletedItems(OURS, type, household().db, { noteText: true });
+      for (const without of [
+        await listDeletedItems(OURS, type, household().db),
+        await listDeletedItems(OURS, type, household().db, { noteText: false }),
+      ]) {
+        const notes = without.filter((i) => i.type === "note");
+        expect(notes.length).toBeGreaterThan(0);
+        for (const n of notes) expect(n).toMatchObject({ title: HIDDEN_NOTE_TITLE, subtitle: null, detail: null });
+        // Nothing of any note's text anywhere in the answer.
+        expect(JSON.stringify(without)).not.toContain("x".repeat(20));
+        // Everything else as before, and every item still restorable by its id.
+        expect(without.map(({ title, ...rest }) => (rest.type === "note" ? rest : { title, ...rest })))
+          .toEqual(withText.map(({ title, ...rest }) => (rest.type === "note" ? rest : { title, ...rest })));
+      }
+    }
   });
 
   test("type narrows it to one kind", async () => {
@@ -286,7 +306,9 @@ test.describe("routes", () => {
     expect(list()).toContain('withIntegrationAuth(request, "family:read"');
     expect(list()).toContain("isRestoreType(type)");
     expect(list()).toContain('code: "invalid_request"');
-    expect(list()).toContain("listDeletedItems(context.familyId, type)");
+    expect(list()).toContain("listDeletedItems(context.familyId, type");
+    // A note's text goes only to a token that may read notes.
+    expect(list()).toContain('noteText: hasScope(context.scopes, "notes:read")');
   });
 
   test("the restore asks for the type's own scope, authenticates an unknown type too, and checks the id", () => {

@@ -12,13 +12,27 @@
  * service books at once, so an OAuth-issued token is refused before
  * anything is read; tokens made by hand (Home Assistant) are unchanged.
  *
+ * Booked like a direct entry (POST /pocket-money/transactions): the amount
+ * through amountToCents with the same ceiling, the person through
+ * lookupChild, and the Idempotency-Key reserved before anything runs (the
+ * services route, withIdempotency), so two retries racing each other book
+ * once.
+ *
  * The family's client comes in as a parameter so the spec can hand it a fake
  * and count the bookings — `e2e/integration-pocket-money.spec.ts` holds that
  * an assistant's token books nothing here.
  */
 
 import { createAdminClient } from "@/lib/db/server";
-import { bookPocketMoney, type RpcClient } from "@/lib/pocket-money/booking";
+import { amountToCents, bookPocketMoney, type RpcClient } from "@/lib/pocket-money/booking";
+import { lookupChild } from "@/lib/pocket-money/children";
+
+/**
+ * The most one call books, either way, in cents: the same ceiling as a
+ * direct entry (POST /pocket-money/transactions), and well inside the
+ * database's integer.
+ */
+export const SERVICE_MAX_AMOUNT_CENTS = 99_999_999;
 
 export interface ServiceResult {
   status: number;
@@ -36,6 +50,8 @@ function text(value: unknown, max = 500): string | null {
 export async function addPocketMoneyService(
   { familyId, body, assistant }: { familyId: string; body: Record<string, unknown>; assistant: boolean },
   client?: unknown,
+  /** Called right before the booking is sent (withIdempotency): from then on a throw keeps the key. */
+  markExecuting: () => void = () => {},
 ): Promise<ServiceResult> {
   if (assistant) {
     return {
@@ -68,55 +84,69 @@ export async function addPocketMoneyService(
   }
   // Currency units in, cents stored. An automation saying `amount: 2.50`
   // means €2.50; making callers send 250 would guarantee somebody one day
-  // credits a child two hundred and fifty euros.
-  const cents = Math.round(amount * 100);
-  // Less than half a cent books nothing: a zero amount, said as such.
-  if (cents === 0) return required;
-
-  const { data: people } = await db
-    .from("people")
-    .select("id, name")
-    .eq("family_id", familyId)
-    .is("deleted_at", null);
-
-  // Matching against this family's living people is the family check for
-  // `person_id` as well as the lookup for `person`: an id from another
-  // family, or of someone in the recycle bin, is simply not in the list.
-  const candidates = (people ?? []) as { id: string; name: string }[];
-  const match = personId
-    ? candidates.find((candidate) => candidate.id === personId)
-    : candidates.find((candidate) => candidate.name.toLowerCase() === personName!.toLowerCase());
-  if (!match) {
+  // credits a child two hundred and fifty euros. Converted from the number's
+  // decimal text (amountToCents), never by multiplying the float, and bounded:
+  // 1.005 is refused rather than booked as 1.00, and an amount past the
+  // ceiling is a 400 rather than a database error.
+  const cents = amountToCents(Math.abs(amount), SERVICE_MAX_AMOUNT_CENTS);
+  if (cents === null) {
     return {
-      status: 404,
+      status: 400,
       response: {
-        error: personId ? `No person with id ${personId}` : `No person called ${personName}`,
-        code: "not_found",
+        error: `\`amount\` must be from 0.01 to ${SERVICE_MAX_AMOUNT_CENTS / 100} either way, in the account's currency, with at most two decimals`,
+        code: "invalid_request",
       },
     };
   }
+  const signed = amount < 0 ? -cents : cents;
 
-  const { data: account } = await db
-    .from("pocket_money_accounts")
-    .select("id")
-    .eq("family_id", familyId)
-    .eq("person_id", match.id)
-    .maybeSingle();
-  if (!account) {
+  // A name is looked up among this family's living people first. A failed
+  // read is an error, never "no such person".
+  let id = personId;
+  if (!id) {
+    const { data: people, error } = await db
+      .from("people")
+      .select("id, name")
+      .eq("family_id", familyId)
+      .is("deleted_at", null);
+    if (error) throw new Error(`Failed to read the people: ${error.message}`);
+    const match = ((people ?? []) as { id: string; name: string }[])
+      .find((candidate) => candidate.name.toLowerCase() === personName!.toLowerCase());
+    if (!match) {
+      return { status: 404, response: { error: `No person called ${personName}`, code: "not_found" } };
+    }
+    id = match.id;
+  }
+
+  // The same check as every other booking (lib/pocket-money/children.ts):
+  // a person of this family, not in the recycle bin, a child, with an
+  // account. Throws when the database cannot be read.
+  const child = await lookupChild(familyId, id, db);
+  if (child.status === "no_person") {
     return {
       status: 404,
-      response: { error: `${match.name} has no pocket money account`, code: "not_found" },
+      response: { error: personId ? `No person with id ${personId}` : `No person called ${personName}`, code: "not_found" },
     };
+  }
+  if (child.status === "not_a_child") {
+    return {
+      status: 400,
+      response: { error: `${child.name} is not marked as a child; pocket money is only for children`, code: "invalid_request" },
+    };
+  }
+  if (child.status === "no_account") {
+    return { status: 404, response: { error: `${child.name} has no pocket money account`, code: "not_found" } };
   }
 
   // The shared booking (lib/pocket-money/booking.ts): the balance moves
   // with one conditional UPDATE, so a concurrent withdrawal cannot take
   // it below zero, and the transaction row is written with it or not at all.
+  markExecuting();
   const booked = await bookPocketMoney(db as RpcClient, {
     familyId,
-    accountId: account.id,
-    amountCents: cents,
-    type: cents > 0 ? "manual_deposit" : "withdrawal",
+    accountId: child.account.id,
+    amountCents: signed,
+    type: signed > 0 ? "manual_deposit" : "withdrawal",
     note: text(body.reason, 200) ?? text(body.note, 200) ?? "Home Assistant",
   });
   if (!booked.ok) {
@@ -126,15 +156,14 @@ export async function addPocketMoneyService(
     if (booked.error === "not_found") {
       return {
         status: 404,
-        response: { error: `${match.name} has no pocket money account`, code: "not_found" },
+        response: { error: `${child.name} has no pocket money account`, code: "not_found" },
       };
     }
     return { status: 500, response: { error: "Could not record the transaction" } };
   }
-  const newBalance = booked.balanceCents;
 
   return {
     status: 201,
-    response: { person_id: match.id, person: match.name, amount, balance: newBalance / 100 },
+    response: { person_id: id, person: child.name, amount, balance: booked.balanceCents / 100 },
   };
 }

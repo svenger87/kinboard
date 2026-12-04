@@ -8,6 +8,7 @@ import {
   fingerprintRequest,
   storeResult,
   validateIdempotencyKey,
+  withIdempotency,
 } from "@/lib/integration-idempotency";
 import { hitLimit } from "@/lib/rate-limit";
 import {
@@ -57,6 +58,12 @@ type Handler = (args: {
    * means no budget applies (a spec calling a handler directly).
    */
   admit?: () => HandlerResult | null;
+  /**
+   * For a service that reserves its Idempotency-Key (`ServiceDef.reserveKey`):
+   * called right before its first write, so a throw before it gives the key
+   * back and one after it keeps it (withIdempotency).
+   */
+  markExecuting?: () => void;
 }) => Promise<HandlerResult>;
 
 interface ServiceDef {
@@ -70,6 +77,13 @@ interface ServiceDef {
    * handler at all — the same rule as on messages.
    */
   rateLimit?: { limit: number; windowMs: number };
+  /**
+   * Take the Idempotency-Key before the work rather than looking it up and
+   * storing the result after (withIdempotency): two retries of one call
+   * arriving together run it once. For a service whose double run costs
+   * something real, like booking money twice.
+   */
+  reserveKey?: boolean;
 }
 
 /**
@@ -153,8 +167,9 @@ export const SERVICES: Record<string, ServiceDef> = {
    */
   add_pocket_money: {
     scope: "tasks:write",
-    handle: ({ familyId, body, assistant, db }) =>
-      addPocketMoneyService({ familyId, body, assistant }, db),
+    reserveKey: true,
+    handle: ({ familyId, body, assistant, db, markExecuting }) =>
+      addPocketMoneyService({ familyId, body, assistant }, db, markExecuting),
   },
 
   /**
@@ -396,6 +411,36 @@ export async function POST(
     }
 
     const requestHash = fingerprintRequest(service, body);
+
+    if (def.reserveKey) {
+      try {
+        const result = await withIdempotency(
+          {
+            familyId: context.familyId, key: key.key, service, requestHash,
+            // As below: only work that happened is remembered.
+            remember: (r) => r.status < 400,
+          },
+          async (markExecuting) => {
+            const out = await def.handle({
+              familyId: context.familyId,
+              body,
+              assistant: context.assistant,
+              db: createAdminClient({ actor: "integration" }),
+              admit: serviceAdmission(def, context.tokenId, service),
+              markExecuting,
+            });
+            return { status: out.status, body: out.response, headers: out.headers };
+          },
+        );
+        return NextResponse.json(result.body, { status: result.status, headers: result.headers });
+      } catch (err) {
+        await logApiError(`integration/services/${service}`, err);
+        return NextResponse.json(
+          { error: "the service call failed", code: "internal_error" },
+          { status: 500 },
+        );
+      }
+    }
 
     const previous = await findStoredResult(context.familyId, key.key);
     if (previous) {
