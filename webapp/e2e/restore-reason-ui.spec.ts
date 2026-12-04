@@ -17,7 +17,8 @@ test("a refused backup shows the server's reason", async ({ page, baseURL }) => 
   await page.getByRole("button", { name: /Create/ }).first().click({ timeout: 30_000 });
 
   const answered = page.waitForResponse((r) => r.url().includes("/api/import") && r.request().method() === "POST");
-  await page.locator('input[type="file"][accept="application/json"]').setInputFiles({
+  // The picker takes a .zip (a backup since #698) or an older .json.
+  await page.locator('input[type="file"][accept*="application/json"]').setInputFiles({
     name: "kinboard-backup.json",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify({ format: "kinboard-export", version: 99, family: {}, data: {} })),
@@ -27,4 +28,29 @@ test("a refused backup shows the server's reason", async ({ page, baseURL }) => 
   const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Restore failed" });
   await expect(toast).toBeVisible();
   await expect(toast).toContainText("Not a Tiedenwerk export");
+});
+
+test("a refused backup archive shows the server's reason too", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL ?? "http://localhost:3000" }]);
+  await page.goto("/join", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /Create/ }).first().click({ timeout: 30_000 });
+
+  // A .zip goes to the streaming route; this one is no backup at all, and
+  // whichever refusal comes first (no new families here, a sign-in, the
+  // archive itself), its words reach the page.
+  const answered = page.waitForResponse((r) => r.url().includes("/api/import/archive") && r.request().method() === "POST");
+  await page.locator('input[type="file"][accept*=".zip"]').setInputFiles({
+    name: "tiedenwerk-backup.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from("PK\u0003\u0004 not really an archive"),
+  });
+  const response = await answered;
+  expect(response.status()).toBeGreaterThanOrEqual(400);
+  const body = (await response.json()) as { message?: string; error?: string };
+  const reason = body.message ?? body.error ?? "";
+  expect(reason).not.toBe("");
+
+  const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Restore failed" });
+  await expect(toast).toBeVisible();
+  await expect(toast).toContainText(reason.slice(0, 40));
 });
