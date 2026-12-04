@@ -14,7 +14,7 @@ import { postJoin } from "./session";
  *
  * Needs a running app with a family to join (FAMILY_CODE); the device it
  * creates is named claude-rename-*, so
- *   DELETE FROM devices WHERE hardware_id LIKE 'claude-%'
+ *   DELETE FROM devices WHERE hardware_id LIKE 'claude-rename-%'
  * clears it.
  */
 

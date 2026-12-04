@@ -11,6 +11,7 @@ import {
   callTool, connectAssistant, disconnectAssistant, mcpClient, newConnectState, psql, psqlRow, sqlText,
   type Connection, type ToolOutcome,
 } from "./helpers/assistant-connect";
+import { createOwnFamily, deleteOwnFamilies, type OwnFamily } from "./helpers/own-family";
 
 /**
  * Assistant actions (RFC-011) end to end, against a running server, a real
@@ -21,10 +22,12 @@ import {
  * Tiedenwerk screen, the overlay checked in WebKit.
  *
  * Needs a stack and FAMILY_CODE; run with PLAYWRIGHT_BASE_URL pointing at
- * the server under test. If the family already has a settings PIN, set
- * SETTINGS_PIN — this spec never reads a PIN or the join code from the
- * database. Everything it creates is removed in afterAll, and the family's
- * Home Assistant settings and "Allow AI assistants" switch are put back.
+ * the server under test. It works in a family of its own
+ * (helpers/own-family.ts), not FAMILY_CODE's: it switches "Allow AI
+ * assistants" on, sets the first settings PIN and points Home Assistant at
+ * its mock, all family-wide, and the specs running beside it on the CI
+ * stack share DEMO01. That family, and everything in it, is removed in
+ * afterAll.
  *
  * The overlay screenshot lands in SCREENSHOT_DIR when set, otherwise in the
  * test's own output directory.
@@ -117,6 +120,8 @@ let calendarId: string | null = null;
 let mealPlansBefore: string[] = [];
 /** The family's home_assistant rows before: undefined until read, null when absent. */
 let haSettingBefore: string | null | undefined;
+const OWN = "e2e-assistant-actions-live-";
+let own: OwnFamily;
 let haSecretBefore: string | null | undefined;
 
 // The Integration API allows 30 writes a minute per token (sliding window),
@@ -160,9 +165,10 @@ test.beforeAll(async () => {
   test.setTimeout(120_000);
   startedAt = psql("SELECT now()");
   api = await pwRequest.newContext({ baseURL: BASE });
-  const join = await postJoin(api, { joinCode: FAMILY_CODE, hardwareId: `${P}api-${Date.now()}`, deviceName: `${P}api` });
+  own = createOwnFamily(OWN);
+  const join = await postJoin(api, { joinCode: own.joinCode, hardwareId: `${P}api-${Date.now()}`, deviceName: `${P}api` });
   expect(join.ok(), await join.text()).toBe(true);
-  state.familyId = psql(`SELECT id FROM families WHERE join_code = ${sqlText(FAMILY_CODE!)}`);
+  state.familyId = own.id;
 
   const hasPin = psql(`SELECT count(*) FROM integration_secrets WHERE family_id = '${fam()}' AND key = 'settings_pin'`) !== "0";
   test.skip(hasPin && !process.env.SETTINGS_PIN, "the family has a settings PIN; set SETTINGS_PIN to run");
@@ -216,7 +222,8 @@ test.afterAll(async () => {
     }
   }
   disconnectAssistant(state);
-  psql("DELETE FROM devices WHERE hardware_id LIKE 'claude-%'");
+  psql(`DELETE FROM devices WHERE hardware_id LIKE '${P}%'`);
+  deleteOwnFamilies(OWN);
   await api?.dispose();
 });
 
@@ -385,6 +392,10 @@ test("home: catalogue only, run or confirm, approve with the PIN, deny without i
   haSettingBefore = psql(`SELECT value::text FROM settings WHERE family_id = '${fam()}' AND key = 'home_assistant'`) || null;
   haSecretBefore = psql(`SELECT value::text FROM integration_secrets WHERE family_id = '${fam()}' AND key = 'home_assistant'`) || null;
   const haUrl = await startMockHa();
+  // Connecting set the family's first PIN, and a protected setting needs it
+  // entered on this device (the server-side settings unlock).
+  const unlock = await api.post("/api/pin", { data: { family_id: fam(), action: "verify", pin: conn.pin } });
+  expect((await unlock.json()).valid, "the PIN set while connecting verifies").toBe(true);
   const saved = await api.put("/api/settings", {
     data: { family_id: fam(), key: "home_assistant", value: { url: haUrl, access_token: HA_TOKEN, dashboards: [] } },
   });
@@ -453,7 +464,7 @@ test("home: catalogue only, run or confirm, approve with the PIN, deny without i
   // A screen that never entered the PIN cannot allow it, but can refuse it.
   const bystander = await pwRequest.newContext({ baseURL: BASE });
   try {
-    const joined = await postJoin(bystander, { joinCode: FAMILY_CODE, hardwareId: `${P}bystander-${Date.now()}`, deviceName: `${P}bystander` });
+    const joined = await postJoin(bystander, { joinCode: own.joinCode, hardwareId: `${P}bystander-${Date.now()}`, deviceName: `${P}bystander` });
     expect(joined.ok(), await joined.text()).toBe(true);
     const noPin = await decide(bystander, unclassified.json.request_id, { decision: "approve" });
     expect(noPin.status, JSON.stringify(noPin.body)).toBe(400);
@@ -480,7 +491,7 @@ test("home: catalogue only, run or confirm, approve with the PIN, deny without i
     // context's cookies, so the session cookie lands where the page needs it.
     // The client store cookie AuthGuard reads is added alongside.
     const hardwareId = `${P}webkit-${Date.now()}`;
-    const joined = await postJoin(page.request, { joinCode: FAMILY_CODE!, hardwareId, deviceName: hardwareId });
+    const joined = await postJoin(page.request, { joinCode: own.joinCode, hardwareId, deviceName: hardwareId });
     expect(joined.ok(), await joined.text()).toBe(true);
     const data = await joined.json();
     await context.addCookies([{

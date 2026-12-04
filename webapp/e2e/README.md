@@ -94,12 +94,20 @@ reference when a stack spec behaves differently on your machine.
   `throwaway-family.ts` makes a family of its own for a test that needs known
   settings, and deletes it afterwards. Don't change the shared demo family's
   settings: every other spec on that database reads them.
+- **Changing something family-wide** ("Allow AI assistants", the settings
+  PIN, the Home Assistant connection): do it in a family of the spec's own.
+  `helpers/own-family.ts` inserts one straight into the database (no
+  browser, no `TIEDENWERK_ALLOW_NEW_FAMILIES`) and returns its join code
+  for `postJoin`; `deleteOwnFamilies(prefix)` removes it with everything in
+  it. `mcp-oauth-flow.spec.ts` is an example. Putting the setting back in
+  `afterAll` is not enough: the specs running beside it see it changed.
 - **Name what you create, and remove exactly that.** Devices, families and
   rows a spec creates carry a prefix of its own, `e2e-<spec name>-` (for
   example a device with `hardware_id` `e2e-holiday-widget-1`), and its
   `afterAll` deletes by that prefix and nothing broader. Specs run in
   parallel against one database: a cleanup that matches another spec's rows
-  signs its devices out mid-test.
+  signs its devices out mid-test. Older specs use `claude-<spec>-`; the
+  rule is the same.
 - **Specs that call route handlers in-process** use `helpers/test-peer.ts`:
   `lanPeer()` for a client address (a bare `X-Forwarded-For` is not believed
   without a trusted proxy) and `allowNewFamilies()` where the test creates
@@ -113,6 +121,31 @@ reference when a stack spec behaves differently on your machine.
   never fires can't be the reason the test is green.
 - **Waiting for a page:** use `waitUntil: "domcontentloaded"`. `networkidle`
   never comes while the live-update connection is open.
+
+### Leftovers
+
+A run that was interrupted, or a spec that never cleans up, leaves its test
+devices and families behind. They are harmless, but a long-lived dev
+database collects them. Every one carries an `e2e-` or `claude-` prefix, so
+they can be found, looked at, and then removed. Only between runs: a spec
+that is running needs its rows.
+
+```bash
+docker exec -i <db container> psql -U postgres -d postgres <<'SQL'
+SELECT hardware_id, name, created_at FROM devices
+ WHERE hardware_id LIKE 'e2e-%' OR hardware_id LIKE 'claude-%' ORDER BY created_at;
+SELECT id, name, created_at FROM families
+ WHERE name LIKE 'e2e-%' OR name LIKE 'claude-%' ORDER BY created_at;
+SQL
+# then, if that list is what you expect:
+docker exec -i <db container> psql -U postgres -d postgres <<'SQL'
+DELETE FROM devices WHERE hardware_id LIKE 'e2e-%' OR hardware_id LIKE 'claude-%';
+SQL
+```
+
+A test family with rows in the recycle bin needs those deleted twice (the
+first delete only bins them) before the family itself goes;
+`deleteOwnFamilies` in `helpers/own-family.ts` does that for a prefix.
 
 ## Smoke
 
