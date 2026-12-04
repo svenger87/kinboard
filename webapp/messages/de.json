@@ -6510,7 +6510,7 @@
       "end0": "🌱 Weiter üben!",
       "endScore": "{correct} von 10 richtig · {points} Punkte",
       "endSub": "Längste Serie: {streak} 🔥 · Bester Punktestand: {best}",
-      "how": "So geht's: Wähle Kategorie und Schwierigkeit und beantworte 10 Fragen. Richtige Antworten bringen 100 Punkte, Serien geben Bonuspunkte — wie lang wird deine Serie? Fragen wiederholen sich erst, wenn du alle gesehen hast. Die Fragen sind auf Englisch.",
+      "how": "So geht's: Wähle Kategorie und Schwierigkeit und beantworte 10 Fragen. Richtige Antworten bringen 100 Punkte, Serien geben Bonuspunkte — wie lang wird deine Serie? Fragen wiederholen sich erst, wenn du alle gesehen hast. Die Sprache der Fragen kann gewählt werden.",
       "credit": "Fragen: {source} ({url}), {licence}."
     },
     "solitaire": {

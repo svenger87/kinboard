@@ -6510,7 +6510,7 @@
       "end0": "🌱 Continuez à vous entraîner !",
       "endScore": "{correct} sur 10 · {points} points",
       "endSub": "Meilleure série : {streak} 🔥 · Meilleur score : {best} points",
-      "how": "Comment jouer : choisissez une catégorie et une difficulté, puis répondez à 10 questions. Chaque bonne réponse rapporte 100 points, et les séries donnent des bonus — jusqu'où ira votre série ? Les questions ne se répètent pas avant que vous les ayez toutes vues. Les questions sont en anglais.",
+      "how": "Comment jouer : choisissez une catégorie et une difficulté, puis répondez à 10 questions. Chaque bonne réponse rapporte 100 points, et les séries donnent des bonus — jusqu'où ira votre série ? Les questions ne se répètent pas avant que vous les ayez toutes vues. La langue des questions peut être choisie.",
       "credit": "Questions : {source} ({url}), {licence}."
     },
     "solitaire": {
