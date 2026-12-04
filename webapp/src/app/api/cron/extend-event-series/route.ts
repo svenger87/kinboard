@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { extendAllSeries } from "@/lib/event-series";
-
-const CRON_SECRET = process.env.CRON_SECRET;
+import { requireCronAuth } from "@/lib/cron-auth";
 
 /**
  * Daily: every repeating event due a top-up gets its next occurrences, so a
@@ -14,13 +13,8 @@ const CRON_SECRET = process.env.CRON_SECRET;
  * response).
  */
 export async function POST(request: NextRequest) {
-  if (!CRON_SECRET) {
-    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
-  }
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireCronAuth(request);
+  if (denied) return denied;
 
   try {
     const result = await extendAllSeries(createAdminClient(), new Date());

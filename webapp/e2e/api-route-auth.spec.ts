@@ -131,12 +131,14 @@ const AUTH_BOUNDARIES = ["requireSession", "withIntegrationAuth"];
  * it does not belong under cron/, but it is gated on the same shared secret and
  * is no less guarded for sitting elsewhere.
  *
- * Matched on the comparison rather than the mention: a route that merely names
- * CRON_SECRET without checking it would otherwise pass by talking about the
- * boundary instead of standing behind it.
+ * Matched on the call and on returning its refusal (lib/cron-auth.ts), rather
+ * than the mention: a route that merely names CRON_SECRET, or calls the check
+ * and ignores the answer, would otherwise pass by talking about the boundary
+ * instead of standing behind it.
  */
+const CRON_GUARD = /const\s+(\w+)\s*=\s*await\s+requireCronAuth\s*\(\s*request\s*\)\s*;\s*if\s*\(\s*\1\s*\)\s*return\s+\1\s*;/;
 function behindCronSecret(source: string): boolean {
-  return source.includes("`Bearer ${CRON_SECRET}`");
+  return CRON_GUARD.test(source);
 }
 
 /**
@@ -417,9 +419,18 @@ test("every cron route presents CRON_SECRET", () => {
 
   expect(crons.length).toBeGreaterThan(5);
 
+  // Every exported handler goes through lib/cron-auth.ts, which compares in
+  // constant time and counts wrong secrets; none checks the secret itself.
   const unguarded = crons
-    .filter((f) => !readFileSync(f, "utf8").includes("CRON_SECRET"))
-    .map((f) => f.slice(ROOT.length + 1));
+    .flatMap((f) => {
+      const source = readFileSync(f, "utf8");
+      const rel = f.slice(ROOT.length + 1);
+      const own = /process\.env\.CRON_SECRET|Bearer \$\{/.test(views(source).noComments) ? [`${rel}: compares the secret itself`] : [];
+      const bare = handlersWhere(source, (v, r) => behindCronSecret(v.noComments.slice(r.start, r.end)))
+        .filter((h) => !h.ok)
+        .map((h) => `${rel}#${h.method}: no requireCronAuth`);
+      return [...own, ...bare];
+    });
 
   expect(unguarded).toEqual([]);
 });

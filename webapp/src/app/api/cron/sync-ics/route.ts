@@ -5,6 +5,7 @@ import type { PersonMappingRule, PersonNameCandidate } from "@/lib/calendar-pers
 import { familyMembers } from "@/lib/google-sync-person";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 import type { CalendarSyncRangeDays } from "@/lib/calendar-sync-range";
+import { requireCronAuth } from "@/lib/cron-auth";
 
 // Force Node.js runtime + dynamic — node-ical (transitive: http, https,
 // fs) is Node-only and Next's static page-data collector fails to bundle
@@ -12,23 +13,13 @@ import type { CalendarSyncRangeDays } from "@/lib/calendar-sync-range";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const CRON_SECRET = process.env.CRON_SECRET;
-
 // POST: sync all ICS-backed calendars across all families. Auth via
 // CRON_SECRET. The user-triggered single-family equivalent lives at
 // /api/calendar/sync-ics (different auth, same per-calendar work via
 // the shared `syncIcsCalendar` helper in lib/ics-sync.ts).
 export async function POST(request: NextRequest) {
-  if (!CRON_SECRET) {
-    console.error("[sync-ics] CRON_SECRET not configured");
-    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
-  }
-
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {
-    console.warn("[sync-ics] Unauthorized access attempt");
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireCronAuth(request);
+  if (denied) return denied;
 
   console.log("[sync-ics] Starting cross-family ICS sync");
 

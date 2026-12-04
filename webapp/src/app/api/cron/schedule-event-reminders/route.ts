@@ -4,10 +4,9 @@ import { VISIBLE_CALENDARS } from "@/lib/google-calendar-reconcile";
 import { formatEventTime } from "@/lib/notifications/format";
 import { getFamilyFormat } from "@/lib/family-locale";
 import { getPushTranslator } from "@/lib/notifications/messages";
+import { requireCronAuth } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
-
-const CRON_SECRET = process.env.CRON_SECRET;
 
 const DEFAULT_REMINDER_MINUTES = 30;
 // Half the cron interval (5 min) as the scan window buffer on each side
@@ -37,14 +36,8 @@ interface EventRow {
  * All-day events are skipped — "in 30 min" is semantically meaningless for them.
  */
 export async function POST(request: NextRequest) {
-  if (!CRON_SECRET) {
-    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
-  }
-
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireCronAuth(request);
+  if (denied) return denied;
 
   const supabase = createAdminClient();
 

@@ -253,7 +253,7 @@ test("the routes: the family's own session, a local calendar, and the series and
   expect(byId).toContain('if (result.status === "stale") return NextResponse.json(CHANGED_MEANWHILE, { status: 409 });');
   expect(byId).toContain('request.nextUrl.searchParams.get("from")');
   const cron = codeOnly(read("src/app/api/cron/extend-event-series/route.ts"));
-  expect(cron).toContain("if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {");
+  expect(cron).toContain("const denied = await requireCronAuth(request);");
   expect(cron).toContain("await extendAllSeries(createAdminClient(), new Date())");
   // Every write is one of the two functions, or a delete of the series by id and calendar.
   const lib = codeOnly(read("src/lib/event-series.ts"));

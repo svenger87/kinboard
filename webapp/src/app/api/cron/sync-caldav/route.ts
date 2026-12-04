@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { syncAllCaldavCalendars } from "@/lib/caldav-sync";
+import { requireCronAuth } from "@/lib/cron-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const CRON_SECRET = process.env.CRON_SECRET;
 
 /**
  * Sync every CalDAV-backed calendar across all families. Auth via
@@ -16,16 +15,8 @@ const CRON_SECRET = process.env.CRON_SECRET;
  * /api/calendar/sync-caldav.
  */
 export async function POST(request: NextRequest) {
-  if (!CRON_SECRET) {
-    console.error("[sync-caldav] CRON_SECRET not configured");
-    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
-  }
-
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {
-    console.warn("[sync-caldav] Unauthorized access attempt");
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireCronAuth(request);
+  if (denied) return denied;
 
   console.log("[sync-caldav] Starting cross-family CalDAV sync");
 
