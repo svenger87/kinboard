@@ -254,7 +254,7 @@ test.describe("user-visible changes and the verdict", () => {
     const titles = steps.map((s) => s.title);
     expect(titles[0]).toBe("Pre-release checklist");
     expect(titles.at(-1)).toBe("Post-release");
-    expect(titles).toContain("5. Tag the release");
+    expect(titles).toContain("3. Tag the release");
     expect(steps.length).toBeGreaterThanOrEqual(8);
     const anchors = new Set(
       RELEASE_MD.split("\n")

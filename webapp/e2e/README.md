@@ -1,55 +1,128 @@
-# Tiedenwerk E2E
+# Tiedenwerk tests
 
-Two Playwright suites share `playwright.config.ts`, with different jobs:
+Every test in the repository is a Playwright spec in this folder, sharing
+`../playwright.config.ts`. Playwright is used as the test runner even for the
+specs that never open a browser.
 
-| File | Purpose | Needs FAMILY_CODE? |
+## The four projects
+
+| Project | Runs | Needs |
 |---|---|---|
-| `smoke.spec.ts` | Behavior assertions — pages return 200, key APIs respond, no console errors | Optional (anonymous suite runs without; authenticated suite requires it) |
-| `visual-audit.spec.ts` | Screenshots every route into `e2e/screenshots/` for the wiki | Yes |
+| `unit` | the specs that never open a page: source checks, pure functions, and specs that talk to the database or PostgREST from Node | nothing for most; the database specs skip when there is no database |
+| `desktop` | the specs that drive a browser, at 1280×900 | a running app, mostly a family |
+| `mobile` | the same, at 390×844 | the same |
+| `webkit` | the same in WebKit (Safari's engine), at 1440×810 | the same |
 
-The smoke suite is the regression net — it's what catches things like the meal-plan UNIQUE-constraint bug (where `on_conflict=` upserts started returning HTTP 400 after a schema migration). Run it before cutting a release.
+Which project a file belongs to is worked out from its source when the config
+loads (`spec-projects.ts`): a file that takes one of Playwright's fixtures
+(`page`, `request`, `browserName`, `baseURL`, …), launches a browser itself, uses
+a browser type, or imports a helper that does, is a browser spec; everything
+else is `unit`. You don't register a new spec anywhere. When in doubt a file
+counts as a browser spec, the `unit` project has no browser at all (a spec put
+there by mistake fails on its first `page`), and `spec-projects.spec.ts` checks
+the split from the other side.
+
+WebKit is the one that matters for layout: `desktop` and `mobile` are both
+Chromium, and a CSS rule Chromium honours and WebKit ignores passes both. Run
+anything layout-shaped with `--project=webkit` too.
 
 ## Running
 
-### Against an already-running stack (typical local dev)
-
-If you have `npm run dev` going on port 3000, just point Playwright at it:
-
-```bash
-# Anonymous smoke only (no family needed)
-npx playwright test e2e/smoke.spec.ts
-
-# Full smoke with authenticated routes
-FAMILY_CODE=ABC123 npx playwright test e2e/smoke.spec.ts
-```
-
-If you have the full Docker stack up (`./docker/start.sh up`) the webapp container also serves on `localhost:3000` — same command works.
-
-### Against a remote stack (demo, smoke-test box)
+From `webapp/`. Browser specs need the browsers once:
+`npx playwright install chromium webkit`.
 
 ```bash
-PLAYWRIGHT_BASE_URL=https://demo.tiedenwerk.com \
-  FAMILY_CODE=ABC123 \
-  npx playwright test e2e/smoke.spec.ts
+# The fast suite: every spec that needs no stack, in the unit project.
+# The same set the "Specs" check runs on every pull request.
+npx playwright test --project=unit $(ls e2e/*.spec.ts | grep -vE '/(smoke|secrets|restore|health-endpoint|visual-audit)\.spec\.ts$')
+
+# One file, in whichever projects it belongs to
+npx playwright test e2e/festivals.spec.ts
+
+# One test in it, by name
+npx playwright test e2e/festivals.spec.ts -g "Holi"
+
+# A browser spec in one engine
+npx playwright test e2e/home-hero-layout.spec.ts --project=webkit
 ```
 
-### From a fresh checkout (auto-spawn dev server)
+`npx playwright test` with no file list currently collects nothing unless
+`FAMILY_CODE` is set: `visual-audit.spec.ts` (a screenshot tool, below) throws
+when the file is loaded, and that stops the whole run before any test starts.
+This is being fixed; until then, name the files as above.
+
+### Against a running stack
+
+Browser specs, and the `unit` specs that read or write the database, run
+against an app you started yourself: `npm run dev` on port 3000, set up as in
+[CONTRIBUTING → Running the app from source](../../CONTRIBUTING.md#running-the-app-from-source),
+or any other Tiedenwerk you can reach. `./start.sh seed-demo` in
+`webapp/docker` adds a demo family with the join code `DEMO01`.
+
+| Variable | What |
+|---|---|
+| `PLAYWRIGHT_BASE_URL` | The app's address. Default `http://localhost:3000`. |
+| `FAMILY_CODE` | A family's join code on that server. Most stack specs skip without it; with it set, a spec that finds no database fails instead of skipping, because the run promised a stack. |
+| `POSTGREST_URL` | PostgREST on loopback (`http://localhost:3010` with the dev overlay), for specs that use the service-role key: the app's own `/rest/v1` refuses that key from outside. |
+| `JWT_SECRET` | The stack's secret (`webapp/docker/.env`). The service-role key and family tokens are derived from it. |
+| `TIEDENWERK_SERVICE_ROLE_KEY` | The service-role key itself, instead of deriving it. |
+| `SUPABASE_URL` | The app's address, for specs that act as a family's browser from Node. The name is historical. |
+| `TIEDENWERK_DB_CONTAINER` | The database container the SQL specs `docker exec` into. Unset, the first of `tiedenwerk-db` and `kinboard-db` that answers `SELECT 1` is used. |
+| `PLAYWRIGHT_DEVICE_NAME` | The device name the smoke suite joins as. |
+| `PLAYWRIGHT_AUTOSTART_DEV` | `1` makes Playwright start `npm run dev` itself and wait for it. Off by default, so it never fights a dev server that is already running. |
+
+On the server side, specs that create families of their own need it started
+with `TIEDENWERK_ALLOW_NEW_FAMILIES=true` (a server with a family refuses new
+ones otherwise), and a long run may need `SESSION_RATE_LIMIT_PER_MINUTE`
+raised, or joins start answering 429. For `next dev` both go in
+`webapp/.env.local`.
+
+`.github/workflows/e2e.yml` boots a stack from source, seeds `DEMO01` and runs
+the stack specs, in the order and with the settings they need. It is the
+reference when a stack spec behaves differently on your machine.
+
+## Writing a spec
+
+- **Prefer calling a function over reading source text.** A spec that imports
+  the function and checks what it returns keeps working when the code is
+  reformatted; one that matches the source with a regular expression does not.
+- **Getting a session.** `session.ts` (`establishSession`) gives a page a
+  family session without the join screen, joining once per worker;
+  `throwaway-family.ts` makes a family of its own for a test that needs known
+  settings, and deletes it afterwards. Don't change the shared demo family's
+  settings: every other spec on that database reads them.
+- **Name what you create, and remove exactly that.** Devices, families and
+  rows a spec creates carry a prefix of its own, `e2e-<spec name>-` (for
+  example a device with `hardware_id` `e2e-holiday-widget-1`), and its
+  `afterAll` deletes by that prefix and nothing broader. Specs run in
+  parallel against one database: a cleanup that matches another spec's rows
+  signs its devices out mid-test.
+- **Specs that call route handlers in-process** use `helpers/test-peer.ts`:
+  `lanPeer()` for a client address (a bare `X-Forwarded-For` is not believed
+  without a trusted proxy) and `allowNewFamilies()` where the test creates
+  families.
+- **Migrations against the shared database** take the lock in
+  `whole-database.ts` (`acquireWholeDatabase`, `releaseWholeDatabase`), so two
+  specs never rebuild the same tables at once.
+- **A spec that stubs an API call with `page.route`** sets
+  `serviceWorkers: "block"`: the app's service worker answers `fetch` before
+  Playwright's routing sees it. Count the interceptions, so a route that
+  never fires can't be the reason the test is green.
+- **Waiting for a page:** use `waitUntil: "domcontentloaded"`. `networkidle`
+  never comes while the live-update connection is open.
+
+## Smoke
+
+`smoke.spec.ts` is the behaviour net for a whole install: `/join` renders, and
+with `FAMILY_CODE` every main route loads without a console error. It fails a
+route on any `console.error` or `pageerror`; known-noisy messages (HMR chatter,
+the React DevTools hint) are filtered in `IGNORED_CONSOLE_PATTERNS` at the top
+of the file. Keep that list short — every entry is a thing we've explicitly
+chosen to tolerate, with a comment saying why.
 
 ```bash
-PLAYWRIGHT_AUTOSTART_DEV=1 npx playwright test e2e/smoke.spec.ts
+FAMILY_CODE=DEMO01 npx playwright test e2e/smoke.spec.ts
 ```
-
-This makes Playwright run `npm run dev` itself and wait for port 3000 before testing. Off by default so it doesn't fight an already-running dev server.
-
-## What "no console errors" means
-
-The smoke suite fails the test if any `console.error` or `pageerror` event fires while a route loads. Known-noisy patterns (HMR chatter, React DevTools install hint) are filtered in `IGNORED_CONSOLE_PATTERNS` at the top of `smoke.spec.ts`. Keep that list short — every entry is a thing we've explicitly chosen to tolerate. If a real error is being silenced, add a comment explaining why.
-
-A failed smoke test on `/meals` with a 400-shaped error in the console almost certainly means a PostgREST `on_conflict=` write is hitting a missing UNIQUE constraint — same root cause as the bug fixed by `migrations/045_unique_constraints.sql`.
-
-## CI
-
-Phase B (not yet wired): a workflow that boots the full Docker stack, waits for the webapp and postgrest to be healthy, runs `npm run test:e2e:smoke`, and tears down. Tracked as a separate task. Until then, smoke runs on the maintainer's machine before each release cut.
 
 ## Screen matrix
 
@@ -62,12 +135,14 @@ npm run screens -- --code DEMO01 --only portrait-1080 --locales de --views saver
 
 Output goes to `e2e/screen-matrix/` (PNGs, `report.json`, `index.html` contact sheet). A full run is 72 shots and takes about 25 minutes. See the header of `scripts/screen-matrix.mjs` for all options, including `--strict`.
 
-## Producing wiki screenshots
+## Wiki screenshots
 
-That's the visual-audit script, not this one:
+`visual-audit.spec.ts` is not a test: it screenshots every route into
+`e2e/screenshots/` for the wiki, and needs `FAMILY_CODE`.
 
 ```bash
-FAMILY_CODE=ABC123 npm run visual-audit
+FAMILY_CODE=DEMO01 npm run visual-audit
 ```
 
-See `docs/wiki/screenshots/` for the higher-level capture toolchain that wraps it (theme + viewport matrix).
+See `docs/wiki/screenshots/` for the capture toolchain that wraps it (theme and
+viewport matrix).

@@ -200,7 +200,7 @@ of it:
 
 ## What's not supported (yet)
 
-- Cosmetics shop, badges, streak counter — deliberately not in scope (see [`docs/superpowers/specs/2026-05-10-pocket-money-plugin-design.md`](../superpowers/specs/2026-05-10-pocket-money-plugin-design.md))
+- Cosmetics shop, badges, streak counter — deliberately not part of pocket money (the creature shop is part of [Creatures & rewards](Creatures-and-Rewards))
 - Todos `reward_cents` integration (chore → auto-credit) — possible follow-up
 - Sibling co-op goals
 - Multi-currency per family

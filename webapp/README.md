@@ -1,132 +1,49 @@
-# Tiedenwerk - Next.js Web Application
+# Tiedenwerk webapp
 
-A beautiful, real-time family calendar dashboard built with Next.js 14 and Supabase.
+The Next.js app behind Tiedenwerk: every page, the `/api/*` routes, the
+browser's database API at `/rest/v1` (forwarded to PostgREST), uploaded files
+and live updates, all on one address. It runs as the published
+`ghcr.io/svenger87/tiedenwerk` image, inside the all-in-one image, or as
+`next dev` while you work on it.
 
-## Features
+- **Stack:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS with
+  shadcn/ui, TanStack Query for server state, Zustand for UI state, next-intl
+  for translations (`messages/`).
+- **Data:** PostgreSQL behind PostgREST, with row-level security. Live
+  updates come from a database trigger that the app listens for and streams
+  to the screens; there is no separate realtime service.
+- **Tooling:** npm 11 (pinned in `packageManager`), Node.js 22.11 or newer,
+  Playwright for every test (`e2e/`).
 
-- **Real-time Sync** - Instant updates via Supabase Realtime (WebSocket)
-- **Monthly Themes** - Automatic color scheme changes based on current month
-- **Multi-device** - All devices are equal, no master/slave architecture
-- **PWA Ready** - Install on any device as a Progressive Web App
-- **Screensaver** - Beautiful photo slideshow when idle (Immich integration)
-- **German Locale** - Built for German-speaking families
+## Where to go next
 
-## Tech Stack
+- Running it from source, the tests, migrations and translations:
+  [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+- How the pieces fit together: [Architecture](../docs/wiki/Architecture.md).
+- The tests in detail: [`e2e/README.md`](e2e/README.md).
+- Installing Tiedenwerk for a household: the
+  [wiki](https://github.com/svenger87/tiedenwerk/wiki), starting at
+  [Quick start](../docs/wiki/Quick-start.md).
 
-- **Framework**: Next.js 14 (App Router)
-- **UI**: shadcn/ui + Tailwind CSS
-- **Animation**: Framer Motion
-- **State**: TanStack Query + Zustand
-- **Backend**: Supabase (Self-Hosted)
-- **Database**: PostgreSQL 15
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 20+
-- pnpm/npm/yarn
-- Docker & Docker Compose (for self-hosted Supabase)
-
-### Development
-
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-2. Copy environment variables:
-   ```bash
-   cp .env.example .env.local
-   ```
-
-3. Start development server:
-   ```bash
-   npm run dev
-   ```
-
-4. Open [http://localhost:3000](http://localhost:3000)
-
-### Production (Docker)
-
-1. Navigate to docker directory:
-   ```bash
-   cd docker
-   ```
-
-2. Copy and configure environment:
-   ```bash
-   cp .env.example .env
-   # Edit .env with your values
-   ```
-
-3. Start the stack:
-   ```bash
-   docker-compose up -d
-   ```
-
-4. Access the app at `http://your-server:3001`
-
-## Project Structure
+## Layout
 
 ```
 webapp/
-├── docker/                 # What a git install runs: start.sh, compose files, migrations
-│   ├── docker-compose.yml  # The stack
-│   ├── init.sql           # Database schema
-│   └── migrations/        # Schema changes, applied in order
-├── image/                  # What the published images are built from
-│   ├── Dockerfile         # Next.js production build (the webapp image)
-│   ├── aio/               # kinboard-aio, the all-in-one image
-│   └── postgres/          # kinboard-postgres
-├── src/
-│   ├── app/               # Next.js App Router pages
-│   ├── components/
-│   │   ├── ui/           # shadcn/ui components
-│   │   └── widgets/      # Dashboard widgets
-│   ├── hooks/            # React hooks
-│   ├── lib/              # Utilities & Supabase clients
-│   ├── stores/           # Zustand stores
-│   └── types/            # TypeScript types
-└── public/               # Static assets
-```
-
-## Environment Variables
-
-| Variable | Description |
-|----------|-------------|
-| `POSTGREST_URL` | PostgREST's address for the server; the browser uses this server's own `/rest/v1` and needs no key |
-| `OPENWEATHERMAP_API_KEY` | Weather API key; a family's own in Settings -> Weather wins |
-| `GOOGLE_CLIENT_ID` | Google OAuth client ID; a family's own in Settings -> Google Calendar wins |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth secret, the same |
-| `PRESENCE_SENSOR_TOKEN` | Presence sensor token; a family's own in Settings -> Devices wins |
-
-## Monthly Themes
-
-The app automatically changes colors based on the current month:
-
-| Month | Theme |
-|-------|-------|
-| January | Frost Blue |
-| February | Rose Valentine |
-| March | Spring Green |
-| April | Cherry Blossom |
-| May | Lilac |
-| June | Ocean Blue |
-| July | Sunflower |
-| August | Coral |
-| September | Amber |
-| October | Pumpkin |
-| November | Burgundy |
-| December | Pine |
-
-## Wall Display Setup
-
-For kiosk mode on Raspberry Pi or Linux:
-
-```bash
-chromium-browser --kiosk --app=http://your-server:3001 \
-  --disable-translate --disable-infobars --noerrdialogs
+├── docker/      What a git install runs: start.sh, compose files, init.sql, migrations/
+├── image/       What the published images are built from (Dockerfile, aio/, postgres/)
+├── e2e/         Playwright specs: unit, desktop, mobile and webkit projects
+├── messages/    Translations, one JSON file per language
+├── scripts/     Developer tools (i18n checks, database types, screen matrix)
+├── public/      Static assets
+└── src/
+    ├── app/         Pages and API routes (App Router)
+    ├── components/  UI, including components/ui (shadcn/ui)
+    ├── hooks/       React hooks, TanStack Query
+    ├── i18n/        The language registry (locales.ts)
+    ├── lib/         Server and shared code
+    ├── plugins/     Opt-in integrations
+    ├── stores/      Zustand stores
+    └── types/       TypeScript types, including the generated database types
 ```
 
 ## License

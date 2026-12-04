@@ -1,6 +1,6 @@
 # Tiedenwerk desktop
 
-The desktop app of RFC-025 (phase 1, the shell). Everything it shows sits in
+The desktop app of RFC-025. The shell (phase 1): everything it shows sits in
 one window:
 
 - **Connect** (first start): the server's address, checked against
@@ -39,12 +39,29 @@ one window:
   every frame on both).
 - **Staying awake** (§7.3): a wall screen keeps the display and the
   system awake (Windows' execution state, logind's inhibitor, `caffeinate`);
-  a window doesn't. The night policy comes with phase 3.
+  a window doesn't. When it may sleep is the display policy below.
 - The app's screens speak English, German, French and Chinese, after the
   system's language.
 
-Not here yet (RFC phases 2–3): the five-tap corner, zoom to the layout and monitor choice, Windows lockdown, the
-watchdog, presence, display policy.
+Added in the later phases:
+
+- **The five-tap corner** (§5.4): five taps in the top-left corner within
+  three seconds open the app menu, the way in on a touch-only screen (PIN
+  first on a wall screen; `bridge.js`).
+- **Match my layout** (§5.2): the page is zoomed so the running layout's
+  design size fits the screen whole (`zoom.rs`), and a PC with two screens
+  picks the one a wall screen fills (`monitor.rs`).
+- **Windows lockdown** (§6.1): on a wall screen a keyboard hook swallows the
+  keys that lead out of the app (the Windows key, Alt+Tab, Alt+F4, …);
+  Ctrl+Alt+Del stays the way out (`keyhook.rs`).
+- **The watchdog** (§7.5): a crashed app is restarted, a hung page reloaded,
+  a frozen app ended and started again (`watchdog.rs`).
+- **Presence** (§7.1): an HLK-LD2410 radar on a USB serial adapter is found
+  and read on a wall screen, and reported to the server (`radar.rs`).
+- **The display policy** (§7.2): at night the display is off (a touch wakes
+  it), shows the dim night clock, or follows the day's rules; by day it goes
+  off after the device's delay without anyone there, if a radar is plugged
+  in. The rules come from the server per device (`display.rs`).
 
 ## Run locally
 
@@ -221,9 +238,9 @@ Page → app (all through `window.__TIEDENWERK_DESKTOP__`, token-checked):
 - `hello()` capabilities gain `display`, `layout`, `exit`, `presence`.
 
 App → server: presence from the radar, `POST /api/presence` with the
-dashboard's session cookie (as `/api/desktop/pin`), `{ device_id, presence,
-distance }` for the session's own device; the page keeps getting presence
-the way it does now (live from the server). With the cookie (and no
-`Authorization` header) `device_id` may be left out and then means the
-session's own device; a different one is refused (401, like a bad token).
-The bearer-token path is unchanged and still needs `device_id`.
+dashboard's session cookie (as `/api/desktop/pin`), `{ presence, distance }`
+— no `device_id`: with the cookie (and no `Authorization` header) a missing
+`device_id` means the session's own device, and a different one is refused
+(401, like a bad token). The page keeps getting presence the way it does now
+(live from the server). The bearer-token path (a presence sensor of its own)
+is unchanged and still needs `device_id`.
