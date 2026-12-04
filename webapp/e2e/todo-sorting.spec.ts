@@ -82,9 +82,11 @@ test.describe("recurring todos and the nav badge", () => {
     expect(isRecurringTaskDue(weekly, at("2026-08-07T10:00:00"))).toBe(false);
     expect(isRecurringTaskDue(weekly, at("2026-08-08T10:00:00"))).toBe(true);
 
+    // Monthly is the same date each month, not 30 days on: done on 1 July,
+    // due on 1 August (e2e/todo-monthly-recurrence.spec.ts has the rest).
     const monthly = { recurrence: "monthly", last_completed: done("2026-07-01T10:00:00") };
-    expect(isRecurringTaskDue(monthly, at("2026-07-30T10:00:00"))).toBe(false);
-    expect(isRecurringTaskDue(monthly, at("2026-07-31T10:00:00"))).toBe(true);
+    expect(isRecurringTaskDue(monthly, at("2026-07-31T10:00:00"))).toBe(false);
+    expect(isRecurringTaskDue(monthly, at("2026-08-01T10:00:00"))).toBe(true);
   });
 
   test("one-off todos are unaffected", () => {
