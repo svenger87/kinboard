@@ -105,4 +105,20 @@ test.describe("the request fingerprint", () => {
     // Array order IS meaningful — unlike key order.
     expect(c).not.toBe(d);
   });
+
+  test("keeps the exact digests already stored in request_hash", () => {
+    // Stored rows are compared against a fresh fingerprint, so any change to
+    // the bytes hashed (separator, canonical form) would turn every retry
+    // after an update into a spurious 409. Digests pinned from the shipped
+    // implementation: sha256 of `${service}\u0000${canonical body}`.
+    expect(fingerprintRequest("add_shopping_item", { name: "Milch" })).toBe(
+      "af53c737898096247fc989760b92155176b2519bfc5fa37d91d0066a060f5ca5",
+    );
+    expect(
+      fingerprintRequest("create_task", { title: "Müll", person_id: "p1", due_at: "2026-08-09" }),
+    ).toBe("f67b6dc1d6bcb05a1cfb48c4058a64260511544fd6f62bcd403fb5e8831ad6cc");
+    expect(fingerprintRequest("create_task", [1, null, { a: true }])).toBe(
+      "17e65bda375c39a6f95d2a958b5c962675a745c001db2dff2295f9d6d0941ee0",
+    );
+  });
 });
