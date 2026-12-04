@@ -269,7 +269,7 @@ const recipeIngredients = z.array(z.object({
 const recipeSteps = z.array(z.string().trim().min(1).max(MAX_RECIPE_STEP)).min(1).max(MAX_RECIPE_STEPS)
   .describe("The steps in order, one per entry, without numbers; Tiedenwerk numbers them.");
 const EVENT_PERSON_NOTE = "person_id (from list_people) says who the event is for; on a Google calendar it is stored with the event in Google too, so the next sync keeps it. Clearing it on a Google calendar that has its own person, or whose mapping rules match the event, gives the event that person again at the next sync; a CalDAV calendar's next sync assigns it from the calendar's own settings again.";
-const TASK_FIELDS_NOTE = "A task can be assigned to a person (person_id from list_people), repeat (recurrence), and carry a priority, an icon and points; points are awarded only when the task is assigned to a child, each time that child completes it.";
+const TASK_FIELDS_NOTE = "A task can be assigned to a person (person_id from list_people), repeat (recurrence), and carry a priority, an icon and points; points are awarded only when the task is assigned to a child, each time that child completes it while it is due.";
 // Taking turns (#341). The rules are the database's (migrations/066_todo_turns.sql):
 // day k of the schedule is rotation_person_ids[k mod n]'s, the task's person
 // follows the turn, and record_todo_points awards a tick to the person whose
@@ -639,7 +639,7 @@ export function createTiedenwerkMcpServer(
         },
       };
     });
-  register("complete_task", "Complete task", "Mark a task done. A recurring task is marked done for today only, in the family's time zone, and becomes due again on its next occurrence; a recurring task whose people take turns, or that tracks whether it was done, is marked done for its open due day, and fails when its schedule has not started yet; a one-off task is completed outright. Points are awarded only when the task is assigned to a child: completing it then adds its points to that child's points, exactly as ticking it off on a Tiedenwerk screen does. A task assigned to anyone else, or to nobody, awards no points.",
+  register("complete_task", "Complete task", "Mark a task done. A recurring task is marked done for today only, in the family's time zone, and becomes due again on its next occurrence (a monthly one on the same date each month); completing one that is not due yet changes nothing and awards nothing; a recurring task whose people take turns, or that tracks whether it was done, is marked done for its open due day, and fails when its schedule has not started yet; a one-off task is completed outright. Points are awarded only when the task is assigned to a child: completing it then adds its points to that child's points, exactly as ticking it off on a Tiedenwerk screen does. A task assigned to anyone else, or to nobody, awards no points.",
     z.object({ task_id: z.uuid() }), editAction,
     ({ task_id }) => call(listItemPatch, { path: `/lists/tasks/${task_id}`, params: { list: "tasks", item: task_id }, method: "PATCH", body: { status: "completed" } }));
   register("reopen_task", "Reopen task", "Mark a task not done. A one-off task is reopened. A recurring task whose people take turns, or that tracks whether it was done, has its open due day's done taken back, with its points. Any other recurring task cannot be reopened — Tiedenwerk itself has no undo for its day already marked done — and this fails if task_id names one.",

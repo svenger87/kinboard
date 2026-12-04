@@ -1,0 +1,222 @@
+import { test, expect } from "@playwright/test";
+import { execFileSync } from "child_process";
+import {
+  acquireWholeDatabase,
+  releaseWholeDatabase,
+  dbContainer,
+  SKIP_WITHOUT_DATABASE,
+} from "./whole-database";
+import { isRecurringTaskDue } from "../src/lib/todo-recurrence";
+
+/**
+ * migrations/117_todo_plain_tick.sql against a real database. A weekly chore
+ * worth points could be ticked every day and paid each time; now a tick on a
+ * plain repeating task that is not due is turned back and pays nothing, so
+ * the award is once per due period. Tasks that take turns or track, and
+ * one-offs, are as before. The rule the database uses to say "due" is the
+ * screens' (lib/todo-recurrence.ts), checked here case by case.
+ */
+
+function psql(sql: string): string {
+  return execFileSync(
+    "docker",
+    ["exec", "-i", dbContainer(), "psql", "-U", "postgres", "-d", "postgres", "-tA", "-q", "-v", "ON_ERROR_STOP=1"],
+    { encoding: "utf8", input: sql },
+  ).trim();
+}
+
+/**
+ * Applied before every test, inside the lock: 083 too, whose record_todo_points
+ * pays these ticks -- todo-turns-db.spec.ts re-applies 066's older one. Both
+ * idempotent; a stack applies them at boot, in name order.
+ */
+function applyMigration(): void {
+  for (const file of ["083_todo_done_by.sql", "117_todo_plain_tick.sql"]) {
+    execFileSync("bash", ["-c",
+      `docker exec -i ${dbContainer()} psql -U postgres -d postgres -q -v ON_ERROR_STOP=1 < webapp/docker/migrations/${file}`],
+      { cwd: process.cwd().replace(/\/webapp$/, ""), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  }
+}
+
+test.skip(SKIP_WITHOUT_DATABASE, "no database container reachable, and no FAMILY_CODE promising a stack");
+test.beforeEach(async () => {
+  await acquireWholeDatabase();
+  applyMigration();
+});
+test.afterEach(releaseWholeDatabase);
+
+const families: string[] = [];
+interface Family { id: string; mira: string; jonas: string }
+
+function makeFamily(): Family {
+  const id = psql(`INSERT INTO families (name, join_code) VALUES ('plain-tick-test', 'PT' || upper(substr(md5(random()::text), 1, 8))) RETURNING id;`);
+  families.push(id);
+  psql(`INSERT INTO settings (family_id, key, value) VALUES ('${id}', 'timezone', '"UTC"');`);
+  const person = (name: string) =>
+    psql(`INSERT INTO people (family_id, name, color, is_child) VALUES ('${id}', '${name}', '#123456', true) RETURNING id;`);
+  return { id, mira: person("Mira"), jonas: person("Jonas") };
+}
+
+test.afterAll(async () => {
+  await acquireWholeDatabase();
+  try {
+    for (const id of families) {
+      psql(`BEGIN; SELECT set_config('kinboard.hard_delete', 'on', true); DELETE FROM families WHERE id = '${id}'; COMMIT;`);
+    }
+  } finally {
+    releaseWholeDatabase();
+  }
+});
+
+/** A tick as the task page sends it: now, and the day. */
+const tick = (todo: string) =>
+  psql(`UPDATE todos SET last_completed = now(), last_completed_day = (now() AT TIME ZONE 'UTC')::date WHERE id = '${todo}';`);
+
+/**
+ * A day goes by: everything the task remembers moves a day back, as the
+ * system (todo-turns-db.spec.ts's passDays) -- the awards' keys with it. The
+ * points trigger takes the moved day for a tick and pays it; that award, made
+ * in this transaction, is not one.
+ */
+function passDay(todo: string): void {
+  psql(`BEGIN; SELECT set_config('kinboard.todo_system', 'on', true);
+    UPDATE todos SET last_completed = last_completed - INTERVAL '1 day', last_completed_day = last_completed_day - 1,
+           created_at = created_at - INTERVAL '1 day' WHERE id = '${todo}';
+    DELETE FROM todo_point_awards WHERE todo_id = '${todo}' AND created_at = now();
+    UPDATE todo_point_awards SET completion_key = 'moving:' || (completion_key::date - 1)::text
+     WHERE todo_id = '${todo}' AND completion_key ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
+    UPDATE todo_point_awards SET completion_key = substr(completion_key, 8) WHERE todo_id = '${todo}' AND completion_key LIKE 'moving:%';
+    COMMIT;`);
+}
+
+/** The days awarded, as days before today (0 = today), oldest first. */
+const awardedDaysAgo = (todo: string) =>
+  psql(`SELECT coalesce(string_agg(((now() AT TIME ZONE 'UTC')::date - completion_key::date)::text, ',' ORDER BY completion_key), '')
+          FROM todo_point_awards WHERE todo_id = '${todo}';`);
+const awards = (todo: string) => Number(psql(`SELECT count(*) FROM todo_point_awards WHERE todo_id = '${todo}';`));
+
+test("a weekly chore ticked every day for three weeks pays once a week", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Hoover', 'weekly', '${f.mira}', 5) RETURNING id;`);
+  for (let day = 0; day < 21; day++) {
+    if (day > 0) passDay(todo);
+    tick(todo);
+  }
+  // Ticked on days 0, 7 and 14 of the 21: 20, 13 and 6 days ago.
+  expect(awardedDaysAgo(todo)).toBe("20,13,6");
+  // The ticks in between changed nothing: last done six days ago.
+  expect(psql(`SELECT (now() AT TIME ZONE 'UTC')::date - last_completed_day FROM todos WHERE id = '${todo}';`)).toBe("6");
+  expect(Number(psql(`SELECT count(*) FROM todo_events WHERE todo_id = '${todo}' AND kind = 'completed';`))).toBe(3);
+});
+
+test("a daily chore ticked twice in a day pays once that day, and again the next", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Cat', 'daily', '${f.mira}', 2) RETURNING id;`);
+  tick(todo);
+  tick(todo);
+  expect(awards(todo)).toBe(1);
+  passDay(todo);
+  tick(todo);
+  tick(todo);
+  expect(awardedDaysAgo(todo)).toBe("1,0");
+});
+
+test("a turned-back tick does not say who did it either", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Bins', 'weekly', '${f.mira}', 3) RETURNING id;`);
+  psql(`UPDATE todos SET last_completed = now(), done_by = '${f.jonas}' WHERE id = '${todo}';`);
+  psql(`UPDATE todos SET last_completed = now(), done_by = '${f.mira}' WHERE id = '${todo}';`);
+  expect(psql(`SELECT (SELECT name FROM people WHERE id = last_completed_by) FROM todos WHERE id = '${todo}';`)).toBe("Jonas");
+  expect(psql(`SELECT string_agg((SELECT name FROM people WHERE id = person_id), ',') FROM todo_point_awards WHERE todo_id = '${todo}';`)).toBe("Jonas");
+});
+
+test("picked weekdays: not due until one comes round, then once on it", () => {
+  const f = makeFamily();
+  const code = (offset: number) =>
+    psql(`SELECT (ARRAY['SU','MO','TU','WE','TH','FR','SA'])[extract(dow FROM (now() AT TIME ZONE 'UTC')::date + ${offset})::int + 1];`);
+  // Only the weekday three days from now: made today, so not due yet.
+  const later = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Piano', 'days:${code(3)}', '${f.mira}', 4) RETURNING id;`);
+  tick(later);
+  expect(psql(`SELECT coalesce(last_completed::text, 'never') FROM todos WHERE id = '${later}';`)).toBe("never");
+  expect(awards(later)).toBe(0);
+  // Today's weekday: due, once.
+  const today = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Swim', 'days:${code(0)}', '${f.mira}', 4) RETURNING id;`);
+  tick(today);
+  tick(today);
+  expect(awardedDaysAgo(today)).toBe("0");
+});
+
+test("a write that is not a tick cannot move the day a tick is paid for", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Plants', 'weekly', '${f.mira}', 3) RETURNING id;`);
+  tick(todo);
+  psql(`UPDATE todos SET last_completed_day = last_completed_day + 1 WHERE id = '${todo}';`);
+  psql(`UPDATE todos SET last_completed_day = last_completed_day + 2, title = 'Water the plants' WHERE id = '${todo}';`);
+  expect(awards(todo)).toBe(1);
+  expect(psql(`SELECT (now() AT TIME ZONE 'UTC')::date - last_completed_day FROM todos WHERE id = '${todo}';`)).toBe("0");
+});
+
+test("a tick keeps the family's day, whatever day the screen sent", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, person_id, points) VALUES ('${f.id}', 'Bed', 'daily', '${f.mira}', 1) RETURNING id;`);
+  psql(`UPDATE todos SET last_completed = now(), last_completed_day = (now() AT TIME ZONE 'UTC')::date + 5 WHERE id = '${todo}';`);
+  expect(awardedDaysAgo(todo)).toBe("0");
+});
+
+test("taking turns and tracked tasks are as before: a second tick changes nothing, an un-tick takes the points back once", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, recurrence, rotation_person_ids, track_completion, points)
+    VALUES ('${f.id}', 'Dishes', 'daily', ARRAY['${f.mira}', '${f.jonas}']::uuid[], true, 3) RETURNING id;`);
+  tick(todo);
+  tick(todo);
+  expect(awards(todo)).toBe(1);
+  psql(`UPDATE todos SET last_completed = NULL WHERE id = '${todo}';`);
+  expect(awards(todo)).toBe(0);
+  psql(`UPDATE todos SET last_completed = NULL WHERE id = '${todo}';`);
+  expect(awards(todo)).toBe(0);
+  tick(todo);
+  expect(awards(todo)).toBe(1);
+});
+
+test("a one-off is as before: ticked pays, un-ticked takes it back, once each", () => {
+  const f = makeFamily();
+  const todo = psql(`INSERT INTO todos (family_id, title, person_id, points) VALUES ('${f.id}', 'Room', '${f.mira}', 6) RETURNING id;`);
+  psql(`UPDATE todos SET completed = true WHERE id = '${todo}';`);
+  psql(`UPDATE todos SET completed = true WHERE id = '${todo}';`);
+  expect(awards(todo)).toBe(1);
+  psql(`UPDATE todos SET completed = false WHERE id = '${todo}';`);
+  psql(`UPDATE todos SET completed = false WHERE id = '${todo}';`);
+  expect(awards(todo)).toBe(0);
+});
+
+test("the database's \"due\" is the screens' for every kind of repetition", () => {
+  // [recurrence, last done, made, due date, today]
+  const cases: [string, string | null, string, string | null, string][] = [];
+  const days = ["2027-01-28", "2027-01-31", "2027-02-01", "2027-02-27", "2027-02-28", "2027-03-01", "2027-03-30", "2027-03-31",
+    "2028-02-28", "2028-02-29", "2028-03-29", "2026-12-24", "2026-12-31"];
+  for (const recurrence of ["daily", "weekly", "biweekly", "monthly", "days:MO,WE,FR", "days:SA", "days:", "yearly"]) {
+    for (const last of [null, "2026-12-31", "2027-01-31", "2027-02-28", "2028-01-29"]) {
+      for (const [made, due] of [["2026-01-31", null], ["2026-06-15", "2026-11-30"], ["2026-12-24", null]] as const) {
+        for (const today of days) {
+          if (last && today < last) continue;
+          if (today < made) continue;
+          cases.push([recurrence, last, made, due, today]);
+        }
+      }
+    }
+  }
+  const rows = cases.map(([r, l, m, d, t]) => `('${r}', ${l ? `'${l}'::date` : "NULL::date"}, '${m}'::date, ${d ? `'${d}'::date` : "NULL::date"}, '${t}'::date)`);
+  const sql = psql(`SELECT string_agg(public.todo_plain_is_due(r, l, m, coalesce(d, m), t)::text, ',' ORDER BY n)
+    FROM (SELECT row_number() OVER () AS n, * FROM (VALUES ${rows.join(",")}) AS v(r, l, m, d, t)) x;`).split(",");
+  const noon = (day: string) => new Date(`${day}T12:00:00Z`);
+  const disagree = cases.filter(([recurrence, last, made, due, today], i) => {
+    const ts = isRecurringTaskDue(
+      { recurrence, last_completed: last ? noon(last).toISOString() : null, created_at: noon(made).toISOString(), due_date: due },
+      noon(today),
+      "UTC",
+    );
+    return (sql[i] === "true") !== ts;
+  });
+  expect(disagree).toEqual([]);
+  expect(cases.length).toBeGreaterThan(1000);
+});

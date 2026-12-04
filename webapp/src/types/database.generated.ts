@@ -4126,6 +4126,16 @@ export type Database = {
         }
         Returns: number
       }
+      todo_plain_is_due: {
+        Args: {
+          p_recurrence: string
+          p_last: string
+          p_made: string
+          p_anchor: string
+          p_today: string
+        }
+        Returns: boolean
+      }
       todo_prev_due_day: {
         Args: {
           p_recurrence: string
