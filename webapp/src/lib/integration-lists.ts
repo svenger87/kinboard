@@ -114,6 +114,8 @@ export function toListItem(
     recurrence: (row.recurrence as string | null | undefined) ?? null,
     last_completed: (row.last_completed as string | null | undefined) ?? null,
     created_at: (row.created_at as string | null | undefined) ?? null,
+    // A monthly task keeps its due date's day of the month.
+    due_date: def.table === "todos" ? ((row.due_date as string | null | undefined) ?? null) : null,
     last_completed_day: (row.last_completed_day as string | null | undefined) ?? null,
     rotation_person_ids: (row.rotation_person_ids as string[] | null | undefined) ?? null,
     track_completion: row.track_completion === true,

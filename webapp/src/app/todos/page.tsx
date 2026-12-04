@@ -114,6 +114,7 @@ import {
   dayKeyIn,
   formatRecurrenceDays,
   isRecurringTaskDue,
+  nextMonthlyDueKey,
   nextWeekdayDueDate,
   recurrenceWeekdays,
 } from "@/lib/todo-recurrence";
@@ -544,6 +545,14 @@ export default function TodosPage() {
       return todo.due_date ? new Date(todo.due_date) : new Date();
     }
 
+    // Monthly: the same date each month (lib/todo-recurrence.ts).
+    if (todo.recurrence === "monthly") {
+      const day = nextMonthlyDueKey(todo, timeZone);
+      if (!day) return null;
+      const [y, m, d] = day.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
     const lastCompleted = new Date(todo.last_completed);
     switch (todo.recurrence) {
       case "daily":
@@ -552,8 +561,6 @@ export default function TodosPage() {
         return new Date(lastCompleted.getTime() + 7 * 24 * 60 * 60 * 1000);
       case "biweekly":
         return new Date(lastCompleted.getTime() + 14 * 24 * 60 * 60 * 1000);
-      case "monthly":
-        return new Date(lastCompleted.getTime() + 30 * 24 * 60 * 60 * 1000);
       default:
         return null;
     }
