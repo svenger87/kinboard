@@ -6,12 +6,7 @@
 # once FROM_IMAGE carries the migration, the rig says so and the line goes.
 
 # (101_desktop_notifications.sql's, 103_birthday_contact_source.sql's,
-# 104_device_notifications.sql's, 106_device_identifier_columns.sql's and
-# 107_integration_sync.sql's lines went once ghcr.io/…/tiedenwerk:main
-# carried them.)
+# 104_device_notifications.sql's, 106_device_identifier_columns.sql's,
+# 107_integration_sync.sql's and 111_family_photos_place.sql's lines went
+# once ghcr.io/…/tiedenwerk:main carried them.)
 
-# 111_family_photos_place.sql: an uploaded photo's position is stored, so
-# family_photos becomes server-only. Every route reaches it on the service
-# role; anon and authenticated lose every table privilege they had
-# (rls-matrix.spec.ts lists it as SERVER_ONLY).
-< ^relacl\|r\|public\.family_photos\|(anon|authenticated)\|(DELETE|INSERT|REFERENCES|SELECT|TRIGGER|TRUNCATE|UPDATE)\|f$
