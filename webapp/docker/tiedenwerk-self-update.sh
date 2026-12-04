@@ -1551,11 +1551,24 @@ redaction_sources() {
 }
 
 # Run inside the database container (or beside it, below): every file in the
-# secrets store, one STORED_SECRET=<line> per line. Success, and nothing, when
-# there is no store (an install from before the config folder); 3 when a file
-# cannot be read.
+# secrets store, one STORED_SECRET=<line> per line. The store is
+# TIEDENWERK_SECRETS_DIR, else KINBOARD_SECRETS_DIR (an image from before the
+# rename), else /tiedenwerk/secrets (compose.yml mounts the config folder at
+# /tiedenwerk in the database since the rename), else /kinboard/secrets (a
+# compose.yml from before it). Only compose.yml stacks and the all-in-one
+# image read this, and both have a store: when none of those folders is
+# there, 4, so that redact withholds the excerpt rather than run without the
+# stored secrets. 3 when a file cannot be read. An empty store is success,
+# and nothing.
 # shellcheck disable=SC2016
-STORED_SECRETS_SH='d="${TIEDENWERK_SECRETS_DIR:-${KINBOARD_SECRETS_DIR:-/kinboard/secrets}}"; for f in "${d%/}"/*; do [ -f "$f" ] || continue; v="$(cat "$f")" || exit 3; printf "%s\n" "$v" | sed "s/^/STORED_SECRET=/" || exit 3; done; exit 0'
+STORED_SECRETS_SH='d="${TIEDENWERK_SECRETS_DIR:-${KINBOARD_SECRETS_DIR:-}}"; if [ -z "$d" ]; then for c in /tiedenwerk/secrets /kinboard/secrets; do if [ -d "$c" ]; then d="$c"; break; fi; done; fi; [ -n "$d" ] && [ -d "$d" ] && [ -r "$d" ] && [ -x "$d" ] || exit 4; for f in "${d%/}"/*; do [ -f "$f" ] || continue; v="$(cat "$f")" || exit 3; printf "%s\n" "$v" | sed "s/^/STORED_SECRET=/" || exit 3; done; exit 0'
+
+# Whether path $2 is on one of the mounts listed in $1 (an image id line, then
+# one mount destination per line, as stored_secrets inspects them).
+on_mounts() {
+  printf '%s\n' "$1" | tail -n +2 \
+    | awk -v p="${2%/}" 'NF { d = $0; sub(/\/$/, "", d); if (d == "" || p == d || index(p, d "/") == 1) f = 1 } END { exit !f }'
+}
 
 # The secrets a compose.yml install keeps as files (kinboard-init), and the
 # all-in-one image keeps in KINBOARD_SECRETS_DIR, as STORED_SECRET= lines.
@@ -1583,17 +1596,23 @@ stored_secrets() {
   # Where the store is, as the exec above would have found it: the
   # container's TIEDENWERK_SECRETS_DIR or, from an image before the rename,
   # KINBOARD_SECRETS_DIR (the all-in-one image sets it), else
-  # /kinboard/secrets. Template lines, not container_env: a compose.yml
-  # stack's script may run on a host without jq.
+  # /tiedenwerk/secrets or /kinboard/secrets, whichever is on a mount (new
+  # name first). Template lines, not container_env: a compose.yml stack's
+  # script may run on a host without jq.
   ss_env="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$ss_cid" 2>/dev/null)" || return 1
   ss_dir="$(printf '%s\n' "$ss_env" | awk '
     index($0, "TIEDENWERK_SECRETS_DIR=") == 1 && length($0) > 23 { new = substr($0, 24) }
     index($0, "KINBOARD_SECRETS_DIR=") == 1 && length($0) > 21 { old = substr($0, 22) }
     END { print (new != "" ? new : old) }')"
-  [ -n "$ss_dir" ] || ss_dir=/kinboard/secrets
-  printf '%s\n' "$ss_info" | tail -n +2 \
-    | awk -v p="${ss_dir%/}" 'NF { d = $0; sub(/\/$/, "", d); if (d == "" || p == d || index(p, d "/") == 1) f = 1 } END { exit !f }' \
-    || return 1
+  if [ -z "$ss_dir" ]; then
+    for ss_try in /tiedenwerk/secrets /kinboard/secrets; do
+      if on_mounts "$ss_info" "$ss_try"; then
+        ss_dir="$ss_try"
+        break
+      fi
+    done
+  fi
+  [ -n "$ss_dir" ] && on_mounts "$ss_info" "$ss_dir" || return 1
   ss_out="$(docker run --rm --network none --user 0:0 --label app.tiedenwerk.secrets-read=1 \
     --volumes-from "$ss_cid:ro" -e "TIEDENWERK_SECRETS_DIR=$ss_dir" -e "KINBOARD_SECRETS_DIR=$ss_dir" --entrypoint sh "$ss_image" \
     -c "$STORED_SECRETS_SH" 2>/dev/null)" || return 1
