@@ -39,21 +39,32 @@ export interface DevicePreferences {
 }
 
 /**
- * Whether `currentTime` ("HH:MM", the server's clock) falls in the device's
- * quiet hours. Both ends count as quiet; a window that crosses midnight
- * (22:00-07:00) is quiet before the end and after the start.
+ * Whether `currentTime` ("HH:MM" on the family's clock, clockTime) falls in
+ * the device's quiet hours. Both ends count as quiet; a window that crosses
+ * midnight (22:00-07:00) is quiet before the end and after the start.
+ *
+ * Compared as "HH:MM": the database hands the times back as "22:00:00",
+ * and "22:00" sorts before "22:00:00", so the first minute of quiet hours
+ * was not quiet.
  */
 export function inQuietHours(prefs: DevicePreferences, currentTime: string): boolean {
   if (!prefs.quiet_hours_enabled) return false;
-  const start = prefs.quiet_hours_start || "22:00";
-  const end = prefs.quiet_hours_end || "07:00";
-  if (start > end) return currentTime >= start || currentTime <= end;
-  return currentTime >= start && currentTime <= end;
+  const start = (prefs.quiet_hours_start || "22:00").slice(0, 5);
+  const end = (prefs.quiet_hours_end || "07:00").slice(0, 5);
+  const now = currentTime.slice(0, 5);
+  if (start > end) return now >= start || now <= end;
+  return now >= start && now <= end;
 }
 
-/** "HH:MM" on the server's clock, as the quiet hours are compared. */
-export function clockTime(now: Date): string {
-  return `${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
+/**
+ * "HH:MM" on the wall clock of `timeZone` — the family's (familyTimeZone),
+ * which is what a device's quiet hours mean. The server's own clock put a
+ * New York family's 23:30 at 05:30, outside 22:00-07:00.
+ */
+export function clockTime(now: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  return `${get("hour")}:${get("minute")}`;
 }
 
 /**

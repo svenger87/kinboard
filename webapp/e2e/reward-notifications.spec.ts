@@ -206,7 +206,7 @@ test.describe("quiet hours and the Rewards switch apply, per device", () => {
     expect(inQuietHours(lunch, "13:00")).toBe(true);
     expect(inQuietHours(lunch, "15:00")).toBe(false);
     expect(inQuietHours({ ...night, quiet_hours_enabled: false }, "03:00")).toBe(false);
-    expect(clockTime(new Date(2026, 9, 6, 7, 5))).toBe("07:05");
+    expect(clockTime(new Date("2026-10-06T05:05:00Z"), "Europe/Berlin")).toBe("07:05");
   });
 
   test("the processor batches, addresses and filters through these, and the switch is a real column", () => {

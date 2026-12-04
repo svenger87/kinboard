@@ -5,6 +5,8 @@ import { getPushTranslator } from "@/lib/notifications/messages";
 import { getFamilyLocale } from "@/lib/family-locale";
 import type { PushSubscription, NotificationPreferences } from "@/types/database";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { familyTimeZone } from "@/lib/family-time";
+import { clockTime, inQuietHours } from "@/lib/notifications/delivery";
 
 export const dynamic = "force-dynamic";
 
@@ -88,8 +90,9 @@ export async function POST(request: NextRequest) {
       (preferences || []).map((p) => [p.device_id, p])
     );
 
-    const now = new Date();
-    const currentTime = `${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
+    // Quiet hours on the family's clock (lib/notifications/delivery.ts).
+    const timeZone = await familyTimeZone(familyId, supabase);
+    const currentTime = clockTime(new Date(), timeZone);
 
     const eligibleSubscriptions = subscriptions.filter((sub) => {
       const prefs = prefsMap.get(sub.device_id);
@@ -98,16 +101,7 @@ export async function POST(request: NextRequest) {
        
       if ((prefs as any).todo_collaborative === false) return false;
 
-      if (prefs.quiet_hours_enabled) {
-        const start = prefs.quiet_hours_start || "22:00";
-        const end = prefs.quiet_hours_end || "07:00";
-
-        if (start > end) {
-          if (currentTime >= start || currentTime <= end) return false;
-        } else {
-          if (currentTime >= start && currentTime <= end) return false;
-        }
-      }
+      if (inQuietHours(prefs, currentTime)) return false;
 
       return true;
     });

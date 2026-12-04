@@ -166,14 +166,17 @@ export function isWeekdayTaskDue(
 /**
  * The day a custom-days task comes due next, at local midnight: the first
  * picked weekday since it was last done or made. In the past when overdue.
+ * `timeZone` decides which days "done" and "today" fall on, as for
+ * isWeekdayTaskDue.
  */
 export function nextWeekdayDueDate(
   todo: RecurringFields,
   weekdays: readonly number[],
   now: Date = new Date(),
+  timeZone?: string | null,
 ): Date | null {
   if (weekdays.length === 0) return null;
-  const startN = weekdayWindowStart(todo, dayNumber(dayKeyIn(now)));
+  const startN = weekdayWindowStart(todo, dayNumber(dayKeyIn(now, timeZone)), timeZone);
   for (let n = startN; n < startN + 7; n++) {
     if (weekdays.includes(weekdayOf(n))) {
       const due = new Date(n * 86_400_000);
@@ -226,12 +229,16 @@ const keyOf = (dayN: number): string => new Date(dayN * 86_400_000).toISOString(
  * round every N days and a custom-days task on each picked weekday, so the
  * cost is the days in range, not every day since `startKey`: a calendar paged
  * ten years ahead used to walk 3,650 days per task, on every refetch.
+ *
+ * `timeZone` decides which day `last_completed` falls on (the runtime's own
+ * without one), as isRecurringTaskDue's does.
  */
 export function recurringDueDayKeys(
   todo: RecurringFields,
   startKey: string,
   fromKey: string,
   toKey: string,
+  timeZone?: string | null,
 ): string[] {
   if (!isRecurring(todo)) return [];
   const startN = dayNumber(startKey);
@@ -245,7 +252,7 @@ export function recurringDueDayKeys(
     if (weekdays.length === 0) return [];
     // Due once a picked weekday has come round since the window opened, and
     // seven days hold every weekday: the first is at most six days on.
-    let firstN = weekdayWindowStart(todo, startN);
+    let firstN = weekdayWindowStart(todo, startN, timeZone);
     while (!weekdays.includes(weekdayOf(firstN))) firstN++;
     firstN = Math.max(firstN, startN);
     if (firstN >= fromN && firstN <= toN) keys.push(keyOf(firstN));
@@ -258,7 +265,7 @@ export function recurringDueDayKeys(
   }
 
   const last = todo.last_completed ? new Date(todo.last_completed) : null;
-  const lastN = last && !Number.isNaN(last.getTime()) ? dayNumber(toLocalDateKey(last)) : null;
+  const lastN = last && !Number.isNaN(last.getTime()) ? dayNumber(dayKeyIn(last, timeZone)) : null;
   const interval = INTERVAL_DAYS[todo.recurrence as string];
   if (!interval) {
     // A schedule this file does not know: isRecurringTaskDue calls it due

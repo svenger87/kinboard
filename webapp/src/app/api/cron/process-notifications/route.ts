@@ -10,6 +10,7 @@ import { desktopOutbox } from "@/lib/notifications/desktop-outbox";
 import { databaseInbox, retentionCutoff } from "@/lib/notifications/inbox";
 import type { PushSubscription } from "@/types/database";
 import { clockTime, eligibleFromRead, getPreferenceColumn } from "@/lib/notifications/delivery";
+import { familyTimeZone } from "@/lib/family-time";
 import {
   REWARD_DECIDED, REWARD_REQUESTED, audienceFor, batchKey, filterAudience, rewardPushPayload, type DeviceOwnerRow,
 } from "@/lib/notifications/rewards";
@@ -292,6 +293,16 @@ export async function POST(request: NextRequest) {
     return cached;
   }
 
+  const zoneCache = new Map<string, Promise<string>>();
+  function zoneForFamily(familyId: string): Promise<string> {
+    let cached = zoneCache.get(familyId);
+    if (!cached) {
+      cached = familyTimeZone(familyId, supabase);
+      zoneCache.set(familyId, cached);
+    }
+    return cached;
+  }
+
   for (const [, notifications] of Array.from(groups.entries())) {
     const familyId = notifications[0].family_id;
     const notificationType = notifications[0].notification_type;
@@ -357,7 +368,9 @@ export async function POST(request: NextRequest) {
 
     // Unreadable preferences: nobody, as for unreadable device owners above.
     // Quiet hours and switches cannot be honoured without them.
-    const eligible = eligibleFromRead(subscriptions, prefsRead, notificationType, clockTime(new Date()));
+    // Quiet hours on the family's clock, not the server's.
+    const timeZone = await zoneForFamily(familyId);
+    const eligible = eligibleFromRead(subscriptions, prefsRead, notificationType, clockTime(new Date(), timeZone));
 
     if (eligible.length === 0) {
       processedIds.push(...notifications.map((n) => n.id));

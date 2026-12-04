@@ -8,8 +8,8 @@ import { keepsSchedule, type TurnFields } from "@/lib/todo-turns";
  * Extracted from `/lists/tasks/{item}` (RFC-011 task 1) because the rule has
  * a date-math edge the route must not get to reinvent: completing a
  * recurring task writes `last_completed_day` as a calendar day in the
- * *family's* time zone, matching `app/todos/page.tsx`'s
- * `handleToggleTask` exactly — the points trigger
+ * *family's* time zone, the day `app/todos/page.tsx`'s `toggleTask` writes
+ * too (its `todayKey`, in useFamilyTimeZone's zone) — the points trigger
  * (`migrations/057_todo_points.sql`) keys an award on that same column, so a
  * route computing the day differently would silently award (or skip) points
  * out of step with the UI.

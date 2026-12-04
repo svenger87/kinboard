@@ -6,6 +6,9 @@ import { dayKeyIn, isWeekdayTaskDue, recurrenceWeekdays } from "@/lib/todo-recur
 import { isScheduled, isTurnOpen, type TurnFields } from "@/lib/todo-turns";
 import { getFamilyLocale } from "@/lib/family-locale";
 import { getPushTranslator } from "@/lib/notifications/messages";
+import { clockTime, inQuietHours } from "@/lib/notifications/delivery";
+import { serverTimeZone } from "@/lib/family-time";
+import { isValidTimeZone } from "@/lib/integration-event-input";
 
 export const dynamic = "force-dynamic";
 
@@ -162,8 +165,10 @@ export async function POST(request: NextRequest) {
 
     const prefsMap = new Map(preferences.map((p) => [p.device_id, p]));
 
-    const now = new Date();
-    const currentTime = `${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
+    // Quiet hours on the family's clock (lib/notifications/delivery.ts):
+    // its timezone setting when valid, else the server's, as familyTimeZone.
+    const quietZone = isValidTimeZone(timeZone) ? timeZone : serverTimeZone();
+    const currentTime = clockTime(new Date(), quietZone);
 
     const eligible = subscriptions.filter((sub) => {
       const prefs = prefsMap.get(sub.device_id);
@@ -172,15 +177,7 @@ export async function POST(request: NextRequest) {
        
       if ((prefs as any).todo_reminders === false) return false;
 
-      if (prefs.quiet_hours_enabled) {
-        const start = prefs.quiet_hours_start || "22:00";
-        const end = prefs.quiet_hours_end || "07:00";
-        if (start > end) {
-          if (currentTime >= start || currentTime <= end) return false;
-        } else {
-          if (currentTime >= start && currentTime <= end) return false;
-        }
-      }
+      if (inQuietHours(prefs, currentTime)) return false;
 
       return true;
     });

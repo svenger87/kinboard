@@ -16,8 +16,12 @@ export interface TodoCounts {
  * it comes round again -- so counting rows called one done this morning,
  * next due tomorrow, open and not done all day.
  */
-export function todoCounts(todos: readonly RecurringFields[], now: Date = new Date()): TodoCounts {
-  const open = todos.filter((todo) => isTodoOpen(todo, now)).length;
+export function todoCounts(
+  todos: readonly RecurringFields[],
+  now: Date = new Date(),
+  timeZone?: string | null,
+): TodoCounts {
+  const open = todos.filter((todo) => isTodoOpen(todo, now, timeZone)).length;
   return {
     total: todos.length,
     open,
@@ -28,8 +32,13 @@ export function todoCounts(todos: readonly RecurringFields[], now: Date = new Da
 }
 
 /** The Tasks page's status filter, by the same rule as todoCounts. */
-export function matchesStatus(todo: RecurringFields, status: string, now: Date = new Date()): boolean {
-  if (status === "active") return isTodoOpen(todo, now);
-  if (status === "completed") return !isTodoOpen(todo, now);
+export function matchesStatus(
+  todo: RecurringFields,
+  status: string,
+  now: Date = new Date(),
+  timeZone?: string | null,
+): boolean {
+  if (status === "active") return isTodoOpen(todo, now, timeZone);
+  if (status === "completed") return !isTodoOpen(todo, now, timeZone);
   return true;
 }

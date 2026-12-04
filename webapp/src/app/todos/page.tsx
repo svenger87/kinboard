@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { toLocalDateKey } from "@/lib/local-date";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFamilyStore } from "@/stores/family-store";
@@ -35,7 +34,7 @@ import { pointsTotal } from "@/lib/todo-points";
 import { ReactingCreature } from "@/components/pocket-money/creature-reaction";
 import { useCreatures, activeCreatureOf } from "@/hooks/use-creatures";
 import { usePocketMoneyAccounts } from "@/hooks/use-pocket-money-accounts";
-import { useCreatureMood } from "@/hooks/use-creature-mood";
+import { useCreatureMood, useFamilyTimeZone } from "@/hooks/use-creature-mood";
 import { creatureStage } from "@/lib/creatures/stage";
 import { readLook } from "@/lib/pocket-money/creatures/look";
 import type { Creature, Person } from "@/types/database";
@@ -112,6 +111,7 @@ import {
 } from "@/hooks";
 import { comparePriority } from "@/lib/todo-priority";
 import {
+  dayKeyIn,
   formatRecurrenceDays,
   isRecurringTaskDue,
   nextWeekdayDueDate,
@@ -314,7 +314,11 @@ export default function TodosPage() {
   // Each child's creature, beside their name in the points row (RFC-017 §4),
   // cheering on their own ticks (stores/creature-reactions.ts).
   const { data: creatures } = useCreatures();
-  const todayKey = toLocalDateKey();
+  // The family's day, not this screen's: a tick writes it as
+  // last_completed_day, which the points and turns in the database read in
+  // the family's zone (lib/task-completion.ts).
+  const timeZone = useFamilyTimeZone();
+  const todayKey = dayKeyIn(new Date(), timeZone);
   const { data: todoHistory } = useTodoHistory(
     dayKeyOf(dayNumber(todayKey) - 7 * 31),
     todayKey,
@@ -464,7 +468,7 @@ export default function TodosPage() {
         await updateTodo.mutateAsync({
           id,
           last_completed: new Date().toISOString(),
-          last_completed_day: toLocalDateKey(),
+          last_completed_day: todayKey,
           completed: false,
           ...by,
         });
@@ -534,7 +538,7 @@ export default function TodosPage() {
 
     // Picked weekdays: the first picked day since it was last done or made.
     const pickedDays = recurrenceWeekdays(todo.recurrence);
-    if (pickedDays) return nextWeekdayDueDate(todo, pickedDays);
+    if (pickedDays) return nextWeekdayDueDate(todo, pickedDays, new Date(), timeZone);
 
     if (!todo.last_completed) {
       return todo.due_date ? new Date(todo.due_date) : new Date();
@@ -559,7 +563,7 @@ export default function TodosPage() {
   const filteredTasks = useMemo(() => (todos || []).filter((task) => {
     if (filterPerson !== "all" && personOf(task) !== filterPerson) return false;
     // Open and done as the counts above the list say (lib/todo-counts.ts).
-    if (!matchesStatus(task, filterStatus)) return false;
+    if (!matchesStatus(task, filterStatus, new Date(), timeZone)) return false;
     if (filterRecurrence === "recurring" && (!task.recurrence || task.recurrence === "once")) return false;
     if (filterRecurrence === "once" && task.recurrence && task.recurrence !== "once") return false;
     return true;
@@ -572,8 +576,8 @@ export default function TodosPage() {
     if (a.completed !== b.completed) return a.completed ? 1 : -1;
 
     // Due recurring tasks come first
-    const aRecurringDue = isRecurringTaskDue(a);
-    const bRecurringDue = isRecurringTaskDue(b);
+    const aRecurringDue = isRecurringTaskDue(a, new Date(), timeZone);
+    const bRecurringDue = isRecurringTaskDue(b, new Date(), timeZone);
     if (aRecurringDue !== bRecurringDue) return aRecurringDue ? -1 : 1;
 
     const byPriority = comparePriority(a, b);
@@ -592,7 +596,7 @@ export default function TodosPage() {
   // it comes round again is done, not open (lib/todo-counts.ts). Only
   // "Delete completed" counts ticked-off rows, which is what it removes.
   const { totalCount, doneCount, completedCount, activeCount, recurringCount } = useMemo(() => {
-    const counts = todoCounts(todos || []);
+    const counts = todoCounts(todos || [], new Date(), timeZone);
     return {
       totalCount: counts.total,
       doneCount: counts.done,
@@ -1019,7 +1023,7 @@ export default function TodosPage() {
               if (!ed || t.completed) return false;
               return ed.toDateString() === todayStr;
             }).length;
-            const recurringDueCount = allTodos.filter((t) => isRecurringTaskDue(t)).length;
+            const recurringDueCount = allTodos.filter((t) => isRecurringTaskDue(t, new Date(), timeZone)).length;
             const completionPercent = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
 
             const statCards = [
@@ -1171,7 +1175,7 @@ export default function TodosPage() {
                 const recurringDueTasks = sortedTasks.filter((t) => {
                   if (t.completed) return false;
                   if (overdueTasks.includes(t)) return false;
-                  return isRecurringTaskDue(t);
+                  return isRecurringTaskDue(t, new Date(), timeZone);
                 });
 
                 const dueTodayTasks = sortedTasks.filter((t) => {
@@ -1236,7 +1240,7 @@ export default function TodosPage() {
                               const effectiveDue = getEffectiveDueDate(task);
                               const isOverdue = effectiveDue && !task.completed && effectiveDue < now;
                               const isRecurring = task.recurrence && task.recurrence !== "once";
-                              const isDue = isRecurringTaskDue(task);
+                              const isDue = isRecurringTaskDue(task, new Date(), timeZone);
                               const priority = (task.priority as Priority) || "medium";
                               const itemIndex = globalIndex++;
 

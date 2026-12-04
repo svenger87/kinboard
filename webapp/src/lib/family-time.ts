@@ -98,3 +98,15 @@ export async function familyHolidayRegion(
   if (!data) return null;
   return parseRegionSetting(data.value) ?? { code: null, chosen: false };
 }
+
+/**
+ * The family's today as instants: from its midnight (familyMidnight) to the
+ * next one — 23 or 25 hours on a DST change day. What "events today" and
+ * the next bin in the family summary count from; the server's own midnight
+ * put a New York family's day six hours early on a Berlin container.
+ */
+export function familyDayBounds(now: Date, timeZone: string): { start: Date; end: Date } {
+  const today = familyDateKey(now, timeZone);
+  const day = Date.parse(`${today}T00:00:00Z`) / 86_400_000;
+  return { start: zonedWallTimeToUtc(day, 0, timeZone), end: zonedWallTimeToUtc(day + 1, 0, timeZone) };
+}
