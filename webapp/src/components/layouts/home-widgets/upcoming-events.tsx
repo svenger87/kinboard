@@ -104,17 +104,14 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
     }));
     // Holidays first: on a tie the stable sort keeps them ahead of the day's events.
     const sorted = [...holidayRows, ...calendarRows, ...taskRows].sort((a, b) => a.start.getTime() - b.start.getTime());
-    let last = "";
-    return sorted.map((r) => {
-      const label = isSameDay(r.start, today)
+    const labels = sorted.map((r) =>
+      isSameDay(r.start, today)
         ? t("today")
         : isSameDay(r.start, addDays(today, 1))
           ? t("tomorrow")
-          : formatDay(r.start, intlLocale, "longWeekdayDayMonth");
-      const dayLabel = label !== last ? label : null;
-      last = label;
-      return { ...r, dayLabel };
-    });
+          : formatDay(r.start, intlLocale, "longWeekdayDayMonth"),
+    );
+    return sorted.map((r, i) => ({ ...r, dayLabel: i === 0 || labels[i - 1] !== labels[i] ? labels[i] : null }));
   }, [events, people, holidays, todos, startDate, endDate, todayKey, t, tCalendar, today, intlLocale]);
 
   const moreLabel = useCallback((count: number) => tLayouts("more", { count }), [tLayouts]);

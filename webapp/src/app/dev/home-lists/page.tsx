@@ -87,22 +87,29 @@ function Probe({ params }: { params: URLSearchParams }) {
   if (!grid) return <p data-testid="probe-no-grid">no grid</p>;
   const font = homeTextPx(text, sw, sh);
   const from = Math.max(1, Number(params.get("from")) || 2);
+  // One column per widget, one box per height, laid out before rendering.
+  const columns: { widget: HomeWidgetKey; min: ReturnType<typeof homeMin>; w: number; width: number; x: number; boxes: { h: number; height: number; y: number }[] }[] = [];
   let left = 0;
+  for (const widget of keys) {
+    const min = homeMin(widget, text, sw, sh);
+    // `full=1`: full width, as the clock block's pieces sit.
+    const w = params.get("full") === "1" ? 48 : min.w;
+    const width = Math.round(boxRect({ x: 0, y: 0, w, h: 2 }, grid).width);
+    const boxes: { h: number; height: number; y: number }[] = [];
+    let top = 0;
+    for (let h = from; h <= max; h++) {
+      const height = Math.round(boxRect({ x: 0, y: 0, w, h }, grid).height);
+      boxes.push({ h, height, y: top });
+      top += height + 16;
+    }
+    columns.push({ widget, min, w, width, x: left, boxes });
+    left += width + 16;
+  }
   return (
     <HomeDataProvider value={data}>
-      {keys.map((widget) => {
+      {columns.map(({ widget, min, w, width, x, boxes }) => {
         const Widget = HOME_WIDGET_COMPONENTS[widget]!;
-        const min = homeMin(widget, text, sw, sh);
-        // `full=1`: full width, as the clock block's pieces sit.
-        const w = params.get("full") === "1" ? 48 : min.w;
-        const width = Math.round(boxRect({ x: 0, y: 0, w, h: 2 }, grid).width);
-        const x = left;
-        left += width + 16;
-        let top = 0;
-        return Array.from({ length: Math.max(0, max - from + 1) }, (_, i) => i + from).map((h) => {
-          const height = Math.round(boxRect({ x: 0, y: 0, w, h }, grid).height);
-          const y = top;
-          top += height + 16;
+        return boxes.map(({ h, height, y }) => {
           const item = { id: `${widget}-${h}`, widget, x: 0, y: 0, w, h, text } as HomeLayoutItem;
           return (
             <div
