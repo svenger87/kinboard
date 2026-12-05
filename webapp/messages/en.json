@@ -1232,7 +1232,6 @@
     "dataCardTitle": "Data & backup",
     "dataCardDescription": "Download everything your family has stored — events, recipes, lists, notes, photos and the other pictures you uploaded, and more — as one .zip file. Credentials are never included. To restore one, open Tiedenwerk on a new device and choose “Restore from a backup”.",
     "exportButton": "Download backup",
-    "exportFailed": "Export failed. Please try again.",
     "exportStarted": "Your backup is downloading. Your browser shows its progress; a large photo library takes a while.",
     "feedTitle": "Calendar feed (ICS)",
     "feedDescription": "Subscribe to your family calendar from any calendar app via a secret link.",

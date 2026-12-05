@@ -1232,7 +1232,6 @@
     "dataCardTitle": "数据与备份",
     "dataCardDescription": "将你的家庭存储的所有内容 — 活动、食谱、清单、笔记、照片和其他上传的图片等 — 下载为一个 .zip 文件。凭据从不包含在内。要恢复备份，请在新设备上打开 Tiedenwerk 并选择“从备份恢复”。",
     "exportButton": "下载备份",
-    "exportFailed": "导出失败。请重试。",
     "exportStarted": "备份正在下载。浏览器会显示进度；照片较多时需要一些时间。",
     "feedTitle": "日历订阅（ICS）",
     "feedDescription": "通过秘密链接，从任何日历应用订阅你的家庭日历。",

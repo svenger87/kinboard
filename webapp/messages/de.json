@@ -1232,7 +1232,6 @@
     "dataCardTitle": "Daten & Sicherung",
     "dataCardDescription": "Lade alles herunter, was eure Familie gespeichert hat — Termine, Rezepte, Listen, Notizen, Fotos und die anderen hochgeladenen Bilder und mehr — als eine .zip-Datei. Zugangsdaten sind nie enthalten. Zum Wiederherstellen öffne Tiedenwerk auf einem neuen Gerät und wähle „Aus Sicherung wiederherstellen“.",
     "exportButton": "Sicherung herunterladen",
-    "exportFailed": "Export fehlgeschlagen. Bitte erneut versuchen.",
     "exportStarted": "Die Sicherung wird heruntergeladen. Den Fortschritt zeigt dein Browser; eine große Fotosammlung dauert eine Weile.",
     "feedTitle": "Kalender-Feed (ICS)",
     "feedDescription": "Abonniere euren Familienkalender in jeder Kalender-App über einen geheimen Link.",

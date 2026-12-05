@@ -1232,7 +1232,6 @@
     "dataCardTitle": "Données & sauvegarde",
     "dataCardDescription": "Téléchargez tout ce que votre famille a enregistré — événements, recettes, listes, notes, photos et les autres images téléversées, et plus — dans un seul fichier .zip. Les identifiants ne sont jamais inclus. Pour restaurer, ouvrez Tiedenwerk sur un nouvel appareil et choisissez « Restaurer depuis une sauvegarde ».",
     "exportButton": "Télécharger la sauvegarde",
-    "exportFailed": "Échec de l'export. Veuillez réessayer.",
     "exportStarted": "Votre sauvegarde est en cours de téléchargement. Votre navigateur en affiche la progression ; une grande photothèque prend un moment.",
     "feedTitle": "Flux de calendrier (ICS)",
     "feedDescription": "Abonnez-vous au calendrier familial depuis n'importe quelle application via un lien secret.",
