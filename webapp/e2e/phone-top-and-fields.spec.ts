@@ -59,10 +59,11 @@ const ROUTES = [
   "/vehicles", "/videos",
 ];
 
+// PHONE_WIDTHS=390 narrows a local run; CI runs both.
 const PHONES = [
   { width: 390, height: 844 },
   { width: 320, height: 568 },
-];
+].filter((p) => !process.env.PHONE_WIDTHS || process.env.PHONE_WIDTHS.split(",").includes(String(p.width)));
 
 interface Measure {
   wide: string;
