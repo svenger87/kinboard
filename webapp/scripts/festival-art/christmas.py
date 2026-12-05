@@ -226,24 +226,39 @@ def santa_arm():
 
 
 # ---------------------------------------------------------------- the dressing: snow on the cards' top edges
+SNOW_DEFS = (
+    # One gradient for both drawings, in the same units: the icicles carry on
+    # down it from where the band ends, as they did when they were one drawing.
+    '<defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="20">'
+    '<stop offset="0" stop-color="#FFFFFF"/><stop offset="0.55" stop-color="#F2F7FF"/><stop offset="1" stop-color="#D5E2F4"/></linearGradient></defs>\n')
+
+
 def snow_cap():
-    """A 120 x 22 tile of snow, repeated along a card's top edge: a soft heaped top, icicle drips below."""
+    """A 120 x 12 tile of snow, repeated along a card's top edge: a soft heaped top on a flat underside that rests on the edge."""
     tops = [5, 3, 6, 2.5, 5.5, 3.5, 5]
     ctrl = [-0.5, -0.5, -1.0, -1.0, 0.0, 0.0]
     edge = "M0,5 " + " ".join(f"Q{20 * i + 10},{ctrl[i]} {20 * (i + 1)},{tops[i + 1]}" for i in range(6))
     lift = 5.8 - 5  # the highlight, just under the top edge
     shine = f"M0,{tops[0] + lift} " + " ".join(f"Q{20 * i + 10},{ctrl[i] + lift} {20 * (i + 1)},{tops[i + 1] + lift}" for i in range(6))
     art.still("snow-cap", (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 22" width="120" height="22" preserveAspectRatio="none">\n'
-        '<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.55" stop-color="#F2F7FF"/><stop offset="1" stop-color="#D5E2F4"/></linearGradient></defs>\n'
-        f'<path d="{edge} L120,12 C116,12.6 110,12.2 106,12.8 C105,16 103.4,19.2 101.5,19.2 C99.6,19.2 98.4,16 97.4,13 C90,13.6 80,12.4 72,13 '
-        'C71.2,15 70,16.4 68.6,16.4 C67.2,16.4 66.2,15 65.4,13.2 C56,13.6 46,12.4 36,13 C35,16.6 33.4,20 31.4,20 C29.4,20 28.2,16.6 27.2,13.2 '
-        'C18,13.6 8,12.2 0,12 Z" fill="url(#s)"/>\n'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 12" width="120" height="12" preserveAspectRatio="none">\n'
+        + SNOW_DEFS +
+        f'<path d="{edge} L120,12 L0,12 Z" fill="url(#s)"/>\n'
         f'<path d="{shine}" fill="none" stroke="#FFFFFF" stroke-width="1.6" opacity="0.9"/>\n'
         '<path d="M0,11.6 L120,11.6" stroke="#B9CBE3" stroke-width="0.8" opacity="0.45"/>\n'
         '<circle cx="18" cy="6.5" r="0.9" fill="#CFE0F7"/><circle cx="57" cy="5" r="0.8" fill="#CFE0F7"/><circle cx="91" cy="6.8" r="0.9" fill="#CFE0F7"/>\n'
         "</svg>\n"))
 
+
+def snow_icicles():
+    """A 120 x 8 tile of icicles, hanging from the snow cap's underside (y 12 of its units) over a card's face."""
+    art.still("snow-icicles", (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 12 120 8" width="120" height="8" preserveAspectRatio="none">\n'
+        + SNOW_DEFS +
+        '<path d="M106,12 C105,15 103.4,18.2 101.5,18.2 C99.6,18.2 98.4,15 97.4,12 Z" fill="url(#s)"/>\n'
+        '<path d="M72,12 C71.2,14 70,15.4 68.6,15.4 C67.2,15.4 66.2,14 65.4,12 Z" fill="url(#s)"/>\n'
+        '<path d="M36,12 C35,15.6 33.4,19 31.4,19 C29.4,19 28.2,15.6 27.2,12 Z" fill="url(#s)"/>\n'
+        "</svg>\n"))
 
 reindeer_body()
 reindeer_head(False); reindeer_head(True)
@@ -254,7 +269,7 @@ for front in (True, False):
         reindeer_leg_lower(front, far)
 reindeer_tail()
 sleigh(); santa_arm()
-snow_cap()
+snow_cap(); snow_icicles()
 
 # The rig: where each part sits on its parent, in the parent's units
 # (lib/festivals/kits/christmas.ts builds the sleigh's rig from it).

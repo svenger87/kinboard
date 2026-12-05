@@ -97,15 +97,16 @@ export default defineFestival({
     // Presents from under the sleigh, where Santa sits.
     tap: { presents: true, at: [150 / (R.first[0] + R.spacing + 270), 150 / 320] },
   },
-  // Snow resting on each card's top edge, entirely in the grid's gap (16px or
-  // more) above it. It used to reach 12px down into the card, over its
-  // padding — but a full-bleed card (a camera, a photo) has content right at
-  // its edge, and the snow sat on the picture (festivals-ui, CI's camera
-  // mock). Same art, scaled to 16px, ending exactly at the card's edge:
-  // a full-bleed card's picture starts on that very line, so not even the
-  // border row is free (CI measured a 1px overlap at -15px). -17px, since
-  // the offset counts from inside the 1px border and card heights can be
-  // fractional: the cap ends on the border line.
+  // Snow resting on each card's top edge: the band in the grid's gap (16px
+  // or more) above it, its flat underside on the card's top edge, and
+  // icicles hanging from it a few pixels over the card's face. Offsets count
+  // from inside the card's border (1px; 2px on an accent-bordered card), so
+  // the band ends at -1px: on the border's outer line, or on its middle.
+  // A card without room for them above its content (a picture, a control or
+  // a whole-card link from its first pixel rows: measured, `s.padded`) gets
+  // the band without icicles, ending above its content as every piece of
+  // dressing must (festivals-ui). The art is 120 x 12
+  // units of snow and 120 x 8 of icicles, drawn at 3/4.
   dressing: (s) => css`
     ${s.cards} {
       position: relative;
@@ -114,15 +115,29 @@ export default defineFestival({
       content: "";
       position: absolute;
       z-index: 2;
-      top: -17px;
+      top: -10px;
       left: -2px;
       right: -2px;
-      height: 16px;
-      border-radius: 14px 14px 6px 6px;
-      background: ${s.art("snow-cap")} repeat-x 0 0 / 91px 16px;
+      height: 9px;
+      border-radius: 14px 14px 0 0;
+      background: ${s.art("snow-cap")} repeat-x 0 0 / 90px 9px;
       pointer-events: none;
     }
     ${s.cards}:nth-child(odd)::before {
+      background-position: -36px 0;
+    }
+    ${s.padded}::after {
+      content: "";
+      position: absolute;
+      z-index: 2;
+      top: -1px;
+      left: 14px;
+      right: 14px;
+      height: 6px;
+      background: ${s.art("snow-icicles")} repeat-x 0 0 / 90px 6px;
+      pointer-events: none;
+    }
+    ${s.padded}:nth-child(odd)::after {
       background-position: -36px 0;
     }
   `,

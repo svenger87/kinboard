@@ -27,6 +27,7 @@ import {
   type FestiveLookFields,
 } from "@/lib/festival-settings";
 import { releaseVisitorSprites } from "@/lib/festivals/visitors";
+import { watchDressRoom } from "@/lib/festivals/dressing-room";
 
 /**
  * The festival on this screen (RFC-020): the family's, from its setting, its
@@ -212,6 +213,10 @@ export function useFestivalSync() {
       html.removeAttribute("data-festival-stage");
     }
   }, [shown?.id, shown?.stage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Which cards have room for dressing over their face, measured while a festival with dressing is shown.
+  const dressed = shown && festivalKit(shown.id)?.dressing ? shown.id : null;
+  useEffect(() => (dressed ? watchDressRoom() : undefined), [dressed]);
 
   // The visitor's bitmaps are released when its festival ends (RFC-020 §7).
   const flying = shown && kitVisitor(festivalKit(shown.id), shown.stage) ? shown.id : null;
