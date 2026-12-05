@@ -24,11 +24,6 @@ const BASELINE: Record<string, number> = {
   "app/api/integration/v1/lists/[list]/[item]/route.ts": 5,
   "app/api/integration/v1/lists/[list]/route.ts": 1,
   "app/api/recycle-bin/route.ts": 4,
-  "hooks/use-meal-planner.ts": 2,
-  "hooks/use-offline-queue.ts": 3,
-  "hooks/use-offline-shopping.ts": 1,
-  "hooks/use-point-rewards.ts": 5,
-  "hooks/use-recipes.ts": 17,
   "hooks/use-supabase-queries.ts": 38,
   "lib/push-sender.ts": 1,
 };

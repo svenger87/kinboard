@@ -33,10 +33,10 @@ export function usePointRewards() {
     queryKey: [POINT_REWARDS_KEY, familyId],
     enabled: Boolean(familyId),
     queryFn: async (): Promise<PointReward[]> => {
-      const { data, error } = await (createClient() as any)
+      const { data, error } = await createClient()
         .from("point_rewards")
         .select("*")
-        .eq("family_id", familyId)
+        .eq("family_id", familyId!) // enabled only with a family
         .order("cost_points", { ascending: true })
         .order("created_at", { ascending: true });
       if (error) throw error;
@@ -52,10 +52,10 @@ export function usePointRedemptions() {
     queryKey: [POINT_REDEMPTIONS_KEY, familyId],
     enabled: Boolean(familyId),
     queryFn: async (): Promise<PointRedemption[]> => {
-      const { data, error } = await (createClient() as any)
+      const { data, error } = await createClient()
         .from("point_redemptions")
         .select("*")
-        .eq("family_id", familyId)
+        .eq("family_id", familyId!) // enabled only with a family
         .order("created_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as PointRedemption[];
@@ -70,10 +70,10 @@ export function usePointPurchases() {
     queryKey: [POINT_PURCHASES_KEY, familyId],
     enabled: Boolean(familyId),
     queryFn: async (): Promise<PointPurchase[]> => {
-      const { data, error } = await (createClient() as any)
+      const { data, error } = await createClient()
         .from("point_purchases")
         .select("*")
-        .eq("family_id", familyId)
+        .eq("family_id", familyId!) // enabled only with a family
         .order("created_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as PointPurchase[];
@@ -225,10 +225,10 @@ export function usePointAdjustments() {
     queryKey: [POINT_ADJUSTMENTS_KEY, familyId],
     enabled: Boolean(familyId),
     queryFn: async (): Promise<PointAwardRow[]> => {
-      const { data, error } = await (createClient() as any)
+      const { data, error } = await createClient()
         .from("todo_point_awards")
         .select("*")
-        .eq("family_id", familyId)
+        .eq("family_id", familyId!) // enabled only with a family
         .eq("kind", "adjustment")
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -406,11 +406,11 @@ export function usePointAwardHistory(personId: string | undefined, limit: number
     queryFn: async (): Promise<
       Pick<PointAwardRow, "id" | "person_id" | "points" | "kind" | "note" | "todo_id" | "created_at">[]
     > => {
-      const { data, error } = await (createClient() as any)
+      const { data, error } = await createClient()
         .from("todo_point_awards")
         .select("id,person_id,points,kind,note,todo_id,created_at")
-        .eq("family_id", familyId)
-        .eq("person_id", personId)
+        .eq("family_id", familyId!) // enabled only with a family
+        .eq("person_id", personId!) // enabled only with a person
         .order("created_at", { ascending: false })
         .limit(limit);
       if (error) throw error;
