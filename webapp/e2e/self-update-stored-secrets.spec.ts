@@ -23,11 +23,17 @@ import { join } from "node:path";
 
 const SCRIPT = join(__dirname, "..", "docker", "tiedenwerk-self-update.sh");
 
+/** STORED_SECRETS_SH as the script expands it (it starts with the shared SECRETS_DIR_SH). */
 function storedSecretsSh(): string {
   const source = readFileSync(SCRIPT, "utf8");
-  const m = source.match(/^STORED_SECRETS_SH='([^']*)'$/m);
-  if (!m) throw new Error("STORED_SECRETS_SH not found");
-  return m[1];
+  const defs = ["CONFIG_MOUNTS", "SECRETS_DIR_SH", "STORED_SECRETS_SH"].map((v) => {
+    const line = source.match(new RegExp(`^${v}=.*$`, "m"))?.[0];
+    if (!line) throw new Error(`${v} not found`);
+    return line;
+  });
+  const r = spawnSync("sh", ["-c", `${defs.join("\n")}\nprintf '%s' "$STORED_SECRETS_SH"`], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(r.stderr);
+  return r.stdout;
 }
 
 const SHELLS = (() => {
@@ -52,7 +58,8 @@ test.afterEach(() => {
 
 function run(shell: string[], env: Record<string, string> = {}) {
   const text = storedSecretsSh();
-  const local = text.replace("/tiedenwerk/secrets", newDir).replace("/kinboard/secrets", oldDir);
+  // The two mount points; newDir and oldDir are their secrets/ folders.
+  const local = text.replace("/tiedenwerk ", `${join(root, "tiedenwerk")} `).replace("/kinboard;", `${join(root, "kinboard")};`);
   const r = spawnSync(shell[0], [...shell.slice(1), "-c", local], {
     // Only PATH: a *_SECRETS_DIR in the test's own environment must not leak in.
     env: { NODE_ENV: "test", PATH: process.env.PATH ?? "/usr/bin:/bin", ...env },
@@ -68,9 +75,9 @@ function store(dir: string, files: Record<string, string>) {
 
 test("the script names both places once each, the new one first", () => {
   const text = storedSecretsSh();
-  expect(text.split("/tiedenwerk/secrets").length - 1).toBe(1);
-  expect(text.split("/kinboard/secrets").length - 1).toBe(1);
-  expect(text.indexOf("/tiedenwerk/secrets")).toBeLessThan(text.indexOf("/kinboard/secrets"));
+  expect(text).toContain("for c in /tiedenwerk /kinboard;");
+  expect(text.split("/tiedenwerk").length - 1).toBe(1);
+  expect(text.split("/kinboard").length - 1).toBe(1);
 });
 
 test("the script passes `sh -n`", () => {

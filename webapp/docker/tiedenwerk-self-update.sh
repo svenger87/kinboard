@@ -425,6 +425,21 @@ stack_services() {
   docker compose $COMPOSE_FILES config --services 2>/dev/null || true
 }
 
+# Where a container has the config folder, new name first: compose.yml mounts
+# it at /tiedenwerk since the rename, at /kinboard before it (and, in the
+# webapp, at both until 2.0). Every look for the config folder or its
+# secrets store goes through this list and SECRETS_DIR_SH below, so that the
+# two names are in one place.
+CONFIG_MOUNTS='/tiedenwerk /kinboard'
+
+# The start of a script run inside a container that reads the secrets store:
+# sets d to the store's folder, or to nothing when there is none. The store
+# is TIEDENWERK_SECRETS_DIR, else KINBOARD_SECRETS_DIR (the all-in-one image
+# sets both; an image from before the rename only the old one), else
+# <mount>/secrets for the first of CONFIG_MOUNTS that has one.
+# shellcheck disable=SC2016
+SECRETS_DIR_SH='d="${TIEDENWERK_SECRETS_DIR:-${KINBOARD_SECRETS_DIR:-}}"; if [ -z "$d" ]; then for c in '"$CONFIG_MOUNTS"'; do if [ -d "$c/secrets" ]; then d="$c/secrets"; break; fi; done; fi'
+
 # ---------------------------------------------------------------------------
 # The config folder (RFC-023 §4.1, §6.5).
 #
@@ -542,16 +557,18 @@ container_mount() {
 
 # Where the install keeps its config folder, as something `docker run -v` can
 # mount (a host folder or a named volume), or nothing. In order: what the
-# running stack mounts at /kinboard (any compose file that has a config
-# volume), then $DATA_DIR/config (RFC-023 §5.2's layout for an install that
+# running stack mounts at /tiedenwerk or /kinboard (CONFIG_MOUNTS; any
+# compose file that has a config volume), then $DATA_DIR/config (RFC-023 §5.2's layout for an install that
 # moved its secrets into files). $1: DATA_DIR, $2: the helper image.
 config_source() {
   for svc in webapp db; do
-    src="$(mount_source "$svc" /kinboard)"
-    if [ -n "$src" ]; then
-      printf '%s\n' "$src"
-      return 0
-    fi
+    for at in $CONFIG_MOUNTS; do
+      src="$(mount_source "$svc" "$at")"
+      if [ -n "$src" ]; then
+        printf '%s\n' "$src"
+        return 0
+      fi
+    done
   done
   # A stack on compose.yml has no DATA_DIR: what its containers mount is all
   # there is.
@@ -1198,26 +1215,33 @@ EOF
 #   - a `deep` object: 200 passes, anything else is retried, then fails;
 #   - the plain health JSON (`"status"`): an image older than the deep check,
 #     which ignores `deep`; it passes on its health check alone;
-#   - 401: no CRON_SECRET in the webapp's environment; passes, with a warning,
-#     since failing would roll back every release on such an install;
+#   - no secret to send: neither CRON_SECRET in the webapp's environment nor
+#     a cron_secret in its secrets store (SECRETS_DIR_SH). The check is not
+#     called at all (with an empty secret it could only be refused), and the
+#     update passes on its health check alone with a warning that says so:
+#     going back to the release before would not bring a secret back, so
+#     failing here would only hold every release on such an install;
+#   - 401: the webapp refused the secret that was sent; the same, with a
+#     warning of its own;
 #   - nothing, a timeout, an HTML error page: retried, then fails.
 SMOKE_TIMEOUT="${TIEDENWERK_SMOKE_TIMEOUT:-180}"
+# The command run inside the webapp container. CRON_SECRET is the container's
+# own (single quotes, expanded there); without it, the store's cron_secret.
+# No secret at all: the line no-cron-secret, where the HTTP code would be.
+# shellcheck disable=SC2016
+SMOKE_SH="$SECRETS_DIR_SH"'; s="${CRON_SECRET:-}"; if [ -z "$s" ] && [ -n "$d" ]; then s="$(cat "${d%/}/cron_secret" 2>/dev/null)"; fi; if [ -z "$s" ]; then printf "\nno-cron-secret"; exit 0; fi; curl -s -m 30 -w "\n%{http_code}" -H "Authorization: Bearer $s" "http://localhost:3000/api/health?deep=1"'
 
 smoke_check() {
   cid="$(svc_container "${KB_SVC:-webapp}")"
   smoke_deadline=$(( $(date +%s) + SMOKE_TIMEOUT ))
   while :; do
-    # CRON_SECRET is the webapp container's own: single quotes, expanded there.
-    # On compose.yml it is not in the container's environment at all: the
-    # entrypoint exports it from the secrets store to the server only, and a
-    # `docker exec` shell has the container's configured environment. So the
-    # store's file, where there is one (kinboard-init, RFC-023 §4.1);
-    # without it every check there was a 401, and passed on health alone.
-    # The all-in-one image keeps that store in /data/config/secrets and says
-    # so in TIEDENWERK_SECRETS_DIR (KINBOARD_SECRETS_DIR in an image from
-    # before the rename).
+    # On compose.yml CRON_SECRET is not in the container's environment at
+    # all: the entrypoint exports it from the secrets store to the server
+    # only, and a `docker exec` shell has the container's configured
+    # environment. So SMOKE_SH reads the store's file, where there is one
+    # (kinboard-init, RFC-023 §4.1), found as SECRETS_DIR_SH finds it.
     # shellcheck disable=SC2016
-    out="$(docker exec "$cid" sh -c 's="${CRON_SECRET:-$(cat "${TIEDENWERK_SECRETS_DIR:-${KINBOARD_SECRETS_DIR:-/kinboard/secrets}}/cron_secret" 2>/dev/null)}"; curl -s -m 30 -w "\n%{http_code}" -H "Authorization: Bearer $s" "http://localhost:3000/api/health?deep=1"' 2>/dev/null || true)"
+    out="$(docker exec "$cid" sh -c "$SMOKE_SH" 2>/dev/null || true)"
     code="$(printf '%s\n' "$out" | tail -n1)"
     body="$(printf '%s\n' "$out" | sed '$d')"
     case "$code|$body" in
@@ -1225,8 +1249,11 @@ smoke_check() {
         log "smoke check passed: the schema the webapp needs is there, and a write went through"
         return 0 ;;
       *'"deep"'*) ;;
+      no-cron-secret\|*)
+        log "WARN: smoke check not run: no CRON_SECRET in the webapp's environment and no cron_secret in its secrets store; its health check stands alone"
+        return 0 ;;
       401\|*)
-        log "WARN: smoke check refused (HTTP 401: no CRON_SECRET in the webapp's environment?); its health check stands alone"
+        log "WARN: smoke check refused (HTTP 401): the webapp did not accept the cron secret; its health check stands alone"
         return 0 ;;
       200\|*'"status"'*)
         log "smoke check: this webapp image has no deep health check; its health check stands alone"
@@ -1551,17 +1578,15 @@ redaction_sources() {
 }
 
 # Run inside the database container (or beside it, below): every file in the
-# secrets store, one STORED_SECRET=<line> per line. The store is
-# TIEDENWERK_SECRETS_DIR, else KINBOARD_SECRETS_DIR (an image from before the
-# rename), else /tiedenwerk/secrets (compose.yml mounts the config folder at
-# /tiedenwerk in the database since the rename), else /kinboard/secrets (a
-# compose.yml from before it). Only compose.yml stacks and the all-in-one
+# secrets store, one STORED_SECRET=<line> per line. The store is found by
+# SECRETS_DIR_SH (compose.yml mounts the config folder at /tiedenwerk in the
+# database since the rename, at /kinboard before it). Only compose.yml stacks and the all-in-one
 # image read this, and both have a store: when none of those folders is
 # there, 4, so that redact withholds the excerpt rather than run without the
 # stored secrets. 3 when a file cannot be read. An empty store is success,
 # and nothing.
 # shellcheck disable=SC2016
-STORED_SECRETS_SH='d="${TIEDENWERK_SECRETS_DIR:-${KINBOARD_SECRETS_DIR:-}}"; if [ -z "$d" ]; then for c in /tiedenwerk/secrets /kinboard/secrets; do if [ -d "$c" ]; then d="$c"; break; fi; done; fi; [ -n "$d" ] && [ -d "$d" ] && [ -r "$d" ] && [ -x "$d" ] || exit 4; for f in "${d%/}"/*; do [ -f "$f" ] || continue; v="$(cat "$f")" || exit 3; printf "%s\n" "$v" | sed "s/^/STORED_SECRET=/" || exit 3; done; exit 0'
+STORED_SECRETS_SH="$SECRETS_DIR_SH"'; [ -n "$d" ] && [ -d "$d" ] && [ -r "$d" ] && [ -x "$d" ] || exit 4; for f in "${d%/}"/*; do [ -f "$f" ] || continue; v="$(cat "$f")" || exit 3; printf "%s\n" "$v" | sed "s/^/STORED_SECRET=/" || exit 3; done; exit 0'
 
 # Whether path $2 is on one of the mounts listed in $1 (an image id line, then
 # one mount destination per line, as stored_secrets inspects them).
@@ -1596,8 +1621,7 @@ stored_secrets() {
   # Where the store is, as the exec above would have found it: the
   # container's TIEDENWERK_SECRETS_DIR or, from an image before the rename,
   # KINBOARD_SECRETS_DIR (the all-in-one image sets it), else
-  # /tiedenwerk/secrets or /kinboard/secrets, whichever is on a mount (new
-  # name first). Template lines, not container_env: a compose.yml stack's
+  # <mount>/secrets for the first of CONFIG_MOUNTS that is on a mount. Template lines, not container_env: a compose.yml stack's
   # script may run on a host without jq.
   ss_env="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$ss_cid" 2>/dev/null)" || return 1
   ss_dir="$(printf '%s\n' "$ss_env" | awk '
@@ -1605,9 +1629,9 @@ stored_secrets() {
     index($0, "KINBOARD_SECRETS_DIR=") == 1 && length($0) > 21 { old = substr($0, 22) }
     END { print (new != "" ? new : old) }')"
   if [ -z "$ss_dir" ]; then
-    for ss_try in /tiedenwerk/secrets /kinboard/secrets; do
-      if on_mounts "$ss_info" "$ss_try"; then
-        ss_dir="$ss_try"
+    for ss_try in $CONFIG_MOUNTS; do
+      if on_mounts "$ss_info" "$ss_try/secrets"; then
+        ss_dir="$ss_try/secrets"
         break
       fi
     done
