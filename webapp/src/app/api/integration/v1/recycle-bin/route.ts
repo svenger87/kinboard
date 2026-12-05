@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withIntegrationAuth } from "@/lib/integration-route";
+import { hasScope } from "@/lib/integration-auth";
 import { logApiError } from "@/lib/api-error";
 import { RESTORE_TYPE_NAMES, isRestoreType, listDeletedItems } from "@/lib/integration-recycle-bin";
 
@@ -10,7 +11,9 @@ export const dynamic = "force-dynamic";
  *
  * What the family deleted that is still in the recycle bin, of the kinds an
  * assistant can delete — tasks, notes, meal plan entries and birthdays —
- * newest deletion first, at most 50. `type` narrows it to one kind.
+ * newest deletion first, at most 50. `type` narrows it to one kind. A
+ * deleted note's title is its text only when the token also holds
+ * notes:read; otherwise it says "Note".
  */
 export async function GET(request: NextRequest) {
   return withIntegrationAuth(request, "family:read", async (context) => {
@@ -22,7 +25,10 @@ export async function GET(request: NextRequest) {
       );
     }
     try {
-      const items = await listDeletedItems(context.familyId, type);
+      // A note's text only for a token that may read notes.
+      const items = await listDeletedItems(context.familyId, type, undefined, {
+        noteText: hasScope(context.scopes, "notes:read"),
+      });
       return NextResponse.json({ items });
     } catch (err) {
       await logApiError("integration/recycle-bin/list", err);

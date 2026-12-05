@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { SERVICE_HANDLERS } from "../src/app/api/integration/v1/services/[service]/route";
+import { SERVICES, SERVICE_HANDLERS } from "../src/app/api/integration/v1/services/[service]/route";
 
 /**
  * The service arguments, as Home Assistant actually sends them (#309).
@@ -114,13 +114,15 @@ const THEIRS = "22222222-2222-4222-8222-222222222222";
 const MIA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const BEN_BINNED = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const LEA_FOREIGN = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const DAD = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 
 function pocketMoneyDb() {
   return fakeDb({
     people: [
-      { id: MIA, name: "Mia", family_id: OURS, deleted_at: null },
-      { id: BEN_BINNED, name: "Ben", family_id: OURS, deleted_at: "2026-09-01T00:00:00Z" },
-      { id: LEA_FOREIGN, name: "Lea", family_id: THEIRS, deleted_at: null },
+      { id: MIA, name: "Mia", family_id: OURS, deleted_at: null, is_child: true },
+      { id: BEN_BINNED, name: "Ben", family_id: OURS, deleted_at: "2026-09-01T00:00:00Z", is_child: true },
+      { id: LEA_FOREIGN, name: "Lea", family_id: THEIRS, deleted_at: null, is_child: true },
+      { id: DAD, name: "Dad", family_id: OURS, deleted_at: null, is_child: false },
     ],
     pocket_money_accounts: [
       { id: "acct-mia", family_id: OURS, person_id: MIA, balance_cents: 500, lifetime_saved_cents: 500 },
@@ -129,6 +131,8 @@ function pocketMoneyDb() {
       // person check: if the people lookup ever stopped filtering by family,
       // the account lookup would not catch it here, and the test must fail.
       { id: "acct-lea", family_id: OURS, person_id: LEA_FOREIGN, balance_cents: 0, lifetime_saved_cents: 0 },
+      // An adult with an account (made before is_child was set, say): still not bookable.
+      { id: "acct-dad", family_id: OURS, person_id: DAD, balance_cents: 0, lifetime_saved_cents: 0 },
     ],
     pocket_money_transactions: [],
   });
@@ -208,7 +212,7 @@ test.describe("add_pocket_money", () => {
 
   test("person_id wins over person, and reason wins over note", async () => {
     const db = pocketMoneyDb();
-    db.tables.people.push({ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: "Tom", family_id: OURS, deleted_at: null });
+    db.tables.people.push({ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: "Tom", family_id: OURS, deleted_at: null, is_child: true });
 
     const result = await addPocketMoney({
       familyId: OURS, assistant: false,
@@ -225,6 +229,82 @@ test.describe("add_pocket_money", () => {
     const db = pocketMoneyDb();
     await addPocketMoney({ familyId: OURS, assistant: false, body: { person_id: MIA, amount: 1 }, db });
     expect(db.tables.pocket_money_transactions[0]).toMatchObject({ note: "Home Assistant" });
+  });
+
+  test("the amount is exact: more than two decimals is refused, not rounded, and nothing is written", async () => {
+    for (const amount of [1.005, 0.001, -2.499, 0.1 + 0.2]) {
+      const db = pocketMoneyDb();
+      const result = await addPocketMoney({ familyId: OURS, assistant: false, body: { person_id: MIA, amount }, db });
+      expect(result.status, String(amount)).toBe(400);
+      expect(result.response).toMatchObject({ code: "invalid_request" });
+      expect(db.writes, String(amount)).toEqual([]);
+    }
+    // Two decimals stay exact, either way.
+    for (const [amount, cents] of [[0.29, 29], [4.35, 435], [-0.07, -7]] as const) {
+      const db = pocketMoneyDb();
+      const result = await addPocketMoney({ familyId: OURS, assistant: false, body: { person_id: MIA, amount }, db });
+      expect(result.status, String(amount)).toBe(201);
+      expect(db.tables.pocket_money_transactions[0].amount_cents, String(amount)).toBe(cents);
+    }
+  });
+
+  test("the same ceiling as a direct entry: up to 999,999.99 either way, beyond that a 400 with nothing written", async () => {
+    const top = pocketMoneyDb();
+    const ok = await addPocketMoney({ familyId: OURS, assistant: false, body: { person_id: MIA, amount: 999_999.99 }, db: top });
+    expect(ok.status).toBe(201);
+    expect(top.tables.pocket_money_transactions[0].amount_cents).toBe(99_999_999);
+    for (const amount of [1_000_000, -1_000_000, 1e12, 21_474_836.48]) {
+      const db = pocketMoneyDb();
+      const result = await addPocketMoney({ familyId: OURS, assistant: false, body: { person_id: MIA, amount }, db });
+      expect(result.status, String(amount)).toBe(400);
+      expect(db.writes, String(amount)).toEqual([]);
+    }
+  });
+
+  test("only a child: an adult with an account is refused by id and by name, nothing written", async () => {
+    for (const body of [{ person_id: DAD, amount: 5 }, { person: "dad", amount: 5 }]) {
+      const db = pocketMoneyDb();
+      const result = await addPocketMoney({ familyId: OURS, assistant: false, body, db });
+      expect(result.status, JSON.stringify(body)).toBe(400);
+      expect(result.response).toMatchObject({ code: "invalid_request" });
+      expect(String(result.response.error)).toContain("Dad");
+      expect(db.writes).toEqual([]);
+    }
+  });
+
+  test("a database that cannot be read is an error, never \"no such person\"", async () => {
+    const db = pocketMoneyDb();
+    const failing = {
+      ...db,
+      from: (table: string) => {
+        if (table !== "people") return db.from(table);
+        const broken: Record<string, unknown> = {};
+        for (const m of ["select", "eq", "is"]) broken[m] = () => broken;
+        broken.maybeSingle = async () => ({ data: null, error: { message: "down" } });
+        broken.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: null, error: { message: "down" } }).then(resolve);
+        return broken;
+      },
+    };
+    for (const body of [{ person_id: MIA, amount: 1 }, { person: "Mia", amount: 1 }]) {
+      await expect(addPocketMoney({ familyId: OURS, assistant: false, body, db: failing }), JSON.stringify(body)).rejects.toThrow(/down/);
+    }
+    expect(db.writes).toEqual([]);
+  });
+
+  test("the Idempotency-Key is kept from the moment the booking is sent, not before", async () => {
+    const order: string[] = [];
+    const db = pocketMoneyDb();
+    const rpc = db.rpc;
+    const watched = { ...db, rpc: (fn: string, args: Record<string, unknown>) => (order.push("rpc"), rpc(fn, args)) };
+    const markExecuting = () => order.push("executing");
+    await SERVICES.add_pocket_money.handle({ familyId: OURS, assistant: false, body: { person_id: MIA, amount: 1 }, db: watched, markExecuting });
+    expect(order).toEqual(["executing", "rpc"]);
+    // A refusal never gets that far, so its key is given back.
+    order.length = 0;
+    await SERVICES.add_pocket_money.handle({ familyId: OURS, assistant: false, body: { person_id: DAD, amount: 1 }, db: watched, markExecuting });
+    expect(order).toEqual([]);
+    // And the route reserves the key for this service.
+    expect(SERVICES.add_pocket_money.reserveKey).toBe(true);
   });
 
   test("an assistant's (OAuth-issued) token is refused, even with the RFC payload", async () => {
