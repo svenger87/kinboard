@@ -1,5 +1,6 @@
 import { addDays } from "@/lib/local-date";
 import { zonedWallTimeToUtc } from "@/lib/integration-event-input";
+import { toFamilyWall, wallDayKey } from "@/lib/family-wall-time";
 
 /**
  * Which days an all-day event covers (#733): its dates, `events.starts_on`
@@ -168,17 +169,23 @@ const viewerZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 /**
  * An event as a screen draws it: an all-day one from the viewer's midnight of
  * its first day to the end of its last (allDayLocalRange), any other at its
- * instants. Every list, widget and calendar view takes its Dates from here.
+ * instants as the family's wall time (lib/family-wall-time.ts) -- `zone` is
+ * the family's zone, or undefined for the device's own. Every list, widget
+ * and calendar view takes its Dates from here.
  */
-export function eventLocalRange(row: AllDayRowLike): { start: Date; end: Date } {
-  const days = allDayDays(row, viewerZone());
-  return days ? allDayLocalRange(days) : { start: new Date(row.start_at), end: new Date(row.end_at ?? row.start_at) };
+export function eventLocalRange(row: AllDayRowLike, zone: string | undefined): { start: Date; end: Date } {
+  const days = allDayDays(row, zone ?? viewerZone());
+  return days
+    ? allDayLocalRange(days)
+    : { start: toFamilyWall(row.start_at, zone), end: toFamilyWall(row.end_at ?? row.start_at, zone) };
 }
 
-/** The first day a screen files an event under, `YYYY-MM-DD`: an all-day one's date, else the viewer's day of its start. */
-export function eventLocalFirstDay(row: AllDayRowLike): string {
-  const days = allDayDays(row, viewerZone());
+/**
+ * The first day a screen files an event under, `YYYY-MM-DD`: an all-day one's
+ * date, else the family's day of its start (`zone` as for eventLocalRange).
+ */
+export function eventLocalFirstDay(row: AllDayRowLike, zone: string | undefined): string {
+  const days = allDayDays(row, zone ?? viewerZone());
   if (days) return days.first;
-  const start = new Date(row.start_at);
-  return `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
+  return wallDayKey(toFamilyWall(row.start_at, zone));
 }

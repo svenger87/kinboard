@@ -55,7 +55,7 @@ export function CalendarHomeWidget({ editing }: HomeWidgetProps) {
   const toKey = toLocalDateKey(last);
 
   const events: CalendarEvent[] = useMemo(
-    () => eventsOverlapping(home.events, first, last).map((row) => toCalendarEvent(row, home.people)),
+    () => eventsOverlapping(home.events, first, last).map((row) => toCalendarEvent(row, home.people, undefined)),
     [home.events, home.people, first, last],
   );
 

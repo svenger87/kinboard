@@ -62,7 +62,7 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
           id: event.id,
           title: event.title,
           // An all-day event on its own date (#733).
-          start: eventLocalRange(event).start,
+          start: eventLocalRange(event, undefined).start,
           color: person?.color || event.calendar?.color || "#3b82f6",
           allDay: event.all_day ?? false,
           holiday: false,

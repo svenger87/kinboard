@@ -12,7 +12,6 @@ import {
   eachWeekOfInterval,
   isSameMonth,
   isSameDay,
-  isToday,
   getISOWeek,
   isWeekend,
 } from "date-fns";
@@ -64,6 +63,8 @@ interface MonthViewProps {
   schoolBreaks?: HolidayEntry[];
   /** Person colours with a task due, by local day key; absent when the option is off. */
   taskMarkers?: Map<string, TaskDot[]>;
+  /** Now on the family's clock (useFamilyTime, #700): which day is today. This device's own when absent. */
+  now?: Date;
 }
 
 const MAX_EVENTS_PER_CELL = 3;
@@ -86,7 +87,9 @@ export function MonthView({
   holidayMarkers,
   schoolBreaks,
   taskMarkers,
+  now: nowProp,
 }: MonthViewProps) {
+  const now = nowProp ?? new Date();
   const { formatTime } = useTimeFormat();
   const { weekStartsOn } = useWeekStart();
   const t = useTranslations("calendar");
@@ -186,7 +189,7 @@ export function MonthView({
                 const dayEvents = getEventsForDay(day);
                 const isCurrentMonth = isSameMonth(day, currentDate);
                 const isSelected = selectedDate && isSameDay(day, selectedDate);
-                const isDayToday = isToday(day);
+                const isDayToday = isSameDay(day, now);
                 const holidayEvent = events.find(
                   (e) => e.is_holiday && isSameDay(e.start, day)
                 );

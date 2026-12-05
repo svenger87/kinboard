@@ -503,7 +503,7 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
           id: event.id,
           title: event.title,
           // An all-day event on its own date (#733).
-          start: eventLocalRange(event).start,
+          start: eventLocalRange(event, undefined).start,
           allDay: event.all_day ?? false,
           location: event.location,
           color: person?.color || event.calendar?.color || "#3b82f6",

@@ -36,13 +36,16 @@ export const TASK_UNASSIGNED_COLOR = "hsl(var(--muted-foreground))";
 export function toCalendarEvent(
   event: EventWithCalendar,
   people: readonly { id: string; color: string }[] | null | undefined,
+  zone: string | undefined,
 ): CalendarEvent {
   const personId = event.person_id || event.calendar?.person_id;
   const person = personId ? people?.find((p) => p.id === personId) : undefined;
   // An all-day event is drawn on its own dates (#733): the viewer's midnight
   // of the first day to the end of the last, so every local-day rule below
-  // lands on those dates on any screen in any zone.
-  const range = eventLocalRange(event);
+  // lands on those dates on any screen in any zone. A timed one at the
+  // family's wall time (`zone`, useFamilyDisplayZone), so the views' local
+  // days and hours are the family's (#700).
+  const range = eventLocalRange(event, zone);
   return {
     id: event.id,
     title: event.title,

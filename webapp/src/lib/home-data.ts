@@ -57,7 +57,7 @@ export function eventsOverlapping<T extends Timed>(events: readonly T[] | null |
   const hi = to.getTime();
   return events.filter((event) => {
     // An all-day event over its own dates, on this screen's days (#733).
-    const range = eventLocalRange(event);
+    const range = eventLocalRange(event, undefined);
     return range.start.getTime() <= hi && range.end.getTime() >= lo;
   });
 }

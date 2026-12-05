@@ -187,7 +187,7 @@ export function withoutDuplicateHolidays(
   const namedDays = new Set<string>();
   for (const event of events) {
     // An all-day event's own date (#733), else the viewer's day of its start.
-    const day = eventLocalFirstDay(event);
+    const day = eventLocalFirstDay(event, undefined);
     if (event.calendar?.is_holidays) holidayCalendarDays.add(day);
     namedDays.add(`${day}|${normalizeHolidayName(event.title)}`);
   }

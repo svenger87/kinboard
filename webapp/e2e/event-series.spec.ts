@@ -304,7 +304,8 @@ test("the calendar page: a repeat in both dialogs, a series for a repeating even
   expect(page.match(/<RepeatFields/g)?.length).toBe(2);
   expect(page).toContain("disabled={!repeatableCalendar(newEvent.calendar_id)}");
   expect(page).toMatch(/if \(rule\) \{\s*await createSeries\.mutateAsync\(\{/);
-  expect(page).toContain("time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,");
+  // The series repeats on the family's clock (#700), the device's only for a family without a zone.
+  expect(page).toContain("time_zone: familyZone ?? deviceTimeZone(),");
   // A new repeat, or none, goes to every occurrence, after asking; otherwise the question.
   expect(page).toMatch(/!sameRepeat\(editForm\.repeat, repeatValueFromRule\(event\.recurrence_rule\)\)\) \{[\s\S]{0,120}setScopeAsk\(\{\s*kind: rule \? "repeat" : "stop",/);
   // Add and Save wait while a series is written.

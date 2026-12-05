@@ -42,8 +42,8 @@ test("it draws the page's WeekView, fitted, from today, and maps rows as the pag
   const src = code(WIDGET);
   expect(src).toMatch(/import \{ WeekView \} from "@\/components\/calendar"/);
   expect(src).toMatch(/<WeekView\s+fit\s+firstDay=\{first\}/);
-  expect(src).toContain("toCalendarEvent(row, home.people)");
-  expect(code("src/app/calendar/page.tsx")).toContain("rowToCalendarEvent(event, people)");
+  expect(src).toContain("toCalendarEvent(row, home.people, ");
+  expect(code("src/app/calendar/page.tsx")).toContain("rowToCalendarEvent(event, people, familyZone)");
 });
 
 test("it opens events, days and tasks where they live, and is inert in the designer", () => {
