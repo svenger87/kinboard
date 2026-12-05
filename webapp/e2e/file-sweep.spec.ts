@@ -11,6 +11,7 @@ import {
   claimStoredFile,
   listStoredFiles,
   removalLimit,
+  removeFamilyFiles,
   removeStoredFile,
   sweepStoredFiles,
   withFileLock,
@@ -126,6 +127,7 @@ test.describe("listing", () => {
 
       recordedLongAgo();
       await twoNights(answerOf(["recipe-images/x/y"]));
+      await removeFamilyFiles({ root, familyId: fam, fetchReferences: answerOf(["recipe-images/x/y"]) });
       expect(readFileSync(path.join(outside, "secret.txt"), "utf8")).toBe("keep me");
     } finally {
       rmSync(outside, { recursive: true, force: true });
@@ -326,5 +328,42 @@ test.describe("the nightly sweep", () => {
     writeFileSync(path.join(root, STATE_FILE), "{ not json");
     await expect(twoNights(answerOf(["recipe-images/x/y"]))).rejects.toThrow();
     expect(existsSync(file)).toBe(true);
+  });
+});
+
+test.describe("a deleted family's files", () => {
+  test("go, except what another row still names; another family's are untouched", async () => {
+    const gone = randomUUID();
+    const other = randomUUID();
+    const mine = put("recipe-images", `${gone}/a.webp`);
+    const photo = put("family-photos", `${gone}/p.jpg`);
+    const restored = put("goal-images", `${gone}/shown-by-other.webp`);
+    const othersOrphan = put("recipe-images", `${other}/orphan.webp`);
+    const othersLive = put("recipe-images", `${other}/live.webp`);
+
+    const result = await removeFamilyFiles({
+      root,
+      familyId: gone,
+      fetchReferences: answerOf([`goal-images/${gone}/shown-by-other.webp`, `recipe-images/${other}/live.webp`]),
+    });
+    expect(result).toEqual({ removed: 2, referenced: 1 });
+    expect([mine, photo, restored, othersOrphan, othersLive].map((f) => existsSync(f))).toEqual([false, false, true, true, true]);
+    // Its emptied folders go too; the one still holding a file stays.
+    expect(existsSync(path.join(root, "recipe-images", gone))).toBe(false);
+    expect(existsSync(path.join(root, "family-photos", gone))).toBe(false);
+    expect(existsSync(path.join(root, "goal-images", gone))).toBe(true);
+    expect(existsSync(path.join(root, "recipe-images", other))).toBe(true);
+
+    // Twice is the same as once.
+    expect(await removeFamilyFiles({ root, familyId: gone, fetchReferences: answerOf([`goal-images/${gone}/shown-by-other.webp`]) })).toEqual({ removed: 0, referenced: 1 });
+  });
+
+  test("no refusal for an empty database, but none without an answer either", async () => {
+    // The last family on the server was deleted: no family, no reference.
+    const gone = randomUUID();
+    const file = put("family-photos", `${gone}/p.jpg`);
+    await expect(removeFamilyFiles({ root, familyId: gone, fetchReferences: async () => null })).rejects.toThrow(/nothing removed/);
+    expect(existsSync(file)).toBe(true);
+    expect(await removeFamilyFiles({ root, familyId: gone, fetchReferences: answerOf([], 0) })).toEqual({ removed: 1, referenced: 0 });
   });
 });

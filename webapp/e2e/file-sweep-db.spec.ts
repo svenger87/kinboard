@@ -4,15 +4,16 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { dbContainer, SKIP_WITHOUT_DATABASE } from "./whole-database";
-import { CANDIDATE_WAIT_MS, STATE_FILE, SWEEP_GRACE_MS, sweepStoredFiles, type SweepResult } from "../src/lib/files/sweep";
+import { CANDIDATE_WAIT_MS, STATE_FILE, SWEEP_GRACE_MS, removeFamilyFiles, sweepStoredFiles, type SweepResult } from "../src/lib/files/sweep";
 import { PRIVATE_BUCKETS, PUBLIC_BUCKETS } from "../src/lib/files/store";
 import { isReferenced, referenceAnswer } from "../src/lib/files/references";
 
 /**
  * The stored-file sweep against a real database (#705): rows of every kind
  * that can show a stored picture, in the bin, purged, shared, replaced, put
- * back, and named in every shape a URL takes in text -- and exactly which
- * files of a throwaway files folder remain each time.
+ * back, named in every shape a URL takes in text, and a family deleted next
+ * to another one -- and exactly which files of a throwaway files folder
+ * remain each time.
  *
  * migrations/122_stored_file_references.sql is applied before the tests
  * (CREATE OR REPLACE, read-only: it changes nothing any other spec reads).
@@ -223,6 +224,36 @@ test("a URL is a reference in every shape text gives it", async () => {
   expect(await sweep()).toMatchObject({ removed: 1 });
   expect(remaining(control)).toBe(false);
   expect(Object.entries(files).filter(([, f]) => !remaining(f)).map(([label]) => label)).toEqual([]);
+});
+
+test("deleting a family removes its files, keeps what another family's rows show, and leaves the other family alone", async () => {
+  const gone = makeFamily();
+  const other = makeFamily();
+  const mine = stored("recipe-images", `${gone}/mine.webp`);
+  const binned = stored("recipe-images", `${gone}/binned.webp`);
+  const photo = stored("family-photos", `${gone}/p.jpg`);
+  // The other family was restored from a JSON backup of this one: its row
+  // still names this family's file.
+  const restored = stored("goal-images", `${gone}/restored.webp`);
+  const othersLive = stored("recipe-images", `${other}/live.webp`);
+  const othersOrphan = stored("recipe-images", `${other}/orphan.webp`);
+
+  psql(`INSERT INTO recipes (family_id, title, image_url) VALUES ('${gone}', 'm', '${mine.url}');`);
+  const b = psql(`INSERT INTO recipes (family_id, title, image_url) VALUES ('${gone}', 'b', '${binned.url}') RETURNING id;`);
+  psql(`DELETE FROM recipes WHERE id = '${b}';`);
+  psql(`INSERT INTO family_photos (family_id, mime_type, byte_size, storage_path) VALUES ('${gone}', 'image/jpeg', 1, '${gone}/p.jpg');`);
+  psql(`INSERT INTO recipes (family_id, title, image_url) VALUES ('${other}', 'l', '${othersLive.url}');`);
+  psql(`INSERT INTO recipes (family_id, title, image_url) VALUES ('${other}', 'from backup', '${restored.url}');`);
+
+  // Before the family is deleted, its files are all its rows' (binned too).
+  expect(await removeFamilyFiles({ root, familyId: gone, fetchReferences: references })).toEqual({ removed: 0, referenced: 4 });
+
+  expect(psql(`SELECT public.delete_family('${gone}');`)).toBe("t");
+  expect(await removeFamilyFiles({ root, familyId: gone, fetchReferences: references })).toEqual({ removed: 3, referenced: 1 });
+  expect({
+    mine: existsSync(mine.file), binned: existsSync(binned.file), photo: existsSync(photo.file),
+    restored: existsSync(restored.file), othersLive: existsSync(othersLive.file), othersOrphan: existsSync(othersOrphan.file),
+  }).toEqual({ mine: false, binned: false, photo: false, restored: true, othersLive: true, othersOrphan: true });
 });
 
 /**

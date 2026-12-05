@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { removeDeletedFamilyFiles } from "@/lib/files/sweep-db";
 
 // DELETE: Permanently delete a family and all its data (DB cascades everything).
 // body: { family_id, confirm_name } — confirm_name must exactly match the
@@ -66,6 +67,20 @@ export async function DELETE(request: NextRequest) {
   if (deleteError) {
     await logApiError("family DELETE", deleteError);
     return apiError("could not delete the family", "internal_error");
+  }
+
+  // Its stored files: photos, uploads, pictures kept from the web. Only once
+  // the rows are gone, and only files no other row names (a family restored
+  // from this one's JSON backup still shows them). A failure here does not
+  // undo the deletion; it is logged, and the nightly sweep removes what is
+  // left (lib/files/sweep.ts).
+  try {
+    const files = await removeDeletedFamilyFiles(family.id);
+    if (files && (files.removed > 0 || files.referenced > 0)) {
+      console.log(`[family] deleted family's files: ${files.removed} removed, ${files.referenced} kept for rows that still show them`);
+    }
+  } catch (err) {
+    console.error("[family] removing the deleted family's files failed; the nightly sweep retries:", err);
   }
 
   return NextResponse.json({ deleted: true });

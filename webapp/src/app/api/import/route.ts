@@ -856,7 +856,7 @@ export async function POST(request: NextRequest) {
 
   if (photosMissing > 0) {
     warnings.push(
-      `photos: skipped ${photosMissing} photo(s) — their files are not on this server; copy the old server's files folder here and restore again`
+      `photos: skipped ${photosMissing} photo(s) — their files are not on this server: a family's photos are deleted with the family, and a .json backup does not contain them. Restore the .zip backup, which does, or, after moving servers, copy the old server's files folder here and restore again`
     );
   }
   if (picturesRefused > 0) {
