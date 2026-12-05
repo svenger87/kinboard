@@ -68,7 +68,7 @@ export function weekStartForDate(dateKey: string, weekStartsOn: WeekStartsOn): s
 
 /** The family's effective server-side week start, read from `settings`. */
 export async function familyWeekStartsOn(familyId: string): Promise<WeekStartsOn> {
-  const { data } = await (createAdminClient() as any)
+  const { data } = await createAdminClient()
     .from("settings")
     .select("value")
     .eq("family_id", familyId)

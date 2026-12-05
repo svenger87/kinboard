@@ -31,7 +31,7 @@ export async function readSchedule(
   if (personId !== null) {
     // Another family's person, a binned one and a made-up id all read the
     // same: not here.
-    const { data, error } = await (db as any)
+    const { data, error } = await db
       .from("people")
       .select("id")
       .eq("id", personId)

@@ -11,6 +11,7 @@
  */
 
 import type { createAdminClient } from "@/lib/db/server";
+import type { TableInsert } from "@/types/database";
 import { parseRecurrence } from "@/lib/todo-recurrence";
 import { todoIcon } from "@/lib/todo-icons";
 import { itemDue, itemSummary } from "@/lib/integration-lists";
@@ -47,7 +48,7 @@ export async function familyPersonId(
   if (!isUuid(value)) {
     return { ok: false, error: "`person_id` must be a uuid or null" };
   }
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("people")
     .select("id")
     .eq("id", value)
@@ -224,7 +225,7 @@ export async function taskTurnsPatch(
     return { ok: true, value: { rotation_person_ids: null, track_completion: false } };
   }
   if (recurrence === undefined && turnsWanted(turns.value)) {
-    const { data, error } = await (db as any)
+    const { data, error } = await db
       .from("todos")
       .select("recurrence")
       .eq("id", taskId)
@@ -243,7 +244,7 @@ type Created = { status: number; response: Record<string, unknown> };
 
 /** A task ready to insert, or why not. */
 type Prepared =
-  | { ok: true; row: Record<string, unknown>; summary: string; due: string | null }
+  | { ok: true; row: TableInsert<"todos">; summary: string; due: string | null }
   | { ok: false; error: string };
 
 /**
@@ -264,7 +265,7 @@ export async function prepareListTask(db: TaskDb, familyId: string, body: Record
   const unrepeated = turnsNeedRepetition(extras.value.recurrence, turns.value);
   if (unrepeated) return { ok: false, error: unrepeated };
 
-  const row: Record<string, unknown> = { family_id: familyId, title: summary, completed: false, ...extras.value, ...turns.value };
+  const row: TableInsert<"todos"> = { family_id: familyId, title: summary, completed: false, ...extras.value, ...turns.value };
   if (due.value) row.due_date = due.value;
 
   if (body.person_id !== undefined) {
@@ -283,7 +284,7 @@ export async function prepareListTask(db: TaskDb, familyId: string, body: Record
 export async function createListTask(db: TaskDb, familyId: string, body: Record<string, unknown>): Promise<Created> {
   const prepared = await prepareListTask(db, familyId, body);
   if (!prepared.ok) return invalidRequest(prepared.error);
-  const { data, error } = await (db as any).from("todos").insert(prepared.row).select("id").single();
+  const { data, error } = await db.from("todos").insert(prepared.row).select("id").single();
   if (error) throw error;
   return { status: 201, response: { id: String(data.id), summary: prepared.summary, status: "needs_action", due: prepared.due } };
 }
@@ -331,7 +332,7 @@ export async function createListTasks(
   // a task without track_completion then breaks its NOT NULL, and one
   // without priority loses "medium". With it, each row is what a single
   // create writes.
-  const { data, error } = await (db as any).from("todos")
+  const { data, error } = await db.from("todos")
     .insert(prepared.map((p) => p.row), { defaultToNull: false })
     .select("id");
   if (error) throw error;
@@ -375,7 +376,7 @@ export async function createServiceTask(db: TaskDb, familyId: string, body: Reco
     personId = person.value;
   }
 
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("todos")
     .insert({
       family_id: familyId,

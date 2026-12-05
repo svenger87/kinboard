@@ -38,7 +38,7 @@ function toGrant(row: any): GrantRecord {
 }
 
 export function createOAuthStore(): OAuthStore {
-  const db = () => createAdminClient() as any;
+  const db = () => createAdminClient();
   return {
     async createAuthRequest(r) {
       const now = new Date().toISOString();

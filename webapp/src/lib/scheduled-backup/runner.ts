@@ -98,7 +98,7 @@ export function timeZone(): string {
 }
 
 export async function readStoredConfig(): Promise<string | null> {
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("instance_settings")
     .select("value")
     .eq("key", SETTINGS_KEY)
@@ -108,7 +108,7 @@ export async function readStoredConfig(): Promise<string | null> {
 }
 
 export async function writeStoredConfig(value: string): Promise<void> {
-  const { error } = await (createAdminClient() as any)
+  const { error } = await createAdminClient()
     .from("instance_settings")
     .upsert({ key: SETTINGS_KEY, value, updated_at: new Date().toISOString() }, { onConflict: "key" });
   if (error) throw new Error(error.message);

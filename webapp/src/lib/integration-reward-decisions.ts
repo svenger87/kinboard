@@ -31,7 +31,7 @@ import {
 } from "@/lib/home/action-requests";
 import { liveConfirmationBudget, liveSubmitDeps } from "@/lib/home/action-requests-live";
 
-const db = () => createAdminClient() as any;
+const db = () => createAdminClient();
 
 /** A reward request as this file reads it. */
 export interface RewardRequestNow {

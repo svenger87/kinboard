@@ -31,7 +31,7 @@ const failuresByFamily = new Map<string, number[]>();
  * "no PIN" means "unlocked". A database hiccup must fail closed instead.
  */
 async function loadStoredPin(familyId: string): Promise<string | null> {
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("integration_secrets")
     .select("value")
     .eq("family_id", familyId)
@@ -135,7 +135,7 @@ export async function setSettingsPin(
 export type PinInsertIfAbsent = (familyId: string, pin: string) => Promise<boolean>;
 
 async function insertPinIfAbsent(familyId: string, pin: string): Promise<boolean> {
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const value = { pin };
   const updatedAt = new Date().toISOString();
   const { data: inserted, error: insertError } = await db

@@ -37,7 +37,7 @@ import type { RpcClient } from "@/lib/pocket-money/booking";
 // The admin client is untyped for these tables, as in the other routes.
 type Db = any;
 
-const liveDb = (): Db => createAdminClient() as any;
+const liveDb = (): Db => createAdminClient();
 
 // ── reading ──────────────────────────────────────────────────────────────────
 

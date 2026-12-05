@@ -110,23 +110,8 @@ const BASELINE: Record<string, number> = {
   "lib/calendar-write-through.ts": 3,
   "lib/ics-sync.ts": 7,
   "lib/integration-event-search.ts": 2,
-  "lib/integration-recipes.ts": 11,
-  "lib/integration-recycle-bin.ts": 4,
-  "lib/integration-reward-decisions.ts": 1,
-  "lib/integration-rewards.ts": 1,
-  "lib/integration-schedule.ts": 1,
-  "lib/integration-secrets.ts": 4,
-  "lib/integration-shopping-sync.ts": 1,
-  "lib/integration-store.ts": 4,
-  "lib/integration-tasks.ts": 5,
-  "lib/meal-plan-week.ts": 1,
-  "lib/news-custom-feeds.ts": 1,
-  "lib/oauth/enabled.ts": 2,
-  "lib/oauth/store.ts": 1,
   "lib/push-sender.ts": 1,
-  "lib/scheduled-backup/runner.ts": 2,
   "lib/school-days.ts": 5,
-  "lib/settings-pin.ts": 2,
 };
 
 const ROOT = join(__dirname, "..", "src");
