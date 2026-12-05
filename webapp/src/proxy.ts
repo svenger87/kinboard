@@ -4,11 +4,12 @@ import {
   newCorrelationId,
   sanitiseCorrelationId,
 } from "@/lib/correlation";
-import { carryLegacySessionCookie } from "@/lib/session-cookie";
+import { carryLegacySessionCookie, hasSessionCookie } from "@/lib/session-cookie";
+import { crossOriginRefusal } from "@/lib/request-origin";
 import {
   INSECURE_TRANSPORT_MESSAGE,
   INSECURE_TRANSPORT,
-  isGuardedPath,
+  isGuardedRequest,
   insecureWanAllowed,
   isInsecureWan,
   TRANSPORT_HEADER,
@@ -35,9 +36,9 @@ export async function proxy(request: NextRequest) {
     sanitiseCorrelationId(request.headers.get(CORRELATION_HEADER)) ?? newCorrelationId();
   request.headers.set(CORRELATION_HEADER, correlationId);
 
-  // Sign-ins and access tokens over plain http from the internet are refused
-  // (lib/transport-guard.ts). Here rather than in each route, so a new
-  // integration or OAuth route is covered without remembering to. The
+  // Sign-ins, access tokens and anything carrying a session over plain http
+  // from the internet are refused (lib/transport-guard.ts). Here rather than
+  // in each route, so a new route is covered without remembering to. The
   // verdict goes on to the routes too, worked out once, here. (Under `next
   // start` Next fills in a missing X-Forwarded-Proto/-Host/-For for the
   // routes, after the proxy, in base-server.js; under `next dev` the proxy
@@ -45,13 +46,31 @@ export async function proxy(request: NextRequest) {
   // stamp records whether the request itself carried X-Forwarded-Proto.)
   const insecure = isInsecureWan(request.headers);
   request.headers.set(TRANSPORT_HEADER, transportVerdictValue(insecure));
-  if (insecure && !insecureWanAllowed() && isGuardedPath(request.nextUrl.pathname)) {
+  if (insecure && !insecureWanAllowed() && isGuardedRequest(request.nextUrl.pathname, request.headers)) {
     const refused = NextResponse.json(
       { error: INSECURE_TRANSPORT, message: INSECURE_TRANSPORT_MESSAGE },
       { status: 403, headers: { "Cache-Control": "no-store" } },
     );
     refused.headers.set(CORRELATION_HEADER, correlationId);
     return refused;
+  }
+
+  // A state-changing API request with the session cookie must come from a
+  // Tiedenwerk page (lib/request-origin.ts). requireSession checks the same,
+  // for a route this matcher leaves out.
+  const path = request.nextUrl.pathname;
+  if (path.startsWith("/api/") || path.startsWith("/rest/")) {
+    const crossOrigin = crossOriginRefusal({
+      method: request.method,
+      headers: request.headers,
+      hasSessionCookie: hasSessionCookie(request.cookies),
+      fallbackOrigin: request.nextUrl.origin,
+    });
+    if (crossOrigin) {
+      const refused = NextResponse.json(crossOrigin.body, { status: crossOrigin.status, headers: { "Cache-Control": "no-store" } });
+      refused.headers.set(CORRELATION_HEADER, correlationId);
+      return refused;
+    }
   }
 
   const response = NextResponse.next({

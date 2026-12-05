@@ -1,6 +1,7 @@
 import type { NetworkInterfaceInfo } from "node:os";
 import { isPublicAddress, peerNonce, resolveRequest } from "./client-ip";
 import { siteSaysHttps } from "./oauth/origin";
+import { LEGACY_SESSION_COOKIES, SESSION_COOKIE } from "./session-cookie";
 
 /**
  * Sign-ins and access tokens are not taken over plain http from the internet.
@@ -9,11 +10,20 @@ import { siteSaysHttps } from "./oauth/origin";
  * token travels readable by anyone on the way. At home that is the household's
  * own network; from the internet it is not. So when a request arrived over
  * http (the scheme a trusted proxy forwarded, or the connection's own) and
- * the client is on a public address, the routes below answer 403
- * `insecure_transport` instead. The home network (loopback, private ranges,
- * CGNAT/Tailscale, link-local) and anything over https are unaffected, and so
- * is everything not listed: pages, static files, /api/health (the updater's
- * and the desktop app's checks), the welcome screen's /api/setup/status.
+ * the client is on a public address, these answer 403 `insecure_transport`
+ * instead:
+ *  - the sign-in and access-token endpoints below, whatever they carry, and
+ *    the database proxy (/rest/v1, it carries the family's token);
+ *  - any other API request that carries a credential: the session cookie or
+ *    an Authorization header. That covers every route that answers with a
+ *    secret (a join code, a token, a backup) or takes the settings PIN, and
+ *    every one added later, without a list to keep up to date.
+ * The home network (loopback, private ranges, CGNAT/Tailscale, link-local)
+ * and anything over https are unaffected. So are pages and static files, and
+ * the few API paths a device uses to find out it needs https or which server
+ * it reached (PUBLIC_PATHS): /api/health (the updater's and the desktop
+ * app's checks), /api/setup/status (the welcome screen and the settings
+ * banner), /api/version-check, /api/desktop/identity.
  *
  * TIEDENWERK_ALLOW_INSECURE_WAN=true turns it off.
  *
@@ -57,6 +67,35 @@ export function isGuardedPath(pathname: string): boolean {
   return TOKEN_PATHS.includes(path) || SIGN_IN_PATHS.includes(path);
 }
 
+/** Always guarded, like the paths above: the database proxy carries the family's token. */
+const CREDENTIAL_PREFIXES = ["/rest/v1"];
+
+/** API paths that stay reachable over http from anywhere, even with a cookie: they hold nothing secret. */
+const PUBLIC_PATHS = ["/api/health", "/api/setup/status", "/api/version-check", "/api/desktop/identity"];
+
+function carriesCredential(headers: { get(name: string): string | null }): boolean {
+  if ((headers.get("authorization") ?? "").trim() !== "") return true;
+  const names = new Set<string>([SESSION_COOKIE, ...LEGACY_SESSION_COOKIES]);
+  for (const pair of (headers.get("cookie") ?? "").split(";")) {
+    const eq = pair.indexOf("=");
+    if (eq > 0 && names.has(pair.slice(0, eq).trim()) && pair.slice(eq + 1).trim() !== "") return true;
+  }
+  return false;
+}
+
+/**
+ * Whether the guard applies to this request: a sign-in or token path, the
+ * database proxy, or an API request carrying the session cookie or an
+ * Authorization header (except PUBLIC_PATHS).
+ */
+export function isGuardedRequest(pathname: string, headers: { get(name: string): string | null }): boolean {
+  if (isGuardedPath(pathname)) return true;
+  const path = pathname.replace(/\/+$/, "") || "/";
+  if (CREDENTIAL_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return true;
+  if (!path.startsWith("/api/") || PUBLIC_PATHS.includes(path)) return false;
+  return carriesCredential(headers);
+}
+
 type EnvLike = Record<string, string | undefined>;
 
 export function insecureWanAllowed(env: EnvLike = process.env): boolean {
@@ -94,7 +133,7 @@ export function insecureTransportRefusal(
   env: EnvLike = process.env,
   interfaces?: Interfaces,
 ): { status: 403; body: { error: string; message: string } } | null {
-  if (insecureWanAllowed(env) || !isGuardedPath(request.pathname)) return null;
+  if (insecureWanAllowed(env) || !isGuardedRequest(request.pathname, request.headers)) return null;
   if (!isInsecureWan(request.headers, env, interfaces)) return null;
   return { status: 403, body: { error: INSECURE_TRANSPORT, message: INSECURE_TRANSPORT_MESSAGE } };
 }
