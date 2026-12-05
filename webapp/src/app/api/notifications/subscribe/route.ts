@@ -16,8 +16,10 @@ interface SubscribeRequest {
       auth: string;
     };
   };
-  deviceId: string;
-  familyId: string;
+  /** Optional: the session's device is the one subscribed. Another device's id is refused. */
+  deviceId?: string;
+  /** Optional: the session's family. Another family's id is refused. */
+  familyId?: string;
   resubscribe?: boolean;
   /**
    * The VAPID public key the browser made this subscription with
@@ -28,7 +30,11 @@ interface SubscribeRequest {
 
 /**
  * POST /api/notifications/subscribe
- * Register a push subscription for a device
+ * Register a push subscription for the device making the request.
+ *
+ * The device and family come from the session. Both used to come from the
+ * body, so one screen of a family could subscribe under another screen's
+ * device id, and in doing so switch off that screen's own subscription.
  */
 export async function POST(request: NextRequest) {
   const auth = await requireSession(request);
@@ -36,7 +42,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body: SubscribeRequest = await request.json();
-    const { subscription, deviceId, familyId } = body;
+    const { subscription } = body;
 
     if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
       return NextResponse.json(
@@ -54,16 +60,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!deviceId || !familyId) {
-      return NextResponse.json(
-        { error: "deviceId and familyId are required" },
-        { status: 400 }
-      );
-    }
-
-    if (!familyMatchesSession(auth.session, familyId)) {
+    if (!familyMatchesSession(auth.session, body.familyId)) {
       return NextResponse.json({ error: "not authenticated" }, { status: 401 });
     }
+    if (!auth.session.deviceId || (body.deviceId && body.deviceId !== auth.session.deviceId)) {
+      return NextResponse.json(
+        { error: "a device can only subscribe itself", code: "forbidden" },
+        { status: 403 }
+      );
+    }
+    const { familyId } = auth.session;
+    const deviceId = auth.session.deviceId;
 
     const supabase = createAdminClient();
 

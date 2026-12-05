@@ -1285,7 +1285,9 @@ export type Database = {
           name: string
           oauth_client_id: string | null
           oauth_request_id: string | null
+          previous_refresh_token_hash: string | null
           refresh_expires_at: string | null
+          refresh_rotated_at: string | null
           refresh_token_hash: string | null
           resource: string | null
           revoked_at: string | null
@@ -1303,7 +1305,9 @@ export type Database = {
           name: string
           oauth_client_id?: string | null
           oauth_request_id?: string | null
+          previous_refresh_token_hash?: string | null
           refresh_expires_at?: string | null
+          refresh_rotated_at?: string | null
           refresh_token_hash?: string | null
           resource?: string | null
           revoked_at?: string | null
@@ -1321,7 +1325,9 @@ export type Database = {
           name?: string
           oauth_client_id?: string | null
           oauth_request_id?: string | null
+          previous_refresh_token_hash?: string | null
           refresh_expires_at?: string | null
+          refresh_rotated_at?: string | null
           refresh_token_hash?: string | null
           resource?: string | null
           revoked_at?: string | null

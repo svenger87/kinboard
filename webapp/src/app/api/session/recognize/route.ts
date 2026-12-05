@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { hitLimit, hitAnonymousLimit, clientIp, sessionAttemptLimit } from "@/lib/rate-limit";
+import { reserveAnonymousLimit, reserveLimit, clientBucket, sessionAttemptLimit } from "@/lib/rate-limit";
 
 /**
  * "Is this device one we have seen before?" — asked by /join, before anyone is
@@ -39,9 +39,19 @@ export interface RecognizedDeviceSummary {
   match: "hardware";
 }
 
+
 export async function POST(request: NextRequest) {
-  const limited = hitAnonymousLimit(`recognize:${clientIp(request)}`, sessionAttemptLimit(20), 60_000);
-  if (limited.limited || hitLimit("global:recognize", sessionAttemptLimit(100), 60_000).limited) {
+  // Per client (an IPv6 client per /64), and install-wide, on lookups that
+  // found nothing only, as joining does (api/session/join): the slots are
+  // taken before the lookup and given back when it found the device, so a
+  // screen that is recognised never spends the shared budget.
+  const bySource = reserveAnonymousLimit(`recognize:${clientBucket(request)}`, sessionAttemptLimit(20), 60_000);
+  if (bySource.limited) {
+    return NextResponse.json({ error: "too many requests" }, { status: 429 });
+  }
+  const global = reserveLimit("global:recognize-failed", sessionAttemptLimit(100), 60_000);
+  if (global.limited) {
+    bySource.refund();
     return NextResponse.json({ error: "too many requests" }, { status: 429 });
   }
 
@@ -54,6 +64,7 @@ export async function POST(request: NextRequest) {
 
   const hardwareId = body.hardware_id?.trim();
   if (!hardwareId) {
+    global.refund();
     return NextResponse.json({ devices: [] }, { headers: { "Cache-Control": "no-store, private" } });
   }
 
@@ -63,11 +74,16 @@ export async function POST(request: NextRequest) {
   // The device's own id first: it is the strong signal, and a match here means
   // storage was never cleared.
   if (hardwareId) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("devices")
       .select("id, name, last_seen, families(name)")
       .eq("hardware_id", hardwareId)
       .limit(1);
+    // The database failing is not a failed guess: nothing spent.
+    if (error) {
+      bySource.refund();
+      global.refund();
+    }
 
     for (const row of (data ?? []) as unknown as {
       id: string;
@@ -82,6 +98,11 @@ export async function POST(request: NextRequest) {
         match: "hardware",
       };
     }
+  }
+
+  if (best) {
+    bySource.refund();
+    global.refund();
   }
 
   // Still a list: the join page renders zero or one card, and a shape that can

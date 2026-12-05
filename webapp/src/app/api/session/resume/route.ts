@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { createSession } from "@/lib/session";
 import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
-import { hitLimit, hitAnonymousLimit, clientIp } from "@/lib/rate-limit";
+import { reserveAnonymousLimit, reserveLimit, sessionAttemptLimit, clientBucket } from "@/lib/rate-limit";
 import { toClientDevice } from "@/lib/device-columns";
 
 /**
@@ -21,8 +21,16 @@ import { toClientDevice } from "@/lib/device-columns";
  * guessed from common device properties, so a device that lost its ID must
  * rejoin with the family code instead of receiving a session here.
  *
- * Rate-limited harder than recognition: this one issues credentials.
+ * Rate-limited harder than recognition: this one issues credentials. The
+ * same limits as joining, on the same terms (api/session/join): per client
+ * (an IPv6 client per /64), and install-wide on failures only, so a stranger
+ * cannot spend the budget a returning screen needs.
+ *
+ * An unknown device and a wrong hardware id get the same answer: telling them
+ * apart would tell an anonymous caller which device ids exist.
  */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface ResumeBody {
   device_id?: string;
@@ -30,10 +38,21 @@ interface ResumeBody {
 }
 
 export async function POST(request: NextRequest) {
-  const limited = hitAnonymousLimit(`resume:${clientIp(request)}`, 10, 60_000);
-  if (limited.limited || hitLimit("global:resume", 100, 60_000).limited) {
+  // Slots taken before any lookup, given back when it was not a failed
+  // guess (api/session/join explains why, and the arithmetic).
+  const bySource = reserveAnonymousLimit(`resume:${clientBucket(request)}`, sessionAttemptLimit(10), 60_000);
+  if (bySource.limited) {
     return NextResponse.json({ error: "too many requests" }, { status: 429 });
   }
+  const global = reserveLimit("global:resume-failed", sessionAttemptLimit(100), 60_000);
+  if (global.limited) {
+    bySource.refund();
+    return NextResponse.json({ error: "too many requests" }, { status: 429 });
+  }
+  const notAGuess = () => {
+    bySource.refund();
+    global.refund();
+  };
 
   let body: ResumeBody;
   try {
@@ -46,15 +65,22 @@ export async function POST(request: NextRequest) {
   const hardwareId = body.hardware_id?.trim();
 
   if (!deviceId || !hardwareId) {
+    notAGuess();
     return NextResponse.json(
       { error: "device_id and hardware_id are required" },
       { status: 400 },
     );
   }
 
+  // Not a uuid: no such device, said the same way as any other.
+  if (!UUID.test(deviceId)) {
+    sameSecret(hardwareId, hardwareId);
+    return notRecognised();
+  }
+
   const supabase = createAdminClient();
 
-  const { data: device } = await supabase
+  const { data: device, error: lookupError } = await supabase
     .from("devices")
     // The whole row on both sides, because `useRestoreSession` writes this
     // response straight into the persisted family store and nothing ever
@@ -76,6 +102,13 @@ export async function POST(request: NextRequest) {
     .eq("id", deviceId)
     .maybeSingle();
 
+  // The database failing is not a wrong guess: said as such, and not counted.
+  if (lookupError) {
+    notAGuess();
+    console.error("[session/resume] could not read the device:", lookupError.message);
+    return NextResponse.json({ error: "could not check this device, try again" }, { status: 503 });
+  }
+
   const row = device as unknown as
     | (Record<string, unknown> & {
         id: string;
@@ -87,7 +120,10 @@ export async function POST(request: NextRequest) {
     | null;
 
   if (!row?.families) {
-    return NextResponse.json({ error: "not recognised" }, { status: 404 });
+    // The same work as a wrong hardware id below, so the time taken does
+    // not tell the two apart either.
+    sameSecret(hardwareId, hardwareId);
+    return notRecognised();
   }
 
   // The device as the store should hold it: every column the browser may
@@ -101,8 +137,10 @@ export async function POST(request: NextRequest) {
   // (migrations/106_device_identifier_columns.sql) and no response carries
   // it. Compared in constant time, over digests so the lengths match.
   if (!row.hardware_id || !sameSecret(row.hardware_id, hardwareId)) {
-    return NextResponse.json({ error: "not recognised" }, { status: 403 });
+    return notRecognised();
   }
+
+  notAGuess();
 
   const userAgent = request.headers.get("user-agent") ?? null;
 
@@ -147,4 +185,9 @@ export async function POST(request: NextRequest) {
 function sameSecret(a: string, b: string): boolean {
   const digest = (v: string) => createHash("sha256").update(v, "utf8").digest();
   return timingSafeEqual(digest(a), digest(b));
+}
+
+/** One answer for an unknown device and a wrong hardware id; their slots stay spent. */
+function notRecognised(): NextResponse {
+  return NextResponse.json({ error: "not recognised" }, { status: 401 });
 }

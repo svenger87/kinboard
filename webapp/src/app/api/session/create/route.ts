@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { createSession } from "@/lib/session";
 import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
-import { hitLimit, hitAnonymousLimit, sessionAttemptLimit, clientIp } from "@/lib/rate-limit";
+import { hitLimit, hitAnonymousLimit, sessionAttemptLimit, clientBucket } from "@/lib/rate-limit";
 import { insertFamilyWithRegion } from "@/lib/family-create";
 import { countFamilies, newFamiliesAllowedByEnv, newFamilyRefusal } from "@/lib/family-gate";
 
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
   // Creating a family inserts a families + devices + device_sessions row and
   // burns join-code generation. Tighter than join: nobody legitimately creates
   // families in a loop.
-  const ip = clientIp(request);
+  const ip = clientBucket(request);
   const limit = hitAnonymousLimit(`create:ip:${ip}`, sessionAttemptLimit(5), 60_000);
   const globalLimit = hitLimit("global:create", sessionAttemptLimit(30), 60_000);
   if (limit.limited || globalLimit.limited) {

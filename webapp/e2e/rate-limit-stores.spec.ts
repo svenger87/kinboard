@@ -74,7 +74,9 @@ test("every caller keyed on something a client controls uses the anonymous store
     [["app", "api", "import", "route.ts"], "import:ip:"],
   ];
   for (const [path, prefix] of anonymousKeys) {
-    expect(src(...path), `${path.join("/")} ${prefix}`).toContain(`hitAnonymousLimit(\`${prefix}`);
+    // hitAnonymousLimit, or reserveAnonymousLimit (the same store, with a refund).
+    const text = src(...path);
+    expect(text.includes(`hitAnonymousLimit(\`${prefix}`) || text.includes(`reserveAnonymousLimit(\`${prefix}`), `${path.join("/")} ${prefix}`).toBe(true);
   }
 });
 
@@ -163,7 +165,7 @@ function untrustedParts(arg: string): string[] {
   return parts.filter((p) => !TRUSTED_KEY_PARTS.has(p));
 }
 
-test("no hitLimit call is keyed on an address, a header or a body field", () => {
+test("no hitLimit or reserveLimit call is keyed on an address, a header or a body field", () => {
   const SRC = join(__dirname, "..", "src");
   const walk = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
@@ -173,12 +175,15 @@ test("no hitLimit call is keyed on an address, a header or a body field", () => 
   const offenders: string[] = [];
   let calls = 0;
   for (const file of walk(SRC)) {
+    // The limiter itself: reserveLimit passes its own key on to hitLimit.
+    if (file.endsWith(join("lib", "rate-limit.ts"))) continue;
     const text = readFileSync(file, "utf8");
-    for (const m of text.matchAll(/(?<![A-Za-z.])hitLimit\(/g)) {
+    // reserveLimit is hitLimit with a refund: the same trusted store.
+    for (const m of text.matchAll(/(?<![A-Za-z.])(hitLimit|reserveLimit)\(/g)) {
       // The definition itself.
       if (text.slice(Math.max(0, m.index! - 9), m.index!) === "function ") continue;
       calls++;
-      const arg = firstArgument(text, m.index! + "hitLimit".length);
+      const arg = firstArgument(text, m.index! + m[1].length);
       const bad = untrustedParts(arg);
       if (bad.length || /clientIp|headers|body|ip\b/.test(arg)) offenders.push(`${file.slice(SRC.length + 1)}: ${arg}`);
     }

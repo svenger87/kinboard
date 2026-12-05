@@ -116,7 +116,50 @@ function makeAnonymousRoom(now: number): void {
   if (oldest !== undefined) anonymous.delete(oldest);
 }
 
-function count(store: Map<string, Bucket>, key: string, limit: number, windowMs: number, now: number): Result {
+/**
+ * A hit taken before the work, given back if the work turns out not to be
+ * the kind the limit counts (a sign-in that succeeded). Taken synchronously,
+ * in the same step as the check, so concurrent requests each see the ones
+ * ahead of them: a burst cannot all pass a check whose hits are only added
+ * after an await (the settings PIN's limiter works the same way,
+ * lib/settings-pin.ts).
+ */
+export interface Reservation extends Result {
+  /**
+   * Give this hit back. Removes exactly this request's own hit, once, and
+   * only while it is still inside its window: a hit that has already aged
+   * out is not taken from a later one, and nothing goes below zero.
+   */
+  refund: () => void;
+}
+
+function reservation(store: Map<string, Bucket>, key: string, result: Result & { at?: number }): Reservation {
+  let done = result.at === undefined;
+  return {
+    limited: result.limited,
+    retryAfterMs: result.retryAfterMs,
+    refund: () => {
+      if (done) return;
+      done = true;
+      const bucket = store.get(key);
+      if (!bucket || nowMs() - result.at! >= bucket.windowMs) return;
+      const i = bucket.hits.lastIndexOf(result.at!);
+      if (i >= 0) bucket.hits.splice(i, 1);
+    },
+  };
+}
+
+/** `hitLimit`, with the hit given back by `refund()` (see Reservation). */
+export function reserveLimit(key: string, limit: number, windowMs: number): Reservation {
+  return reservation(trusted, key, hitLimit(key, limit, windowMs));
+}
+
+/** `hitAnonymousLimit`, with the hit given back by `refund()` (see Reservation). */
+export function reserveAnonymousLimit(key: string, limit: number, windowMs: number): Reservation {
+  return reservation(anonymous, key, hitAnonymousLimit(key, limit, windowMs));
+}
+
+function count(store: Map<string, Bucket>, key: string, limit: number, windowMs: number, now: number): Result & { at?: number } {
   const bucket = store.get(key) ?? { hits: [], windowMs };
   bucket.windowMs = windowMs;
   bucket.hits = bucket.hits.filter((t) => now - t < windowMs);
@@ -130,7 +173,7 @@ function count(store: Map<string, Bucket>, key: string, limit: number, windowMs:
 
   bucket.hits.push(now);
   store.set(key, bucket);
-  return { limited: false, retryAfterMs: 0 };
+  return { limited: false, retryAfterMs: 0, at: now };
 }
 
 function sweep(store: Map<string, Bucket>, windowMs: number, now: number): void {
@@ -148,6 +191,34 @@ function sweep(store: Map<string, Bucket>, windowMs: number, now: number): void 
  */
 export function clientIp(request: Pick<NextRequest, "headers"> | Pick<Request, "headers">): string {
   return (clientAddress(request.headers) ?? "unknown").slice(0, 128);
+}
+
+/** The eight groups of an IPv6 address, written out. */
+function ipv6Groups(ip: string): string[] {
+  const [head, tail] = ip.includes("::") ? ip.split("::") : [ip, null];
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  // An embedded IPv4 tail (::ffff:a.b.c.d is already IPv4 here) takes two groups.
+  const last = (tail === null ? left : right).at(-1) ?? "";
+  if (last.includes(".")) {
+    const [a, b, c, d] = last.split(".").map(Number);
+    const groups = [((a << 8) | b).toString(16), ((c << 8) | d).toString(16)];
+    (tail === null ? left : right).splice(-1, 1, ...groups);
+  }
+  const fill = tail === null ? [] : Array(8 - left.length - right.length).fill("0");
+  return [...left, ...fill, ...right].map((g) => (g || "0").toLowerCase().replace(/^0+(?=.)/, ""));
+}
+
+/**
+ * The key a per-client sign-in limit counts under: the client's address, and
+ * for IPv6 its /64. One household, one phone on mobile data, one server, is
+ * handed a whole /64 and can pick a new address in it for every request, so a
+ * limit per address would be no limit at all; per /64 it is one client again.
+ */
+export function clientBucket(request: Parameters<typeof clientIp>[0]): string {
+  const ip = clientIp(request);
+  if (isIP(ip) !== 6) return ip;
+  return `${ipv6Groups(ip).slice(0, 4).join(":")}::/64`;
 }
 
 /**
@@ -175,8 +246,8 @@ function nowMs(): number {
 }
 
 /**
- * How many join, family-create and device-recognise attempts one client may
- * make per minute.
+ * How many join, family-create, device-recognise and resume attempts one
+ * client may make per minute, and the install-wide caps on failed ones.
  * `limit` is the production value; `SESSION_RATE_LIMIT_PER_MINUTE` raises it
  * for an install that needs more, which in practice is CI: the end-to-end
  * suite joins dozens of test devices from one IP and kept tripping the

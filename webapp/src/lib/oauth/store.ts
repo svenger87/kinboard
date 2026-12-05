@@ -129,10 +129,18 @@ export function createOAuthStore(): OAuthStore {
       if (error) throw error;
       return data ? toGrant(data) : null;
     },
+    async findGrantByPreviousRefreshHash(refreshHash) {
+      const { data, error } = await db().from("integration_tokens")
+        .select("id, family_id, scopes, oauth_client_id, resource, refresh_expires_at, revoked_at, refresh_rotated_at")
+        .eq("previous_refresh_token_hash", refreshHash).maybeSingle();
+      if (error) throw error;
+      return data ? { ...toGrant(data), rotatedAt: data.refresh_rotated_at ?? null } : null;
+    },
     async rotateGrant(id, oldRefreshHash, next) {
       const { data, error } = await db().from("integration_tokens").update({
         token_hash: next.accessHash, expires_at: next.accessExpiresAt,
         refresh_token_hash: next.refreshHash, refresh_expires_at: next.refreshExpiresAt,
+        previous_refresh_token_hash: oldRefreshHash, refresh_rotated_at: next.rotatedAt,
       }).eq("id", id).eq("refresh_token_hash", oldRefreshHash).is("revoked_at", null).select("id");
       if (error) throw error;
       return (data ?? []).length === 1;

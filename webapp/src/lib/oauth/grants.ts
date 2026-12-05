@@ -137,9 +137,24 @@ export async function exchangeAuthorizationCode(
 }
 
 /**
+ * How long after a rotation the refresh token it replaced may show up again
+ * without ending the connection: two refreshes a client sent at once (the
+ * compare-and-swap below lets one win), the loser arriving a moment after
+ * the winner wrote. It is still refused; it just doesn't count as reuse.
+ */
+export const REFRESH_REUSE_GRACE_MS = 10_000;
+
+/**
  * Rotation by compare-and-swap on the stored refresh hash: of two requests
  * presenting the same refresh token, exactly one wins, and the loser gets
  * invalid_grant (MCP authorization spec, token theft: rotate for public clients).
+ *
+ * Reuse detection (OAuth 2.0 Security BCP, RFC 9700 §4.14.2): a refresh token
+ * that was already rotated out and is presented again means two parties hold
+ * it, the client and whoever copied it, and there is no telling which one is
+ * asking. The connection is revoked, so neither keeps it; the household
+ * connects the assistant again. A client never needs an old refresh token:
+ * one whose refresh answer was lost gets invalid_grant either way.
  */
 export async function refreshAccessToken(
   store: OAuthStore,
@@ -150,7 +165,16 @@ export async function refreshAccessToken(
   if (!p.refreshToken.startsWith(REFRESH_TOKEN_PREFIX)) return fail("invalid_grant", "unknown refresh token");
   const oldHash = hashIntegrationToken(p.refreshToken);
   const g = await store.findGrantByRefreshHash(oldHash);
-  if (!g || g.revokedAt || new Date(g.refreshExpiresAt).getTime() <= now.getTime()) {
+  if (!g) {
+    const reused = await store.findGrantByPreviousRefreshHash(oldHash);
+    const rotatedAt = reused?.rotatedAt ? new Date(reused.rotatedAt).getTime() : null;
+    if (reused && !reused.revokedAt && (rotatedAt === null || now.getTime() - rotatedAt > REFRESH_REUSE_GRACE_MS)) {
+      await store.revokeGrant(reused.id, now);
+      return fail("invalid_grant", "refresh token was already used; the connection has been revoked");
+    }
+    return fail("invalid_grant", "refresh token is expired or revoked");
+  }
+  if (g.revokedAt || new Date(g.refreshExpiresAt).getTime() <= now.getTime()) {
     return fail("invalid_grant", "refresh token is expired or revoked");
   }
   if (g.oauthClientId !== p.clientId) return fail("invalid_grant", "refresh token was issued to another client");
@@ -165,6 +189,7 @@ export async function refreshAccessToken(
   const t = freshTokens(now);
   const swapped = await store.rotateGrant(g.id, oldHash, {
     accessHash: t.access.hash, accessExpiresAt: t.accessExpiresAt, refreshHash: t.refresh.hash, refreshExpiresAt: t.refreshExpiresAt,
+    rotatedAt: now.toISOString(),
   });
   if (!swapped) return fail("invalid_grant", "refresh token already used");
   return {
