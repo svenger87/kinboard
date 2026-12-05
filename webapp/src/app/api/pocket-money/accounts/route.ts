@@ -30,14 +30,14 @@ export async function GET(request: NextRequest) {
   // brings their balance back — and this route reads with the service role,
   // which bypasses the policy that hides it everywhere else. Without this the
   // page renders a card with a balance and no name on it.
-  const { data: binned } = await (supabase as any)
+  const { data: binned } = await supabase
     .from("people")
     .select("id")
     .eq("family_id", familyId)
     .not("deleted_at", "is", null);
   const binnedIds = ((binned ?? []) as { id: string }[]).map((p) => p.id);
 
-  let query = (supabase as any)
+  let query = supabase
     .from("pocket_money_accounts")
     .select("*")
     .eq("family_id", familyId);
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
   const supabase = createAdminClient();
 
   // Confirm the person exists, belongs to this family, and is_child = true.
-  const { data: person, error: personErr } = await (supabase as any)
+  const { data: person, error: personErr } = await supabase
     .from("people")
     .select("id, family_id, is_child")
     .eq("id", body.person_id)
@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("pocket_money_accounts")
     .insert({
       family_id: body.family_id,

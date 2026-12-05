@@ -38,7 +38,7 @@ export async function DELETE(
   const supabase = createAdminClient();
 
    
-  const { data: row, error: readError } = await (supabase as any)
+  const { data: row, error: readError } = await supabase
     .from("family_photos")
     .select("id, storage_path, thumbnail_path")
     .eq("id", id)
@@ -63,7 +63,7 @@ export async function DELETE(
   }
 
    
-  const { error: deleteError } = await (supabase as any)
+  const { error: deleteError } = await supabase
     .from("family_photos")
     .delete()
     .eq("id", id)

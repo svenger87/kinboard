@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import type { PocketMoneyWithdrawalRequestInsert } from "@/types/database";
+import type { WithdrawalStatus } from "@/lib/pocket-money/types";
 import { familyIdFrom, accountInFamily } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 
@@ -34,11 +35,13 @@ export async function GET(
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  let q = (supabase as any)
+  let q = supabase
     .from("pocket_money_withdrawal_requests")
     .select("*")
     .eq("account_id", id);
-  if (status) q = q.eq("status", status);
+  // Not checked against the three statuses: an unknown one matches no row
+  // and the list comes back empty, as it always has.
+  if (status) q = q.eq("status", status as WithdrawalStatus);
   const { data, error } = await q.order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -52,7 +55,8 @@ export async function POST(
   const { id: accountId } = await params;
   const body = (await request.json()) as Partial<PocketMoneyWithdrawalRequestInsert> & { family_id?: string };
 
-  if (!Number.isInteger(body.amount_cents) || (body.amount_cents as number) <= 0) {
+  const amountCents = body.amount_cents;
+  if (typeof amountCents !== "number" || !Number.isInteger(amountCents) || amountCents <= 0) {
     return NextResponse.json(
       { error: "positive integer amount_cents required" },
       { status: 400 },
@@ -82,7 +86,7 @@ export async function POST(
   // A request can only be for one of this account's own goals: approving it
   // marks that goal bought, and the booking refuses any other goal.
   if (body.related_goal_id) {
-    const { data: goal, error: goalErr } = await (supabase as any)
+    const { data: goal, error: goalErr } = await supabase
       .from("pocket_money_goals")
       .select("id")
       .eq("id", body.related_goal_id)
@@ -94,11 +98,11 @@ export async function POST(
     }
   }
 
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("pocket_money_withdrawal_requests")
     .insert({
       account_id: accountId,
-      amount_cents: body.amount_cents,
+      amount_cents: amountCents,
       reason: body.reason ?? "",
       related_goal_id: body.related_goal_id ?? null,
     })

@@ -37,7 +37,7 @@ export async function GET(
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("pocket_money_transactions")
     .select("*")
     .eq("account_id", id)

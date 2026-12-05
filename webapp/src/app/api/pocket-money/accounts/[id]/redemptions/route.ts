@@ -29,7 +29,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   if (!UUID.test(id)) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const { data: account, error } = await db
     .from("pocket_money_accounts")
     .select("person_id")

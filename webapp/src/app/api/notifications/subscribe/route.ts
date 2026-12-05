@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
     // Deactivate all OTHER subscriptions for this device (old/stale endpoints)
     // A device should only have one active push subscription at a time
      
-    const deactivateQuery = (supabase as any)
+    const deactivateQuery = supabase
       .from("push_subscriptions")
       .update({ is_active: false })
       .eq("device_id", deviceId)
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
     if (existing) {
       // Update existing subscription
        
-      const { error: updateError } = await (supabase as any)
+      const { error: updateError } = await supabase
         .from("push_subscriptions")
         .update({
           device_id: deviceId,
@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
     };
 
      
-    const { data: newSubData, error: insertError } = await (supabase as any)
+    const { data: newSubData, error: insertError } = await supabase
       .from("push_subscriptions")
       .insert(insertData)
       .select("id")
@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
     };
 
      
-    await (supabase as any)
+    await supabase
       .from("notification_preferences")
       .upsert(prefsData, { onConflict: "family_id,device_id" });
 

@@ -66,7 +66,7 @@ export async function GET(
   }
   const supabase = createAdminClient();
 
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("pocket_money_accounts")
     .select("*")
     .eq("id", id)
@@ -143,7 +143,7 @@ export async function PATCH(
     return NextResponse.json({ error: "no updatable fields provided" }, { status: 400 });
   }
 
-  const supabase = createAdminClient() as any;
+  const supabase = createAdminClient();
   if (creature?.ok) {
     const { data: acct, error: acctErr } = await supabase
       .from("pocket_money_accounts")
@@ -209,7 +209,7 @@ export async function DELETE(
 
   const supabase = createAdminClient();
 
-  const { error } = await (supabase as any)
+  const { error } = await supabase
     .from("pocket_money_accounts")
     .delete()
     .eq("id", id)

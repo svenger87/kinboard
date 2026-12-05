@@ -44,7 +44,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   // If we're setting is_primary=true, first unset any existing primary on this account.
   if (update.is_primary === true) {
-    const { data: goal } = await (supabase as any)
+    const { data: goal } = await supabase
       .from("pocket_money_goals")
       .select("account_id")
       .eq("id", id)
@@ -55,7 +55,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       // (which would also briefly de-orient the kid view's progress bar).
       // Binned goals are included on purpose: the one-primary index counts
       // them, and one restored later must not come back as a second primary.
-      await (supabase as any)
+      await supabase
         .from("pocket_money_goals")
         .update({ is_primary: false })
         .eq("account_id", goal.account_id)
@@ -64,7 +64,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
   }
 
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("pocket_money_goals")
     .update(update)
     .eq("id", id)
@@ -109,7 +109,7 @@ export async function DELETE(
 
   const supabase = createAdminClient();
 
-  const { data: goal } = await (supabase as any)
+  const { data: goal } = await supabase
     .from("pocket_money_goals")
     .select("id, account_id")
     .eq("id", id)
@@ -124,7 +124,7 @@ export async function DELETE(
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  const { error } = await (supabase as any)
+  const { error } = await supabase
     .from("pocket_money_goals")
     .delete()
     .eq("id", id);

@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "too many requests" }, { status: 429 });
   }
 
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   // The caller's own row. A savings goal has no family of its own: it hangs
   // on an account, and the account is the family's.
   const mine = (query: any) =>
@@ -149,10 +149,10 @@ export async function POST(request: NextRequest) {
       if (kind === "shopping") {
         // The family's own catalogue entry is where the next "Milch" takes
         // its picture from: point it at the kept copy too. Best effort.
-        for (const column of ["image_url", "thumbnail_url"]) {
+        for (const column of ["image_url", "thumbnail_url"] as const) {
           const { error: catalogError } = await db
             .from("item_catalog")
-            .update({ [column]: local })
+            .update(column === "image_url" ? { image_url: local } : { thumbnail_url: local })
             .eq("family_id", familyId)
             .eq(column, remote);
           if (catalogError) console.warn(`[recipes/keep-image] item_catalog.${column}: ${catalogError.message}`);

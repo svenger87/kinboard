@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     // a family deletion/reset). The family control reports its failure.
     try {
       const supabase = createAdminClient();
-      const { count } = await (supabase as any)
+      const { count } = await supabase
         .from("families")
         .select("id", { count: "exact", head: true })
         .eq("id", familyId);
@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
         // the family control always writes. Either way `written` is the rows
         // actually changed, so school holidays are only fetched again when
         // the family's language did change.
-        const { data: written, error } = await (supabase as any)
+        const { data: written, error } = await supabase
           .from("settings")
           .upsert(
             { family_id: familyId, key: SETTINGS_KEYS.locale, value: locale },

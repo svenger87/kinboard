@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
       console.log("[SendTest] Deactivating stale subscription for device:", deviceId);
        
       const sub = subscription as any;
-      await (supabase as any)
+      await supabase
         .from("push_subscriptions")
         .update({ is_active: false })
         .eq("id", sub.id);
