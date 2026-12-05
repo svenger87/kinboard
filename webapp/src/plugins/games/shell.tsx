@@ -28,7 +28,7 @@ export function GameShell({ gameId, children }: { gameId: GameId; children: Reac
   const Icon = GAME_ICONS[gameId];
 
   return (
-    <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+    <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="relative z-10 mx-auto max-w-5xl space-y-4">
         <div className="flex items-center gap-3">
           <Button asChild variant="outline" size="sm">

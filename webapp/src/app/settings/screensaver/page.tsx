@@ -164,7 +164,7 @@ export default function ScreensaverSettingsPage() {
 
   if (isLoading) {
     return (
-      <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+      <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
         <div className="relative z-10 max-w-2xl mx-auto flex flex-col gap-6">
           <Skeleton className="h-12 w-48" />
           <Skeleton className="h-32 w-full rounded-xl" />
@@ -175,7 +175,7 @@ export default function ScreensaverSettingsPage() {
   }
 
   return (
-    <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+    <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="relative z-10 max-w-2xl mx-auto">
         <PageHeader
           icon={Monitor}
@@ -326,7 +326,7 @@ export default function ScreensaverSettingsPage() {
               <Switch id="screensaver-birthdays" checked={showBirthdays} onCheckedChange={(value) => updateDisplayOption("showBirthdays", value)} disabled={updateSettings.isPending} />
             </div>
           </div>
-          <div id="panel-opacity" data-setting="panel-opacity" className="flex items-center justify-between gap-4">
+          <div id="panel-opacity" data-setting="panel-opacity" className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <Label htmlFor="screensaver-panel-opacity">{t("panelOpacityLabel")}</Label>
               <p className="text-xs text-muted-foreground">{t("panelOpacityDescription")}</p>
@@ -354,12 +354,16 @@ export default function ScreensaverSettingsPage() {
               <span className="w-10 text-right text-sm tabular-nums">{opacityDraft ?? overlayOpacity}%</span>
             </div>
           </div>
-          <div id="panel-color" data-setting="panel-color" className="flex items-center justify-between gap-4">
+          {/* Wraps, like the other rows with a wide control here: the five
+              swatches are ~270px, more than a phone leaves beside the label,
+              and the row pushed the page 4px wider than a 390px screen and
+              74px wider than a 320px one. */}
+          <div id="panel-color" data-setting="panel-color" className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <Label>{t("panelColorLabel")}</Label>
               <p className="text-xs text-muted-foreground">{t("panelColorDescription")}</p>
             </div>
-            <div className="flex items-start gap-2 shrink-0" role="radiogroup" aria-label={t("panelColorLabel")}>
+            <div className="flex flex-wrap items-start gap-2" role="radiogroup" aria-label={t("panelColorLabel")}>
               {SCREENSAVER_PANEL_COLORS.map((color) => {
                 const name = t(`panelColor.${color}`);
                 const selected = panelColor === color;
@@ -387,7 +391,7 @@ export default function ScreensaverSettingsPage() {
               })}
             </div>
           </div>
-          <div id="panel-text-color" data-setting="panel-text-color" className="flex items-center justify-between gap-4">
+          <div id="panel-text-color" data-setting="panel-text-color" className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <Label>{t("panelTextColorLabel")}</Label>
               <p className="text-xs text-muted-foreground">{t("panelTextColorDescription")}</p>
@@ -567,7 +571,7 @@ export default function ScreensaverSettingsPage() {
                     than leave a switch that quietly does nothing, the option
                     stays visible (families who picked it still see their
                     stored value) but is disabled and explained. */}
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <Radar className="size-5 text-primary" />
                     <div>

@@ -201,7 +201,7 @@ function BuiltInHome() {
           widget's content (audit KB-04). */}
       <div
         className="has-fab home-column relative z-10 flex flex-col p-4 md:p-6 lg:p-8 safe-area-inset"
-        style={{ minHeight: "calc(100vh - var(--nav-spacing))" }}
+        style={{ minHeight: "calc(100vh - var(--nav-spacing) - var(--safe-top))" }}
       >
         <h1 className="sr-only">{t("ariaWidgets")}</h1>
         <ConnectivityBanner />

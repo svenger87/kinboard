@@ -29,7 +29,7 @@ export default function LayoutEditorPage({ params }: { params: Promise<{ id: str
   const [generation, setGeneration] = useState(0);
 
   return (
-    <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+    <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="relative z-10 mx-auto max-w-[1600px]">
         <PageHeader
           icon={LayoutTemplate}

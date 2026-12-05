@@ -303,7 +303,7 @@ export default function JoinPage() {
   };
 
   return (
-    <main className="min-h-page flex flex-col px-4 pb-10 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 lg:px-8 relative overflow-hidden">
+    <main className="min-h-page flex flex-col px-4 pb-10 pt-4 sm:px-6 lg:px-8 relative overflow-hidden">
       {/* Background — flat page gradient, theme-following, no glass */}
       <div className="page-gradient" />
 

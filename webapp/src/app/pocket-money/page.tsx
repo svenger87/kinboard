@@ -350,7 +350,7 @@ export default function PocketMoneyPage() {
   return (
     <main id="main-content" // Widens on a wall panel: with one account this left ~68% of a portrait
       // display empty (audit KB-67).
-      className="mx-auto w-full max-w-3xl space-y-6 p-6 safe-area-inset lg:max-w-5xl">
+      className="mx-auto w-full max-w-3xl space-y-6 p-6 pt-4 sm:pt-6 safe-area-inset lg:max-w-5xl">
       <PageHeader
         title={t("title")}
         icon={PiggyBank}

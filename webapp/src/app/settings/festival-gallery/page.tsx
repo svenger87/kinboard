@@ -49,7 +49,7 @@ export default function FestivalGalleryPage() {
   };
 
   return (
-    <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset" data-testid="festival-gallery">
+    <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset" data-testid="festival-gallery">
       {previewing && <FestivalVisitor key={`${previewing}-${flight}`} />}
       <div className="relative z-10 max-w-5xl mx-auto">
         <PageHeader icon={PartyPopper} title={t("title")} subtitle={t("subtitle")} className="mb-6" />

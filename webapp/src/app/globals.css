@@ -101,6 +101,12 @@ body[data-font-style-cjk="zcool-kuaile"] {
        fixed bar overlaps page content (raised from 4rem with KB-22). */
     --desktop-nav-height: 4.25rem;
     --nav-spacing: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+    /* The top safe area: 0 in a browser tab, ~47-59px on an iPhone installed
+       to the home screen (viewport-fit=cover, status bar drawn over the
+       page). PageShell adds it above every page, once; nothing else adds it
+       for in-flow content. A variable so layout tests can stand in for a
+       notch that headless browsers report as 0 (as --modal-safe-* do). */
+    --safe-top: env(safe-area-inset-top, 0px);
     /* Width of DesktopNav's pinned Home block. The scroller reserves exactly
        this much padding, so scrolled-away items can never surface in a gutter
        between the two. Both sides must read the same value — when they were
@@ -689,7 +695,16 @@ body[data-font-style-cjk="zcool-kuaile"] {
   /* Page roots: viewport height minus the fixed nav. `min-h-screen` (100vh)
      plus PageShell's padding-bottom made every page exactly one nav-height
      taller than its viewport, so pages that fit still scrolled (audit KB-21). */
-  .min-h-page { min-height: calc(100vh - var(--nav-spacing)); }
+  .min-h-page { min-height: calc(100vh - var(--nav-spacing) - var(--safe-top)); }
+
+  /* PageShell's wrapper: the one place the top safe area is added above
+     page content. Pages keep their own top padding (1rem on phones) as the
+     gap under it, so a page starts at that gap plus the inset both in a
+     browser tab (inset 0) and installed (inset ~59px). Before this, each
+     page solved it on its own and the header started anywhere from 0 to
+     78px, some of them under the clock when installed. min-h-page above
+     subtracts the same amount, so a page that fits does not scroll. */
+  .page-shell { padding-top: var(--safe-top); }
 
   /* Portrait display optimization */
   @media (orientation: portrait) and (min-height: 1200px) {
@@ -738,35 +753,28 @@ body[data-font-style-cjk="zcool-kuaile"] {
     padding-bottom: env(safe-area-inset-bottom, 0);
   }
 
+  /* For fixed bars and overlays, which sit outside PageShell's padding. */
   .safe-area-top {
-    padding-top: env(safe-area-inset-top, 0);
-  }
-
-  /* Settings owns its top inset at the layout boundary so every sub-page,
-     including loading and error states, starts below a phone's sensor area. */
-  .settings-safe-area-top {
-    padding-top: env(safe-area-inset-top, 0);
+    padding-top: var(--safe-top);
   }
 
   .safe-area-inset {
     /*
-      NOT applied to <main>: page shells carry their own top padding.
+      No top inset here: PageShell adds it above every page (.page-shell).
+      This rule used to set `padding-top: env(safe-area-inset-top)` on every
+      element but <main>, and in a browser tab that resolves to 0 — so it
+      replaced the wrapper's own p-4 with nothing, and Home, Calendar, Tasks,
+      Shopping, Meals, Notes, Schedule and Recipes put their header on the
+      top edge of a phone. Phones now keep the wrapper's own padding.
 
-      This declaration is unconditional, and on a device with no notch
-      `env(safe-area-inset-top)` resolves to 0 — so it did not add an inset,
-      it replaced the shell's padding with nothing. Measured on a 390px
-      viewport: main's computed padding-top was 0px, and the page heading and
-      its icon moved to the top edge. Desktop escaped it only because
-      `md:pt-20` happens to sort after this rule in the utilities layer, which
-      is why it looked fine on the wall display and broken on a phone.
-
-      Left and right already avoid this by flooring with `max(1rem, …)`. Top
-      cannot floor at a constant, because the elements sharing this class want
-      different clearances — so the shell keeps its own and everything else
-      keeps the inset.
+      From md up the wrappers keep the top they had (0 on a non-<main>
+      wrapper; md:p-8 lost to the old rule there too), so the wall display
+      and desktop look exactly as before.
     */
-    &:not(main) {
-      padding-top: env(safe-area-inset-top, 0);
+    @media (min-width: 768px) {
+      &:not(main) {
+        padding-top: 0;
+      }
     }
     /* padding-bottom handled centrally by PageShell via --nav-spacing */
     padding-left: max(1rem, env(safe-area-inset-left, 0));
@@ -1453,4 +1461,32 @@ html[data-screensaver] body {
 :root:not([data-motion="full"]) .home-creature-zzz span {
   animation: none;
   opacity: 0.9;
+}
+
+/* Text fields at 16 px on touch-sized screens.
+
+   iOS Safari zooms the page in when a field whose text is under 16px gets
+   focus, and leaves it zoomed after the keyboard closes. The shared Input and
+   Textarea are text-sm (14px), and dialogs that focus their first field as
+   they open did it without a tap, so a page looked fine and was then slightly
+   zoomed. The viewport keeps pinch-zoom on purpose (WCAG): the fix is the
+   size, not switching zoom off.
+
+   Phones in either orientation and touch tablets up to 1023px; the wall
+   display (1080px and up) and desktop keep their 14px fields. Larger sizes
+   (text-base and up) are left alone: the first rule only lifts fields that
+   inherit their size, the second only the small size classes. A field with
+   its own arbitrary size (text-[13px]) is not covered — the source guard in
+   e2e/phone-field-size-source.spec.ts rejects those, and
+   e2e/phone-top-and-fields.spec.ts checks the rendered pages. */
+@media (max-width: 767px), (pointer: coarse) and (max-width: 1023px) {
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"])),
+  textarea,
+  select,
+  :where([contenteditable]:not([contenteditable="false"])) {
+    font-size: max(1rem, 1em);
+  }
+  :is(input, textarea, select, [contenteditable]):is(.text-3xs, .text-2xs, .text-xs, .text-sm, .sm\:text-xs, .sm\:text-sm, .md\:text-xs, .md\:text-sm) {
+    font-size: 1rem;
+  }
 }

@@ -992,7 +992,7 @@ export default function SettingsPage() {
         above the bottom bar without scrolling. */}
     <main
       id="main-content"
-      className="min-h-page p-4 pt-16 md:p-8 md:pt-16 [@media(min-width:768px)_and_(max-height:960px)]:pt-8 [@media(min-width:768px)_and_(max-height:960px)]:pb-2 relative safe-area-inset"
+      className="min-h-page p-4 md:p-8 md:pt-16 [@media(min-width:768px)_and_(max-height:960px)]:pt-8 [@media(min-width:768px)_and_(max-height:960px)]:pb-2 relative safe-area-inset"
     >
       <div className="relative z-10 max-w-2xl mx-auto">
         {/* Header */}

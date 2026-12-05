@@ -81,7 +81,7 @@ export default function TaskLogPage() {
       .join(", ");
 
   return (
-    <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+    <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-6">
         <PageHeader icon={History} title={t("title")} subtitle={t("subtitle")} />
 

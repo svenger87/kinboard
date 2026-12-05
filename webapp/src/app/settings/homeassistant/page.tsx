@@ -123,7 +123,7 @@ function HomeAssistantSettingsContent() {
   // Show loading state
   if (loadingSettings || loadingDashboards) {
     return (
-      <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+      <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
         <div className="relative z-10 max-w-2xl mx-auto flex flex-col gap-6">
           <PageHeader
             icon={Home}
@@ -270,7 +270,7 @@ function HomeAssistantSettingsContent() {
   };
 
   return (
-    <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+    <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="relative z-10 max-w-2xl mx-auto flex flex-col gap-6">
         <PageHeader
           icon={Home}
@@ -427,8 +427,9 @@ function HomeAssistantSettingsContent() {
                 </div>
               )}
 
-              {/* Add Card Button */}
-              <div className="flex items-center justify-between mb-4">
+              {/* Add Card Button. Wraps: name, count and button are wider
+                  than a 320px phone leaves inside the card. */}
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-muted-foreground">
                     {currentDashboard?.name}
@@ -503,7 +504,8 @@ function HomeAssistantSettingsContent() {
         {isConnected && (
           <Card>
             <div className="p-6">
-              <div className="flex items-center justify-between">
+              {/* Wraps: the two buttons don't fit beside the heading on a phone. */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-warning/10">
                     <Zap className="size-5 text-warning" />
@@ -587,7 +589,7 @@ function HomeAssistantSettingsContent() {
         {/* Scripts and scenes on Home automation's tiles: a second tap, or one */}
         {isConnected && (
           <Card id="tile-run" data-setting="tile-run">
-            <div className="p-6 flex items-start justify-between gap-4">
+            <div className="p-6 flex flex-wrap items-start justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className="p-2 rounded-lg bg-primary/10">
                   <Play className="size-5 text-primary" />
@@ -689,7 +691,7 @@ export default function HomeAssistantSettingsPage() {
 function HomeAssistantSettingsFallback() {
   const t = useTranslations("settings.homeassistant");
   return (
-    <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+    <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="relative z-10 max-w-2xl mx-auto flex flex-col gap-6">
         <PageHeader
           icon={Home}

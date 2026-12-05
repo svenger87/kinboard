@@ -30,7 +30,7 @@ export default function HaDashboardPage() {
   );
 
   return (
-    <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+    <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="page-gradient" />
       <div className="relative z-10 max-w-6xl mx-auto flex flex-col gap-6">
         <PageHeader

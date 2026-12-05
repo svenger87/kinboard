@@ -1,69 +1,69 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 /**
- * `.safe-area-inset` must not set an unconditional `padding-top` on the page
- * shell.
+ * The top safe area is added in one place: PageShell's `.page-shell`.
  *
- * The declaration is `padding-top: env(safe-area-inset-top, 0)`. On a device
- * with no notch that resolves to 0, so it did not *add* an inset — it replaced
- * the shell's `pt-16` with nothing. Measured on a 390px viewport, main's
- * computed padding-top was 0px and the page heading moved to the top edge.
- * Desktop escaped it only because `md:pt-20` sorts after this
- * rule in the utilities layer — so it looked correct on the wall display and
- * was broken on every phone.
+ * Before, every page solved it on its own. `.safe-area-inset` set
+ * `padding-top: env(safe-area-inset-top)` on every element but <main>, which
+ * in a browser tab is 0 — so it replaced the wrapper's p-4 with nothing and
+ * eight pages put their header on the top edge of a phone. Pages without the
+ * class got no inset at all, and installed to the home screen their header sat
+ * under the clock; settings added it at its layout on top of a 64px pt-16.
+ * Measured at 390px the header started at 0, 16-22, 30-38 or 64-78px.
  *
- * Left and right already floor with `max(1rem, …)`. Top cannot floor at a
- * constant, because the 100 elements sharing this class want different
- * clearances, so the shell keeps its own padding and everything else keeps the
- * inset.
- *
- * This asserts the source rather than the rendering, which is the weaker test:
- * a cascade fault is only truly visible in a browser at a mobile viewport.
- * Asserting computed padding-top belongs in the smoke suite, which has a
- * running stack; this at least fails if the guard is deleted.
+ * The rendered result is checked in phone-top-and-fields.spec.ts with the
+ * inset forced to 59px; this keeps the source from drifting back.
  */
 
 const css = readFileSync("src/app/globals.css", "utf8");
-const settingsLayout = readFileSync("src/app/settings/layout.tsx", "utf8");
+const shell = readFileSync("src/components/page-shell.tsx", "utf8");
 
-test("the safe-area top inset does not clobber the page shell's padding", () => {
-  const rule = css.slice(css.indexOf(".safe-area-inset {"));
-  const block = rule.slice(0, rule.indexOf("\n  }"));
+function tsx(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) tsx(path, out);
+    else if (name.endsWith(".tsx")) out.push(path);
+  }
+  return out;
+}
 
-  expect(block, ".safe-area-inset no longer scopes its padding-top away from <main>").toContain(
-    "&:not(main)",
-  );
+function block(selector: string): string {
+  const at = css.indexOf(`${selector} {`);
+  expect(at, `${selector} is missing from globals.css`).toBeGreaterThan(-1);
+  return css.slice(at, css.indexOf("\n  }", at));
+}
 
-  // The bare declaration, outside the :not(main) guard, is the regression.
-  const guarded = block.slice(block.indexOf("&:not(main)"));
-  const beforeGuard = block.slice(0, block.indexOf("&:not(main)"));
-  expect(
-    /padding-top\s*:/.test(beforeGuard),
-    "padding-top is set unconditionally again — this collapses pt-16 to 0 on any device without a notch",
-  ).toBe(false);
-  expect(guarded).toMatch(/padding-top\s*:\s*env\(safe-area-inset-top/);
+test("PageShell adds the top safe area, through a variable tests can set", () => {
+  expect(shell).toContain('className="page-shell"');
+  expect(css).toMatch(/--safe-top:\s*env\(safe-area-inset-top,\s*0px\)/);
+  expect(css).toMatch(/\.page-shell\s*\{\s*padding-top:\s*var\(--safe-top\)/);
+  // ...and the full-height page roots give it back, so a page that fits does
+  // not scroll by the inset.
+  expect(css).toMatch(/\.min-h-page\s*\{[^}]*-\s*var\(--safe-top\)/);
 });
 
-test("the settings layout supplies the top safe area once for every state", () => {
-  expect(settingsLayout).toContain("settings-safe-area-top");
-  expect(css).toMatch(
-    /\.settings-safe-area-top\s*\{[^}]*padding-top:\s*env\(safe-area-inset-top/m,
-  );
-
-  const rooms = readFileSync("src/app/settings/homeassistant/rooms/page.tsx", "utf8");
-  expect(
-    rooms,
-    "the rooms sticky header must not add the same safe-area inset a second time",
-  ).not.toContain("top-[env(safe-area-inset-top");
+test(".safe-area-inset no longer adds or replaces the top on phones", () => {
+  const rule = block(".safe-area-inset").replace(/\/\*[\s\S]*?\*\//g, "");
+  const phone = rule.replace(/@media \(min-width: 768px\)\s*\{[\s\S]*?\n {4}\}/, "");
+  expect(phone, "padding-top on phones belongs to the page, plus PageShell's inset").not.toMatch(/padding-top\s*:/);
+  expect(rule).toMatch(/padding-left:\s*max\(1rem,\s*env\(safe-area-inset-left,\s*0\)\)/);
+  expect(rule).toMatch(/padding-right:\s*max\(1rem,\s*env\(safe-area-inset-right,\s*0\)\)/);
 });
 
-test("page shells preserve their normal margin inside both side safe areas", () => {
-  const block = css.slice(css.indexOf(".safe-area-inset {"));
-  expect(block).toMatch(
-    /padding-left:\s*max\(1rem,\s*env\(safe-area-inset-left,\s*0\)\)/,
-  );
-  expect(block).toMatch(
-    /padding-right:\s*max\(1rem,\s*env\(safe-area-inset-right,\s*0\)\)/,
-  );
+test("in-flow page content does not add the top inset a second time", () => {
+  const offenders: string[] = [];
+  for (const file of tsx("src")) {
+    const source = readFileSync(file, "utf8");
+    // Fixed overlays (screensaver, photo viewer) and fixed bars
+    // (.safe-area-top) sit outside PageShell and add it themselves.
+    if (/env\(safe-area-inset-top/.test(source)) offenders.push(`${file}: env(safe-area-inset-top) — use var(--safe-top)`);
+    if (/settings-safe-area-top|\bpt-16 md:p-8\b/.test(source)) offenders.push(`${file}: an old per-page top`);
+  }
+  expect(offenders).toEqual([]);
+});
+
+test("the sticky settings header sticks below the same inset", () => {
+  expect(readFileSync("src/components/page-header.tsx", "utf8")).toContain("sticky top-[var(--safe-top)]");
 });

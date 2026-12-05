@@ -79,7 +79,7 @@ export default function EditVehiclePage({
 
   if (isPending || !vehicle) {
     return (
-      <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+      <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
         <div className="relative z-10 max-w-3xl mx-auto">
           <p className="text-muted-foreground">{t("loading")}</p>
         </div>
@@ -89,7 +89,7 @@ export default function EditVehiclePage({
 
   if (!driver) {
     return (
-      <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+      <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
         <div className="relative z-10 max-w-3xl mx-auto">
           <p className="text-destructive">
             {t("unknownVendor", { vendor: vehicle.vendor })}
@@ -121,7 +121,7 @@ export default function EditVehiclePage({
   const ConfigForm = driver.ConfigForm;
 
   return (
-    <main id="main-content" className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset">
+    <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="relative z-10 max-w-3xl mx-auto flex flex-col gap-6">
         <PageHeader
           icon={Car}

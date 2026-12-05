@@ -78,7 +78,7 @@ export default function PhotosPage() {
   return (
     <main
       id="main-content"
-      className="min-h-page p-4 pt-16 md:p-8 md:pt-20 relative safe-area-inset"
+      className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset"
     >
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-6">
         <PageHeader
@@ -230,10 +230,12 @@ export default function PhotosPage() {
             // only the backdrop itself counts.
             onClick={() => setOpenAt(null)}
           >
-            {/* `safe-area-inset` because a wall tablet running full-screen puts
-                a status bar over the top of the viewport, and the close button
-                is the one control that must never be under it. */}
-            <div className="safe-area-inset flex items-center justify-between gap-3 p-4">
+            {/* The top safe area because a wall tablet running full-screen, or
+                an installed iPhone, puts a status bar over the top of the
+                viewport, and the close button is the one control that must
+                never be under it. An overlay sits outside PageShell, so it
+                adds the inset itself: 1rem plus the inset, like the pages. */}
+            <div className="safe-area-inset flex items-center justify-between gap-3 p-4" style={{ paddingTop: "calc(1rem + var(--safe-top))" }}>
               <div className="min-w-0 text-white">
                 {open.title && <p className="truncate font-medium">{open.title}</p>}
                 {formatDate(open.date) && (
