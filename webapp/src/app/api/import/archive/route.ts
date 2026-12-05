@@ -10,7 +10,8 @@ import { countFamilies, newFamilyRefusal } from "@/lib/family-gate";
 import { clientIp, hitAnonymousLimit, hitLimit } from "@/lib/rate-limit";
 import { PEER_HEADER } from "@/lib/client-ip";
 import { verifySession } from "@/lib/session";
-import { sessionTokenFrom } from "@/lib/session-cookie";
+import { hasSessionCookie, sessionTokenFrom } from "@/lib/session-cookie";
+import { crossOriginRefusal } from "@/lib/request-origin";
 import { filesRoot } from "@/lib/files/store";
 import { insecureTransportRefusal } from "@/lib/transport-guard";
 import { withArchiveFiles } from "@/lib/backup/archive-context";
@@ -78,6 +79,18 @@ async function freeBytes(dir: string): Promise<{ free: number; floor: number }> 
 export async function POST(request: NextRequest) {
   const insecure = insecureTransportRefusal({ headers: request.headers, pathname: request.nextUrl.pathname });
   if (insecure) return json(insecure.body, insecure.status);
+
+  // proxy.ts leaves this route out (its body is too large to buffer there), so
+  // the check it makes for every other API request is made here: a
+  // state-changing request that carries the session cookie has to come from a
+  // Tiedenwerk page (lib/request-origin.ts).
+  const crossOrigin = crossOriginRefusal({
+    method: request.method,
+    headers: request.headers,
+    hasSessionCookie: hasSessionCookie(request.cookies),
+    fallbackOrigin: request.nextUrl.origin,
+  });
+  if (crossOrigin) return json(crossOrigin.body, crossOrigin.status);
 
   // Shares the JSON restore's meter: three attempts a minute from one place.
   const ip = clientIp(request);
