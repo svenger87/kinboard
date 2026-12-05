@@ -112,27 +112,40 @@ export function CelebrationOverlay({ kind, onDone, creature }: Props) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
         >
-          {Array.from({ length: 16 }).map((_, i) => (
-            <motion.img
-              key={i}
-              src="/pocket-money/animations/coin.svg"
-              alt=""
-              width={40}
-              height={40}
-              className="absolute"
-              initial={{ x: `${Math.random() * 100}vw`, y: -50, rotate: 0 }}
-              animate={{ y: "110vh", rotate: 360 + Math.random() * 360 }}
-              transition={{
-                duration: 2.5 + Math.random() * 1,
-                delay: Math.random() * 0.5,
-                ease: "easeIn",
-              }}
-            />
-          ))}
+          <CoinRain />
         </motion.div>
       )}
     </AnimatePresence>
   );
+}
+
+/**
+ * Sixteen falling coins. Each coin's start, spin and timing are drawn once
+ * when the rain starts: drawn during render, every re-render of the overlay
+ * gave each coin a new spin target and duration in the middle of its fall.
+ */
+function CoinRain() {
+  const [coins] = useState(() =>
+    Array.from({ length: 16 }, () => ({
+      x: Math.random() * 100,
+      rotate: 360 + Math.random() * 360,
+      duration: 2.5 + Math.random() * 1,
+      delay: Math.random() * 0.5,
+    })),
+  );
+  return coins.map((coin, i) => (
+    <motion.img
+      key={i}
+      src="/pocket-money/animations/coin.svg"
+      alt=""
+      width={40}
+      height={40}
+      className="absolute"
+      initial={{ x: `${coin.x}vw`, y: -50, rotate: 0 }}
+      animate={{ y: "110vh", rotate: coin.rotate }}
+      transition={{ duration: coin.duration, delay: coin.delay, ease: "easeIn" }}
+    />
+  ));
 }
 
 const clampTier = (n: number): AvatarTier => Math.min(8, Math.max(1, Math.floor(n) || 1)) as AvatarTier;

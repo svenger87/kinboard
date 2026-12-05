@@ -36,12 +36,11 @@ export function TasksHomeWidget({ editing }: HomeWidgetProps) {
   const { toggle, picker } = useTaskTick(people, todayStr);
 
   const entries = useMemo<Entry[]>(() => {
-    let last = "";
-    return openWidgetTasks(todos, todayStr).map(({ section, todo }) => {
-      const first = section !== last;
-      last = section;
-      return { todo, section, first };
-    });
+    return openWidgetTasks(todos, todayStr).map(({ section, todo }, i, all) => ({
+      todo,
+      section,
+      first: i === 0 || all[i - 1].section !== section,
+    }));
   }, [todos, todayStr]);
 
   const renderItem = ({ todo, section, first }: Entry) => {

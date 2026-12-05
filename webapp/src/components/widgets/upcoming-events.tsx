@@ -198,15 +198,16 @@ export function UpcomingEvents({
         <motion.div variants={container} initial="hidden" animate="show" className="flex flex-col gap-1.5">
           {(() => {
             const sliced = displayEvents.slice(0, maxEvents);
-            let lastDayLabel = "";
-            return sliced.map((event) => {
-              const dayLabel = isToday(event.start)
+            const dayLabels = sliced.map((event) =>
+              isToday(event.start)
                 ? t("today")
                 : isTomorrow(event.start)
                   ? t("tomorrow")
-                  : formatDay(event.start, intlLocale, "longWeekdayDayMonth");
-              const showSeparator = dayLabel !== lastDayLabel;
-              lastDayLabel = dayLabel;
+                  : formatDay(event.start, intlLocale, "longWeekdayDayMonth"),
+            );
+            return sliced.map((event, i) => {
+              const dayLabel = dayLabels[i];
+              const showSeparator = i === 0 || dayLabels[i - 1] !== dayLabel;
               return (
                 <motion.div key={event.id} variants={item} data-holiday={event.holiday ? "true" : undefined}>
                   {showSeparator && (

@@ -263,10 +263,19 @@ export default function GoogleSettingsPage() {
     }
   };
 
+  // "Synced n minutes ago" reads this clock, not Date.now() during render:
+  // read there, the label froze at whatever it said when the page last
+  // happened to re-render.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(tick);
+  }, []);
+
   const formatLastSync = (dateStr?: string) => {
     if (!dateStr) return t("syncNever");
     const date = new Date(dateStr);
-    const diffMs = Date.now() - date.getTime();
+    const diffMs = now - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
     if (diffMins < 1) return t("syncJustNow");
     if (diffMins < 60) return t("syncMinutes", { minutes: diffMins });

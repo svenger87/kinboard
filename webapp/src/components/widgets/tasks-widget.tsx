@@ -210,14 +210,12 @@ export function TasksWidget({
         )}
         <motion.div variants={container} initial="hidden" animate="show" className="flex flex-col gap-1.5">
           {(() => {
-            let lastSection = "";
-            return displayTodos.map(({ section, todo }) => {
+            return displayTodos.map(({ section, todo }, i) => {
               // A rotating task is today's person's.
               const person = getPersonName(todayPerson(todo, todayStr));
               const overdue = isOverdue(todo, todayStr);
               const large = taskDisplay?.large ?? false;
-              const showSection = section !== lastSection;
-              lastSection = section;
+              const showSection = i === 0 || displayTodos[i - 1].section !== section;
               return (
                 <Fragment key={todo.id}>
                   {/* The Events widget's day label, for Today and Upcoming. */}

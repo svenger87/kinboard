@@ -157,7 +157,7 @@ function initTrivia(root: HTMLElement, t: Translate, QBANK: TriviaBank) {
 
   function startGame() {
     const cat = catSel.value, diff = diffSel.value;
-    let pool = QBANK.qs.map((q, i) => i).filter(i => {
+    const pool = QBANK.qs.map((q, i) => i).filter(i => {
       const q = QBANK.qs[i];
       return (cat === "any" || q[0] === +cat) && (diff === "any" || q[1] === +diff);
     });

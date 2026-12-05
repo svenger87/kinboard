@@ -77,6 +77,7 @@ export function AmountDialog({
   const t = useTranslations("pocketMoney");
   const [amount, setAmount] = useState<string>("");
   const [reason, setReason] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
 
   // Reset state every time the dialog opens so a previous attempt's
   // value doesn't leak into the next interaction.
@@ -87,8 +88,6 @@ export function AmountDialog({
       setError(null);
     }
   }, [open]);
-
-  const [error, setError] = useState<string | null>(null);
 
   const cents = Math.round(Number(amount.replace(",", ".")) * 100);
   const valid = Number.isFinite(cents) && cents > 0;
