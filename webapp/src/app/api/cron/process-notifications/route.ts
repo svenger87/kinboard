@@ -421,7 +421,7 @@ export async function POST(request: NextRequest) {
 
   const totals = await deliverGroups(groups.values(), sendGroup, {
     async claim(ids) {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("scheduled_notifications")
         .update({ processed: true })
         .in("id", ids)

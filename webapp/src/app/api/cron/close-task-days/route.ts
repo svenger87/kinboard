@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   if (denied) return denied;
 
   const supabase = createAdminClient();
-  const { data, error } = await (supabase as any).rpc("close_todo_days", {
+  const { data, error } = await supabase.rpc("close_todo_days", {
     p_fallback_tz: isValidTimeZone(process.env.TZ) ? process.env.TZ : null,
   });
 

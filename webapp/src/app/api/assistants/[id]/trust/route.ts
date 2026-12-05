@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
  * exist. lib/assistant-trust.ts has the rules.
  */
 
-const db = () => createAdminClient() as any;
+const db = () => createAdminClient();
 
 const liveTrustDeps: TrustDeps = {
   hasPin: (familyId) => familyHasPin(familyId),

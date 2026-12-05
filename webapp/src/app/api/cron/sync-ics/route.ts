@@ -6,6 +6,7 @@ import { familyMembers } from "@/lib/google-sync-person";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 import type { CalendarSyncRangeDays } from "@/lib/calendar-sync-range";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { jsonObject } from "@/lib/db/json";
 
 // Force Node.js runtime + dynamic — node-ical (transitive: http, https,
 // fs) is Node-only and Next's static page-data collector fails to bundle
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
   const supabase = createAdminClient();
 
 
-  const { data: icsCalendars, error } = await (supabase as any)
+  const { data: icsCalendars, error } = await supabase
     .from("calendars")
     .select("id, family_id, ics_url, ics_etag, person_id")
     .not("ics_url", "is", null);
@@ -60,14 +61,16 @@ export async function POST(request: NextRequest) {
 
   for (const familyId of familyIds) {
 
-    const { data: settingsRow } = await (supabase as any)
+    const { data: settingsRow } = await supabase
       .from("settings")
       .select("value")
       .eq("family_id", familyId)
       .eq("key", "google_calendar")
       .single();
 
-    const rules: PersonMappingRule[] = settingsRow?.value?.mapping_rules ?? [];
+    // The Google settings page writes mapping_rules as PersonMappingRule[];
+    // read back unvalidated, as before.
+    const rules = (jsonObject(settingsRow?.value)?.mapping_rules ?? []) as unknown as PersonMappingRule[];
     mappingRulesByFamily.set(familyId, rules);
     peopleByFamily.set(familyId, await familyMembers(supabase, familyId));
     futureDaysByFamily.set(familyId, await familyCalendarSyncFutureDays(familyId, supabase));

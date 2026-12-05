@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("creatures")
     .select("*")
     .eq("family_id", auth.session.familyId)
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
   const species = body?.species as string | undefined;
 
   const familyId = auth.session.familyId;
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const person = await personInFamily(db, familyId, personId);
   if (!person) return NextResponse.json({ error: "not found" }, { status: 404 });
   if (!person.is_child) return NextResponse.json({ error: "not_a_child" }, { status: 400 });

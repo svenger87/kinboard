@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { API_KEY_FIELDS } from "@/lib/api-key-status";
 import { asJson } from "@/lib/db/json";
+import type { Json } from "@/types/database";
 
 // Placeholder returned to the browser instead of a stored secret. Truthy,
 // so existing `!!settings?.access_token`-style connected-checks keep
@@ -250,13 +251,17 @@ function deletePath(obj: unknown, path: string): unknown {
  * `settings`) and the secret part (stored in `integration_secrets`).
  * Sentinel values are dropped from BOTH (public part must not contain the
  * path at all; secret part omitting it means "keep what's stored").
+ *
+ * The public part is typed `Json` because it goes into `settings.value`: the
+ * value given is JSON (a request body or a stored setting), and taking
+ * fields out of it keeps it JSON.
  */
 export function splitSecrets(
   key: string,
   value: unknown
-): { publicValue: unknown; secretValue: JsonObject | null } {
+): { publicValue: Json; secretValue: JsonObject | null } {
   const paths = SECRET_FIELDS[key];
-  if (!paths) return { publicValue: value, secretValue: null };
+  if (!paths) return { publicValue: value as Json, secretValue: null };
 
   const keyed = KEYED_SECRET_LISTS[key];
   let publicValue = value;
@@ -273,7 +278,7 @@ export function splitSecrets(
       secretValue = setPath(secretValue ?? (keyed ? { [keyed.list]: {} } : {}), target, v);
     }
   }
-  return { publicValue, secretValue };
+  return { publicValue: publicValue as Json, secretValue };
 }
 
 /**

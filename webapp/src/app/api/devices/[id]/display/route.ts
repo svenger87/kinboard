@@ -49,7 +49,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   if (!UUID.test(id)) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   const familyId = auth.session.familyId;
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const { data, error } = await db
     .from("devices")
     .update({ display_policy: parsed.policy })

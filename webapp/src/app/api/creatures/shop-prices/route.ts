@@ -42,7 +42,7 @@ export async function PUT(request: NextRequest) {
   }
 
   const familyId = auth.session.familyId;
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const { error } =
     Object.keys(prices).length === 0
       ? await db.from("settings").delete().eq("family_id", familyId).eq("key", SETTINGS_KEYS.shopPrices)

@@ -38,7 +38,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const db = createAdminClient();
-  const { data: setting, error } = await (db as any)
+  const { data: setting, error } = await db
     .from("settings")
     .select("value")
     .eq("family_id", auth.session.familyId)

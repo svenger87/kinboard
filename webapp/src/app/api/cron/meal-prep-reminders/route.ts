@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
   const todayKey = dateKey(today);
   const tomorrowKey = dateKey(addDays(today, 1));
 
-  const { data: entriesData, error: entriesError } = await (supabase as any)
+  const { data: entriesData, error: entriesError } = await supabase
     .from("meal_plan_entries")
     .select(
       `

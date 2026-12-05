@@ -37,7 +37,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   if (typeof layoutId === "string" && !UUID.test(layoutId)) return notFound();
 
   const familyId = auth.session.familyId;
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
 
   const { data: device, error: devErr } = await db
     .from("devices")

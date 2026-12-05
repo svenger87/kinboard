@@ -9,6 +9,7 @@ import {
 import { syncCaldavCalendar, getFamilyPeople, getMappingRules } from "@/lib/caldav-sync";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
+import type { TableUpdate } from "@/types/database";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -100,7 +101,7 @@ export async function POST(request: NextRequest) {
 
   // One calendar collection should map to one row. Re-adding the same URL
   // would otherwise duplicate every event in the month view.
-  const { data: duplicate } = await (supabase as any)
+  const { data: duplicate } = await supabase
     .from("calendars")
     .select("id")
     .eq("family_id", payload.family_id)
@@ -114,7 +115,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { data: calendar, error } = await (supabase as any)
+  const { data: calendar, error } = await supabase
     .from("calendars")
     .insert({
       family_id: payload.family_id,
@@ -192,7 +193,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const updates: Record<string, unknown> = {};
+  const updates: TableUpdate<"calendars"> = {};
   if (typeof body.name === "string" && body.name.trim()) updates.name = body.name.trim();
   if (typeof body.color === "string" && body.color.trim()) updates.color = body.color.trim();
   if (body.person_id === null || typeof body.person_id === "string") {
@@ -208,7 +209,7 @@ export async function PATCH(request: NextRequest) {
   if (Object.keys(updates).length > 0) {
     // Family-scoped so a calendar id belonging to another household
     // can't be edited by guessing it.
-    const { error } = await (supabase as any)
+    const { error } = await supabase
       .from("calendars")
       .update(updates)
       .eq("id", calendarId)
@@ -234,7 +235,7 @@ export async function PATCH(request: NextRequest) {
       });
       // New credentials may reach a changed calendar; drop the CTag so
       // the next sync does a full fetch rather than trusting a stale one.
-      await (supabase as any)
+      await supabase
         .from("calendars")
         .update({ caldav_ctag: null, caldav_last_error: null })
         .eq("id", calendarId);
@@ -284,7 +285,7 @@ export async function DELETE(request: NextRequest) {
 
   // Scope the delete to the family so a calendar id from another
   // household can't be removed by guessing it.
-  const { data: calendar } = await (supabase as any)
+  const { data: calendar } = await supabase
     .from("calendars")
     .select("id")
     .eq("id", calendarId)

@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
 
     // Stored per-family settings are used, so a simulation reflects the rules
     // this family actually has on. `rules` overrides them for a what-if.
-    const { data: stored } = await (supabase as any)
+    const { data: stored } = await supabase
       .from("context_rules")
       .select("rule_id, enabled, config")
       .eq("family_id", familyId);

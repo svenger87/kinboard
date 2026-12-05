@@ -83,6 +83,8 @@ type GeneratedFunctions = Generated["public"]["Functions"];
 type NullableArgs = {
   /** NULL note: no note; NULL created_at: booked now (migrations/107_integration_sync.sql). */
   book_pocket_money_dated: "p_note" | "p_created_at";
+  /** NULL: the server's TZ is not a valid zone; the SQL default is NULL too (migrations/066_todo_turns.sql). */
+  close_todo_days: "p_fallback_tz";
 };
 
 /** Every function and argument `NullableArgs` names exists, or this is not `true`. */

@@ -50,7 +50,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!UUID.test(personId)) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   const result = await applyCreaturePatch({
-    db: createAdminClient() as any,
+    db: createAdminClient(),
     session: auth.session,
     familyId: auth.session.familyId,
     personId,

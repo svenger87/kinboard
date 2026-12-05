@@ -113,7 +113,7 @@ export async function GET(request: NextRequest) {
     // rules, auto-sync -- and replaces only the connection. Replacing the
     // whole setting made the first tick after a reconnect untick every other
     // calendar (lib/google-calendar-reconcile.ts).
-    const { data: existing, error: existingError } = await (supabase as any)
+    const { data: existing, error: existingError } = await supabase
       .from("settings")
       .select("value")
       .eq("family_id", familyId)
@@ -154,7 +154,7 @@ export async function GET(request: NextRequest) {
 
     // Upsert the google_calendar setting - use type assertion to bypass strict typing
 
-    const { error: upsertError } = await (supabase as any)
+    const { error: upsertError } = await supabase
       .from("settings")
       .upsert(
         {

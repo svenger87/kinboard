@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
   try {
     const supabase = await createAdminClient();
      
-    const { data: rows } = await (supabase as any)
+    const { data: rows } = await supabase
       .from("item_catalog")
       .select("id, family_id, name, barcode, image_url, thumbnail_url, category, default_unit")
       .eq("family_id", auth.session.familyId)
