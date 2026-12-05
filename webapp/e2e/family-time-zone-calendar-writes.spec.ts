@@ -127,6 +127,9 @@ test.describe("an all-day event read back from Google", () => {
       expect(googleAllDayRow("2026-12-05", "2026-12-06", zone)).toEqual({
         startAt: "2026-12-05T12:00:00Z",
         endAt: "2026-12-05T12:00:00Z",
+        // The days themselves, which the database keeps (#733).
+        startsOn: "2026-12-05",
+        endsOn: "2026-12-05",
       });
     }
   });

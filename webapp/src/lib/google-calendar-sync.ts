@@ -194,6 +194,8 @@ export async function syncGoogleCalendarEvents(args: {
         const isAllDay = !event.start?.dateTime;
         let startAt: string;
         let endAt: string;
+        let startsOn: string | null = null;
+        let endsOn: string | null = null;
 
         if (isAllDay) {
           // All-day events: Google returns date strings like "2024-01-01"
@@ -205,7 +207,7 @@ export async function syncGoogleCalendarEvents(args: {
 
           // Noon UTC on each day, as ICS stores them, except where that is
           // already the next day in the family's zone (lib/google-event-times.ts).
-          ({ startAt, endAt } = googleAllDayRow(startDate, endDate, timeZone));
+          ({ startAt, endAt, startsOn, endsOn } = googleAllDayRow(startDate, endDate, timeZone));
         } else {
           // Timed events: use the dateTime directly (includes timezone info)
           const start = event.start?.dateTime;
@@ -252,6 +254,8 @@ export async function syncGoogleCalendarEvents(args: {
           start_at: startAt,
           end_at: endAt,
           all_day: isAllDay,
+          starts_on: startsOn,
+          ends_on: endsOn,
           person_id: personId || null,
           updated_at: new Date().toISOString(),
         };

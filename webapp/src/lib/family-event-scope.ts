@@ -25,7 +25,7 @@ import { isVisibleCalendar } from "@/lib/google-calendar-reconcile";
 export type FamilyEventDb = ReturnType<typeof createAdminClient>;
 
 export const EVENT_COLUMNS =
-  "id, calendar_id, title, description, location, start_at, end_at, all_day, google_event_id, caldav_href, caldav_etag";
+  "id, calendar_id, title, description, location, start_at, end_at, all_day, starts_on, ends_on, google_event_id, caldav_href, caldav_etag";
 
 const WRITABLE_CALENDAR_COLUMNS =
   "id, google_calendar_id, ics_url, caldav_url, caldav_server_url, caldav_read_only, sync_enabled";

@@ -187,6 +187,8 @@ export async function POST(request: NextRequest) {
           start_at: event.startAt,
           end_at: event.endAt,
           all_day: event.allDay,
+          // The days themselves (#733); the database sets the timestamps from them.
+          ...(event.allDay ? { starts_on: event.startsOn, ends_on: event.endsOn } : {}),
           ...(event.description !== undefined ? { description: event.description } : {}),
           ...(event.location !== undefined ? { location: event.location } : {}),
           ...(event.personId !== undefined ? { person_id: event.personId } : {}),

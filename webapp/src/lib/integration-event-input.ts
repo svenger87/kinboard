@@ -22,6 +22,9 @@ export interface EventInput {
   allDay: boolean;
   /** Provider dates for an all-day event: first day and the exclusive end. */
   allDayDates?: { start: string; endExclusive: string };
+  /** An all-day event's days as stored (events.starts_on / ends_on, #733). */
+  startsOn?: string;
+  endsOn?: string;
   description?: string;
   location?: string;
   /**
@@ -153,6 +156,8 @@ export function parseEventInput(body: Record<string, unknown>, timeZone: string)
         startAt: zonedWallTimeToUtc(first, 0, timeZone).toISOString(),
         endAt: zonedWallTimeToUtc(last, 86_400_000 - 1, timeZone).toISOString(),
         allDayDates: { start: dateFromDayNumber(first), endExclusive: dateFromDayNumber(last + 1) },
+        startsOn: dateFromDayNumber(first),
+        endsOn: dateFromDayNumber(last),
       },
     };
   }
@@ -183,6 +188,9 @@ export interface StoredEventTimes {
   start_at: string;
   end_at: string;
   all_day: boolean;
+  /** The stored days of an all-day event (#733); read before the timestamps. */
+  starts_on?: string | null;
+  ends_on?: string | null;
 }
 
 /** Columns a PATCH may write; only the keys the caller sent are present. */
@@ -193,6 +201,9 @@ export interface EventPatchColumns {
   start_at?: string;
   end_at?: string;
   all_day?: boolean;
+  /** An all-day event's days (#733); the database sets the timestamps from them. */
+  starts_on?: string;
+  ends_on?: string;
   /** Shape-checked only; the route checks the person is the family's. */
   person_id?: string | null;
 }
@@ -295,13 +306,21 @@ function parseEventPatchFields(
       return fail("making an event all-day needs both `start_date` and `end_date`");
     }
     if (body.start_date === undefined && body.end_date === undefined) return { ok: true, value: { columns } };
-    const first = body.start_date !== undefined ? dayNumber(body.start_date) : zonedDayNumber(existing.start_at, timeZone);
-    const last = body.end_date !== undefined ? dayNumber(body.end_date) : zonedDayNumber(existing.end_at, timeZone);
+    // The side not sent keeps its stored day: the date (#733), not a day
+    // read back from an instant; a row without one (before migrations/120)
+    // falls back to the instant in the family's zone.
+    const first = body.start_date !== undefined ? dayNumber(body.start_date)
+      : existing.starts_on ? dayNumber(existing.starts_on.slice(0, 10)) : zonedDayNumber(existing.start_at, timeZone);
+    const last = body.end_date !== undefined ? dayNumber(body.end_date)
+      : existing.ends_on ? dayNumber(existing.ends_on.slice(0, 10)) : zonedDayNumber(existing.end_at, timeZone);
     if (first === null || last === null) return fail("`start_date` and `end_date` must be YYYY-MM-DD dates");
     if (last < first) return fail("`end_date` must not be before `start_date`");
     if (last - first + 1 > MAX_EVENT_DAYS) return fail(`an event may not exceed ${MAX_EVENT_DAYS} days`);
     if (switching || body.start_date !== undefined) columns.start_at = zonedWallTimeToUtc(first, 0, timeZone).toISOString();
     if (switching || body.end_date !== undefined) columns.end_at = zonedWallTimeToUtc(last, 86_400_000 - 1, timeZone).toISOString();
+    // Both days, always: the database derives the timestamps from them.
+    columns.starts_on = dateFromDayNumber(first);
+    columns.ends_on = dateFromDayNumber(last);
     return {
       ok: true,
       value: { columns, allDayDates: { start: dateFromDayNumber(first), endExclusive: dateFromDayNumber(last + 1) } },

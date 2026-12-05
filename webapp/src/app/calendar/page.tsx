@@ -662,6 +662,11 @@ export default function CalendarPage() {
           start_at: start.toISOString(),
           end_at: end.toISOString(),
           all_day: newEvent.allDay,
+          // The picked days themselves (#733): the database sets the
+          // timestamps from them in the family's zone.
+          ...(newEvent.allDay
+            ? { starts_on: toLocalDateKey(newEvent.date), ends_on: toLocalDateKey(newEvent.endDate) }
+            : {}),
           location: newEvent.location || undefined,
           person_id: newEvent.person_id || null,
         });
@@ -1896,6 +1901,9 @@ export default function CalendarPage() {
                         start_at: start.toISOString(),
                         end_at: end.toISOString(),
                         all_day: editForm.allDay,
+                        // The picked days (#733); null on a timed event.
+                        starts_on: editForm.allDay ? toLocalDateKey(editForm.startDate) : null,
+                        ends_on: editForm.allDay ? toLocalDateKey(editForm.endDate) : null,
                         person_id: editForm.person_id,
                       };
                       const repeatable = repeatableCalendar(selectedEvent.calendar_id);

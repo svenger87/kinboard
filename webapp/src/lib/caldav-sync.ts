@@ -171,6 +171,9 @@ export async function syncCaldavCalendar(
       start_at: ev.start_at,
       end_at: ev.end_at,
       all_day: ev.all_day,
+      // The feed's own dates (#733); the database sets the timestamps from them.
+      starts_on: ev.starts_on ?? null,
+      ends_on: ev.ends_on ?? null,
       person_id: personId,
       caldav_href: ev.href,
       caldav_etag: ev.etag,

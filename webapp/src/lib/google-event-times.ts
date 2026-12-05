@@ -70,9 +70,12 @@ export function googleAllDayRow(
   startDate: string,
   endDateExclusive: string,
   timeZone: string,
-): { startAt: string; endAt: string } {
+): { startAt: string; endAt: string; startsOn: string; endsOn: string } {
   const lastDay = addDays(endDateExclusive, -1);
+  const endsOn = lastDay < startDate ? startDate : lastDay;
   const startAt = allDayAnchor(startDate, timeZone);
-  const endAt = allDayAnchor(lastDay < startDate ? startDate : lastDay, timeZone);
-  return { startAt, endAt };
+  const endAt = allDayAnchor(endsOn, timeZone);
+  // The dates are what is stored as the event's days (#733); the database
+  // sets start_at / end_at from them (migrations/121).
+  return { startAt, endAt, startsOn: startDate, endsOn };
 }
