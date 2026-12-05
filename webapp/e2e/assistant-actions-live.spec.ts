@@ -385,6 +385,9 @@ async function decide(ctx: APIRequestContext, requestId: string, body: Record<st
 }
 
 test("home: catalogue only, run or confirm, approve with the PIN, deny without it", async () => {
+  // The mock Home Assistant listens on this machine's loopback, which a
+  // server running in a container (CI's stack) cannot reach.
+  test.skip(process.env.E2E_SERVER_IN_CONTAINER === "1", "the mock Home Assistant on the runner's 127.0.0.1 is out of the containerised server's reach");
   test.setTimeout(300_000);
 
   // Point the family's Home Assistant at the mock, through the route the

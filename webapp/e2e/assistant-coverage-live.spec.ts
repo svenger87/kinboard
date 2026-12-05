@@ -594,6 +594,9 @@ test("pocket money: booking waits, the PIN approves it on the session route, bal
 // ── energy ─────────────────────────────────────────────────────────────────
 
 test("energy: configured sensors only, null for one Home Assistant lacks, 404 and 502", async () => {
+  // The mock Home Assistant listens on this machine's loopback, which a
+  // server running in a container (CI's stack) cannot reach.
+  test.skip(process.env.E2E_SERVER_IN_CONTAINER === "1", "the mock Home Assistant on the runner's 127.0.0.1 is out of the containerised server's reach");
   test.setTimeout(120_000);
   // No Home Assistant at all.
   await json(await integ("GET", "/energy/current"), 404);

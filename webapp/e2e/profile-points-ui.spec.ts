@@ -70,6 +70,11 @@ test("a child's profile shows the points the tasks page counts", async ({ page }
     OR EXISTS (SELECT 1 FROM todos WHERE family_id = '${familyId}' AND points > 0 AND deleted_at IS NULL
       AND (person_id = '${otherId}' OR '${otherId}' = ANY(COALESCE(rotation_person_ids, '{}'))))`);
   test.skip(otherHasPoints === "t", `${otherName} already has points business`);
+  // A child with a creature (RFC-017) always shows the points left to spend,
+  // so only a child without one can show that no business means no tile.
+  // The demo family's children both have one.
+  const otherHasCreature = psql(`SELECT EXISTS (SELECT 1 FROM creatures WHERE person_id = '${otherId}' AND enabled)`);
+  test.skip(otherHasCreature === "t", `${otherName} has a creature, whose profile always shows the points to spend`);
 
   // Two of the child's tasks are ticked off -- the database awards them -- and
   // a third is still open, which earns nothing yet.

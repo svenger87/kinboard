@@ -121,6 +121,9 @@ test("designed Home boxes: failed widgets say so instead of showing nothing", as
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1080, height: 1920 });
   const hits = await failData(page);
+  // /dev pages are not served by a production build (CI's stack): there the page is a 404.
+  const devPage = await page.request.get("/dev/home-rest-widgets?size=large", { timeout: 120_000 });
+  test.skip(devPage.status() === 404, "/dev/home-rest-widgets is served by `next dev` only; this server is a production build");
   await establishSession(page, JOIN_CODE, DEVICE);
   await page.goto("/dev/home-rest-widgets?size=large", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("home-rest-grid")).toBeVisible({ timeout: 90_000 });

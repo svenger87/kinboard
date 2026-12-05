@@ -283,6 +283,9 @@ jobs:
           # RFC-018: one stack opened from two addresses. localhost and
           # 127.0.0.1 are different origins to a browser.
           SAME_ORIGIN_URLS: http://localhost:3001,http://127.0.0.1:3001
+          # The server runs in a container: a mock a spec starts on the
+          # runner's 127.0.0.1 is out of its reach, and those tests skip.
+          E2E_SERVER_IN_CONTAINER: "1"
         run: |
           TIEDENWERK_SERVICE_ROLE_KEY="$(grep -E '^SERVICE_ROLE_KEY=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
           JWT_SECRET="$(grep -E '^JWT_SECRET=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"

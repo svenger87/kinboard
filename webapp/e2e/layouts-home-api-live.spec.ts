@@ -5,6 +5,7 @@ import { psql, psqlRow, sqlText } from "./helpers/assistant-connect";
 import { builtInHome, builtInScreensaver } from "../src/lib/layouts/built-in";
 import { gridFor } from "../src/lib/layouts/grid";
 import { homeArea } from "../src/lib/layouts/home-area";
+import { homeMin } from "../src/lib/layouts/home-size";
 import { validateItems } from "../src/lib/layouts/validate";
 import type { HomeLayoutItem } from "../src/lib/layouts/types";
 
@@ -24,6 +25,15 @@ const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 const P = "claude-rfc022-s6-api-";
 const SIZE = { width: 1080, height: 1920 };
 const AREA = homeArea(SIZE.width, SIZE.height);
+/**
+ * A box every widget below fits at text M on this screen: Home's minimums
+ * follow the content at the text size, so a fixed 12x12 is below the
+ * tasks list's minimum on a portrait panel.
+ */
+const FITS = (() => {
+  const mins = (["tasks", "notes", "schedule"] as const).map((w) => homeMin(w, "M", AREA.width, AREA.height));
+  return { w: Math.max(...mins.map((m) => m.w)), h: Math.max(...mins.map((m) => m.h)) };
+})();
 let api: APIRequestContext;
 let famId = "";
 let otherFam = "";
@@ -100,7 +110,7 @@ test("a valid Home is saved; the screensaver is left as it was", async () => {
 });
 
 test("Home is refused with the screensaver's error shape: unknown key, below minimum, overlap, off the grid", async () => {
-  const ok = (o: Partial<HomeLayoutItem> & { id: string }) => ({ widget: "tasks", x: 0, y: 0, w: 12, h: 12, text: "M", ...o });
+  const ok = (o: Partial<HomeLayoutItem> & { id: string }) => ({ widget: "tasks", x: 0, y: 0, ...FITS, text: "M", ...o });
   // A screensaver key is not a Home widget.
   await refused([ok({ id: "n", widget: "news" as never })], "unknown_widget", "n");
   // The week overview needs 24 steps of width.
@@ -110,18 +120,18 @@ test("Home is refused with the screensaver's error shape: unknown key, below min
   const screenRows = gridFor(SIZE.width, SIZE.height)!.rows;
   const homeRows = gridFor(AREA.width, AREA.height)!.rows;
   expect(homeRows).toBeLessThan(screenRows);
-  await refused([ok({ id: "low", y: screenRows - 12 })], "out_of_bounds", "low");
+  await refused([ok({ id: "low", y: screenRows - FITS.h })], "out_of_bounds", "low");
   // The same box at Home's last row is fine.
-  expect(validateItems([ok({ id: "low", y: homeRows - 12 })], AREA.width, AREA.height, "home").ok).toBe(true);
+  expect(validateItems([ok({ id: "low", y: homeRows - FITS.h })], AREA.width, AREA.height, "home").ok).toBe(true);
 });
 
 test("a child's widget must name a person of this family", async () => {
-  const sched = (id: string, personId: string) => ({ id, widget: "schedule", x: 0, y: 0, w: 12, h: 12, text: "M", options: { personId } });
+  const sched = (id: string, personId: string) => ({ id, widget: "schedule", x: 0, y: 0, ...FITS, text: "M", options: { personId } });
   // Another family's child: the shape is right, only the database can tell.
   await refused([sched("theirs", stranger)], "bad_person", "theirs");
   // Not an id, or on a widget that is not per child: refused before the database.
   await refused([sched("junk", "nobody")], "bad_person", "junk");
-  await refused([{ id: "t", widget: "tasks", x: 0, y: 0, w: 12, h: 12, text: "M", options: { personId: child } }], "bad_person", "t");
+  await refused([{ id: "t", widget: "tasks", x: 0, y: 0, ...FITS, text: "M", options: { personId: child } }], "bad_person", "t");
   // A child in the recycle bin no longer counts.
   psql(`UPDATE people SET deleted_at = now() WHERE id = '${child}'`);
   try {
