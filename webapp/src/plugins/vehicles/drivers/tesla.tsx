@@ -16,7 +16,6 @@ import {
   Loader2,
   Gauge,
   CircleDot,
-  Search,
   Shield,
   Info,
   Monitor,
@@ -194,8 +193,6 @@ export function TeslaCard({ vehicle }: { vehicle: Vehicle }) {
   const isOnline = r.online === true;
 
   const locationState = r.locationState ?? "unknown";
-  const climateState = r.climateState ?? "unknown";
-  const vehicleState = r.vehicleState ?? "unknown";
   const doorsState = r.doorsOpen == null ? "unknown" : r.doorsOpen ? "open" : "closed";
   const windowsState = r.windowsOpen == null ? "unknown" : r.windowsOpen ? "open" : "closed";
   const trunkState = r.trunkOpen == null ? "unknown" : r.trunkOpen ? "open" : "closed";

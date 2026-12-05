@@ -1,6 +1,6 @@
 "use client";
 
-import { Fan as FanIcon, Loader2, Power } from "lucide-react";
+import { Fan as FanIcon, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";

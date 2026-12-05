@@ -234,8 +234,6 @@ export function useSaveImmichSettings() {
 
 // Hook to test Immich connection
 export function useTestImmichConnection() {
-  const { family } = useFamilyStore();
-
   return useMutation({
     mutationFn: async (settings: { url: string; api_key: string }) => {
       // Try to fetch server info to test connection

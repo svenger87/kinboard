@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WidgetLoadFailed } from "@/components/widget-card";
 import Link from "next/link";
@@ -141,7 +140,6 @@ export function useWeekOverview(shared?: WeekOverviewSource) {
     const days = [];
     for (let i = 0; i < 7; i++) {
       const day = addDays(today, i);
-      const dayStr = day.toDateString();
 
       // Count events for this day
       const dayEvents = (events || []).filter((e) => {

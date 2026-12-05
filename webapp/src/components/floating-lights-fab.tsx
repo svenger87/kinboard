@@ -28,7 +28,6 @@ import {
   useDashboards,
   useHomeAssistantEntityStates,
   useLightControl,
-  useCallService,
 } from "@/hooks";
 import { useRooms } from "@/hooks/use-rooms-table";
 import { useCatalogue } from "@/hooks/use-catalogue";

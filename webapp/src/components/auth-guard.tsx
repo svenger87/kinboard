@@ -104,7 +104,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
       if (result) {
         console.log("Device session restored from hardware ID");
       }
-    } catch (e) {
+    } catch {
       // No existing device found, user needs to join
       console.log("No existing device found for this hardware ID");
     } finally {

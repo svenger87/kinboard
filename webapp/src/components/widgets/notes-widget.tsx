@@ -139,7 +139,7 @@ export function NotesWidget({
   const tCommon = useTranslations("common");
   const dateLocale = useDateFnsLocale();
   const { data: notes, isLoading, isError } = useNotes();
-  const { createNote, deleteNote, addNote, deleteNoteId, setDeleteNoteId, deleteDialog } = useNoteActions();
+  const { createNote, addNote, setDeleteNoteId, deleteDialog } = useNoteActions();
   // Drawn notes show their ink here, on the family's paper (Settings → Notes).
   const { data: savedDress } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
   const paperColor = notePaperColor(parseNoteDress(savedDress));

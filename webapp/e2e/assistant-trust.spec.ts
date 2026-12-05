@@ -669,7 +669,7 @@ function trustedBooking(opts: { trusted?: boolean; slow?: Promise<void>; lookupT
   };
   if (opts.insertThrows) {
     const insert = f.store.insert;
-    f.store.insert = async (row) => { void insert; throw new Error("Failed to store the action request: timeout"); };
+    f.store.insert = async () => { void insert; throw new Error("Failed to store the action request: timeout"); };
   }
   const run = (mark: () => void = () => {}) => requestPocketMoneyBooking({ familyId: FAMILY, tokenId: TOKEN, clientName: "Claude",
     body: { person_id: CHILD, amount: 5, type: "deposit" } }, markBefore(deps, BOOKING_SIDE_EFFECTS, mark));

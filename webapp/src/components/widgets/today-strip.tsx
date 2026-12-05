@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { format, startOfDay, endOfDay, isAfter } from "date-fns";
+import { startOfDay, endOfDay, isAfter } from "date-fns";
 import { useTranslations } from "next-intl";
 import { AlertCircle } from "lucide-react";
 import { useEvents, usePeople } from "@/hooks";

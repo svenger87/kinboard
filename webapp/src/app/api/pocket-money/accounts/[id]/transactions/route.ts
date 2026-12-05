@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import type { PocketMoneyTransactionInsert } from "@/types/database";
-import { familyIdFrom, rowInFamily, accountInFamily } from "@/lib/family-scope";
+import { familyIdFrom, accountInFamily } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
 import { bookPocketMoney, type RpcClient, type TransactionType } from "@/lib/pocket-money/booking";

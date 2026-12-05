@@ -63,7 +63,6 @@ export default function EinkaufenPage() {
     refetch,
     isOnline,
     isSyncing,
-    hasPendingSync,
     createItem,
     updateItem,
     deleteItem,
@@ -84,7 +83,7 @@ export default function EinkaufenPage() {
   const PULL_THRESHOLD = 80;
 
   // Use catalog search hook
-  const { data: catalogResults = [], isLoading: catalogLoading } = useCatalogSearch(inputValue, {
+  const { data: catalogResults = [] } = useCatalogSearch(inputValue, {
     enabled: inputValue.length >= 2,
   });
 

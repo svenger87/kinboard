@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ownConfig, type Inspect } from "./helpers/updater-container-stub";
-import { AIO1, AIO2, AIO3, AioRig, D1, D2, D3, NAME, NEXT } from "./helpers/updater-aio-stub";
+import { AIO1, AIO2, AIO3, AioRig, D2, D3, NAME, NEXT } from "./helpers/updater-aio-stub";
 
 /**
  * RFC-024 §4.7: kinboard-updater keeps the all-in-one image up to date, the

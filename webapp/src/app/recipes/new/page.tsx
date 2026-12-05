@@ -29,7 +29,6 @@ import {
 } from "@/components/ui/select";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "sonner";
-import { Separator } from "@/components/ui/separator";
 import { PageHeader } from "@/components/page-header";
 import { RecipeImagePicker } from "@/components/recipe-image-picker";
 import {
@@ -463,7 +462,7 @@ export default function NewRecipePage() {
                 <h2 className="text-lg font-semibold mb-4">{t("form.sectionIngredients")}</h2>
 
                 <div className="flex flex-col gap-2">
-                  {ingredients.map((ing, index) => (
+                  {ingredients.map((ing) => (
                     <div key={ing.id} className="flex items-center gap-2">
                       <GripVertical className="size-4 text-muted-foreground/50" />
                       <Input

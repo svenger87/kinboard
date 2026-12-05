@@ -82,10 +82,7 @@ import {
 } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import {
-  Tooltip,
-  TooltipContent,
   TooltipProvider,
-  TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { MonthView, WeekView } from "@/components/calendar";

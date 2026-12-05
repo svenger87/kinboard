@@ -1,4 +1,4 @@
-import type { ProposedItem, Rule, Signals } from "./types";
+import type { ProposedItem, Rule } from "./types";
 import { isSchoolBreakOn } from "./types";
 import { localMinutes } from "./engine";
 import { resolveRegion, subdivisionsOf } from "@/lib/holidays/region";

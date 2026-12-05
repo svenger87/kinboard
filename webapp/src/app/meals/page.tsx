@@ -3,7 +3,7 @@
 import { todayKey } from "@/lib/local-date";
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { getISOWeek } from "date-fns";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { toast } from "sonner";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -28,7 +28,6 @@ import {
   GripVertical,
   Search,
   X,
-  ListFilter,
   Grid3X3,
   List,
   Loader2,
@@ -52,8 +51,6 @@ import {
 } from "@dnd-kit/core";
 import {
   useSortable,
-  SortableContext,
-  verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Card, CardContent } from "@/components/ui/card";
@@ -116,7 +113,6 @@ import {
   useAddRecipeToShoppingList,
   useKeyboardShortcuts,
   useSwipeNavigation,
-  type CreateMealPlanEntryInput,
 } from "@/hooks";
 import { ErrorState } from "@/components/error-state";
 import { FAB } from "@/components/fab";
@@ -882,7 +878,7 @@ export default function MealPlannerPage() {
   // Handle bulk shopping list generation
   const handleGenerateShopping = async () => {
     try {
-      const count = await generateShopping.mutateAsync({
+      await generateShopping.mutateAsync({
         weekStart,
         selectedEntryIds:
           selectedShoppingEntries.size > 0
@@ -1178,7 +1174,6 @@ export default function MealPlannerPage() {
                   <div className="grid grid-cols-[80px_repeat(7,1fr)] gap-2 min-w-[800px]">
                     <div />
                     {weekDates.map((date) => {
-                      const d = new Date(date);
                       const isToday = date === today;
                       return (
                         <div

@@ -20,7 +20,6 @@ import {
   Plus,
   Loader2,
   Printer,
-  Share2,
   Flame,
   CalendarPlus,
 } from "lucide-react";

@@ -6,7 +6,7 @@ import { genericHaEnergyDriver } from "./drivers/generic-ha-energy";
 
 /** Returns 1 if at least one core energy sensor is configured, else 0. */
 function useEnergyConfigured(): { count: number | undefined; loading: boolean } {
-  const { data: haSettings, isPending } = useHomeAssistantStatus();
+  const { isPending } = useHomeAssistantStatus();
   const energyConfig = useEnergyConfig();
   if (isPending) return { count: undefined, loading: true };
   const configured = genericHaEnergyDriver.isConfigured(energyConfig);

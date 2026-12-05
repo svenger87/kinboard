@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -11,7 +11,6 @@ import {
   Cake,
   Plus,
   Calendar,
-  Bell,
   Gift,
   PartyPopper,
   Trash2,
@@ -602,7 +601,7 @@ export default function BirthdaysPage() {
                                 </div>
                                 {/* Birthday dots */}
                                 <div className="flex gap-0.5 justify-center min-h-[8px]">
-                                  {birthdaysInMonth.slice(0, 4).map((b, i) => {
+                                  {birthdaysInMonth.slice(0, 4).map((b) => {
                                     const person = getPerson(b.person_id);
                                     return (
                                       <div
@@ -836,9 +835,7 @@ export default function BirthdaysPage() {
                       const date = parseBirthdayDate(birthday.date);
                       const daysUntil = getDaysUntilBirthday(date);
                       const upcomingAge = getUpcomingAge(date);
-                      const person = getPerson(birthday.person_id);
                       const isToday = daysUntil === 0;
-                      const isSoon = daysUntil <= 7;
 
                       return (
                         <motion.div

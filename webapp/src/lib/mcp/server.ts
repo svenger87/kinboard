@@ -59,7 +59,7 @@ import { DELETE as stopTimerRoute } from "@/app/api/integration/v1/timers/[id]/r
 import { MAX_ACTIVE_TIMERS, MAX_TIMER_LABEL, MAX_TIMER_SECONDS } from "@/lib/timers";
 import { GET as recycleBin } from "@/app/api/integration/v1/recycle-bin/route";
 import { POST as restoreRoute } from "@/app/api/integration/v1/recycle-bin/[type]/[id]/restore/route";
-import { MAX_DELETED_ITEMS, RESTORE_TYPE_NAMES, type RestoreType } from "@/lib/integration-recycle-bin";
+import { MAX_DELETED_ITEMS, RESTORE_TYPE_NAMES } from "@/lib/integration-recycle-bin";
 import { GET as schedule } from "@/app/api/integration/v1/schedule/route";
 import { GET as birthdaysRoute, POST as addBirthdayRoute } from "@/app/api/integration/v1/birthdays/route";
 import { PATCH as birthdayPatch, DELETE as birthdayDelete } from "@/app/api/integration/v1/birthdays/[id]/route";

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import type { PocketMoneyWithdrawalRequestInsert } from "@/types/database";
-import { familyIdFrom, rowInFamily, accountInFamily } from "@/lib/family-scope";
+import { familyIdFrom, accountInFamily } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 
 export const dynamic = "force-dynamic";

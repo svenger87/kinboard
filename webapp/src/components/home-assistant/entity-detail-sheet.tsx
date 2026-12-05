@@ -37,7 +37,6 @@ import {
   binarySensorStateKey,
   humanizeAttributeKey,
   isPlumbingAttribute,
-  isSecretText,
   longTailStateWord,
   personNameFromEntityId,
   timerSecondsLeft,

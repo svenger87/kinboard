@@ -271,7 +271,7 @@ function initSolitaire(root: HTMLElement) {
       }
       const tops: number[] = [];
       let y = 0;
-      pile.forEach((card, i) => {
+      pile.forEach((card) => {
         tops.push(y);
         y += card.faceUp ? upFan : downFan;
       });

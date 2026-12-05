@@ -20,7 +20,7 @@ import { readLook } from "@/lib/pocket-money/creatures/look";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { placeRoamers, poke, pose, roamWeather, snowAfter, stepRoamers, type Platform, type RoamEvent, type Roamer } from "@/lib/creatures/roam";
 import { useFloorWeather } from "@/stores/home-weather";
-import type { Creature, PocketMoneyAccount, Person } from "@/types/database";
+import type { Creature, Person } from "@/types/database";
 
 /**
  * The children's creatures on Home (Settings -> Creatures -> On Home, off
@@ -389,7 +389,6 @@ function CreatureFloor({ kids, still, placement, dim = false }: FloorProps) {
             tier={c.tier}
             size={size}
             lying={lying.get(c.person.id) ?? false}
-            still={still}
             umbrella={wet ? (stormy ? "storm" : "rain") : null}
             register={(outer, inner, shadow, towel, snow) => {
               if (outer && inner && shadow && towel && snow) elements.current.set(c.person.id, { outer, inner, shadow, towel, snow });
@@ -412,7 +411,6 @@ function FloorCreature({
   tier,
   size,
   lying,
-  still,
   umbrella,
   register,
   registerBurst,
@@ -423,7 +421,6 @@ function FloorCreature({
   tier: number;
   size: number;
   lying: Lying | false;
-  still: boolean;
   /** Rain: an umbrella over it, in the child's colour; a storm shakes it. */
   umbrella: "rain" | "storm" | null;
   register: (outer: HTMLElement | null, inner: HTMLElement | null, shadow: HTMLElement | null, towel: HTMLElement | null, snow: HTMLElement | null) => void;
@@ -431,7 +428,6 @@ function FloorCreature({
   onTap: () => void;
 }) {
   const t = useTranslations("creaturesOnHome");
-  const tPM = useTranslations("pocketMoney");
   const mood = useCreatureMood(person.id);
   const { ownedFor } = useOwnedItems();
   const festive = useFestivalLook();
@@ -502,7 +498,6 @@ function FloorCreature({
   // Eyes closed only once lying down to sleep: walking to bed it is still
   // awake, and on its towel in the sun it is happy.
   const shownMood = lying === "sleep" ? "sleepy" : lying === "sun" ? "happy" : mood === "sleepy" ? "normal" : mood;
-  const stageName = tPM(`species.${creature.species}.tier${tier}` as never);
 
   return (
     <>
