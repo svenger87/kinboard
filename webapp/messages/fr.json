@@ -179,7 +179,7 @@
       "lessonsOn": "À l’école {day}",
       "lessonsBring": "À emporter : {items}",
       "triviaLabel": "Question quiz",
-      "triviaCredit": "Questions : Open Trivia Database (opentdb.com), CC BY-SA 4.0, en anglais",
+      "triviaCredit": "Questions : {source} ({url}), {licence}",
       "holidayUntil": "jusqu'au {date}",
       "energySolar": "Solaire",
       "energyBattery": "Batterie",
@@ -1588,6 +1588,9 @@
       },
       "showTriviaLabel": "Question quiz",
       "showTriviaDescription": "Une question quiz qui défile sous les actualités avec toutes ses réponses ; les mauvaises sont barrées une à une jusqu'à ce qu'il ne reste que la bonne",
+      "triviaLanguageLabel": "Langue des questions quiz",
+      "triviaLanguageDescription": "La langue des questions sur la carte de l'écran de veille et dans le jeu Trivia. Automatique suit la langue du tableau ; lorsqu'il n'existe pas de banque de questions dans cette langue, les questions sont en anglais",
+      "triviaLanguageAuto": "Automatique",
       "showPhotoInfoLabel": "Informations sur la photo",
       "showPhotoInfoDescription": "Sous chaque photo, le jour où elle a été prise et le lieu, lorsque la source les connaît, ainsi que sa légende",
       "weatherEffectsLabel": "Effets météo",
@@ -4106,6 +4109,7 @@
       "screensaver_panel-color": "couleur des panneaux, gris, argent, blanc, noir, graphite, fond",
       "screensaver_panel-text-color": "couleur du texte, texte noir, texte blanc, écriture",
       "screensaver_trivia": "quiz, le saviez-vous, questions, culture générale, jeu",
+      "screensaver_trivia-language": "langue du quiz, langue des questions, langue, français, anglais, language",
       "screensaver_photo-info": "informations photo, date de prise, quand, où, lieu, légende, métadonnées",
       "screensaver_weather-effects": "effets météo, neige, pluie, givre, brouillard, orage, animation, météo",
       "screensaver_night": "nuit, sombre, atténué, coucher, horloge seule, marquage",
@@ -6522,8 +6526,8 @@
       "end0": "🌱 Continuez à vous entraîner !",
       "endScore": "{correct} sur 10 · {points} points",
       "endSub": "Meilleure série : {streak} 🔥 · Meilleur score : {best} points",
-      "how": "Comment jouer : choisissez une catégorie et une difficulté, puis répondez à 10 questions. Chaque bonne réponse rapporte 100 points, et les séries donnent des bonus — jusqu'où ira votre série ? Les questions ne se répètent pas avant que vous les ayez toutes vues. Les questions sont en anglais.",
-      "credit": "Questions : Open Trivia Database (opentdb.com), CC BY-SA 4.0."
+      "how": "Comment jouer : choisissez une catégorie et une difficulté, puis répondez à 10 questions. Chaque bonne réponse rapporte 100 points, et les séries donnent des bonus — jusqu'où ira votre série ? Les questions ne se répètent pas avant que vous les ayez toutes vues. La langue des questions peut être choisie.",
+      "credit": "Questions : {source} ({url}), {licence}."
     },
     "solitaire": {
       "name": "Solitaire",

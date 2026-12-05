@@ -1,13 +1,17 @@
 # Trivia question bank — source and licence
 
-`bank.json` in this folder holds 4,494 multiple-choice questions from the
-**Open Trivia Database**, <https://opentdb.com/>, © its contributors and
-licensed under **CC BY-SA 4.0**
+`bank.json` in this folder holds the English bank: 4,494 multiple-choice
+questions from the **Open Trivia Database**, <https://opentdb.com/>,
+© its contributors and licensed under **CC BY-SA 4.0**
 (<https://creativecommons.org/licenses/by-sa/4.0/>).
 
-It is the one copy of the bank in the app: the Trivia game
+Each bank lives in exactly one copy, here. The Trivia game
 (`src/plugins/games/trivia`) and the screensaver's trivia card
-(`/api/trivia`) both read it.
+(`/api/trivia`) both read the banks through the registry in `banks.ts`
+in this folder, which serves the bank for the family's trivia language
+(Settings -> Screensaver): an explicit choice wins, Automatic follows
+the board's language, and a language with no bank gets the English
+questions.
 
 ## Changes from the source
 
@@ -28,9 +32,10 @@ translations.
 contributors, licensed under **CC BY-SA 4.0** as well. The questions are
 the selection of 12 February 2022, kept in a copy of the site's downloads
 at <https://github.com/Zeuh/OpenQuizzDB>; each quizz's category is the
-one the site's listing gave it at the time. Neither the screensaver card
-nor the game reads it yet: it is the data half of letting the questions
-follow the board's language, which lands separately.
+one the site's listing gave it at the time. The screensaver card and
+the game both read it, through the registry in `banks.ts`: it is the
+bank a family gets when its trivia language is French, or when the
+board's language is French and the choice is Automatic.
 
 ## Changes from the OpenQuizzDB source
 

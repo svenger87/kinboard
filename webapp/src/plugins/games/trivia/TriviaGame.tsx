@@ -1,26 +1,50 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
-import bankJson from "@/lib/trivia/bank.json";
+import { useScreensaverSettings } from "@/hooks/use-screensaver-settings";
+import {
+  loadTriviaBank,
+  resolveTriviaBankLanguage,
+  triviaBankSource,
+  type TriviaBank,
+} from "@/lib/trivia/banks";
 
 /**
  * Trivia: pick a category and difficulty, answer 10 questions,
- * streaks earn bonus points. The question bank is the Open Trivia
- * Database set (CC BY-SA 4.0, see lib/trivia/NOTICE.md) baked into
- * the app, the same copy the screensaver draws from. No network.
+ * streaks earn bonus points. The question bank is the one for the
+ * family's trivia language (Settings -> Screensaver; the registry
+ * and the rule are lib/trivia/banks.ts, shared with the screensaver
+ * card), baked into the app — sources and licences in
+ * lib/trivia/NOTICE.md. No network.
  */
 export function TriviaGame() {
   const rootRef = useRef<HTMLDivElement>(null);
 
   const t = useTranslations("games.trivia") as unknown as Translate;
+  const locale = useLocale();
+  const { settings, isLoading } = useScreensaverSettings();
+  const language = resolveTriviaBankLanguage(settings.triviaLanguage, locale);
+  const source = triviaBankSource(language);
 
   useEffect(() => {
-    if (!rootRef.current) return;
-    return initTrivia(rootRef.current, t);
-  }, [t]);
+    // Wait for the family's settings: they carry the trivia language,
+    // and starting on the wrong bank only to swap it a moment later
+    // would rebuild the setup panel under the player.
+    if (!rootRef.current || isLoading) return;
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+    void loadTriviaBank(language).then((bank) => {
+      if (cancelled || !rootRef.current) return;
+      cleanup = initTrivia(rootRef.current, t, bank);
+    });
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [t, language, isLoading]);
 
   return (
     <div ref={rootRef} className="kb-game kb-game-trivia">
@@ -67,19 +91,12 @@ export function TriviaGame() {
       </div>
 
       <div className="how">{t("how")}</div>
-      <div className="how credit">{t("credit")}</div>
+      <div className="how credit">{t("credit", { source: source.name, url: source.url, licence: source.licence })}</div>
     </div>
   );
 }
 
-type TriviaBank = {
-  cats: string[];
-  /** [category, difficulty, question, correct, wrong, wrong, wrong] */
-  qs: [number, number, string, string, string, string, string][];
-};
-const QBANK = bankJson as unknown as TriviaBank;
-
-function initTrivia(root: HTMLElement, t: Translate) {
+function initTrivia(root: HTMLElement, t: Translate, QBANK: TriviaBank) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
 
   const DIFFNAMES = [t("easy"), t("medium"), t("hard")];

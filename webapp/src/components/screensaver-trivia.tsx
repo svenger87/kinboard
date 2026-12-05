@@ -4,6 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Lightbulb } from "lucide-react";
 import { SectionLabel } from "@/components/screensaver-rows";
+import {
+  DEFAULT_TRIVIA_BANK_LANGUAGE,
+  triviaBankSource,
+  type TriviaBankSource,
+} from "@/lib/trivia/banks";
 
 interface TriviaQuestion {
   q: string;
@@ -47,8 +52,10 @@ function shuffled<T>(items: T[]): T[] {
  * news list (or in its place, when the news is off) with every one of its
  * answers shown, and the wrong answers are crossed out one by one until
  * only the correct one is left. Questions come from /api/trivia, which
- * samples the Open Trivia DB bank baked into the app, so the screensaver
- * needs no internet for them. Settings -> Screensaver -> Trivia.
+ * samples the bank for the family's trivia language (the registry and
+ * the rule are lib/trivia/banks.ts), baked into the app, so the
+ * screensaver needs no internet for them. Settings -> Screensaver ->
+ * Trivia.
  *
  * Mounted only while the option is on, so a family without it fetches
  * nothing for the screensaver.
@@ -56,6 +63,7 @@ function shuffled<T>(items: T[]): T[] {
 export function ScreensaverTrivia({ large }: { large: boolean }) {
   const t = useTranslations("components.screensaver");
   const [questions, setQuestions] = useState<TriviaQuestion[]>([]);
+  const [source, setSource] = useState<TriviaBankSource | null>(null);
   const [index, setIndex] = useState(0);
   const [eliminated, setEliminated] = useState(0);
   const fetching = useRef(false);
@@ -66,9 +74,10 @@ export function ScreensaverTrivia({ large }: { large: boolean }) {
     try {
       const res = await fetch(`/api/trivia?count=${BATCH}`);
       if (!res.ok) return;
-      const data = (await res.json()) as { questions?: TriviaQuestion[] };
+      const data = (await res.json()) as { questions?: TriviaQuestion[]; source?: TriviaBankSource };
       if (data.questions && data.questions.length > 0) {
         setQuestions(data.questions);
+        setSource(data.source ?? null);
         setIndex(0);
         setEliminated(0);
       }
@@ -124,6 +133,9 @@ export function ScreensaverTrivia({ large }: { large: boolean }) {
   const struck = new Set(round.strikeOrder.slice(0, eliminated));
   const done = eliminated >= round.strikeOrder.length;
   const category = current.c.replace(/^(Entertainment|Science): /, "");
+  // The credit names the bank this batch came from; the English bank is
+  // the fallback for a response that doesn't name one.
+  const credit = source ?? triviaBankSource(DEFAULT_TRIVIA_BANK_LANGUAGE);
 
   return (
     <div className="flex flex-col gap-2 landscape:lg:gap-3" data-testid="screensaver-trivia">
@@ -161,8 +173,11 @@ export function ScreensaverTrivia({ large }: { large: boolean }) {
             );
           })}
         </ul>
-        {/* The bank is CC BY-SA 4.0: its source is credited wherever a question shows. */}
-        <p className={`mt-2 panel-fg-60 ${large ? "text-sm" : "text-[10px]"}`}>{t("triviaCredit")}</p>
+        {/* The bank is CC BY-SA 4.0: its source is credited wherever a question shows —
+            the bank the questions actually came from, which the route names. */}
+        <p className={`mt-2 panel-fg-60 ${large ? "text-sm" : "text-[10px]"}`}>
+          {t("triviaCredit", { source: credit.name, url: credit.url, licence: credit.licence })}
+        </p>
       </div>
     </div>
   );

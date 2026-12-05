@@ -179,7 +179,7 @@
       "lessonsOn": "{day} 在学校",
       "lessonsBring": "带：{items}",
       "triviaLabel": "趣味问答",
-      "triviaCredit": "题目：Open Trivia Database（opentdb.com），CC BY-SA 4.0，英文",
+      "triviaCredit": "题目：{source}（{url}），{licence}",
       "holidayUntil": "至 {date}",
       "energySolar": "太阳能",
       "energyBattery": "电池",
@@ -1588,6 +1588,9 @@
       },
       "showTriviaLabel": "冷知识",
       "showTriviaDescription": "在新闻下方轮换显示一道趣味问答并给出全部选项；错误选项会逐个划掉，直到只剩下正确答案",
+      "triviaLanguageLabel": "问答语言",
+      "triviaLanguageDescription": "屏保卡片和 Trivia 游戏中题目的语言。自动模式跟随看板语言；某种语言没有题库时，使用英文题目",
+      "triviaLanguageAuto": "自动",
       "showPhotoInfoLabel": "照片信息",
       "showPhotoInfoDescription": "在每张照片下方显示拍摄日期、地点（来源有记录时）和说明文字",
       "weatherEffectsLabel": "天气效果",
@@ -4155,6 +4158,7 @@
       "creatures_rewards": "奖励，积分，任务积分，兑换，奖品，零食",
       "theme_festivals": "节日，圣诞节，将临期，圣尼古拉斯，圣马丁，灯笼，雪橇，圣诞老人，装饰，假日，季节性，除夕，烟花，五彩纸屑",
       "screensaver_trivia": "冷知识，问答，你知道吗，问题，常识，游戏",
+      "screensaver_trivia-language": "冷知识语言，问答语言，问题语言，语言，法语，英语",
       "screensaver_photo-info": "照片信息，拍摄日期，时间，地点，位置，说明，元数据"
     }
   },
@@ -6522,8 +6526,8 @@
       "end0": "🌱 继续加油！",
       "endScore": "答对 {correct}/10 · {points} 分",
       "endSub": "最长连对：{streak} 🔥 · 历史最高分：{best} 分",
-      "how": "玩法：选择类别和难度，然后回答 10 道题。答对一题得 100 分，连对还有额外加分——你能连对多少题？看完全部题目之前不会重复出题。题目为英文。",
-      "credit": "题目：Open Trivia Database（opentdb.com），CC BY-SA 4.0。"
+      "how": "玩法：选择类别和难度，然后回答 10 道题。答对一题得 100 分，连对还有额外加分——你能连对多少题？看完全部题目之前不会重复出题。题目为可以选择的语言。",
+      "credit": "题目：{source}（{url}），{licence}。"
     },
     "solitaire": {
       "name": "接龙",

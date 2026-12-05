@@ -39,6 +39,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useCreatureBedtime } from "@/hooks/use-creature-mood";
 import { formatClock } from "@/lib/creature-mood";
+import { TRIVIA_BANK_LANGUAGES, parseTriviaLanguageSetting } from "@/lib/trivia/banks";
+import { localeEntry } from "@/i18n/locales";
 import { ScreensaverLayoutNote } from "@/components/layouts/screensaver-layout-note";
 import { SCREENSAVER_PREVIEW_EVENT } from "@/lib/screensaver-gate";
 
@@ -134,6 +136,18 @@ export default function ScreensaverSettingsPage() {
   const panelColor = screensaverPanelColor(settings.panelColor);
   const panelTextColor = screensaverPanelTextColor(settings.panelTextColor, panelColor);
 
+  // The trivia questions' language: "auto" or a bank's code, stored as
+  // picked — lib/trivia/banks.ts reads it back strictly, so a stored
+  // code whose bank is gone falls back to auto rather than stranding
+  // the family. The choices come from the bank registry, so a new bank
+  // appears here the day it lands.
+  const handleTriviaLanguageChange = (value: string) => {
+    updateSettings.mutate({
+      key: "screensaver",
+      value: { ...settings, triviaLanguage: value },
+    });
+  };
+
   const handlePanelColorChange = (value: ScreensaverPanelColor) => {
     updateSettings.mutate({
       key: "screensaver",
@@ -207,6 +221,27 @@ export default function ScreensaverSettingsPage() {
               <p className="text-xs text-muted-foreground">{t("showTriviaDescription")}</p>
             </div>
             <Switch id="screensaver-trivia" checked={settings.showTrivia ?? false} onCheckedChange={(value) => updateDisplayOption("showTrivia", value)} disabled={updateSettings.isPending} />
+          </div>
+          <div id="trivia-language" data-setting="trivia-language" className="flex items-center justify-between gap-4">
+            <div>
+              <Label htmlFor="screensaver-trivia-language">{t("triviaLanguageLabel")}</Label>
+              <p className="text-xs text-muted-foreground">{t("triviaLanguageDescription")}</p>
+            </div>
+            <Select
+              value={parseTriviaLanguageSetting(settings.triviaLanguage)}
+              onValueChange={handleTriviaLanguageChange}
+              disabled={updateSettings.isPending}
+            >
+              <SelectTrigger id="screensaver-trivia-language" className="w-44" data-testid="screensaver-trivia-language">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">{t("triviaLanguageAuto")}</SelectItem>
+                {TRIVIA_BANK_LANGUAGES.map((code) => (
+                  <SelectItem key={code} value={code}>{localeEntry(code)?.native ?? code}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div id="weather-effects" data-setting="weather-effects" className="flex items-center justify-between gap-4">
             <div>

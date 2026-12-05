@@ -19,6 +19,7 @@ const bankFr = JSON.parse(readFileSync("src/lib/trivia/bank.fr.json", "utf8")) a
   qs: unknown[][];
 };
 const route = readFileSync("src/app/api/trivia/route.ts", "utf8");
+const banks = readFileSync("src/lib/trivia/banks.ts", "utf8");
 const component = readFileSync("src/components/screensaver-trivia.tsx", "utf8");
 
 test("every bank question carries three wrong answers beside the correct one", () => {
@@ -70,19 +71,24 @@ test("the French bank's source and licence are noted beside it", () => {
 
 test("the trivia API returns the full choice set", () => {
   expect(route).toMatch(/wrong: \[w1, w2, w3\]/);
-  expect(route).toMatch(/\[number, number, string, string, string, string, string\]/);
+  // The packed row shape itself is defined once, with the banks.
+  expect(banks).toMatch(/\[number, number, string, string, string, string, string\]/);
 });
 
-test("one copy of the bank, with its source and licence beside it", () => {
+test("one copy of each bank, with its source and licence beside it", () => {
   expect(existsSync("src/lib/trivia-questions.json")).toBe(false);
   expect(existsSync("src/plugins/games/trivia/bank.json")).toBe(false);
-  expect(route).toContain('from "@/lib/trivia/bank.json"');
-  expect(readFileSync("src/plugins/games/trivia/TriviaGame.tsx", "utf8")).toContain('from "@/lib/trivia/bank.json"');
+  expect(existsSync("src/plugins/games/trivia/bank.fr.json")).toBe(false);
+  // Both consumers read the banks through the one registry, never a
+  // bank file of their own.
+  expect(route).toContain('from "@/lib/trivia/banks"');
+  expect(readFileSync("src/plugins/games/trivia/TriviaGame.tsx", "utf8")).toContain('from "@/lib/trivia/banks"');
+  expect(route).not.toContain("bank.json");
   const notice = readFileSync("src/lib/trivia/NOTICE.md", "utf8");
   expect(notice).toContain("Open Trivia Database");
   expect(notice).toContain("CC BY-SA 4.0");
   // The screensaver card credits the source wherever it shows a question.
-  expect(component).toContain('t("triviaCredit")');
+  expect(component).toContain('t("triviaCredit", {');
 });
 
 test("the component renders every choice from the start", () => {

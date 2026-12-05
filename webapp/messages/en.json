@@ -179,7 +179,7 @@
       "lessonsOn": "At school on {day}",
       "lessonsBring": "Bring: {items}",
       "triviaLabel": "Trivia",
-      "triviaCredit": "Questions: Open Trivia Database (opentdb.com), CC BY-SA 4.0",
+      "triviaCredit": "Questions: {source} ({url}), {licence}",
       "holidayUntil": "until {date}",
       "energySolar": "Solar",
       "energyBattery": "Battery",
@@ -1588,6 +1588,9 @@
       },
       "showTriviaLabel": "Trivia",
       "showTriviaDescription": "A rotating trivia question under the news with all its answers shown; the wrong ones are crossed out one by one until only the correct answer is left",
+      "triviaLanguageLabel": "Trivia language",
+      "triviaLanguageDescription": "The language of the questions on the screensaver card and in the Trivia game. Automatic follows the board's language; a language with no question bank falls back to English",
+      "triviaLanguageAuto": "Automatic",
       "showPhotoInfoLabel": "Photo information",
       "showPhotoInfoDescription": "Under each photo, the day it was taken and the place, where the source knows them, and its caption",
       "weatherEffectsLabel": "Weather effects",
@@ -4106,6 +4109,7 @@
       "screensaver_panel-color": "panel colour, panel color, box colour, grey, gray, silver, white, black, graphite, background colour",
       "screensaver_panel-text-color": "panel text colour, panel text color, font colour, writing colour, black text, white text",
       "screensaver_trivia": "trivia, quiz, did you know, questions, general knowledge, game",
+      "screensaver_trivia-language": "trivia language, quiz language, question language, language, french, français, english",
       "screensaver_photo-info": "photo information, date taken, when, where, place, location, caption, metadata",
       "screensaver_weather-effects": "weather effects, snow, rain, frost, fog, storm, animation, weather",
       "screensaver_night": "night, dark, dim, bedtime, sleep, clock only, burn-in",
@@ -6523,7 +6527,7 @@
       "endScore": "{correct} of 10 correct · {points} points",
       "endSub": "Best streak: {streak} 🔥 · All-time best score: {best} points",
       "how": "How to play: pick a category and difficulty, then answer 10 questions. Right answers earn 100 points, and streaks earn bonus points — how long a streak can you build? Questions won't repeat until you've seen them all.",
-      "credit": "Questions: Open Trivia Database (opentdb.com), CC BY-SA 4.0."
+      "credit": "Questions: {source} ({url}), {licence}."
     },
     "solitaire": {
       "name": "Solitaire",
