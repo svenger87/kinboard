@@ -26,8 +26,8 @@ interface BirthdayWidgetProps {
   className?: string;
 }
 
-export function calculateUpcomingAge(birthDate: Date): number {
-  const nextBirthday = getNextBirthday(birthDate);
+export function calculateUpcomingAge(birthDate: Date, now: Date = new Date()): number {
+  const nextBirthday = getNextBirthday(birthDate, now);
   return nextBirthday.getFullYear() - birthDate.getFullYear();
 }
 
@@ -186,7 +186,7 @@ export function BirthdayWidget({
                   {/* No birth year stored means no age to announce - see hasBirthYear. */}
                   <p className="truncate text-sm font-medium">
                     {hasBirthYear(birthday.date)
-                      ? t("turnsAge", { name: birthday.name, age: calculateUpcomingAge(birthday.date) })
+                      ? t("turnsAge", { name: birthday.name, age: calculateUpcomingAge(birthday.date, new Date(today)) })
                       : birthday.name}
                   </p>
                   <p className="text-xs text-muted-foreground tabular-nums">{formatDay(birthday.date, intlLocale, "dayMonth")}</p>

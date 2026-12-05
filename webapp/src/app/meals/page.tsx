@@ -1,6 +1,7 @@
 "use client";
 
-import { todayKey } from "@/lib/local-date";
+import { useFamilyDisplayZone } from "@/hooks/use-family-time";
+import { familyToday, familyTodayKey } from "@/lib/family-wall-time";
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { getISOWeek } from "date-fns";
 import { motion } from "framer-motion";
@@ -610,7 +611,10 @@ export default function MealPlannerPage() {
   const mealTypeLabel = (type: MealType) => t(`mealType.${type}` as "mealType.breakfast");
 
   // State - default to list on mobile, grid on desktop
-  const [currentDate, setCurrentDate] = useState(new Date());
+  // The family's today (#700) until a week is picked: null = this week.
+  const familyZone = useFamilyDisplayZone();
+  const [pickedDate, setCurrentDate] = useState<Date | null>(null);
+  const currentDate = pickedDate ?? familyToday(familyZone);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   // Auto-switch to appropriate view based on screen size
@@ -714,7 +718,7 @@ export default function MealPlannerPage() {
   };
 
   const goToCurrentWeek = () => {
-    setCurrentDate(new Date());
+    setCurrentDate(null);
   };
 
   // Format week range for display
@@ -734,11 +738,11 @@ export default function MealPlannerPage() {
   }, [weekDates, intlLocale]);
 
   // Check if showing current week
-  const currentWeekStart = getWeekStart(new Date(), weekStartsOn);
+  const currentWeekStart = getWeekStart(familyToday(familyZone), weekStartsOn);
   const isCurrentWeek = currentWeekStart === weekStart;
 
   // Get today's date string
-  const today = todayKey();
+  const today = familyTodayKey(familyZone);
 
   // Handle add meal click
   const handleAddClick = (date: string, mealType: MealType) => {

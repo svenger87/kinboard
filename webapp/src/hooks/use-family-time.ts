@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useSetting } from "@/hooks/use-supabase-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { isValidTimeZone } from "@/lib/integration-event-input";
@@ -13,18 +14,39 @@ import {
 } from "@/lib/family-wall-time";
 
 /**
- * The zone the board draws in (#700): the family's `timezone` setting
- * (Settings → Language), or undefined -- this device's own -- when the family
- * has not picked one or while the setting loads.
+ * The family's time zone in the browser, falling back as lib/family-time.ts
+ * does on the server: the family's `timezone` setting, else the server's own
+ * (/api/time-zone, asked only when the family has none), else -- while that
+ * loads -- undefined, this device's.
  *
- * Deliberately not useFamilyTimeZone's fallback to the server's zone: an
- * install without `TZ` runs on Europe/Berlin, and a family elsewhere that
- * never picked a zone would otherwise see every calendar time move. Without a
- * setting, every screen keeps showing its own time, as it always did.
+ * One rule for the whole board (#700). The reminder jobs, quiet hours, the
+ * task "today" and the database's family_time_zone() all fall back to the
+ * server's zone, so a family that never picked one gets its reminders, its
+ * done tasks and its screens on the same clock. Settings -> Language names
+ * that zone on the Automatic choice.
+ */
+export function useFamilyTimeZone(): string | undefined {
+  const { data: saved, isSuccess } = useSetting<unknown>(SETTINGS_KEYS.timezone, null);
+  const family = isValidTimeZone(saved) ? saved : null;
+  const { data: server } = useQuery({
+    queryKey: ["server-time-zone"],
+    queryFn: async () => {
+      const res = await fetch("/api/time-zone");
+      if (!res.ok) throw new Error("Failed to load the server's time zone");
+      return ((await res.json()) as { server: string }).server;
+    },
+    staleTime: Infinity,
+    enabled: isSuccess && family === null,
+  });
+  return family ?? (isValidTimeZone(server) ? server : undefined);
+}
+
+/**
+ * The zone the board draws in (#700): useFamilyTimeZone's, the same as the
+ * reminders and tasks use; undefined (this device's own) only while it loads.
  */
 export function useFamilyDisplayZone(): string | undefined {
-  const { data } = useSetting<unknown>(SETTINGS_KEYS.timezone, null);
-  return isValidTimeZone(data) ? data : undefined;
+  return useFamilyTimeZone();
 }
 
 export interface FamilyTime {

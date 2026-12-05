@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useFamilyDisplayZone } from "@/hooks/use-family-time";
+import { toFamilyWall } from "@/lib/family-wall-time";
 import { motion } from "framer-motion";
 import {
   GraduationCap,
@@ -88,8 +90,9 @@ export function getSubjectIcon(subject: string): LucideIcon {
   return SUBJECT_CONFIG[subject]?.icon || SUBJECT_CONFIG.default.icon;
 }
 
-function getCurrentPeriod(schedule: TimeSlot[]): number | null {
-  const now = new Date();
+// `now` in each of these is the family's wall time (lib/family-wall-time.ts,
+// #700): lessons are "HH:MM" on the family's clock.
+function getCurrentPeriod(schedule: TimeSlot[], now: Date): number | null {
   const currentTime = `${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
 
   for (const slot of schedule) {
@@ -100,8 +103,7 @@ function getCurrentPeriod(schedule: TimeSlot[]): number | null {
   return null;
 }
 
-export function getPeriodProgress(slot: TimeSlot): number {
-  const now = new Date();
+export function getPeriodProgress(slot: TimeSlot, now: Date): number {
   const [startH, startM] = slot.start.split(":").map(Number);
   const [endH, endM] = slot.end.split(":").map(Number);
   const startMinutes = startH * 60 + startM;
@@ -112,16 +114,14 @@ export function getPeriodProgress(slot: TimeSlot): number {
   return Math.min(100, Math.max(0, ((nowMinutes - startMinutes) / total) * 100));
 }
 
-export function getRemainingMinutes(slot: TimeSlot): number {
-  const now = new Date();
+export function getRemainingMinutes(slot: TimeSlot, now: Date): number {
   const [endH, endM] = slot.end.split(":").map(Number);
   const endMinutes = endH * 60 + endM;
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   return Math.max(0, endMinutes - nowMinutes);
 }
 
-function getNextPeriod(schedule: TimeSlot[]): TimeSlot | null {
-  const now = new Date();
+function getNextPeriod(schedule: TimeSlot[], now: Date): TimeSlot | null {
   const currentTime = `${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
 
   const upcoming = schedule
@@ -174,7 +174,11 @@ export interface ScheduleSource {
 export function useScheduleDay(propPersonId: string | undefined, shared?: ScheduleSource) {
   const t = useTranslations("scheduleWidget");
   const intlLocale = useIntlLocale();
-  const [currentTime, setCurrentTime] = useState(new Date());
+  // The family's clock (#700): which day it is, whether the evening preview
+  // is on, and which lesson is running. Ticks every minute as an instant.
+  const zone = useFamilyDisplayZone();
+  const [tick, setTick] = useState(() => Date.now());
+  const currentTime = useMemo(() => toFamilyWall(tick, zone), [tick, zone]);
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
   const ownPeople = usePeople({ enabled: !shared });
   const people = shared ? shared.people : ownPeople.data;
@@ -193,7 +197,7 @@ export function useScheduleDay(propPersonId: string | undefined, shared?: Schedu
 
   // Which days have no school: the server's rule (lib/school-day-rule.ts),
   // fed the family's holidays, from today to as far as the next-school-day
-  // preview looks. The device's local date, as the rest of the widget uses.
+  // preview looks. The family's date, as the rest of the widget uses.
   const todayKey = toLocalDateKey(currentTime);
   const { breaks, isLoading: loadingBreaks } = useSchoolBreaks(
     todayKey,
@@ -202,7 +206,7 @@ export function useScheduleDay(propPersonId: string | undefined, shared?: Schedu
 
   // Update every minute
   useEffect(() => {
-    const interval = setInterval(() => setCurrentTime(new Date()), 60000);
+    const interval = setInterval(() => setTick(Date.now()), 60000);
     return () => clearInterval(interval);
   }, []);
 
@@ -250,8 +254,8 @@ export function useScheduleDay(propPersonId: string | undefined, shared?: Schedu
   const personName = person?.name || t("title");
   const personColor = person?.color || "#a855f7";
 
-  const currentPeriod = getCurrentPeriod(todaySchedule);
-  const nextPeriod = getNextPeriod(todaySchedule);
+  const currentPeriod = getCurrentPeriod(todaySchedule, currentTime);
+  const nextPeriod = getNextPeriod(todaySchedule, currentTime);
   const currentSlot = todaySchedule.find((s) => s.period === currentPeriod);
 
   // Check if school day is over
@@ -265,6 +269,8 @@ export function useScheduleDay(propPersonId: string | undefined, shared?: Schedu
   const noScheduleToday = todaySchedule.length === 0;
 
   return {
+    /** Now on the family's clock, for the lesson's progress and minutes left. */
+    now: currentTime,
     loading,
     failed,
     personId,
@@ -296,6 +302,7 @@ export function ScheduleWidget({
   const { formatWallClock } = useTimeFormat();
   const t = useTranslations("scheduleWidget");
   const {
+    now,
     loading,
     failed,
     personId,
@@ -498,7 +505,7 @@ export function ScheduleWidget({
                   </span>
                   {currentSlot.room && <span>{t("roomLabel", { room: currentSlot.room })}</span>}
                   <span className="ml-auto tabular-nums">
-                    {t("remainingMinutes", { minutes: getRemainingMinutes(currentSlot) })}
+                    {t("remainingMinutes", { minutes: getRemainingMinutes(currentSlot, now) })}
                   </span>
                 </div>
                 {/* Period progress bar */}
@@ -507,7 +514,7 @@ export function ScheduleWidget({
                     className="h-full rounded-full"
                     style={{ backgroundColor: getSubjectColor(currentSlot.subject) }}
                     initial={{ width: 0 }}
-                    animate={{ width: `${getPeriodProgress(currentSlot)}%` }}
+                    animate={{ width: `${getPeriodProgress(currentSlot, now)}%` }}
                     transition={{ duration: 0.8, ease: "easeOut" }}
                   />
                 </div>

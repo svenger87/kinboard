@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useToday } from "@/hooks/use-today";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -141,6 +142,10 @@ export default function BirthdaysPage() {
   const tCommon = useTranslations("common");
   const dateLocale = useDateFnsLocale();
   const intlLocale = useIntlLocale();
+  // The family's today (#700): countdowns, ages and "this month" on its
+  // calendar, re-rendered at its midnight.
+  const todayMs = useToday();
+  const familyDay = useMemo(() => new Date(todayMs), [todayMs]);
   const months = useMemo(
     () => Array.from({ length: 12 }, (_, i) =>
       format(new Date(2000, i, 1), "MMMM", { locale: dateLocale })
@@ -192,9 +197,9 @@ export default function BirthdaysPage() {
     [...(birthdays || [])].sort((a, b) => {
       const dateA = parseBirthdayDate(a.date);
       const dateB = parseBirthdayDate(b.date);
-      return getDaysUntilBirthday(dateA) - getDaysUntilBirthday(dateB);
+      return getDaysUntilBirthday(dateA, familyDay) - getDaysUntilBirthday(dateB, familyDay);
     }),
-    [birthdays]
+    [birthdays, familyDay]
   );
 
   const resetForm = () => {
@@ -216,7 +221,7 @@ export default function BirthdaysPage() {
     setFormMonth((date.getMonth() + 1).toString());
     // A birthday without a year shows an empty year field, not 2400 (or,
     // stored before migration 102, this year).
-    const yearKnown = hasBirthYear(date, new Date(), birthday.year_known);
+    const yearKnown = hasBirthYear(date, familyDay, birthday.year_known);
     setFormYear(yearKnown ? date.getFullYear().toString() : "");
     setFormYearUnknown(!yearKnown);
     setFormPersonId(birthday.person_id || "none");
@@ -304,17 +309,17 @@ export default function BirthdaysPage() {
   // Split birthdays into upcoming (within 30 days) and later
   const upcomingBirthdays = sortedBirthdays.filter((b) => {
     const d = parseBirthdayDate(b.date);
-    return getDaysUntilBirthday(d) <= 30;
+    return getDaysUntilBirthday(d, familyDay) <= 30;
   });
   const laterBirthdays = sortedBirthdays.filter((b) => {
     const d = parseBirthdayDate(b.date);
-    return getDaysUntilBirthday(d) > 30;
+    return getDaysUntilBirthday(d, familyDay) > 30;
   });
 
   // Group later birthdays by the month of their next birthday
   const laterByMonth = laterBirthdays.reduce<Record<number, typeof laterBirthdays>>((acc, birthday) => {
     const date = parseBirthdayDate(birthday.date);
-    const nextBday = getNextBirthday(date);
+    const nextBday = getNextBirthday(date, familyDay);
     const month = nextBday.getMonth(); // 0-11
     if (!acc[month]) acc[month] = [];
     acc[month].push(birthday);
@@ -325,7 +330,7 @@ export default function BirthdaysPage() {
   const monthOrder = Object.keys(laterByMonth)
     .map(Number)
     .sort((a, b) => {
-      const now = new Date().getMonth();
+      const now = familyDay.getMonth();
       const aOff = (a - now + 12) % 12;
       const bOff = (b - now + 12) % 12;
       return aOff - bOff;
@@ -334,8 +339,8 @@ export default function BirthdaysPage() {
   // The next upcoming birthday for hero card
   const nextBirthday = sortedBirthdays.length > 0 ? sortedBirthdays[0] : null;
   const nextBirthdayDate = nextBirthday ? parseBirthdayDate(nextBirthday.date) : null;
-  const nextDaysUntil = nextBirthdayDate ? getDaysUntilBirthday(nextBirthdayDate) : 0;
-  const nextUpcomingAge = nextBirthdayDate ? getUpcomingAge(nextBirthdayDate) : 0;
+  const nextDaysUntil = nextBirthdayDate ? getDaysUntilBirthday(nextBirthdayDate, familyDay) : 0;
+  const nextUpcomingAge = nextBirthdayDate ? getUpcomingAge(nextBirthdayDate, familyDay) : 0;
   const nextPerson = nextBirthday ? getPerson(nextBirthday.person_id) : null;
 
   const getCountdownColor = (days: number) => {
@@ -431,7 +436,7 @@ export default function BirthdaysPage() {
                       <Input
                         type="number"
                         min="1900"
-                        max={new Date().getFullYear()}
+                        max={familyDay.getFullYear()}
                         placeholder="1985"
                         value={formYear}
                         disabled={formYearUnknown}
@@ -557,7 +562,7 @@ export default function BirthdaysPage() {
                     </div>
                     <div className="flex gap-1 sm:gap-1.5 overflow-x-auto scrollbar-hide">
                       {Array.from({ length: 12 }, (_, month) => {
-                        const now = new Date();
+                        const now = familyDay;
                         const currentMonth = now.getMonth();
                         const isCurrentMonth = month === currentMonth;
                         const birthdaysInMonth = sortedBirthdays.filter((b) => {
@@ -697,7 +702,7 @@ export default function BirthdaysPage() {
                               <Calendar className="size-3.5" strokeWidth={1.75} />
                               {formatDay(nextBirthdayDate, intlLocale, "dayMonthLong")}
                             </span>
-                            {hasBirthYear(nextBirthdayDate, new Date(), nextBirthday?.year_known) && (
+                            {hasBirthYear(nextBirthdayDate, familyDay, nextBirthday?.year_known) && (
                               <Badge variant="outline" className="text-xs">
                                 {t("ageTurns", { age: nextUpcomingAge })}
                               </Badge>
@@ -784,7 +789,7 @@ export default function BirthdaysPage() {
                             size={420}
                             nextName={nextBirthday?.name}
                             nextAge={
-                              nextBirthdayDate && hasBirthYear(nextBirthdayDate, new Date(), nextBirthday?.year_known)
+                              nextBirthdayDate && hasBirthYear(nextBirthdayDate, familyDay, nextBirthday?.year_known)
                                 ? nextUpcomingAge
                                 : undefined
                             }
@@ -796,7 +801,7 @@ export default function BirthdaysPage() {
                                 id: b.id,
                                 name: b.name,
                                 date,
-                                daysUntil: getDaysUntilBirthday(date),
+                                daysUntil: getDaysUntilBirthday(date, familyDay),
                                 color: person?.color || "hsl(var(--primary))",
                                 avatarUrl: b.image_url ?? undefined,
                               };
@@ -823,8 +828,8 @@ export default function BirthdaysPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {upcomingBirthdays.slice(1).map((birthday, index) => {
                       const date = parseBirthdayDate(birthday.date);
-                      const daysUntil = getDaysUntilBirthday(date);
-                      const upcomingAge = getUpcomingAge(date);
+                      const daysUntil = getDaysUntilBirthday(date, familyDay);
+                      const upcomingAge = getUpcomingAge(date, familyDay);
                       const isToday = daysUntil === 0;
 
                       return (
@@ -857,7 +862,7 @@ export default function BirthdaysPage() {
                                   <p className="font-medium truncate">{birthday.name}</p>
                                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                     <span className="tabular-nums">{formatDay(date, intlLocale, "dayMonth")}</span>
-                                    {hasBirthYear(date, new Date(), birthday.year_known) && (
+                                    {hasBirthYear(date, familyDay, birthday.year_known) && (
                                       <span>{t("ageTurns", { age: upcomingAge })}</span>
                                     )}
                                   </div>
@@ -935,10 +940,10 @@ export default function BirthdaysPage() {
                             <div className="divide-y divide-border">
                               {laterByMonth[month].map((birthday, index) => {
                                 const date = parseBirthdayDate(birthday.date);
-                                const daysUntil = getDaysUntilBirthday(date);
+                                const daysUntil = getDaysUntilBirthday(date, familyDay);
                                 const person = getPerson(birthday.person_id);
-                                const age = getAge(date);
-                                const upcomingAge = getUpcomingAge(date);
+                                const age = getAge(date, familyDay);
+                                const upcomingAge = getUpcomingAge(date, familyDay);
 
                                 return (
                                   <motion.div
@@ -986,13 +991,13 @@ export default function BirthdaysPage() {
                                           <span className="whitespace-nowrap tabular-nums">
                                             {formatDay(date, intlLocale, "dayMonth")}
                                           </span>
-                                          {hasBirthYear(date, new Date(), birthday.year_known) && (
+                                          {hasBirthYear(date, familyDay, birthday.year_known) && (
                                             <span className="text-xs">
                                               ({date.getFullYear()})
                                             </span>
                                           )}
                                         </span>
-                                        {hasBirthYear(date, new Date(), birthday.year_known) && (
+                                        {hasBirthYear(date, familyDay, birthday.year_known) && (
                                           <Tooltip>
                                             <TooltipTrigger asChild>
                                               <span className="text-xs whitespace-nowrap">
@@ -1100,7 +1105,7 @@ export default function BirthdaysPage() {
                       <Input
                         type="number"
                         min="1900"
-                        max={new Date().getFullYear()}
+                        max={familyDay.getFullYear()}
                         value={formYear}
                         disabled={formYearUnknown}
                         onChange={(e) => {

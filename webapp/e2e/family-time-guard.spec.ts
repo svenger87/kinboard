@@ -121,6 +121,14 @@ const SCREENS = [
   "hooks/use-clock.ts",
   "lib/home-data.ts",
   "lib/holiday-entries.ts",
+  // The timetable, the meals page's week and the birthdays page.
+  "app/schedule/page.tsx",
+  "components/widgets/schedule-widget.tsx",
+  "components/layouts/home-widgets/schedule.tsx",
+  "components/screensaver-lessons.tsx",
+  "app/meals/page.tsx",
+  "app/birthdays/page.tsx",
+  "lib/birthday.ts",
 ];
 
 /**
@@ -166,6 +174,18 @@ const ALLOWED: Record<string, { pattern: RegExp; why: string }[]> = {
   ],
   "components/screensaver-rows.tsx": [
     { pattern: /const now = new Date\(\);/, why: "how long ago a news item was published: a duration" },
+  ],
+  "app/schedule/page.tsx": [
+    { pattern: /useState\(\(\) => Date\.now\(\)\)|setTick\(Date\.now\(\)\)/, why: "the moment, turned into the family's wall time by toFamilyWall" },
+  ],
+  "components/widgets/schedule-widget.tsx": [
+    { pattern: /useState\(\(\) => Date\.now\(\)\)|setTick\(Date\.now\(\)\)/, why: "the moment, turned into the family's wall time by toFamilyWall" },
+  ],
+  "components/screensaver-lessons.tsx": [
+    { pattern: /useState\(\(\) => Date\.now\(\)\)|setTick\(Date\.now\(\)\)/, why: "the moment, turned into the family's wall time by toFamilyWall" },
+  ],
+  "lib/birthday.ts": [
+    { pattern: /now: Date = new Date\(\)/, why: "a default for the server's callers; every screen passes the family's today" },
   ],
   "components/calendar/month-view.tsx": [
     { pattern: /const now = nowProp \?\? new Date\(\);/, why: "the device's clock only where no family clock is passed" },
