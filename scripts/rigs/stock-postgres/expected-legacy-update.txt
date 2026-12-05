@@ -2,38 +2,18 @@
 # previous image (FROM_IMAGE, left "<") and the same install after this
 # build's migrations, or a fresh one made by this build (right ">"): what the
 # migrations since that image add to the security surface. Same format as
-# expected-supabase15-vs-stock15.txt. Each line must still match something:
-# once FROM_IMAGE carries the migration, the rig says so and the line goes.
+# expected-supabase15-vs-stock15.txt. Once FROM_IMAGE carries a migration its
+# lines no longer occur: the rig says so (a warning, not a failure, since it
+# depends on which image is published at that moment) and the lines go with
+# the next edit of this file.
 
 # (101_desktop_notifications.sql's, 103_birthday_contact_source.sql's,
 # 104_device_notifications.sql's, 106_device_identifier_columns.sql's,
-# 107_integration_sync.sql's and 111_family_photos_place.sql's lines went
-# once ghcr.io/…/tiedenwerk:main carried them.)
+# 107_integration_sync.sql's, 111_family_photos_place.sql's,
+# 113_rotation_restore.sql's, 116_device_removal_server_only.sql's and
+# 120_events_all_day_days.sql's lines went once ghcr.io/…/tiedenwerk:main
+# carried them.)
 
-# 113_rotation_restore.sql: where a person binned from a chore rotation stood,
-# so a restore puts them back. A table in the server-only tiedenwerk schema
-# without RLS, like desktop_notifications and server_identity there: PostgREST
-# does not serve the schema, no role but its owner has a grant on it, and only
-# the people trigger (SECURITY DEFINER) reads or writes it
-# (rotation-restore-db.spec.ts).
-> ^rls\|tiedenwerk\.todo_rotation_leaves\|f\|f$
-
-# 116_device_removal_server_only.sql: removing a screen and switching its kiosk
-# flag go through the server, behind the settings PIN. The browser role loses
-# DELETE on devices and UPDATE of devices.is_kiosk; everything else it could
-# do to a device row stays (device-removal-db.spec.ts).
-< ^colacl\|public\.devices\.is_kiosk\|authenticated\|UPDATE\|f$
-< ^relacl\|r\|public\.devices\|authenticated\|DELETE\|f$
-
-# 120_events_all_day_days.sql (#733): an all-day event's days as dates.
-# The new columns of events follow the table's grants (no column
-# privileges). Two functions only the service role may execute: the shape
-# rule that derives the days from the timestamps, and the trigger that fills
-# them when a write leaves them out (SECURITY DEFINER: it reads the family's
-# zone through family_time_zone()). events-all-day-days-db.spec.ts.
-> ^procacl\|public\.event_all_day_days\(p_start timestamp with time zone, p_end timestamp with time zone, p_zone text, OUT kind text, OUT starts_on date, OUT ends_on date\)\|service_role\|EXECUTE\|f\|f$
-> ^procacl\|public\.events_all_day_days\(\)\|service_role\|EXECUTE\|f\|t$
-# 117_todo_plain_tick.sql (#740): a plain repeating task pays its points once
 # 117_todo_plain_tick.sql (#765): a plain repeating task pays its points once
 # per repeat. The tick trigger (SECURITY DEFINER, as 083's record_todo_points
 # is, which it replaces with no change to its grants) and the pure pay rule

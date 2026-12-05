@@ -2,8 +2,9 @@
 # compare-dumps.sh <left dump> <right dump> <expected differences>
 #
 # Fails unless every line that differs between the two sorted security dumps
-# is allowed by a line of the expected-differences file, and every line of
-# that file allows at least one difference (RFC-024 §6.5). Prints what failed.
+# is allowed by a line of the expected-differences file (RFC-024 §6.5). A line
+# of that file that allows no difference any more is reported, as a warning.
+# Prints what failed.
 set -uo pipefail
 left="$1"; right="$2"; expected="$3"
 for f in "$left" "$right" "$expected"; do [ -s "$f" ] || { echo "compare-dumps: $f is missing or empty" >&2; exit 2; }; done
@@ -42,7 +43,15 @@ while IFS= read -r rule; do
   [ -n "$rule" ] || continue
   dir="${rule:0:1}"
   if ! grep -E '^[<>] ' <<<"$diffs" | grep "^$dir " | cut -c3- | grep -qE -- "${rule:2}"; then
-    echo "an expected difference that no longer occurs (remove it): $rule"; status=1
+    # Not a failure: which lines are stale depends on what the :main image
+    # holds at the moment the rig runs. A line added with a migration stops
+    # occurring as soon as an image with that migration is published, so a
+    # hard failure here turned every pull request red between two image
+    # builds, in one direction or the other. An unexplained difference still
+    # fails above; a stale line is said out loud and removed with the next
+    # edit of the file.
+    echo "an expected difference that no longer occurs (remove it): $rule"
+    [ -n "${GITHUB_ACTIONS:-}" ] && echo "::warning title=Stale line in $(basename "$expected")::$rule"
   fi
 done <<<"$rules"
 
