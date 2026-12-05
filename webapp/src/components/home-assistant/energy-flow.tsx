@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Sun, Battery, Home, Zap, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
+import { formatNumber } from "@/i18n/format-number";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 // Theme-following energy colors as CSS-var strings (light + dark variants live in globals.css).
 // solar=amber, battery=green, grid=blue, consumption/home=orange.
@@ -80,9 +82,9 @@ function edgePath(fromKey: string, toKey: string, curvature: number): string {
 }
 
 // ── Helpers (unchanged logic) ────────────────────────────────────────
-function formatPower(power: number): string {
-  if (Math.abs(power) >= 1000) return `${(power / 1000).toFixed(1)} kW`;
-  return `${Math.round(power)} W`;
+function formatPower(power: number, locale: string): string {
+  if (Math.abs(power) >= 1000) return `${formatNumber(power / 1000, locale, 1)} kW`;
+  return `${formatNumber(Math.round(power), locale)} W`;
 }
 
 
@@ -97,6 +99,7 @@ export function EnergyFlow({
   className,
 }: EnergyFlowProps) {
   const t = useTranslations("homeAutomation.charts");
+  const intlLocale = useIntlLocale();
 
   // The dashes march only while the numbers are actually moving. On an
   // always-on kitchen display, perpetual motion in the corner is the kind of
@@ -292,12 +295,12 @@ export function EnergyFlow({
                 className="font-display tabular-nums"
                 fill={badge}
               >
-                {key === "solar" && formatPower(solarPower)}
+                {key === "solar" && formatPower(solarPower, intlLocale)}
                 {key === "battery" &&
-                  `${formatPower(Math.abs(batteryPower))}${batteryPower > 0 ? " ↓" : batteryPower < 0 ? " ↑" : ""}`}
+                  `${formatPower(Math.abs(batteryPower), intlLocale)}${batteryPower > 0 ? " ↓" : batteryPower < 0 ? " ↑" : ""}`}
                 {key === "grid" &&
-                  `${formatPower(Math.abs(gridPower))}${gridPower > 0 ? " ←" : gridPower < 0 ? " →" : ""}`}
-                {key === "home" && formatPower(homePower)}
+                  `${formatPower(Math.abs(gridPower), intlLocale)}${gridPower > 0 ? " ←" : gridPower < 0 ? " →" : ""}`}
+                {key === "home" && formatPower(homePower, intlLocale)}
               </text>
 
               {/* Battery SoC */}

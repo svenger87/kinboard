@@ -6,6 +6,7 @@ import { useTimeFormat } from "@/hooks/use-time-format";
 import { cn } from "@/lib/utils";
 import type { EntityHistory } from "@/types/home-assistant";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatNumber } from "@/i18n/format-number";
 
 interface MiniChartProps {
   history: EntityHistory | null | undefined;
@@ -53,7 +54,7 @@ export function MiniChart({
       <div className="bg-popover border rounded px-2 py-1 text-xs shadow">
         <span className="text-muted-foreground">{time}:</span>{" "}
         <span className="font-medium">
-          {typeof data.value === "number" ? data.value.toFixed(1) : data.value}
+          {typeof data.value === "number" ? formatNumber(data.value, intlLocale, 1) : data.value}
           {unit && ` ${unit}`}
         </span>
       </div>

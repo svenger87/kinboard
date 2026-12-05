@@ -14,6 +14,8 @@ import {
 import { useTranslations } from "next-intl";
 import type { HAEntity, DashboardCard } from "@/types/home-assistant";
 import { EntityDetailSheet } from "../entity-detail-sheet";
+import { formatNumber } from "@/i18n/format-number";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 const SENSOR_DEVICE_CLASS_KEYS = [
   "battery",
@@ -85,25 +87,17 @@ function getSensorColor(deviceClass?: string): string {
 }
 
 // Format value for display
-function formatValue(value: string, unit?: string): string {
+function formatValue(value: string, locale: string): string {
   const numValue = parseFloat(value);
   if (isNaN(numValue)) return value;
 
   // Round to reasonable precision
-  let formatted: string;
-  if (numValue >= 1000) {
-    formatted = numValue.toFixed(0);
-  } else if (numValue >= 100) {
-    formatted = numValue.toFixed(1);
-  } else {
-    formatted = numValue.toFixed(1);
-  }
-
-  return formatted;
+  return formatNumber(numValue, locale, numValue >= 1000 ? 0 : 1);
 }
 
 export function SensorCard({ card, entity }: SensorCardProps) {
   const tDC = useTranslations("homeAutomation.sensorDeviceClass");
+  const intlLocale = useIntlLocale();
   const [detailOpen, setDetailOpen] = useState(false);
 
   const deviceClass = entity.attributes.device_class;
@@ -115,7 +109,7 @@ export function SensorCard({ card, entity }: SensorCardProps) {
   const deviceLabel = isKnownDC ? tDC(deviceClass as SensorDeviceClassKey) : deviceClass?.replace(/_/g, " ");
 
   const isUnavailable = entity.state === "unavailable" || entity.state === "unknown";
-  const displayValue = isUnavailable ? "---" : formatValue(entity.state, unit);
+  const displayValue = isUnavailable ? "---" : formatValue(entity.state, intlLocale);
 
   return (
     <>

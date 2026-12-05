@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { mainManifest, shoppingManifest } from "../src/lib/pwa-manifest";
 import { runInNewContext } from "node:vm";
 import {
   ALL_PALETTE_CLASSES,
@@ -60,8 +61,9 @@ test("the server renders the default's class, and a device's last palette replac
 });
 
 test("the PWA's colours are the brand's", () => {
-  const manifest = JSON.parse(read("public/manifest.json"));
+  const manifest = mainManifest((k) => k, "en-US");
   expect([manifest.theme_color, manifest.background_color]).toEqual(["#1F4D46", "#182521"]);
+  expect(shoppingManifest((k) => k, "en-US").theme_color).toBe("#1F4D46");
   const layout = read("src/app/layout.tsx");
   expect(layout).toContain('{ media: "(prefers-color-scheme: light)", color: "#F7F5EF" }');
   expect(layout).toContain('{ media: "(prefers-color-scheme: dark)", color: "#182521" }');

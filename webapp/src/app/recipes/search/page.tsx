@@ -40,6 +40,8 @@ import {
   type ExternalRecipeResult,
 } from "@/hooks";
 import { formatRecipeTime } from "@/lib/recipe-time";
+import { formatNumber } from "@/i18n/format-number";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 // Difficulty colors
 const DIFFICULTY_COLORS: Record<string, { bg: string; text: string }> = {
@@ -92,8 +94,9 @@ export default function RecipeSearchPage() {
   const formatTime = (m: number | null) => formatRecipeTime(t, m);
 
   // Format rating
+  const intlLocale = useIntlLocale();
   const formatRating = (rating: number) => {
-    return rating.toFixed(1);
+    return formatNumber(rating, intlLocale, 1);
   };
 
   return (

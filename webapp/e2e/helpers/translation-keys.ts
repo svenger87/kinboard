@@ -80,7 +80,7 @@ export function keyUses(source: string, file = "<source>"): KeyUse[] {
 
   const uses: KeyUse[] = [];
   for (const name of new Set(bindings.map((b) => b.name))) {
-    const call = new RegExp(`(?<![\\w.])${name}(?:\\.(rich|markup|raw))?\\(\\s*(["'\`])((?:(?!\\2)[^\\\\]|\\\\.)*)\\2\\s*[,)]`, "g");
+    const call = new RegExp(`(?<![\\w.])${name}(?:\\.(rich|markup|raw))?\\(\\s*(["'\`])((?:(?!\\2)[^\\\\]|\\\\.)*)\\2\\s*(?:as\\s+\\w+\\s*)?[,)]`, "g");
     for (const c of text.matchAll(call)) {
       const at = c.index ?? 0;
       const own = bindings.filter((b) => b.name === name);

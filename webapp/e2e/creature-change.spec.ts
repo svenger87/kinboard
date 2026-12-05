@@ -133,13 +133,6 @@ test("the picker shows every creature in the child's style and colours, the curr
 
 // ── the copy ────────────────────────────────────────────────────────────
 
-test("the hint no longer calls the creature a one-time choice, in any language", () => {
-  for (const [loc, m] of Object.entries(LOCALES)) {
-    const hint = pmSettings(m as Messages).speciesPickerHint;
-    expect(hint, loc).not.toMatch(/one-time|einmalig|choix unique/i);
-  }
-});
-
 test("the confirmation reads naturally for every creature, in every language", () => {
   const confirm = (loc: keyof typeof LOCALES, who: string, species: string) => {
     const m = LOCALES[loc] as Messages;

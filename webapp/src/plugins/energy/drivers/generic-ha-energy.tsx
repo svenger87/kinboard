@@ -56,6 +56,7 @@ import { StatisticsCard, StatisticsGrid } from "@/components/home-assistant/stat
 import type { EnergyConfig, HAEntity } from "@/types/home-assistant";
 import type { EnergyDriver } from "./types";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatNumber } from "@/i18n/format-number";
 
 // ============================================================================
 // EnergyCard — the /energy dashboard (extracted from app/energy/page.tsx)
@@ -342,7 +343,7 @@ function EnergyCard() {
           <Sun className="size-5 text-energy-solar shrink-0" />
           <div>
             <p className="text-kiosk-primary text-energy-solar">
-              {solarTotal.toFixed(1)}<span className="text-sm font-normal ml-1">kWh</span>
+              {formatNumber(solarTotal, intlLocale, 1)}<span className="text-sm font-normal ml-1">kWh</span>
             </p>
             <p className="text-kiosk-label mt-1.5">{t("quickSolar")}</p>
           </div>
@@ -351,13 +352,13 @@ function EnergyCard() {
           <Home className="size-5 text-energy-consumption shrink-0" />
           <div>
             <p className="text-kiosk-primary text-energy-consumption">
-              {Math.max(0, periodHomeConsumption).toFixed(1)}<span className="text-sm font-normal ml-1">kWh</span>
+              {formatNumber(Math.max(0, periodHomeConsumption), intlLocale, 1)}<span className="text-sm font-normal ml-1">kWh</span>
             </p>
             <p className="text-kiosk-label mt-1.5">{t("quickConsumption")}</p>
           </div>
         </div>
         <div className="flex items-center gap-3 p-3 rounded-xl bg-success/10 border border-success/20">
-          <div className="relative size-10 shrink-0" role="img" aria-label={t("quickAutarkyAria", { percent: Math.max(0, Math.min(100, autarky)).toFixed(0) })}>
+          <div className="relative size-10 shrink-0" role="img" aria-label={t("quickAutarkyAria", { percent: formatNumber(Math.max(0, Math.min(100, autarky)), intlLocale) })}>
             <svg viewBox="0 0 40 40" className="size-10 -rotate-90" aria-hidden="true">
               <circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" strokeOpacity="0.1" strokeWidth="3" />
               <circle
@@ -375,7 +376,7 @@ function EnergyCard() {
           </div>
           <div>
             <p className="text-kiosk-primary text-success">
-              {Math.max(0, Math.min(100, autarky)).toFixed(0)}<span className="text-sm font-normal">%</span>
+              {formatNumber(Math.max(0, Math.min(100, autarky)), intlLocale)}<span className="text-sm font-normal">%</span>
             </p>
             <p className="text-kiosk-label mt-1.5">{t("quickAutarky")}</p>
           </div>
@@ -400,7 +401,9 @@ function EnergyCard() {
               <Icon className={`size-5 shrink-0 ${iconClass}`} />
               <div>
                 <p className={`text-kiosk-primary ${valueClass}`}>
-                  {Math.abs(netCost).toFixed(2)}<span className="text-sm font-normal ml-1">€</span>
+                  {/* Euro: the energy settings have no currency, and the tariffs
+                      they take are entered in €/kWh. */}
+                  {formatNumber(Math.abs(netCost), intlLocale, 2)}<span className="text-sm font-normal ml-1">€</span>
                 </p>
                 <p className="text-kiosk-label mt-1.5">{label}</p>
               </div>

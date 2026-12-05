@@ -12,6 +12,7 @@ import { hasBirthYear } from "@/lib/birthday";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { LIST_MORE_CLASS } from "@/components/layouts/list-box";
 import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatNumber } from "@/i18n/format-number";
 
 /**
  * The rows the screensaver lists, drawn by the built-in screensaver and by the
@@ -334,7 +335,8 @@ function Stat({
   );
 }
 
-const watts = (w: number) => (w >= 1000 ? `${(w / 1000).toFixed(1)} kW` : `${Math.round(w)} W`);
+const watts = (w: number, locale: string) =>
+  w >= 1000 ? `${formatNumber(w / 1000, locale, 1)} kW` : `${formatNumber(Math.round(w), locale)} W`;
 
 /** The house's solar power, battery and grid figures (the screensaver's energy card). */
 export function EnergyRows({
@@ -344,12 +346,13 @@ export function EnergyRows({
   scale,
 }: Pick<ScreensaverData, "solarPower" | "batterySoc" | "gridPower"> & { scale: Exclude<RowScale, "large"> }) {
   const t = useTranslations("components.screensaver");
+  const intlLocale = useIntlLocale();
   return (
     <>
       {/* Solar Power */}
       {solarPower !== null && (
         <Stat icon={Sun} tint="bg-energy-solar/20" color="text-energy-solar" label={t("energySolar")} scale={scale}>
-          {watts(solarPower)}
+          {watts(solarPower, intlLocale)}
         </Stat>
       )}
 
@@ -369,7 +372,7 @@ export function EnergyRows({
           label={gridPower > 0 ? t("energyGridImport") : t("energyGridExport")}
           scale={scale}
         >
-          {watts(Math.abs(gridPower))}
+          {watts(Math.abs(gridPower), intlLocale)}
         </Stat>
       )}
     </>
@@ -384,6 +387,7 @@ export function TeslaRows({
   scale,
 }: Pick<ScreensaverData, "teslaBattery" | "teslaRange" | "teslaChargingRate"> & { scale: Exclude<RowScale, "large"> }) {
   const t = useTranslations("components.screensaver");
+  const intlLocale = useIntlLocale();
   const box = scale === "box";
   return (
     <>
@@ -398,7 +402,7 @@ export function TeslaRows({
       {/* Tesla Charging */}
       {teslaChargingRate !== null && teslaChargingRate > 0 && (
         <Stat icon={Zap} tint="bg-energy-grid/20" color="text-energy-grid" label={t("teslaCharging")} scale={scale}>
-          {teslaChargingRate.toFixed(1)} kW
+          {formatNumber(teslaChargingRate, intlLocale, 1)} kW
         </Stat>
       )}
     </>

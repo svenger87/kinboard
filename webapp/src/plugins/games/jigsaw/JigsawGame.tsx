@@ -110,13 +110,18 @@ export function JigsawGame() {
  * license). These are the game until a board's own photos are
  * dealt in with the sample button.
  */
-const SAMPLE_PHOTOS: Photo[] = [
-    { id: "sample-1", src: "/games/jigsaw/samples/sample-1.jpg", w: 1600, h: 1600, label: "Earth, from Apollo 17" },
-    { id: "sample-2", src: "/games/jigsaw/samples/sample-2.jpg", w: 1600, h: 1088, label: "Sierra Nevada, California" },
-    { id: "sample-3", src: "/games/jigsaw/samples/sample-3.jpg", w: 1600, h: 1227, label: "The Grand Canyon" },
-    { id: "sample-4", src: "/games/jigsaw/samples/sample-4.jpg", w: 1280, h: 1600, label: "Portland Head Light" },
-    { id: "sample-5", src: "/games/jigsaw/samples/sample-5.jpg", w: 960, h: 1280, label: "A sea turtle" },
+const SAMPLE_PHOTOS: (Omit<Photo, "label"> & { labelKey: string })[] = [
+    { id: "sample-1", src: "/games/jigsaw/samples/sample-1.jpg", w: 1600, h: 1600, labelKey: "samples.earth" },
+    { id: "sample-2", src: "/games/jigsaw/samples/sample-2.jpg", w: 1600, h: 1088, labelKey: "samples.sierraNevada" },
+    { id: "sample-3", src: "/games/jigsaw/samples/sample-3.jpg", w: 1600, h: 1227, labelKey: "samples.grandCanyon" },
+    { id: "sample-4", src: "/games/jigsaw/samples/sample-4.jpg", w: 1280, h: 1600, labelKey: "samples.portlandHeadLight" },
+    { id: "sample-5", src: "/games/jigsaw/samples/sample-5.jpg", w: 960, h: 1280, labelKey: "samples.seaTurtle" },
 ];
+
+/** The samples with their names in the screen's language (the picker's tooltip and alt text, the reference label). */
+function samplePhotos(t: Translate): Photo[] {
+  return SAMPLE_PHOTOS.map(({ labelKey, ...p }) => ({ ...p, label: t(labelKey) }));
+}
 
 /** How many album photos one press of the sample button deals in. */
 const ALBUM_DRAW = 8;
@@ -215,7 +220,8 @@ function initJigsaw(
   const guideTgl = el<HTMLInputElement>("guideTgl");
   const diffEl = el<HTMLSelectElement>("diff");
 
-  let photo: Photo = SAMPLE_PHOTOS[0];
+  const samples = samplePhotos(opts.t);
+  let photo: Photo = samples[0];
   let cols = 0, rows = 0, edges: Edges = { R: [], B: [] }, pieces: Piece[] = [], moves = 0, won = false, zTop = 20;
   let L: Layout | null = null; // layout metrics
   const timeouts: ReturnType<typeof setTimeout>[] = [];
@@ -470,7 +476,7 @@ function initJigsaw(
     strip.appendChild(btn);
     return btn;
   }
-  const firstBtn = SAMPLE_PHOTOS.map((p) => addPick(p, picker))[0];
+  const firstBtn = samples.map((p) => addPick(p, picker))[0];
 
   /* The board's photo source, sampled. setAlbumPhotos hands over the
      full settled list; until then — and forever, on boards with no
@@ -556,7 +562,7 @@ function initJigsaw(
   }
   window.addEventListener("resize", onResize);
 
-  if (firstBtn) selectPhoto(SAMPLE_PHOTOS[0], firstBtn);
+  if (firstBtn) selectPhoto(samples[0], firstBtn);
 
   return {
     setAlbumPhotos,

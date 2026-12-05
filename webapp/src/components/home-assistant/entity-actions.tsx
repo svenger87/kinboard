@@ -72,6 +72,8 @@ import {
 } from "@/lib/ha-entity-display";
 import { OPTIMISTIC_SETTLE_MS } from "@/lib/home-assistant-optimism";
 import type { HAEntity } from "@/types/home-assistant";
+import { formatNumber } from "@/i18n/format-number";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 // ── Small shared pieces ───────────────────────────────────────────────────
 
@@ -1575,11 +1577,12 @@ function NumberActions({ entity }: DomainProps) {
   const rawStep = num(attrs.step);
   const step = rawStep && rawStep > 0 ? rawStep : 1;
   const decimals = decimalsOf(step);
+  const intlLocale = useIntlLocale();
   const unit = text(attrs.unit_of_measurement);
   const shape = classifyEntityState(entity.state);
   const current = shape.kind === "number" ? shape.value : undefined;
 
-  const format = (value: number) => `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
+  const format = (value: number) => `${formatNumber(value, intlLocale, decimals)}${unit ? ` ${unit}` : ""}`;
   const setValue = (value: number) =>
     run({ domain, service: "set_value", entity_id: id, service_data: { value } });
 

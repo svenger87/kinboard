@@ -15,6 +15,7 @@ import { useTimeFormat } from "@/hooks/use-time-format";
 import { cn } from "@/lib/utils";
 import type { EntityHistory } from "@/types/home-assistant";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatNumber } from "@/i18n/format-number";
 
 // Chart line configuration
 interface ChartLine {
@@ -34,14 +35,14 @@ interface EnergyChartProps {
 }
 
 // Format energy values (delta values are typically small, like 0.1-2 kWh per interval)
-const formatEnergy = (value: number): string => {
+const formatEnergy = (value: number, locale: string): string => {
   if (Math.abs(value) >= 100) {
-    return `${value.toFixed(0)} kWh`;
+    return `${formatNumber(value, locale, 0)} kWh`;
   }
   if (Math.abs(value) >= 10) {
-    return `${value.toFixed(1)} kWh`;
+    return `${formatNumber(value, locale, 1)} kWh`;
   }
-  return `${value.toFixed(2)} kWh`;
+  return `${formatNumber(value, locale, 2)} kWh`;
 };
 
 export function EnergyChart({
@@ -230,7 +231,7 @@ export function EnergyChart({
                   <span className="text-sm">{config.label}</span>
                 </div>
                 <span className="text-sm font-medium tabular-nums">
-                  {formatEnergy(entry.value)}
+                  {formatEnergy(entry.value, intlLocale)}
                 </span>
               </div>
             );
@@ -343,7 +344,7 @@ export function EnergyChart({
             tick={{ fontSize: 12, fill: "currentColor", opacity: 0.7 }}
             axisLine={false}
             tickLine={false}
-            tickFormatter={(v) => `${v.toFixed(1)}`}
+            tickFormatter={(v) => formatNumber(v, intlLocale, 1)}
             width={yAxisWidth}
           />
 

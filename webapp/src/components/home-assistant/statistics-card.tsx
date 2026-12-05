@@ -4,6 +4,7 @@ import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { formatNumber } from "@/i18n/format-number";
 
 interface StatisticsCardProps {
   title: string;
@@ -126,7 +127,7 @@ export function StatisticsCard({
             )}
           >
             {trend.diff > 0 ? "+" : ""}
-            {trend.percentage.toFixed(1)}%
+            {formatNumber(trend.percentage, intlLocale, 1)}%
           </span>
           <span className="text-xs text-muted-foreground">{t("trendComparison")}</span>
         </div>

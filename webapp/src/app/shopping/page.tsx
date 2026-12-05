@@ -89,6 +89,8 @@ import { cn } from "@/lib/utils";
 import { ChecklistItem } from "@/components/checklist-item";
 import { PersonAvatar } from "@/components/person-avatar";
 import { markEinkaufenEntry } from "@/lib/einkaufen-entry";
+import { formatNumber } from "@/i18n/format-number";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 
 // Minimal Web Speech API surface — feature-detected, no external types.
@@ -686,10 +688,11 @@ export default function ShoppingPage() {
   const uncheckedItems = totalItems - checkedItems;
 
   // Format quantity for display
+  const intlLocale = useIntlLocale();
   const formatQuantity = (item: ShoppingItem) => {
     if (!item.quantity) return null;
-    const qty = item.quantity % 1 === 0 ? item.quantity : item.quantity.toFixed(1);
-    return item.unit ? `${qty} ${item.unit}` : qty.toString();
+    const qty = formatNumber(item.quantity, intlLocale, item.quantity % 1 === 0 ? 0 : 1);
+    return item.unit ? `${qty} ${item.unit}` : qty;
   };
 
   // Loading state
