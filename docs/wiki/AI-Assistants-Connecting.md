@@ -99,13 +99,14 @@ page, so be aware of these differences:
 | Expires | Access refreshes hourly; sign-in lapses after 60 days without use | Never; revoke it by hand |
 | Limit of 30 edits and deletes per 10 minutes | Yes | No |
 | Limit of 10 running timers | Yes | No |
-| Home Assistant's `add_pocket_money` service books without the PIN | Refused | Allowed |
+| Home Assistant's `add_pocket_money` service books without the PIN | Refused | Allowed, with `pocket_money:manage` |
 
 The last row matters if you would paste a token into any AI program: a token
 created by hand is a Home Assistant-style token, and Home Assistant's
 `add_pocket_money` service books straight away. The MCP tools never use that
 service (`book_pocket_money` always waits for the PIN, whatever the token),
-but the Integration API offers it to any token holding `tasks:write`. Connect
+but the Integration API offers it to any hand-made token holding
+`pocket_money:manage`, the permission that books money directly. Connect
 assistants through the consent page, and give a hand-made token only the
 permissions it needs.
 

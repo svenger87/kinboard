@@ -12,6 +12,7 @@ import { GET as recycleBin } from "../src/app/api/integration/v1/recycle-bin/rou
  * Home Assistant's add_pocket_money and the recycle-bin listing, against a
  * real database, in process.
  *
+ *  - It needs pocket_money:manage: a tasks:write token is refused.
  *  - Retries of one call carrying one Idempotency-Key, arriving together,
  *    book once.
  *  - The amount is exact and bounded, and only a child is booked for.
@@ -94,8 +95,16 @@ test.afterAll(async () => {
   await db.from("devices").delete().like("hardware_id", `${PREFIX}%`);
 });
 
+test("add_pocket_money needs pocket_money:manage: a tasks:write token is refused and books nothing", async () => {
+  const before = (await bookings()).length;
+  const tasksOnly = await service("add_pocket_money", await token(["family:read", "tasks:write"]), `${PREFIX}${STAMP}-tasks-only`, { person_id: childId, amount: 1 });
+  expect(tasksOnly.status).toBe(401);
+  expect((await tasksOnly.json()).code).toBe("not_authenticated");
+  expect((await bookings()).length).toBe(before);
+});
+
 test("retries of one add_pocket_money call arriving together book once", async () => {
-  const ha = await token(["tasks:write"]);
+  const ha = await token(["pocket_money:manage"]);
   const before = await bookings();
   const key = `${PREFIX}${STAMP}-same-key`;
   const answers = await Promise.all(Array.from({ length: 8 }, () =>
@@ -113,7 +122,7 @@ test("retries of one add_pocket_money call arriving together book once", async (
 });
 
 test("an inexact or too large amount, or an adult, is refused and books nothing; the key stays usable", async () => {
-  const ha = await token(["tasks:write"]);
+  const ha = await token(["pocket_money:manage"]);
   const before = (await bookings()).length;
   const refused: Array<[unknown, number]> = [
     [{ person_id: childId, amount: 1.005 }, 400],

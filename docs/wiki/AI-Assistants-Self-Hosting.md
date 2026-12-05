@@ -178,7 +178,9 @@ That has a few consequences:
   the family granted, and it works on the REST API too. Connections made
   through the consent page are marked as assistant tokens, which is what
   applies the [assistant-only limits](AI-Assistants-Permissions-and-Safety#limits)
-  and refuses them Home Assistant's `add_pocket_money` service.
+  and refuses them Home Assistant's `add_pocket_money` service (it needs
+  `pocket_money:manage`, which an assistant's token never carries, and the
+  service refuses an assistant's token itself as well).
 - **The API is documented** in `webapp/openapi/integration-v1.yaml`, which a
   test checks against the code on every run: every documented path must
   exist, every route must be documented, and every permission and service

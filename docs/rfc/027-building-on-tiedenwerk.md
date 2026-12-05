@@ -50,7 +50,7 @@ R/C/U/D = read/create/update/delete. "—" = not available. Scope in brackets. M
 | Birthdays | R, C U D (`birthdays:write`) | same, restore |
 | People | R only | R |
 | School timetable, holidays | R only | R |
-| Pocket money | R balances + goals (`family:read`); C booking **request**, PIN-confirmed, ≤500 (`pocket_money:write`); C **immediate** booking via `services/add_pocket_money` (`tasks:write`, manual tokens only). No entries list, no U/D, no goals | R, request booking |
+| Pocket money | R balances + goals (`family:read`); C booking **request**, PIN-confirmed, ≤500 (`pocket_money:write`); C **immediate** booking via `services/add_pocket_money` (`tasks:write` when this was written, `pocket_money:manage` since 2026-12-05; manual tokens only). No entries list, no U/D, no goals | R, request booking |
 | Points, rewards, creatures | R (`/rewards`); C reward request; decision request (PIN) (`pocket_money:write`). No point adjustments, no catalogue write | same |
 | Screen messages | R, C (send), acknowledge (`announcements:write`); no D | same |
 | Timers | R, start, stop (`timers:write`); no pause | same |
@@ -76,7 +76,7 @@ Services: 7 implemented, `show_announcement` and `activate_context` answer 501 (
 
 ### 2.1 Scope mismatches [code]
 
-1. **`tasks:write` books money immediately.** `services/add_pocket_money` requires `tasks:write` (`services/[service]/route.ts:154`) and, for a manual token, books at once with no amount cap and negative amounts allowed as withdrawals (`lib/pocket-money/service.ts`). The PIN-gated path for the same act needs `pocket_money:write` and caps at 500. A household giving Home Assistant "tasks" to sync a to-do list also gives it the children's money. This is the one finding I would fix regardless of the rest of this RFC.
+1. **`tasks:write` books money immediately.** `services/add_pocket_money` requires `tasks:write` (`services/[service]/route.ts:154`) and, for a manual token, books at once with no amount cap and negative amounts allowed as withdrawals (`lib/pocket-money/service.ts`). The PIN-gated path for the same act needs `pocket_money:write` and caps at 500. A household giving Home Assistant "tasks" to sync a to-do list also gives it the children's money. This is the one finding I would fix regardless of the rest of this RFC. **Done 2026-12-05** (owner's decision on Q1): `add_pocket_money` needs `pocket_money:manage`, the hand-made-token-only scope the other direct-booking routes use; a `tasks:write` token is refused with the usual 401. No transition period accepting both, and no amount cap added; the service still refuses an assistant's token itself as a second fence.
 2. `dismiss_attention` also rides on `tasks:write`; `refresh_integration` (a POST that runs the attention evaluator) on `family:read`.
 3. `family:read` is the catch-all read: people, calendar, tasks, shopping, meals, recipes, timetable, birthdays, pocket-money balances, rewards, messages, attention, weather, recycle bin. There is no narrower read, which is what #650 runs into. `notes:read` is the one split-out read.
 4. `pocket_money:write` today means "*ask* for a booking, a parent confirms with the PIN" (RFC-012 §3), and reward requests ride on it for that reason. Any route that books directly under the same name changes what every already-granted token can do. Direct booking is a different risk and would need its own name.
@@ -132,7 +132,7 @@ Each phase stands on its own. Scope impact uses the project's rule: a new assist
 
 | Change | Scope impact | Notes |
 |---|---|---|
-| `add_pocket_money` requires `pocket_money:write` (or a new non-MCP `pocket_money:book`, see Q1), plus the same ≤500 cap | Breaking for HA tokens that only have `tasks:write`; HA config flow already lists required scopes (`const.py:113`), so the component can tell the user | Transition: accept both for one minor release, log a deprecation line |
+| ~~`add_pocket_money` requires `pocket_money:write` (or a new non-MCP `pocket_money:book`, see Q1), plus the same ≤500 cap~~ **Done 2026-12-05:** it requires `pocket_money:manage` (manual tokens only); no cap added | Breaking for HA tokens that only have `tasks:write`: they need a new token with `pocket_money:manage`. The component's `const.py` (`SERVICE_REQUIRED_SCOPES`) still names `tasks:write` and needs updating so its error names the right scope | Decided without a transition: no release accepts both |
 | `has_more` / `truncated: true` on every capped list | None | Additive |
 | `updated_at` on every returned item | None | Additive; prerequisite for everything in Phase 2 |
 | `POST /notes` alongside the service | `notes:write` | Consistency |
@@ -253,7 +253,7 @@ The use cases in §3 that look like "plugins" (a budgeting view, a school feed, 
 
 ## 7. Open questions for the owner
 
-1. **Phase 0 #1**: move `add_pocket_money` to `pocket_money:write` (assistants are refused there anyway), or give manual-token direct booking its own name (`pocket_money:book`), keeping `pocket_money:write` meaning "ask"? I lean to the separate name.
+1. ~~**Phase 0 #1**: move `add_pocket_money` to `pocket_money:write` (assistants are refused there anyway), or give manual-token direct booking its own name (`pocket_money:book`), keeping `pocket_money:write` meaning "ask"? I lean to the separate name.~~ **Decided:** the existing direct-booking scope `pocket_money:manage` (a separate name from `pocket_money:write`, never offered to assistants), with no transition period. Done 2026-12-05.
 2. Should MCP offer narrow read scopes at all? It costs nothing for existing connections (offered unticked), but adds rows to the consent page.
 3. Full-state sync endpoints, or external ids + deltas only? Full-state is what the #648 household already runs; deltas are safer and serve more clients.
 4. Should `events:read` payloads be filtered by the token's read scopes?
