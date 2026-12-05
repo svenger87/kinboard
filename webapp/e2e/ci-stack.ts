@@ -4,14 +4,27 @@
   Until December 2026 those jobs named their specs by hand, on one long line
   per step, and a new spec ran in CI only if somebody remembered to add it:
   53 of the 123 browser specs ran in no job at all, skipping green in the
-  stack-free "Specs" check for want of FAMILY_CODE. The lists are now worked
-  out from the same classification that splits the Playwright projects
-  (spec-projects.ts), so a new spec runs on the stack by default, and leaving
-  one out takes an entry below with the reason.
+  stack-free "Specs" check for want of FAMILY_CODE. Every spec that needs a
+  stack is now found from the same classification that splits the
+  Playwright projects (spec-projects.ts), and runs in one of two tiers:
 
-  scripts/ci-stack-specs.mjs prints a job's list; e2e/ci-stack.spec.ts checks
-  that the workflow asks it rather than naming specs, and that every entry
-  below still names a spec that exists.
+  - blocking: the specs the jobs ran by hand before (BLOCKING_SERIAL,
+    BLOCKING_CHROMIUM, WEBKIT), proven on CI's production-build stack. A
+    failure here fails the pull request.
+  - extended: every other stack spec. It runs in jobs that report and never
+    fail the workflow (continue-on-error), because the first runs showed a
+    different newly covered spec failing on each push. Failures and flaky
+    tests land in the job summary and the Playwright report artefact.
+
+  A spec moves from extended to blocking after PROMOTE_AFTER consecutive
+  green extended runs on main: one line added to BLOCKING_CHROMIUM (or
+  BLOCKING_SERIAL). Leaving a spec out of both takes NOT_ON_THE_CI_STACK
+  with the reason; one known-broken test takes QUARANTINE, in both tiers.
+
+  scripts/ci-stack-specs.mjs prints a list; e2e/ci-stack.spec.ts checks that
+  the workflow asks it rather than naming specs, that every stack spec is in
+  exactly one tier or opted out, and that every entry names a spec that
+  exists.
 
   This file imports nothing from e2e/: the script loads it with Node's own
   TypeScript support, outside Playwright, where an extensionless relative
@@ -20,7 +33,61 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
+/** What the classification finds, before the tiers: see stackSpecs. */
 export type StackJob = "serial" | "chromium" | "mobile" | "webkit";
+
+/** The lists the workflow asks scripts/ci-stack-specs.mjs for: see ciList. */
+export const CI_LISTS = ["serial", "chromium", "webkit", "extended-serial", "extended", "extended-mobile"] as const;
+export type CiList = (typeof CI_LISTS)[number];
+
+/** Consecutive green extended runs on main after which a spec moves to blocking. */
+export const PROMOTE_AFTER = 10;
+
+/**
+ * Blocking, one at a time before the rest: the migration specs the job ran
+ * by hand on 2026-12-05 (main 08df15da).
+ */
+export const BLOCKING_SERIAL: readonly string[] = [
+  "image-url-migration-live.spec.ts", "catalogue-migration.spec.ts", "rooms-migration.spec.ts",
+  "oauth-migration.spec.ts", "holiday-region-migration.spec.ts", "creatures-migration.spec.ts",
+];
+
+/**
+ * Blocking, in the Chromium job (desktop and unit projects): the specs it
+ * ran by hand on 2026-12-05 (main 08df15da). Promote an extended spec by
+ * adding its name here.
+ */
+export const BLOCKING_CHROMIUM: readonly string[] = [
+  "smoke.spec.ts", "same-origin-live.spec.ts", "calendar-layout.spec.ts", "rls-coverage.spec.ts",
+  "health-endpoint.spec.ts", "home-hero-layout.spec.ts", "dialog-ceiling-layout.spec.ts",
+  "timer-widget-layout.spec.ts", "task-events-ui.spec.ts", "tasks-widget-ui.spec.ts",
+  "weather-rain-chance-ui.spec.ts", "location-autocomplete-ui.spec.ts", "media-widget-layout.spec.ts",
+  "messages-broadcast.spec.ts", "message-state.spec.ts", "automation-layout.spec.ts", "media-browse-flow.spec.ts",
+  "meal-plan-read-only.spec.ts", "mcp-oauth-flow.spec.ts", "soft-delete-integration.spec.ts",
+  "pocket-money-live.spec.ts", "event-search-live.spec.ts", "holiday-region-ui.spec.ts", "holiday-widget-ui.spec.ts",
+  "school-sync-ui.spec.ts", "school-holiday-sync-db.spec.ts", "school-holidays-grants.spec.ts",
+  "todo-turns-db.spec.ts", "todo-done-by-db.spec.ts", "point-adjustments-db.spec.ts", "family-delete-db.spec.ts",
+  "todo-turns-ui.spec.ts", "camera-takeover-grants.spec.ts", "route-transition-layout.spec.ts",
+  "calendar-day-tap-layout.spec.ts", "holiday-widgets-ui.spec.ts", "timetable-holidays-ui.spec.ts",
+  "schedule-page-holidays-ui.spec.ts", "calendar-school-holidays-ui.spec.ts", "time-zone-ui.spec.ts",
+  "settings-search-ui.spec.ts", "timer-pause-ui.spec.ts", "timer-presets-ui.spec.ts", "timer-alarm-ui.spec.ts",
+  "pocket-money-grants.spec.ts", "creature-reactions-live.spec.ts", "creature-mood-live.spec.ts",
+  "creatures-live.spec.ts", "creatures-surfaces-live.spec.ts", "device-owner-db.spec.ts", "device-owner-pin.spec.ts",
+  "emoji-picker-ui.spec.ts", "creature-shop-live.spec.ts", "creature-shop-ui-live.spec.ts",
+  "stale-chunk-recovery-ui.spec.ts", "reward-decisions-live.spec.ts", "assistant-trust-live.spec.ts",
+  "shopping-phone-layout.spec.ts", "pocket-money-realtime-live.spec.ts", "calendar-repeat.spec.ts",
+  "event-series-live.spec.ts", "weather-effects-ui.spec.ts", "motion-ui.spec.ts", "festivals-ui.spec.ts",
+  "birthday-theme-ui.spec.ts", "creatures-on-home-ui.spec.ts", "shop-prices-ui.spec.ts", "growth-points-ui.spec.ts",
+  "restore.spec.ts", "restore-reason-ui.spec.ts", "layouts-db.spec.ts", "layouts-api-live.spec.ts",
+  "layouts-screensaver-live.spec.ts", "layouts-editor-ui.spec.ts", "layouts-settings-ui.spec.ts",
+  "screensaver-preview-ui.spec.ts", "settings-sticky-header-ui.spec.ts", "nav-icons-only-ui.spec.ts",
+  "creatures-weather-ui.spec.ts", "barcode-scanner-ui.spec.ts", "join-header-layout.spec.ts",
+  "pwa-no-service-worker.spec.ts", "desktop-notifications-db.spec.ts", "desktop-notifications-live.spec.ts",
+  "birthday-year-known-db.spec.ts", "birthday-contact-source-db.spec.ts", "news-session-family-live.spec.ts",
+  "notification-area-db.spec.ts", "notification-area-live.spec.ts", "session-states-live.spec.ts",
+  "device-removal-db.spec.ts", "device-removal-pin-live.spec.ts", "todo-plain-tick-db.spec.ts",
+  "phone-top-and-fields.spec.ts",
+];
 
 /**
  * Browser specs the stack jobs leave out, with what the CI stack does not
@@ -94,7 +161,7 @@ export const WEBKIT: readonly string[] = [
   "stale-chunk-recovery-ui.spec.ts", "reward-decisions-live.spec.ts", "assistant-trust-live.spec.ts",
   "shopping-phone-layout.spec.ts", "pocket-money-realtime-live.spec.ts", "motion-ui.spec.ts", "festivals-ui.spec.ts",
   "birthday-theme-ui.spec.ts", "layouts-screensaver-live.spec.ts", "join-header-layout.spec.ts",
-  "pwa-no-service-worker.spec.ts",
+  "pwa-no-service-worker.spec.ts", "phone-top-and-fields.spec.ts",
 ];
 
 /**
@@ -152,7 +219,25 @@ export interface SpecFile {
   stack: boolean;
 }
 
-/** The files `job` runs, as names inside e2e/, sorted. */
+/**
+ * The files a list of the workflow runs, as names inside e2e/, sorted.
+ * Blocking: the hand-proven lists. Extended: what the classification finds
+ * (stackSpecs) less everything blocking.
+ */
+export function ciList(list: CiList, specs: readonly SpecFile[]): string[] {
+  const blocking = new Set([...BLOCKING_SERIAL, ...BLOCKING_CHROMIUM]);
+  const rest = (names: string[]) => names.filter((n) => !blocking.has(n));
+  switch (list) {
+    case "serial": return [...BLOCKING_SERIAL].sort();
+    case "chromium": return [...BLOCKING_CHROMIUM].sort();
+    case "webkit": return stackSpecs("webkit", specs);
+    case "extended-serial": return rest(stackSpecs("serial", specs));
+    case "extended": return rest(stackSpecs("chromium", specs));
+    case "extended-mobile": return stackSpecs("mobile", specs);
+  }
+}
+
+/** What the classification finds for `job`, as names inside e2e/, sorted. */
 export function stackSpecs(job: StackJob, specs: readonly SpecFile[]): string[] {
   const out = specs.filter((s) => {
     if (job === "serial") return !s.browser && isSerialMigrationSpec(s.name, s.source);

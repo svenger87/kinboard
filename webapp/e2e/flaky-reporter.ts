@@ -11,7 +11,11 @@ import type { FullConfig, Reporter, Suite, TestCase } from "@playwright/test/rep
  * each one to the job summary (GITHUB_STEP_SUMMARY) and as a warning
  * annotation, which GitHub shows on the run and on the pull request.
  *
- * Outside GitHub Actions it prints the same list to the console.
+ * Failed tests go into the same summary, in a table of their own: the
+ * extended stack jobs (e2e.yml) never fail the workflow, so their summary is
+ * where a failure there is seen.
+ *
+ * Outside GitHub Actions it prints the flaky list to the console.
  */
 /**
  * A markdown table cell, in one pass: a backslash or a pipe is escaped (the
@@ -40,8 +44,10 @@ export default class FlakyReporter implements Reporter {
   }
 
   onEnd(): void {
-    const flaky = this.root?.allTests().filter((t) => t.outcome() === "flaky") ?? [];
-    if (flaky.length === 0) return;
+    const all = this.root?.allTests() ?? [];
+    const flaky = all.filter((t) => t.outcome() === "flaky");
+    const failed = all.filter((t) => t.outcome() === "unexpected");
+    if (flaky.length === 0 && failed.length === 0) return;
 
     const line = (t: TestCase) => {
       const project = t.parent.project()?.name ?? "";
@@ -52,6 +58,18 @@ export default class FlakyReporter implements Reporter {
       return { project, file, at: `${file}:${t.location.line}`, title, tries };
     };
     const rows = flaky.map(line);
+    const failedRows = failed.map(line);
+    const summary = process.env.GITHUB_STEP_SUMMARY;
+    if (summary && failedRows.length > 0) {
+      appendFileSync(
+        summary,
+        `### ${failedRows.length} failed test${failedRows.length === 1 ? "" : "s"}\n\n` +
+          "| Project | Test | Where | Tries |\n|---|---|---|---|\n" +
+          failedRows.map((r) => `| ${markdownCell(r.project)} | ${markdownCell(r.title)} | \`${markdownCell(r.at)}\` | ${r.tries} |`).join("\n") +
+          "\n\n",
+      );
+    }
+    if (rows.length === 0) return;
 
     console.log(`\n${rows.length} flaky: passed only after a retry`);
     for (const r of rows) console.log(`  [${r.project}] ${r.at} › ${r.title} (try ${r.tries})`);
@@ -64,7 +82,6 @@ export default class FlakyReporter implements Reporter {
         console.log(`::warning file=${file},line=${r.at.split(":").pop()},title=Flaky test::${msg}`);
       }
     }
-    const summary = process.env.GITHUB_STEP_SUMMARY;
     if (summary) {
       appendFileSync(
         summary,
