@@ -89,8 +89,7 @@ export function MediaPlayerWidget() {
   if (!player) return null;
 
   return (
-    // With a switcher its first row is buttons, right at its top edge: full-bleed to the festival dressing (lib/festivals/kit.ts).
-    <section className="col-span-1 sm:col-span-2" aria-label={t("title")} data-full-bleed={playing.length > 1 ? "" : undefined}>
+    <section className="col-span-1 sm:col-span-2" aria-label={t("title")}>
       {playing.length > 1 && (
         <div className="mb-2 flex gap-1.5 overflow-x-auto">
           {playing.map((id) => {

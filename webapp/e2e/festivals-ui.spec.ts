@@ -63,6 +63,13 @@ async function dressingOverContent(page: Page) {
       card.style.overflow = "hidden";
       card.innerHTML = '<img alt="" style="display:block;width:100%;height:220px;margin:0" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">';
       grid.appendChild(card);
+      // And a card that is one big link, its text padded inside it (CI's demo
+      // family has one, a wrapper round a clickable card): the link starts on
+      // the card's first row, so nothing may hang over it either.
+      const link = document.createElement("div");
+      link.setAttribute("data-test-whole-link", "");
+      link.innerHTML = `<a href="#" class="${model.className}" style="display:block;padding:16px"><span>Whole-card link</span></a>`;
+      grid.appendChild(link);
     }
     const cards = Array.from(document.querySelectorAll<HTMLElement>(".festival-grid > *, .festival-tasks"));
     for (const card of cards) {
@@ -111,7 +118,9 @@ async function dressingOverContent(page: Page) {
  * pseudo-elements draw them: the band's underside is the median of each
  * pixel column's lowest opaque row (an icicle is a few columns), the
  * icicles' top and tip the highest and lowest opaque rows of their layer.
- * For a full-bleed card, also how far any snow reaches over its picture.
+ * Also whether the page measured the card to have room above its content
+ * for the icicles (`data-dress-room`, lib/festivals/dressing-room.ts), and
+ * for a card with a picture, how far any snow reaches over it.
  */
 async function snowOnCards(page: Page) {
   return page.evaluate(async () => {
@@ -146,7 +155,7 @@ async function snowOnCards(page: Page) {
       lows.sort((a, b) => a - b);
       return { median: lows[Math.floor(lows.length / 2)], bottom: lows[lows.length - 1], top: Math.min(...highs) };
     };
-    const out: Array<{ card: string; fullBleed: boolean; base: number | null; icicles: { top: number; tip: number } | null; overPicture: number | null }> = [];
+    const out: Array<{ card: string; fullBleed: boolean; room: boolean; base: number | null; icicles: { top: number; tip: number } | null; overPicture: number | null }> = [];
     for (const card of Array.from(document.querySelectorAll<HTMLElement>(".festival-grid > *"))) {
       const box = card.getBoundingClientRect();
       if (box.height === 0) continue;
@@ -170,6 +179,7 @@ async function snowOnCards(page: Page) {
       out.push({
         card: (card.getAttribute("data-testid") ?? card.className).slice(0, 48),
         fullBleed: card.hasAttribute("data-full-bleed"),
+        room: card.hasAttribute("data-dress-room"),
         base: Math.round((band.at + band.rows.median) * 100) / 100,
         icicles: icicles ? { top: Math.round((icicles.at + icicles.rows.top) * 100) / 100, tip: Math.round((icicles.at + icicles.rows.bottom) * 100) / 100 } : null,
         overPicture: picture ? Math.round((box.top + lowest - picture.top) * 100) / 100 : null,
@@ -307,20 +317,23 @@ test.describe("festivals on Home", () => {
         await expect(page.locator(".festival-grid > div").first()).toBeVisible({ timeout: 30_000 });
         await expect(page.getByText("Loading today")).toHaveCount(0, { timeout: 30_000 });
         await page.waitForTimeout(1_500);
-        // The full-bleed card, beside the family's own.
+        // The full-bleed card, beside the family's own; then a frame for the page to measure it.
         await dressingOverContent(page);
+        await page.waitForTimeout(300);
         const cards = await snowOnCards(page);
         const at = `${viewport.width}x${viewport.height}`;
         expect(cards.filter((c) => c.fullBleed).length, at).toBe(1);
-        expect(cards.filter((c) => !c.fullBleed).length, at).toBeGreaterThan(2);
+        // The full-bleed card is measured as having no room; the family's ordinary cards have it.
+        expect(cards.find((c) => c.fullBleed)?.room, at).toBe(false);
+        expect(cards.filter((c) => c.room).length, at).toBeGreaterThan(2);
         for (const c of cards) {
           const name = `${at} ${c.card}: ${JSON.stringify(c)}`;
           // The band's underside on the card's edge: within the border's own pixel, not hovering over it.
           expect.soft(Math.abs(c.base ?? 99), name).toBeLessThanOrEqual(1.05);
-          if (c.fullBleed) {
-            // A plain cap: no icicles, and nothing over the picture.
+          if (c.fullBleed) expect.soft(c.overPicture ?? 99, name).toBeLessThanOrEqual(0.5);
+          if (!c.room) {
+            // Content at its top edge: a plain cap, no icicles.
             expect.soft(c.icicles, name).toBeNull();
-            expect.soft(c.overPicture ?? 99, name).toBeLessThanOrEqual(0.5);
           } else {
             // Icicles hanging from the band, over the card's face (and, by the test below, over none of its content).
             expect.soft(c.icicles, name).not.toBeNull();

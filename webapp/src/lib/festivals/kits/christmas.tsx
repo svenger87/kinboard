@@ -102,9 +102,10 @@ export default defineFestival({
   // icicles hanging from it a few pixels over the card's face. Offsets count
   // from inside the card's border (1px; 2px on an accent-bordered card), so
   // the band ends at -1px: on the border's outer line, or on its middle.
-  // A full-bleed card (`data-full-bleed`: a picture or a control from its
-  // first pixel row) gets the band without icicles, ending above its content
-  // as every piece of dressing must (festivals-ui). The art is 120 x 12
+  // A card without room for them above its content (a picture, a control or
+  // a whole-card link from its first pixel rows: measured, `s.padded`) gets
+  // the band without icicles, ending above its content as every piece of
+  // dressing must (festivals-ui). The art is 120 x 12
   // units of snow and 120 x 8 of icicles, drawn at 3/4.
   dressing: (s) => css`
     ${s.cards} {

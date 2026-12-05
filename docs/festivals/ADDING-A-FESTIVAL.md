@@ -74,8 +74,9 @@ export default defineFestival({
 - **dressing**: CSS, or `null`. Use only the selectors `s` gives you, which
   are scoped to your festival and to Animations On and Reduced:
   `s.cards` (every widget card on Home), `s.cardsAt(stage)`, `s.padded`
-  (the cards but the full-bleed ones, marked `data-full-bleed`: only there
-  may a drawing hang a few pixels over the card's face), `s.tasks` (the
+  (the cards measured to have room above their content, `data-dress-room`
+  from `dressing-room.ts`: only there may a drawing hang a few pixels over
+  the card's face), `s.tasks` (the
   Tasks card alone), `s.tasksAt(stage)`, `s.root`, `s.stage(stage)`, and
   `s.art(name)` for `url("/festivals/<id>/<name>.svg")` (a kit whose visitor
   borrows another festival's art, `art: "easter"`, may hang that folder's
