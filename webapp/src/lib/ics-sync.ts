@@ -5,6 +5,7 @@ import { familyMembers } from "@/lib/google-sync-person";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 import { eventRowChanged, syncedColumns } from "@/lib/event-sync-write";
 import { icsConditionalEtag } from "@/lib/calendar-full-read";
+import { jsonObject } from "@/lib/db/json";
 
 /**
  * Per-calendar ICS sync helper. Shared by:
@@ -85,7 +86,7 @@ export async function syncIcsCalendar(
     // Server returned 304 — no parse needed, just bump last_synced_at.
     // Not last_full_sync_at: nothing was parsed, so the window did not move.
 
-    await (supabase as any)
+    await supabase
       .from("calendars")
       .update({ last_synced_at: now })
       .eq("id", calendarId);
@@ -125,7 +126,7 @@ export async function syncIcsCalendar(
     };
 
 
-    const { data: existing } = await (supabase as any)
+    const { data: found } = await supabase
       .from("events")
       .select(syncedColumns(eventData))
       .eq("calendar_id", calendarId)
@@ -137,12 +138,15 @@ export async function syncIcsCalendar(
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
+    // syncedColumns() picks the columns at run time, which a typed select
+    // cannot parse: the row holds those columns, id among them.
+    const existing = found as unknown as ({ id: string } & Record<string, unknown>) | null;
 
     if (existing && !eventRowChanged(existing, eventData)) {
       // Identical: nothing written, nothing for open screens to refetch.
     } else if (existing) {
 
-      await (supabase as any)
+      await supabase
         .from("events")
         .update(eventData)
         .eq("id", existing.id);
@@ -156,14 +160,15 @@ export async function syncIcsCalendar(
 
   // Delete events present in the previous fetch but not the current one
 
-  const { data: existingIcsEvents } = await (supabase as any)
+  const { data: existingIcsEvents } = await supabase
     .from("events")
     .select("id, google_event_id")
     .eq("calendar_id", calendarId)
     .like("google_event_id", "ics:%");
 
   for (const row of existingIcsEvents ?? []) {
-    if (!freshUids.has(row.google_event_id)) {
+    // The prefix filter only returns rows that have an external id.
+    if (!freshUids.has(row.google_event_id!)) {
 
       await supabase.from("events").delete().eq("id", row.id);
       deleted++;
@@ -172,7 +177,7 @@ export async function syncIcsCalendar(
 
   // Persist updated ETag + last_synced_at, and that this was a full read
 
-  await (supabase as any)
+  await supabase
     .from("calendars")
     .update({
       ics_etag: fetchResult.etag,
@@ -204,7 +209,7 @@ export async function syncFamilyIcsCalendars(familyId: string) {
   const supabase = createAdminClient();
 
 
-  const { data: icsCalendars, error } = await (supabase as any)
+  const { data: icsCalendars, error } = await supabase
     .from("calendars")
     .select("id, family_id, ics_url, ics_etag, person_id")
     .eq("family_id", familyId)
@@ -226,14 +231,16 @@ export async function syncFamilyIcsCalendars(familyId: string) {
   // Reuse the per-family mapping rules saved on the google_calendar
   // settings key (same conventions as the cron path).
 
-  const { data: settingsRow } = await (supabase as any)
+  const { data: settingsRow } = await supabase
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
     .eq("key", "google_calendar")
     .single();
 
-  const mappingRules: PersonMappingRule[] = settingsRow?.value?.mapping_rules ?? [];
+  // The Google settings page writes mapping_rules as PersonMappingRule[];
+  // read back unvalidated, as before.
+  const mappingRules = (jsonObject(settingsRow?.value)?.mapping_rules ?? []) as unknown as PersonMappingRule[];
   const people = await familyMembers(supabase, familyId);
   const futureDays = await familyCalendarSyncFutureDays(familyId, supabase);
 

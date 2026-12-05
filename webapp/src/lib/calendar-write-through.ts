@@ -88,7 +88,7 @@ export async function syncCreatedCalendarEvent(
         },
       });
       if (!data.id) return { provider: "google", synced: false, reason: "provider_no_id" };
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from("events")
         .update({ google_event_id: data.id })
         .eq("id", event.id)
@@ -185,7 +185,7 @@ export const defaultWriteThroughDeps: WriteThroughDeps = {
     };
   },
   async saveCaldavEtag(event, etag) {
-    const { error } = await (createAdminClient() as any)
+    const { error } = await createAdminClient()
       .from("events")
       .update({ caldav_etag: etag })
       .eq("id", event.id)
@@ -193,7 +193,7 @@ export const defaultWriteThroughDeps: WriteThroughDeps = {
     if (error) throw error;
   },
   async saveCaldavLink(event, link) {
-    const { error } = await (createAdminClient() as any)
+    const { error } = await createAdminClient()
       .from("events")
       .update(link)
       .eq("id", event.id)
