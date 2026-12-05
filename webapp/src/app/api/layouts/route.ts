@@ -9,6 +9,7 @@ import { validateItems } from "@/lib/layouts/validate";
 import { LAYOUT_GRID } from "@/lib/layouts/grid";
 import { homeArea } from "@/lib/layouts/home-area";
 import { checkHomePeople, fail, gridChanged, gridOk, notFound, parseName, readJson, sizeOk } from "@/lib/layouts/server";
+import type { HomeLayoutItem, LayoutItem } from "@/lib/layouts/types";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const { data, error } = await db
     .from("layouts")
     .select("*")
@@ -58,9 +59,9 @@ export async function POST(request: NextRequest) {
   if (from !== undefined && typeof from !== "string") return fail("bad_body");
 
   const familyId = auth.session.familyId;
-  const db = createAdminClient() as any;
-  let screensaver: unknown[] = [];
-  let home: unknown[] = [];
+  const db = createAdminClient();
+  let screensaver: LayoutItem[] = [];
+  let home: HomeLayoutItem[] = [];
   let dropped: string[] = [];
   let droppedHome: string[] = [];
   if (from === "builtin") {

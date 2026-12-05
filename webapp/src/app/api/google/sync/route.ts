@@ -66,7 +66,7 @@ async function getOAuth2Client(familyId: string) {
         needs_reauth: false,
       });
 
-      await (supabase as any)
+      await supabase
         .from("settings")
         .update({
           value: publicValue,
@@ -80,7 +80,7 @@ async function getOAuth2Client(familyId: string) {
       console.error("Token refresh failed:", refreshError);
       if (isInvalidGrant(refreshError)) {
         const { publicValue } = splitSecrets("google_calendar", { ...credentials, needs_reauth: true });
-        await (supabase as any)
+        await supabase
           .from("settings")
           .update({
             value: publicValue,
@@ -175,7 +175,7 @@ export async function POST(request: NextRequest) {
       needs_reauth: false,
     });
 
-    await (supabase as any)
+    await supabase
       .from("settings")
       .update({
         value: lastSyncPublicValue,

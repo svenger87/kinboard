@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   return withIntegrationAuth(request, "family:read", async (context) => {
     const supabase = createAdminClient();
 
-    const { data: family, error } = await (supabase as any)
+    const { data: family, error } = await supabase
       .from("families")
       .select("id, name")
       .eq("id", context.familyId)

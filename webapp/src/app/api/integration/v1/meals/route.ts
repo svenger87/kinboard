@@ -83,7 +83,7 @@ export async function GET(request: NextRequest) {
 
     try {
       const supabase = createAdminClient();
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("meal_plan_entries")
         .select(`
           id, date, meal_type, recipe_id, note, servings,
@@ -185,7 +185,7 @@ export async function POST(request: NextRequest) {
       const supabase = createAdminClient();
 
       if (entry.recipeId) {
-        const { data: recipe, error: recipeError } = await (supabase as any)
+        const { data: recipe, error: recipeError } = await supabase
           .from("recipes")
           .select("id")
           .eq("id", entry.recipeId)
@@ -203,7 +203,7 @@ export async function POST(request: NextRequest) {
       const weekStart = weekStartForDate(entry.date, weekStartsOn);
       const mealPlanId = await getOrCreateMealPlanId(supabase, context.familyId, weekStart);
 
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("meal_plan_entries")
         .insert({
           meal_plan_id: mealPlanId,
@@ -219,7 +219,7 @@ export async function POST(request: NextRequest) {
 
       let recipeTitle: string | null = null;
       if (data.recipe_id) {
-        const { data: recipe } = await (supabase as any)
+        const { data: recipe } = await supabase
           .from("recipes").select("title").eq("id", data.recipe_id).is("deleted_at", null).maybeSingle();
         recipeTitle = recipe?.title ?? null;
       }

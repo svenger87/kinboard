@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   return withIntegrationAuth(request, "family:read", async (context) => {
     try {
-      const { data, error } = await (createAdminClient() as any)
+      const { data, error } = await createAdminClient()
         .from("people")
         .select("id, name, color, is_child")
         .eq("family_id", context.familyId)
