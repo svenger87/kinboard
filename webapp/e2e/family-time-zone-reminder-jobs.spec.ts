@@ -120,7 +120,10 @@ test.beforeEach(() => {
   queued = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const href = String(input instanceof Request ? input.url : input);
-    return href.startsWith(DB) ? answer(input, init) : realFetch(input, init);
+    // Compare the origin, not a prefix: "http://reminder-jobs-db.invalid.example"
+    // starts with DB too.
+    const ours = URL.canParse(href) && new URL(href).origin === DB;
+    return ours ? answer(input, init) : realFetch(input, init);
   }) as typeof fetch;
 });
 test.afterEach(() => {
