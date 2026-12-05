@@ -278,8 +278,13 @@ jobs:
           FAMILY_CODE: DEMO01
           # Leave out e2e/ci-stack.ts's QUARANTINE (each tracked in #711).
           E2E_QUARANTINE: "1"
+          # A storage folder for specs that call the file routes in this
+          # process (restore-series-live's .zip backups): the server in its
+          # container has its own, and these skip without one.
+          FILES_DIR: ${{ runner.temp }}/e2e-files
           PLAYWRIGHT_BASE_URL: http://localhost:3001
         run: |
+          mkdir -p "$FILES_DIR"
           TIEDENWERK_SERVICE_ROLE_KEY="$(grep -E '^SERVICE_ROLE_KEY=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
           echo "::add-mask::$TIEDENWERK_SERVICE_ROLE_KEY"
           export TIEDENWERK_SERVICE_ROLE_KEY SUPABASE_URL="http://localhost:3001" POSTGREST_URL="http://localhost:3010"
@@ -309,6 +314,10 @@ jobs:
           FAMILY_CODE: DEMO01
           # Leave out e2e/ci-stack.ts's QUARANTINE (each tracked in #711).
           E2E_QUARANTINE: "1"
+          # A storage folder for specs that call the file routes in this
+          # process (restore-series-live's .zip backups): the server in its
+          # container has its own, and these skip without one.
+          FILES_DIR: ${{ runner.temp }}/e2e-files
           PLAYWRIGHT_BASE_URL: http://localhost:3001
           PLAYWRIGHT_DEVICE_NAME: "CI Smoke (GH Actions)"
           # RFC-018: one stack opened from two addresses. localhost and
@@ -318,6 +327,7 @@ jobs:
           # runner's 127.0.0.1 is out of its reach, and those tests skip.
           E2E_SERVER_IN_CONTAINER: "1"
         run: |
+          mkdir -p "$FILES_DIR"
           TIEDENWERK_SERVICE_ROLE_KEY="$(grep -E '^SERVICE_ROLE_KEY=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
           JWT_SECRET="$(grep -E '^JWT_SECRET=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
           echo "::add-mask::$TIEDENWERK_SERVICE_ROLE_KEY"
@@ -352,6 +362,10 @@ jobs:
           FAMILY_CODE: DEMO01
           # Leave out e2e/ci-stack.ts's QUARANTINE (each tracked in #711).
           E2E_QUARANTINE: "1"
+          # A storage folder for specs that call the file routes in this
+          # process (restore-series-live's .zip backups): the server in its
+          # container has its own, and these skip without one.
+          FILES_DIR: ${{ runner.temp }}/e2e-files
           PLAYWRIGHT_BASE_URL: http://localhost:3001
           PLAYWRIGHT_DEVICE_NAME: "CI WebKit (GH Actions)"
           SAME_ORIGIN_URLS: http://localhost:3001,http://127.0.0.1:3001
@@ -361,6 +375,7 @@ jobs:
         # The list is chosen by hand, in e2e/ci-stack.ts (WEBKIT), with why
         # two layout specs are not on it.
         run: |
+          mkdir -p "$FILES_DIR"
           export SUPABASE_URL="http://localhost:3001"
           npx playwright test $(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs webkit) --project=webkit
 
