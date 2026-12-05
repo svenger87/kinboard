@@ -56,23 +56,49 @@ test.describe("migrations", () => {
     const self = "migrations/068_families_server_only.sql";
     const touching = readdirSync(join(DOCKER, "migrations")).map((f) => `migrations/${f}`)
       .filter((f) => /^migrations\/\d{3}_.*\.sql$/.test(f) && f !== self)
-      // A foreign key to families (`REFERENCES public.families(id)`) grants
-      // nothing on it, so a later table that belongs to a family need not
-      // sort before the revoke; nor does asking whether a family exists at
-      // all (`SELECT 1 FROM public.families`, 094_first_run), or reading
-      // every family's id to write one row each (`FROM public.families f`,
-      // 110_family_locale): a read grants nothing. Anything else naming the
-      // table does.
-      .filter((f) => /\bpublic\.families\b|\bON\s+families\b|\bTABLE\s+families\b/i.test(
-        codeOnly(readFileSync(join(DOCKER, f), "utf8"), { sql: true })
-          .replace(/\bREFERENCES\s+public\.families\s*\(\s*id\s*\)/gi, "")
-          .replace(/\bSELECT\s+1\s+FROM\s+public\.families\b/gi, "")
-          .replace(/\bFROM\s+public\.families\s+f\b/gi, "")))
+      .filter((f) => touchesFamilies(codeOnly(readFileSync(join(DOCKER, f), "utf8"), { sql: true })))
       .sort();
     expect(touching).toContain("migrations/049_row_level_security.sql");
     for (const f of touching) expect(f < self, `${f} sorts after ${self}`).toBe(true);
   });
+
+  test("what counts as touching families, and what is only a read", () => {
+    for (const sql of [
+      "GRANT INSERT, DELETE ON public.families TO authenticated;",
+      "GRANT ALL ON TABLE families TO anon;",
+      "CREATE POLICY families_all ON families FOR ALL USING (true);",
+      "CREATE POLICY p ON public.families FOR SELECT USING (id IN (SELECT family_id FROM public.families));",
+      "ALTER TABLE public.families OWNER TO postgres;",
+      "DROP TABLE public.families; CREATE TABLE public.families (id uuid);",
+      "DELETE FROM public.families WHERE true;",
+    ]) expect(touchesFamilies(sql), sql).toBe(true);
+    for (const sql of [
+      "CREATE TABLE x (family_id uuid REFERENCES public.families(id));",
+      "IF EXISTS (SELECT 1 FROM public.families) THEN",
+      "INSERT INTO settings SELECT f.id FROM public.families f;",
+      "RETURN jsonb_build_object('families', (SELECT count(*) FROM public.families));",
+      "SELECT id::text FROM public.families ORDER BY 1",
+      "REVOKE ALL ON FUNCTION public.f() FROM PUBLIC;",
+    ]) expect(touchesFamilies(sql), sql).toBe(false);
+  });
 });
+
+/**
+ * Whether a migration does anything to `families` that could undo 068's
+ * revoke: grant on it, put a policy on it, alter, recreate or write it.
+ * A foreign key to it (`REFERENCES public.families(id)`) grants nothing, so
+ * a later table that belongs to a family need not sort before the revoke;
+ * nor does reading it in a query (`… FROM public.families`: 094_first_run
+ * asks whether a family exists, 110_family_locale reads every family's id,
+ * 122_stored_file_references counts them). A DELETE FROM is still a write.
+ */
+function touchesFamilies(sql: string): boolean {
+  return /\bpublic\.families\b|\bON\s+families\b|\bTABLE\s+families\b/i.test(
+    sql
+      .replace(/\bREFERENCES\s+public\.families\s*\(\s*id\s*\)/gi, "")
+      .replace(/(?<!\bDELETE\s+)\bFROM\s+public\.families\b/gi, ""),
+  );
+}
 
 // Server-side helpers that delete a family with the service-role client they are
 // handed. Each must be imported only from API routes; the test below checks it.

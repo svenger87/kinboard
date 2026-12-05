@@ -23,3 +23,9 @@
 > ^procacl\|public\.todo_plain_tick\(\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|t$
 > ^procacl\|public\.todo_plain_pays\(p_recurrence text, p_last_paid date, p_week_paid integer, p_today date\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|f$
 > ^procacl\|public\.(todo_last_award_day\(p_todo uuid\)|todo_week_awards\(p_todo uuid, p_day date\))\|service_role\|EXECUTE\|f\|t$
+
+# 122_stored_file_references.sql (#705): which stored files any row still
+# names, for the nightly file sweep and a family's deletion. SECURITY DEFINER
+# because it reads every family's rows (binned ones too); the service role's
+# only (file-sweep-db.spec.ts checks the grant).
+> ^procacl\|public\.stored_file_references\(\)\|service_role\|EXECUTE\|f\|t$
