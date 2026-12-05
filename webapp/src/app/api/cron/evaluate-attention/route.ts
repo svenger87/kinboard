@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { runAttentionForAllFamilies } from "@/lib/attention/runner";
 import { recordHeartbeat } from "@/lib/heartbeat";
 import { requireCronAuth } from "@/lib/cron-auth";
@@ -46,9 +47,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     // Reported rather than swallowed: unlike a missed notification, a board
     // that has silently stopped thinking looks exactly like a quiet day.
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "evaluation failed" },
-      { status: 500 }
-    );
+    await logApiError("cron/evaluate-attention", err);
+    return apiError("evaluation failed", "internal_error");
   }
 }

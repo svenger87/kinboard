@@ -13,20 +13,12 @@ import { views } from "./helpers/route-source";
  * contract instead: a stable `code`, a short message, and a correlation id
  * that matches the full detail in the server log (`logApiError`).
  *
- * The routes below still do it. The list may only shrink: a route that is
- * not on it, or one that does it more often than recorded, fails; a route
- * that has been fixed must be taken off (or its count lowered), so the list
- * never hides a regression behind an old allowance.
+ * The list below held the routes that still did it; since #713 it is empty,
+ * and a route that does it fails. The allowance stays as a mechanism, not an
+ * invitation: an entry needs a written reason next to it, and the second
+ * test keeps a fixed route from staying on the list.
  */
-const BASELINE: Record<string, number> = {
-  "attention/simulate/route.ts": 1,
-  "caldav/calendars/route.ts": 1,
-  "caldav/events/route.ts": 2,
-  "cron/evaluate-attention/route.ts": 1,
-  "export/route.ts": 2,
-  "import/route.ts": 3,
-  "notifications/debug-trigger/route.ts": 1,
-};
+const BASELINE: Record<string, number> = {};
 
 const ROOT = join(__dirname, "..", "src", "app", "api");
 
@@ -88,7 +80,9 @@ test("the allowance only shrinks: a fixed route comes off the list", () => {
 test("the scan sees the shapes it is meant to, and only those", () => {
   // Guards against the check going vacuous: if it stopped matching, the
   // first test would pass with nothing found.
-  expect(Object.keys(current()).length).toBeGreaterThan(0);
+  // With the list empty, nothing is found on a clean tree, so the check
+  // is that the walk still reaches the route files at all.
+  expect(routeFiles(ROOT).length).toBeGreaterThan(200);
   const leaks = [
     `return NextResponse.json({ error: error.message }, { status: 500 });`,
     `return NextResponse.json({ error: err instanceof Error ? err.message : "x" }, { status: 500 });`,

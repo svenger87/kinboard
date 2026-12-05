@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { collectSignals, resetSignalCaches } from "@/lib/attention/signals";
 import { evaluate } from "@/lib/attention/engine";
 import { RULES } from "@/lib/attention/rules";
@@ -111,9 +112,7 @@ export async function POST(request: NextRequest) {
       })),
     });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "simulation failed" },
-      { status: 500 }
-    );
+    await logApiError("attention/simulate", err);
+    return apiError("could not run the simulation", "internal_error");
   }
 }

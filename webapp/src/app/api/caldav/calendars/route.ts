@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { assertCaldavUrl } from "@/lib/caldav-client";
 import {
@@ -90,11 +91,9 @@ export async function POST(request: NextRequest) {
   try {
     assertCaldavUrl(payload.server_url);
     assertCaldavUrl(payload.calendar_url);
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Invalid URL" },
-      { status: 400 },
-    );
+  } catch {
+    // assertCaldavUrl's own two sentences, said as one.
+    return apiError("the CalDAV address must be an http:// or https:// URL", "invalid_request");
   }
 
   const supabase = createAdminClient();

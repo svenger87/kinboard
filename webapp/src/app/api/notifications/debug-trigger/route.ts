@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { getFamilyLocale } from "@/lib/family-locale";
 import { getPushTranslator } from "@/lib/notifications/messages";
 import { createAdminClient } from "@/lib/db/server";
@@ -216,7 +217,8 @@ export async function POST(request: NextRequest) {
           .single();
 
         if (insertError) {
-          return NextResponse.json({ error: insertError.message }, { status: 500 });
+          await logApiError("notifications/debug-trigger", insertError);
+          return apiError("could not queue the test notification", "internal_error");
         }
 
         return NextResponse.json({
@@ -236,8 +238,7 @@ export async function POST(request: NextRequest) {
         }, { status: 400 });
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("[debug-trigger] Error:", message);
-    return NextResponse.json({ error: message }, { status: 500 });
+    await logApiError("notifications/debug-trigger", error);
+    return apiError("the debug trigger failed", "internal_error");
   }
 }

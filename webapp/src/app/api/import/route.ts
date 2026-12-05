@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { CORRELATION_HEADER, logApiError } from "@/lib/api-error";
 import crypto from "node:crypto";
 import { createAdminClient } from "@/lib/db/server";
 import { SECRET_FIELDS, splitSecrets } from "@/lib/integration-secrets";
@@ -387,6 +388,19 @@ function validatePayload(body: unknown): { payload: ExportPayload } | { error: s
   };
 }
 
+/**
+ * A table of the backup that would not go in. The restore page shows `error`
+ * and `table` (#458) and, since the database's or the file store's own words
+ * stay in the server log, the correlation id that finds them there.
+ */
+async function tableFailed(table: string, err: unknown): Promise<NextResponse> {
+  const id = await logApiError(`import ${table}`, err);
+  return NextResponse.json(
+    { error: "could not restore this part of the backup", code: "internal_error", correlationId: id, table },
+    { status: 500, headers: { [CORRELATION_HEADER]: id } },
+  );
+}
+
 export async function POST(request: NextRequest) {
   // The files of a backup archive, when /api/import/archive is the caller
   // (in process, with the archive's JSON document as the body). It has
@@ -519,7 +533,7 @@ export async function POST(request: NextRequest) {
       attempts++;
       continue;
     }
-    return NextResponse.json({ error: error.message, table: "families" }, { status: 500 });
+    return tableFailed("families", error);
   }
 
   // ---- Step 2 (cont'd) + Step 3: transform + insert per table -------
@@ -761,7 +775,7 @@ export async function POST(request: NextRequest) {
   const picturesError = await carryPictures();
   if (picturesError) {
     await rollback();
-    return NextResponse.json({ error: picturesError, table: "storage" }, { status: 500 });
+    return tableFailed("storage", picturesError);
   }
 
   for (const tableSpec of TABLE_SPECS) {
@@ -773,7 +787,7 @@ export async function POST(request: NextRequest) {
       const { error } = await db.from("todo_events").delete().eq("family_id", newFamilyId);
       if (error) {
         await rollback();
-        return NextResponse.json({ error: error.message, table: "todo_events" }, { status: 500 });
+        return tableFailed("todo_events", error);
       }
     }
     if (!Array.isArray(sourceRows) || sourceRows.length === 0) continue;
@@ -788,7 +802,7 @@ export async function POST(request: NextRequest) {
       const carried = await carryPhotoFiles(rowsToInsert);
       if ("error" in carried) {
         await rollback();
-        return NextResponse.json({ error: carried.error, table: "family_photos" }, { status: 500 });
+        return tableFailed("family_photos", carried.error);
       }
       rowsToInsert.splice(0, rowsToInsert.length, ...carried.rows);
     }
@@ -799,10 +813,7 @@ export async function POST(request: NextRequest) {
       const { error } = await db.from(tableSpec.table).insert(chunk);
       if (error) {
         await rollback();
-        return NextResponse.json(
-          { error: error.message, table: tableSpec.table },
-          { status: 500 }
-        );
+        return tableFailed(tableSpec.table, error);
       }
     }
   }
