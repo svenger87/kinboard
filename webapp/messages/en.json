@@ -4457,10 +4457,6 @@
     },
     "cards": {
       "scene": {
-        "typeScene": "Scene",
-        "typeScript": "Script",
-        "lastTriggered": "Last: {time}",
-        "runningLabel": "Running…",
         "activate": "Activate",
         "execute": "Run"
       },
@@ -4470,13 +4466,9 @@
         "activate": "Activate"
       },
       "light": {
-        "ariaLabel": "{label} light control, {state}",
-        "stateOnAria": "on",
-        "stateOffAria": "off"
+        "ariaLabel": "{label} light control, {state}"
       },
       "lock": {
-        "lockButton": "Lock",
-        "unlockButton": "Unlock",
         "confirmTitle": "Unlock door?",
         "confirmDescription": "Really unlock “{label}”?"
       },
@@ -4485,8 +4477,6 @@
         "mode": "Mode"
       },
       "person": {
-        "locationUnknown": "Unknown",
-        "locationHome": "Home",
         "lastSeen": "Last: {date} {time}"
       },
       "alarm": {
@@ -4496,43 +4486,27 @@
         "armNight": "Night"
       },
       "camera": {
-        "loadingError": "Failed to load",
         "refreshButton": "Refresh",
-        "streamStop": "Stop stream",
-        "streamStart": "Live stream",
         "offline": "Offline"
       },
       "climate": {
-        "currentLabel": "Current",
-        "targetLabel": "Target temperature",
         "decreaseAria": "Decrease temperature",
         "increaseAria": "Increase temperature"
       },
       "cover": {
         "position": "Position",
-        "openAria": "Open",
-        "closeAria": "Close",
-        "stopAria": "Stop"
+        "openAria": "Open"
       },
       "mediaPlayer": {
         "previousAria": "Previous track",
         "nextAria": "Next track",
-        "pauseAria": "Pause",
-        "playAria": "Play",
         "muteAria": "Mute",
         "unmuteAria": "Unmute",
         "albumArt": "Album art"
       },
       "vacuum": {
         "start": "Start",
-        "pause": "Pause",
-        "fanSpeedLabel": "Suction power",
-        "fanSpeedDefault": "Standard",
-        "stopAria": "Stop",
-        "dockAria": "Return to dock"
-      },
-      "weather": {
-        "forecastHeading": "Forecast"
+        "pause": "Pause"
       }
     },
     "sensorDeviceClass": {
@@ -4544,18 +4518,13 @@
       "humidity": "Humidity",
       "illuminance": "Illuminance",
       "power": "Power",
-      "power_factor": "Power factor",
       "pressure": "Pressure",
       "signal_strength": "Signal",
       "temperature": "Temperature",
       "voltage": "Voltage",
       "gas": "Gas",
       "moisture": "Moisture",
-      "pm1": "PM1",
-      "pm10": "PM10",
-      "pm25": "PM2.5",
-      "timestamp": "Timestamp",
-      "monetary": "Cost"
+      "timestamp": "Timestamp"
     },
     "lockState": {
       "locked": "Locked",
@@ -5107,28 +5076,11 @@
       "tamperOff": "OK"
     },
     "editor": {
-      "createTitle": "Create new dashboard",
       "editTitle": "Edit dashboard",
-      "createDescription": "Create a new dashboard for your devices.",
-      "editDescription": "Edit the name and icon of your dashboard.",
-      "fieldType": "Dashboard type",
-      "typeCustom": "Custom",
-      "typeCustomDescription": "Any devices",
-      "typeEnergy": "Energy",
-      "typeEnergyDescription": "Solar & consumption",
       "fieldName": "Name",
-      "namePlaceholderEnergy": "e.g. Energy",
-      "namePlaceholderCustom": "e.g. Living room",
       "fieldIcon": "Icon",
       "saving": "Saving…",
-      "createButton": "Create",
-      "iconHome": "Home",
-      "iconGrid": "Overview",
-      "iconLight": "Lighting",
-      "iconTv": "Media",
-      "iconClimate": "Climate",
-      "iconGarden": "Garden",
-      "iconEnergy": "Energy"
+      "createButton": "Create"
     },
     "unreachableTitle": "Home Assistant is unreachable",
     "unreachableBody": "Nothing here can be controlled until the connection is back.",

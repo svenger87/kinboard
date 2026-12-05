@@ -4457,10 +4457,6 @@
     },
     "cards": {
       "scene": {
-        "typeScene": "场景",
-        "typeScript": "脚本",
-        "lastTriggered": "上次：{time}",
-        "runningLabel": "运行中…",
         "activate": "激活",
         "execute": "运行"
       },
@@ -4470,13 +4466,9 @@
         "activate": "激活"
       },
       "light": {
-        "ariaLabel": "{label} 灯光控制，{state}",
-        "stateOnAria": "开",
-        "stateOffAria": "关"
+        "ariaLabel": "{label} 灯光控制，{state}"
       },
       "lock": {
-        "lockButton": "锁定",
-        "unlockButton": "解锁",
         "confirmTitle": "解锁门？",
         "confirmDescription": "真的要解锁“{label}”吗？"
       },
@@ -4485,8 +4477,6 @@
         "mode": "模式"
       },
       "person": {
-        "locationUnknown": "未知",
-        "locationHome": "在家",
         "lastSeen": "上次：{date} {time}"
       },
       "alarm": {
@@ -4496,43 +4486,27 @@
         "armNight": "夜间"
       },
       "camera": {
-        "loadingError": "加载失败",
         "refreshButton": "刷新",
-        "streamStop": "停止直播",
-        "streamStart": "直播流",
         "offline": "离线"
       },
       "climate": {
-        "currentLabel": "当前",
-        "targetLabel": "目标温度",
         "decreaseAria": "降低温度",
         "increaseAria": "提高温度"
       },
       "cover": {
         "position": "位置",
-        "openAria": "打开",
-        "closeAria": "关闭",
-        "stopAria": "停止"
+        "openAria": "打开"
       },
       "mediaPlayer": {
         "previousAria": "上一曲",
         "nextAria": "下一曲",
-        "pauseAria": "暂停",
-        "playAria": "播放",
         "muteAria": "静音",
         "unmuteAria": "取消静音",
         "albumArt": "专辑封面"
       },
       "vacuum": {
         "start": "开始",
-        "pause": "暂停",
-        "fanSpeedLabel": "吸力",
-        "fanSpeedDefault": "标准",
-        "stopAria": "停止",
-        "dockAria": "返回充电座"
-      },
-      "weather": {
-        "forecastHeading": "预报"
+        "pause": "暂停"
       }
     },
     "sensorDeviceClass": {
@@ -4544,18 +4518,13 @@
       "humidity": "湿度",
       "illuminance": "照度",
       "power": "功率",
-      "power_factor": "功率因数",
       "pressure": "压力",
       "signal_strength": "信号",
       "temperature": "温度",
       "voltage": "电压",
       "gas": "燃气",
       "moisture": "湿度",
-      "pm1": "PM1",
-      "pm10": "PM10",
-      "pm25": "PM2.5",
-      "timestamp": "时间戳",
-      "monetary": "成本"
+      "timestamp": "时间戳"
     },
     "lockState": {
       "locked": "已锁定",
@@ -5107,28 +5076,11 @@
       "tamperOff": "正常"
     },
     "editor": {
-      "createTitle": "创建新仪表盘",
       "editTitle": "编辑仪表盘",
-      "createDescription": "为你的设备创建一个新仪表盘。",
-      "editDescription": "编辑仪表盘的名称和图标。",
-      "fieldType": "仪表盘类型",
-      "typeCustom": "自定义",
-      "typeCustomDescription": "任何设备",
-      "typeEnergy": "能源",
-      "typeEnergyDescription": "太阳能和用电量",
       "fieldName": "名称",
-      "namePlaceholderEnergy": "例如 能源",
-      "namePlaceholderCustom": "例如 客厅",
       "fieldIcon": "图标",
       "saving": "保存中…",
-      "createButton": "创建",
-      "iconHome": "家",
-      "iconGrid": "概览",
-      "iconLight": "照明",
-      "iconTv": "媒体",
-      "iconClimate": "空调",
-      "iconGarden": "花园",
-      "iconEnergy": "能源"
+      "createButton": "创建"
     },
     "unreachableTitle": "Home Assistant 无法访问",
     "unreachableBody": "在连接恢复之前，这里的任何东西都无法控制。",
