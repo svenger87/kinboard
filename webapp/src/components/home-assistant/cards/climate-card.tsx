@@ -108,7 +108,7 @@ export function ClimateCard({ card, entity }: ClimateCardProps) {
             <Button
               variant="outline"
               size="icon"
-              className="size-7"
+              className="hit-44 size-7"
               onClick={() => handleTempChange(-0.5)}
               disabled={isPending}
               aria-label={t("decreaseAria")}
@@ -123,7 +123,7 @@ export function ClimateCard({ card, entity }: ClimateCardProps) {
             <Button
               variant="outline"
               size="icon"
-              className="size-7"
+              className="hit-44 size-7"
               onClick={() => handleTempChange(0.5)}
               disabled={isPending}
               aria-label={t("increaseAria")}

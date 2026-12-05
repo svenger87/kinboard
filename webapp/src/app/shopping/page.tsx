@@ -1298,9 +1298,10 @@ export default function ShoppingPage() {
                                         {formatQuantity(item)}
                                       </span>
 
-                                      {/* Quantity stepper — visible on mobile, hover on desktop.
-                                          44px targets on a phone, as before from sm up. */}
-                                      <div className="flex shrink-0 items-center sm:gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity" data-testid="shopping-item-stepper">
+                                      {/* Quantity stepper — always there on a touch screen (a wall
+                                          panel or tablet is touch at any width), revealed on hover
+                                          where there is a mouse. 44px targets on a phone, 36px from sm up. */}
+                                      <div className="flex shrink-0 items-center sm:gap-1 can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100 transition-opacity" data-testid="shopping-item-stepper">
                                         <Button
                                           variant="ghost"
                                           size="icon"

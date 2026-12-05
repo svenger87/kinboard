@@ -198,8 +198,34 @@ const config: Config = {
     // `reduce-motion:` follows this device's animation switch as well as the
     // OS setting (lib/motion.ts). Use it instead of `motion-reduce:`, which
     // only sees the OS.
-    plugin(({ addVariant }) => {
+    plugin(({ addVariant, addUtilities }) => {
       addVariant("reduce-motion", ':root:not([data-motion="full"]) &');
+      // `can-hover:` applies only on a device that hovers: a mouse or a
+      // trackpad. A control that waits for a hover must hide behind it
+      // (`can-hover:opacity-0 can-hover:group-hover:opacity-100`), because a
+      // wall panel or a tablet is touch at any width and never hovers, so a
+      // control hidden there was simply gone (hover-reveal-source.spec.ts).
+      addVariant("can-hover", "@media (hover: hover) and (pointer: fine)");
+      // `hit-44`: a finger-sized hit area around a smaller control without
+      // changing its size or the layout. An invisible ::after, centred on
+      // the control, at least 2.75rem (44 px) square; taps on it are taps on
+      // the control. The control must be positioned (it takes `relative`
+      // unless it is already absolute or fixed), and no ancestor between it
+      // and the screen may clip it with overflow (touch-targets-live.spec.ts).
+      addUtilities({
+        ".hit-44": {
+          "&:not(.absolute):not(.fixed)": { position: "relative" },
+          "&::after": {
+            content: '""',
+            position: "absolute",
+            left: "50%",
+            top: "50%",
+            width: "max(100%, 2.75rem)",
+            height: "max(100%, 2.75rem)",
+            transform: "translate(-50%, -50%)",
+          },
+        },
+      });
     }),
   ],
 };
