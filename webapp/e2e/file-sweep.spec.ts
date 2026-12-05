@@ -424,7 +424,7 @@ test.describe("the clock", () => {
   const DAY = 24 * HOUR;
 
   test("refuses when it reads earlier than the last run, a first-seen time or the newest file", () => {
-    const st = { recordedAt: NOW - 10 * DAY, lastRun: NOW - DAY, candidates: {}, firstListedAt: null, backlogNoted: false, deletedFamilies: [] };
+    const st = { recordedAt: NOW - 10 * DAY, lastRun: NOW - DAY, candidates: {}, firstListedAt: null, backlogNoted: false, backlogConfirmed: false, deletedFamilies: [] };
     expect(clockRefusal(NOW, st, null)).toBeNull();
     expect(clockRefusal(NOW - DAY - CLOCK_SLACK_MS - 1, st, null)).toMatch(/behind the sweep's last run/);
     expect(clockRefusal(NOW - DAY - CLOCK_SLACK_MS, st, null)).toBeNull();
@@ -547,24 +547,56 @@ test.describe("the backlog from before the sweep", () => {
     return { fam, names, orphans: names.slice(0, orphans), live: names.slice(orphans) };
   }
   /** Nightly runs from a fresh record; the answer may change per night. */
-  async function nights(count: number, refs: (night: number) => string[]) {
-    const out: Array<{ removed: number; refused: string | null; started: { queued: number; nights: number } | null }> = [];
+  async function nights(count: number, refs: (night: number) => string[], override?: (night: number) => number | undefined, from = 0) {
+    const out: Array<{ removed: number; refused: string | null; started: { queued: number; nights: number } | null; wouldRemove: string[] }> = [];
     for (let n = 0; n < count; n++) {
-      const r = await sweepStoredFiles({ root, fetchReferences: answerOf(refs(n)), now: LATER + n * DAY });
-      out.push({ removed: r.removed, refused: r.refused, started: r.backlogStarted });
+      const r = await sweepStoredFiles({ root, fetchReferences: answerOf(refs(n)), now: LATER + (from + n) * DAY, maxRemovals: override?.(n) });
+      out.push({ removed: r.removed, refused: r.refused, started: r.backlogStarted, wouldRemove: r.wouldRemove });
     }
     return out;
   }
 
-  test("70 of 100 files unreferenced since before: it converges, 20 a night, and says so once", async () => {
+  test("70 of 100 files unreferenced since before: it waits for the operator, then goes 20 a night and says so once", async () => {
     const { orphans, live } = install(100, 70);
-    const run = await nights(8, () => live);
-    expect(run.map((r) => r.removed)).toEqual([0, 0, 20, 20, 20, 10, 0, 0]);
+    // More than half of all files: it asks first, every night, and nothing goes.
+    const waiting = await nights(4, () => live);
+    expect(waiting.map((r) => r.removed)).toEqual([0, 0, 0, 0]);
+    expect(waiting.slice(1).every((r) => /70 of 100 files are unreferenced leftovers/.test(r.refused ?? ""))).toBe(true);
+    expect(waiting[1].wouldRemove.length).toBe(20);
+    // The operator sets FILES_SWEEP_MAX_REMOVALS=70@<that night> once.
+    const run = await nights(5, () => live, (n) => (n === 0 ? 70 : undefined), 4);
+    expect(run.map((r) => r.removed)).toEqual([20, 20, 20, 10, 0]);
     expect(run.every((r) => r.refused === null)).toBe(true);
-    expect(run.filter((r) => r.started)).toEqual([{ removed: 20, refused: null, started: { queued: 70, nights: 4 } }]);
+    expect(run.filter((r) => r.started).map((r) => r.started)).toEqual([{ queued: 70, nights: 4 }]);
     expect(orphans.filter((n) => existsSync(path.join(root, ...n.split("/"))))).toEqual([]);
     expect(live.every((n) => existsSync(path.join(root, ...n.split("/"))))).toBe(true);
     expect(BACKLOG_BATCH).toBe(20);
+  });
+
+  test("a less-than-confirming override is not a confirmation", async () => {
+    const { live } = install(100, 70);
+    const run = await nights(3, () => live, (n) => (n === 2 ? 69 : undefined));
+    expect(run.map((r) => r.removed)).toEqual([0, 0, 0]);
+    expect(run[2].refused).toMatch(/leftovers/);
+  });
+
+  test("a database already wrong at the first look is held, every night", async () => {
+    // An older dump with the same family ids: it names 20 of 300.
+    const { names } = install(300, 0);
+    const run = await nights(10, () => names.slice(0, 20));
+    expect(run.reduce((n, r) => n + r.removed, 0)).toBe(0);
+    expect(run.slice(1).every((r) => /280 of 300 files are unreferenced leftovers/.test(r.refused ?? ""))).toBe(true);
+  });
+
+  test("a state lost on a night the database answers short goes through the same gate", async () => {
+    const { names } = install(300, 50);
+    const good = names.slice(50);
+    await nights(3, () => good);
+    rmSync(path.join(root, STATE_FILE));
+    // Rebuilt: everything not named now looks like backlog.
+    const run = await nights(5, () => names.slice(270), undefined, 3);
+    expect(run.reduce((n, r) => n + r.removed, 0)).toBe(0);
+    expect(run.slice(1).every((r) => /of \d+ files are unreferenced leftovers/.test(r.refused ?? ""))).toBe(true);
   });
 
   test("120 of 300: six nights, and new files let go meanwhile go too", async () => {

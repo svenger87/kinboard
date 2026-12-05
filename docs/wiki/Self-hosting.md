@@ -430,7 +430,10 @@ It only ever removes files in the folder of a family the database holds
 (`<bucket>/<family id>/`), whatever their age, so pictures left over from
 before this cleanup existed go too: the ones it finds unused when it first
 looks go 20 a night, oldest first, and the log says once how many there are
-and how many nights that takes. A folder copied in for a family this
+and how many nights that takes. When they are more than half of all stored
+files, it asks first: it removes nothing and logs, every night, how many
+there are, the first 20 and the setting that lets it start (below), because
+that is also what a database restored from an older backup looks like. A folder copied in for a family this
 database does not have is never touched.
 
 It removes nothing at all, and logs why, when the database holds no family,
@@ -443,7 +446,10 @@ what it would have removed and the exact setting for the next night, such as
 `FILES_SWEEP_MAX_REMOVALS=120@2026-12-08`; after checking that list, set it
 and that night's run removes up to `n`. It names the date (the server's date
 at the 03:30 run) so that a value left behind does nothing on any other night;
-every run logs a warning while it is set. Deleting a family is different: its files are removed right
+every run logs a warning while it is set. The date is the webapp's: on a
+compose install whose scheduler container runs in another time zone than the
+webapp, the run can fall on the webapp's previous or next day, so use the date
+the log line prints rather than the scheduler's. Deleting a family is different: its files are removed right
 away, apart from any that another family on the server still shows. If that
 fails, the nightly run tries again until the family's folders are gone; the
 log names the family's id, so a folder that still will not go can be removed
