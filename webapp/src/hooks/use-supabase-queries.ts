@@ -32,7 +32,9 @@ import type {
   Birthday,
   BirthdayGiftIdea,
   Note,
+  TableUpdate,
 } from "@/types/database";
+import { asJson } from "@/lib/db/json";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { DEVICE_SELECT } from "@/lib/device-columns";
 import { RequestError } from "@/lib/user-error";
@@ -194,7 +196,7 @@ export function useRegisterDevice() {
       name: string;
     }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("devices")
         .insert({
           family_id: familyId,
@@ -270,7 +272,7 @@ export function useRestoreDeviceSession() {
       await persistDeviceId(hardwareId);
 
        
-      const { data: people } = await (supabase as any)
+      const { data: people } = await supabase
         .from("people")
         .select("*")
         .eq("family_id", family.id)
@@ -339,7 +341,7 @@ export function useJoinFamily() {
 
       // Now that a session exists, this call carries the family token and RLS
       // lets it through.
-      const { data: people } = await (supabase as any)
+      const { data: people } = await supabase
         .from("people")
         .select("*")
         .eq("family_id", family.id)
@@ -437,7 +439,7 @@ export function useUpdateDevice() {
       ...updates
     }: Partial<Device> & { id: string }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("devices")
         .update(updates)
         .eq("id", id)
@@ -515,7 +517,7 @@ export function useUpdateDeviceLastSeen() {
       if (!device?.id) return null;
 
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("devices")
         .update({ last_seen: new Date().toISOString() })
         .eq("id", device.id)
@@ -651,7 +653,7 @@ export function useQuickRejoin() {
       // return them.
       const supabase = createClient();
        
-      const { data: people } = await (supabase as any)
+      const { data: people } = await supabase
         .from("people")
         .select("*")
         .eq("family_id", family.id)
@@ -695,7 +697,7 @@ export function useCreatePerson() {
   return useMutation({
     mutationFn: async (person: { name: string; color: string; avatar_url?: string; is_child?: boolean; birth_date?: string | null }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("people")
         .insert({ ...person, family_id: requireFamilyId(family) })
         .select()
@@ -721,7 +723,7 @@ export function useUpdatePerson() {
       ...updates
     }: Partial<Person> & { id: string }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("people")
         .update(updates)
         .eq("id", id)
@@ -793,7 +795,7 @@ export function useCreateCalendar() {
       person_id?: string | null;
     }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("calendars")
         .insert({
           ...calendar,
@@ -830,7 +832,7 @@ export function useUpdateCalendar() {
       ics_url?: string | null;
     }) => {
 
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("calendars")
         .update(updates)
         .eq("id", id)
@@ -861,7 +863,7 @@ export function useCreateIcsCalendar() {
       is_waste_collection?: boolean;
     }) => {
 
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("calendars")
         .insert({
           ...calendar,
@@ -888,13 +890,13 @@ export function useDeleteCalendar() {
     mutationFn: async (calendarId: string) => {
       // Delete associated events first
 
-      await (supabase as any)
+      await supabase
         .from("events")
         .delete()
         .eq("calendar_id", calendarId);
 
 
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from("calendars")
         .delete()
         .eq("id", calendarId);
@@ -1303,7 +1305,7 @@ export function useCreateEvent() {
       person_id?: string | null;
     }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("events")
         .insert(event)
         .select()
@@ -1485,7 +1487,7 @@ export function useUpdateEvent() {
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Event> & { id: string }) => {
 
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("events")
         .update(updates)
         .eq("id", id)
@@ -1560,7 +1562,7 @@ export function useDeleteEvent() {
     mutationFn: async (id: string) => {
       // The event row is needed before the local delete to know which
       // provider owns it — afterwards there's nothing left to look up.
-      const { data: existing } = await (supabase as any)
+      const { data: existing } = await supabase
         .from("events")
         .select("calendar_id")
         .eq("id", id)
@@ -1662,7 +1664,7 @@ export function useCreateTodo() {
       title: string;
       person_id?: string | null;
       due_date?: string | null;
-      priority?: number | string;
+      priority?: string;
       recurrence?: string;
       icon?: string | null;
       points?: number;
@@ -1671,7 +1673,7 @@ export function useCreateTodo() {
       show_in_events?: boolean;
     }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("todos")
         .insert({ ...todo, family_id: requireFamilyId(family), source_device_id: device?.id })
         .select()
@@ -1701,7 +1703,7 @@ export function useUpdateTodo() {
     }),
     mutationFn: async ({ id, ...updates }: Partial<Todo> & { id: string }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("todos")
         .update(updates)
         .eq("id", id)
@@ -1788,7 +1790,7 @@ export function useCreateShoppingItem() {
       added_by?: string | null;
     }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("shopping_items")
         .insert({ ...item, family_id: requireFamilyId(family), source_device_id: device?.id })
         .select()
@@ -1816,7 +1818,7 @@ export function useUpdateShoppingItem() {
       ...updates
     }: Partial<ShoppingItem> & { id: string }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("shopping_items")
         .update(updates)
         .eq("id", id)
@@ -1842,7 +1844,7 @@ export function useDeleteShoppingItem() {
   return useMutation({
     mutationFn: async (id: string) => {
        
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from("shopping_items")
         .delete()
         .eq("id", id);
@@ -1892,7 +1894,7 @@ export function useCreateSubject() {
       icon?: string;
     }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("subjects")
         .insert({ ...subject, family_id: requireFamilyId(family) })
         .select()
@@ -1920,7 +1922,7 @@ export function useUpdateSubject() {
       ...updates
     }: Partial<Subject> & { id: string }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("subjects")
         .update(updates)
         .eq("id", id)
@@ -2000,7 +2002,7 @@ export function useCreateSchoolHoliday() {
 
   return useMutation({
     mutationFn: async (holiday: { name: string; starts_on: string; ends_on: string }) => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("school_holidays")
         .insert({ ...holiday, family_id: requireFamilyId(family) })
         .select()
@@ -2024,7 +2026,7 @@ export function useUpdateSchoolHoliday() {
 
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<SchoolHoliday> & { id: string }) => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("school_holidays")
         .update({ ...updates, updated_at: new Date().toISOString() })
         .eq("id", id)
@@ -2123,7 +2125,7 @@ export function useUpsertSchedule() {
     }) => {
       // Check if schedule exists for this person and day
        
-      const { data: existingData } = await (supabase as any)
+      const { data: existingData } = await supabase
         .from("schedules")
         .select("id")
         .eq("family_id", requireFamilyId(family))
@@ -2135,9 +2137,9 @@ export function useUpsertSchedule() {
       if (existing) {
         // Update
          
-        const { data, error } = await (supabase as any)
+        const { data, error } = await supabase
           .from("schedules")
-          .update({ time_slots: schedule.time_slots })
+          .update({ time_slots: asJson(schedule.time_slots) })
           .eq("id", existing.id)
           .select()
           .single();
@@ -2147,9 +2149,13 @@ export function useUpsertSchedule() {
       } else {
         // Insert
          
-        const { data, error } = await (supabase as any)
+        const { data, error } = await supabase
           .from("schedules")
-          .insert({ ...schedule, family_id: requireFamilyId(family) })
+          .insert({
+            ...schedule,
+            time_slots: asJson(schedule.time_slots),
+            family_id: requireFamilyId(family),
+          })
           .select()
           .single();
 
@@ -2203,7 +2209,7 @@ export function useCreateBirthday() {
       image_url?: string | null;
     }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("birthdays")
         .insert({ ...birthday, family_id: requireFamilyId(family) })
         .select()
@@ -2231,7 +2237,7 @@ export function useUpdateBirthday() {
       ...updates
     }: Partial<Birthday> & { id: string }) => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("birthdays")
         .update(updates)
         .eq("id", id)
@@ -2279,10 +2285,10 @@ export function useGiftIdeas(birthdayId: string | null) {
   return useQuery({
     queryKey: queryKeys.giftIdeas(birthdayId ?? ""),
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("birthday_gift_ideas")
         .select("*")
-        .eq("birthday_id", birthdayId)
+        .eq("birthday_id", birthdayId!) // enabled only with a birthday
         .order("created_at", { ascending: true });
 
       if (error) {
@@ -2303,7 +2309,7 @@ export function useCreateGiftIdea() {
 
   return useMutation({
     mutationFn: async ({ birthday_id, text }: { birthday_id: string; text: string }) => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("birthday_gift_ideas")
         .insert({ birthday_id, text, family_id: requireFamilyId(family) })
         .select()
@@ -2326,7 +2332,7 @@ export function useToggleGiftIdea() {
 
   return useMutation({
     mutationFn: async ({ id, bought }: { id: string; bought: boolean; birthday_id: string }) => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("birthday_gift_ideas")
         .update({ bought })
         .eq("id", id)
@@ -2350,7 +2356,7 @@ export function useDeleteGiftIdea() {
 
   return useMutation({
     mutationFn: async ({ id }: { id: string; birthday_id: string }) => {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from("birthday_gift_ideas")
         .delete()
         .eq("id", id);
@@ -2398,17 +2404,17 @@ export function useCreateNote() {
     mutationFn: async (input: {
       content: string;
       person_id?: string | null;
-      kind?: string;
-      strokes?: unknown;
+      kind?: "typed" | "drawn";
+      strokes?: object | null;
     }) => {
 
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("notes")
         .insert({
           content: input.content,
           person_id: input.person_id ?? null,
           kind: input.kind ?? "typed",
-          strokes: input.strokes ?? null,
+          strokes: asJson(input.strokes ?? null),
           family_id: requireFamilyId(family),
         })
         .select()
@@ -2429,14 +2435,14 @@ export function useUpdateNote() {
   const { family } = useFamilyStore();
 
   return useMutation({
-    mutationFn: async ({ id, content, pinned, person_id, strokes }: { id: string; content?: string; pinned?: boolean; person_id?: string | null; strokes?: unknown }) => {
-      const updates: Record<string, unknown> = {};
+    mutationFn: async ({ id, content, pinned, person_id, strokes }: { id: string; content?: string; pinned?: boolean; person_id?: string | null; strokes?: object | null }) => {
+      const updates: TableUpdate<"notes"> = {};
       if (content !== undefined) updates.content = content;
       if (pinned !== undefined) updates.pinned = pinned;
       if (person_id !== undefined) updates.person_id = person_id;
-      if (strokes !== undefined) updates.strokes = strokes;
+      if (strokes !== undefined) updates.strokes = asJson(strokes);
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("notes")
         .update(updates)
         .eq("id", id)
@@ -2485,7 +2491,7 @@ export async function fetchSetting<T>(
   defaultValue: T
 ): Promise<T> {
 
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
@@ -2628,7 +2634,7 @@ export function useRenameFamily() {
     mutationFn: async ({ name }: { name: string }) => {
       const familyId = requireFamilyId(family);
 
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("families")
         .update({ name, updated_at: new Date().toISOString() })
         .eq("id", familyId)
