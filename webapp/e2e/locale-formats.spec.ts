@@ -134,7 +134,8 @@ test.describe("what a family reads", () => {
       expect(formatEventTime("2026-01-05T15:05:00Z", "en-GB")).toBe("15:05");
       expect(formatEventTime("2026-01-05T15:05:00Z", "zh-CN")).toBe("15:05");
     } finally {
-      process.env.TZ = prev;
+      if (prev === undefined) delete process.env.TZ;
+      else process.env.TZ = prev;
     }
   });
 });
