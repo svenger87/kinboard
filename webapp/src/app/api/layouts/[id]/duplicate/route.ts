@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
@@ -35,7 +36,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .eq("id", id)
     .eq("family_id", familyId)
     .maybeSingle();
-  if (srcErr) return NextResponse.json({ error: srcErr.message }, { status: 500 });
+  if (srcErr) {
+    await logApiError("layouts/[id]/duplicate POST", srcErr);
+    return apiError("could not copy the layout", "internal_error");
+  }
   if (!src) return notFound();
   if (src.grid !== LAYOUT_GRID) return gridChanged();
 
@@ -44,6 +48,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .insert({ family_id: familyId, name, width: src.width, height: src.height, grid: LAYOUT_GRID, home: src.home, screensaver: src.screensaver })
     .select("*")
     .single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("layouts/[id]/duplicate POST", error);
+    return apiError("could not copy the layout", "internal_error");
+  }
   return NextResponse.json({ layout: data }, { status: 201 });
 }

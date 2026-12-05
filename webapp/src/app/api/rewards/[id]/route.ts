@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
@@ -39,7 +40,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .eq("family_id", auth.session.familyId)
     .select()
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("rewards/[id] PATCH", error);
+    return apiError("could not save the reward", "internal_error");
+  }
   if (!data) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ reward: data });
 }
@@ -62,7 +66,10 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     .eq("id", id)
     .eq("family_id", auth.session.familyId)
     .select("id");
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("rewards/[id] DELETE", error);
+    return apiError("could not delete the reward", "internal_error");
+  }
   if (!data || data.length === 0) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import type { MediaPlayerInsert, MediaPlayerUpdate } from "@/types/database";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -46,8 +47,8 @@ export async function PATCH(
     .single();
 
   if (error) {
-    console.error("[media-players] update error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("media-players/[id] PATCH", error);
+    return apiError("could not save the media player", "internal_error");
   }
   return NextResponse.json({ player: data });
 }
@@ -80,8 +81,8 @@ export async function DELETE(
     .eq("family_id", familyId);
 
   if (error) {
-    console.error("[media-players] delete error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("media-players/[id] DELETE", error);
+    return apiError("could not delete the media player", "internal_error");
   }
   return NextResponse.json({ ok: true });
 }

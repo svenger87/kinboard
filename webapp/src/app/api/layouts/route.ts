@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
@@ -23,7 +24,10 @@ export async function GET(request: NextRequest) {
     .select("*")
     .eq("family_id", auth.session.familyId)
     .order("created_at", { ascending: true });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("layouts GET", error);
+    return apiError("could not load the layouts", "internal_error");
+  }
   return NextResponse.json({ layouts: data ?? [] });
 }
 
@@ -82,7 +86,10 @@ export async function POST(request: NextRequest) {
       .eq("id", from)
       .eq("family_id", familyId)
       .maybeSingle();
-    if (srcErr) return NextResponse.json({ error: srcErr.message }, { status: 500 });
+    if (srcErr) {
+      await logApiError("layouts POST", srcErr);
+      return apiError("could not save the layout", "internal_error");
+    }
     if (!src) return notFound();
     if (src.grid !== LAYOUT_GRID) return gridChanged();
     const fitted = fitItems(src.screensaver, { width: src.width, height: src.height }, { width: w, height: h });
@@ -96,7 +103,10 @@ export async function POST(request: NextRequest) {
     for (;;) {
       const people = await checkHomePeople(db, familyId, homeItems);
       if (people.ok) break;
-      if (people.error === "db") return NextResponse.json({ error: people.message }, { status: 500 });
+      if (people.error === "db") {
+        await logApiError("layouts POST", people.message);
+        return apiError("could not save the layout", "internal_error");
+      }
       homeItems = homeItems.filter((i) => i.id !== people.itemId);
       droppedHome.push(people.itemId);
     }
@@ -108,6 +118,9 @@ export async function POST(request: NextRequest) {
     .insert({ family_id: familyId, name, width: w, height: h, grid: LAYOUT_GRID, home, screensaver })
     .select("*")
     .single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("layouts POST", error);
+    return apiError("could not save the layout", "internal_error");
+  }
   return NextResponse.json({ layout: data, dropped, droppedHome }, { status: 201 });
 }

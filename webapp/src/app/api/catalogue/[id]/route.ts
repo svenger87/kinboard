@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { familyIdFrom, rowInFamily } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -118,8 +119,8 @@ export async function PATCH(
     .single();
 
   if (error) {
-    console.error("[catalogue] update error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("catalogue/[id] PATCH", error);
+    return apiError("could not save the catalogue item", "internal_error");
   }
   return NextResponse.json({ item });
 }
@@ -153,8 +154,8 @@ export async function DELETE(
     .eq("family_id", familyId);
 
   if (error) {
-    console.error("[catalogue] delete error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("catalogue/[id] DELETE", error);
+    return apiError("could not delete the catalogue item", "internal_error");
   }
   return NextResponse.json({ ok: true });
 }

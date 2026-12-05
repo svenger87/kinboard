@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
@@ -49,7 +50,10 @@ export async function PUT(request: NextRequest) {
       .eq("id", id)
       .eq("family_id", familyId)
       .maybeSingle();
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      await logApiError("layouts/defaults PUT", error);
+      return apiError("could not save the default layouts", "internal_error");
+    }
     if (!row) {
       defaults[slot] = null;
       continue;
@@ -64,6 +68,9 @@ export async function PUT(request: NextRequest) {
       { family_id: familyId, key: DEFAULTS_KEY, value: asJson(defaults), updated_at: new Date().toISOString() },
       { onConflict: "family_id,key" },
     );
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("layouts/defaults PUT", error);
+    return apiError("could not save the default layouts", "internal_error");
+  }
   return NextResponse.json({ defaults });
 }

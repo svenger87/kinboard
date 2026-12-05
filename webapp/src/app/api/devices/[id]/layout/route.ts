@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { DEVICE_SELECT } from "@/lib/device-columns";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
@@ -45,7 +46,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     .eq("id", id)
     .eq("family_id", familyId)
     .maybeSingle();
-  if (devErr) return NextResponse.json({ error: devErr.message }, { status: 500 });
+  if (devErr) {
+    await logApiError("devices/[id]/layout PUT", devErr);
+    return apiError("could not save this screen's layout", "internal_error");
+  }
   if (!device) return notFound();
 
   if (layoutId !== null) {
@@ -55,7 +59,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       .eq("id", layoutId)
       .eq("family_id", familyId)
       .maybeSingle();
-    if (layoutErr) return NextResponse.json({ error: layoutErr.message }, { status: 500 });
+    if (layoutErr) {
+      await logApiError("devices/[id]/layout PUT", layoutErr);
+      return apiError("could not save this screen's layout", "internal_error");
+    }
     if (!layout) return notFound();
     if (layout.grid !== LAYOUT_GRID) return gridChanged();
   }
@@ -67,7 +74,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     .eq("family_id", familyId)
     .select(DEVICE_SELECT)
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("devices/[id]/layout PUT", error);
+    return apiError("could not save this screen's layout", "internal_error");
+  }
   if (!data) return notFound();
 
   // A failure from here on leaves the device changed but the layouts not
@@ -79,7 +89,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       .update({ family_id: familyId })
       .in("id", touched)
       .eq("family_id", familyId);
-    if (touchErr) return NextResponse.json({ error: touchErr.message }, { status: 500 });
+    if (touchErr) {
+      await logApiError("devices/[id]/layout PUT", touchErr);
+      return apiError("could not save this screen's layout", "internal_error");
+    }
   }
   return NextResponse.json({ device: data });
 }

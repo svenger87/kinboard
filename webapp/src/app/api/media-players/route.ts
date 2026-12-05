@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import type { MediaPlayerInsert } from "@/types/database";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -32,8 +33,8 @@ export async function GET(request: NextRequest) {
     .order("position", { ascending: true });
 
   if (error) {
-    console.error("[media-players] list error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("media-players GET", error);
+    return apiError("could not load the media players", "internal_error");
   }
   return NextResponse.json({ players: data ?? [] });
 }
@@ -75,8 +76,8 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) {
-    console.error("[media-players] create error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("media-players POST", error);
+    return apiError("could not add the media player", "internal_error");
   }
   return NextResponse.json({ player: data });
 }

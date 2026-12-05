@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { familyIdFrom } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -22,8 +23,8 @@ export async function GET(request: NextRequest) {
   const { data, error } = await listActiveTimers(createAdminClient(), familyId);
 
   if (error) {
-    console.error("[timers] list error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("timers GET", error);
+    return apiError("could not load the timers", "internal_error");
   }
   return NextResponse.json({ timers: data ?? [] });
 }
@@ -68,8 +69,8 @@ export async function POST(request: NextRequest) {
   );
 
   if (error || !timer) {
-    console.error("[timers] create error:", error);
-    return NextResponse.json({ error: error?.message ?? "could not start" }, { status: 500 });
+    await logApiError("timers POST", error ?? "no row returned");
+    return apiError("could not start the timer", "internal_error");
   }
 
   return NextResponse.json({ timer });
