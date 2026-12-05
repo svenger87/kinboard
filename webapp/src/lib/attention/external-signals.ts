@@ -4,6 +4,7 @@ import { familyTimeZone } from "@/lib/family-time";
 import { readFamilyWeather } from "@/lib/integration-weather";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import type { SignalHome, SignalWeather } from "./types";
+import { jsonObject } from "@/lib/db/json";
 
 /**
  * The two signals that come from outside Tiedenwerk.
@@ -25,7 +26,7 @@ const EXTERNAL_TIMEOUT_MS = 6000;
 async function readSetting<T>(familyId: string, key: string): Promise<T | null> {
   try {
     const supabase = createAdminClient();
-    const { data } = await (supabase as any)
+    const { data } = await supabase
       .from("settings")
       .select("value")
       .eq("family_id", familyId)
@@ -49,13 +50,13 @@ async function readSetting<T>(familyId: string, key: string): Promise<T | null> 
 async function readSecret(familyId: string, key: string, field: string): Promise<string | null> {
   try {
     const supabase = createAdminClient();
-    const { data } = await (supabase as any)
+    const { data } = await supabase
       .from("integration_secrets")
       .select("value")
       .eq("family_id", familyId)
       .eq("key", key)
       .maybeSingle();
-    const value = data?.value?.[field];
+    const value = jsonObject(data?.value)?.[field];
     return typeof value === "string" && value.length > 0 ? value : null;
   } catch {
     return null;

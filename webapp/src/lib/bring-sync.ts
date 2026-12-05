@@ -448,7 +448,7 @@ export function liveBringSyncDeps(db: ReturnType<typeof createAdminClient> = cre
  * as the settings page shows it).
  */
 export async function autoSyncFamilies(db: ReturnType<typeof createAdminClient> = createAdminClient()): Promise<string[]> {
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("settings")
     .select("family_id, value")
     .eq("key", SETTINGS_KEYS.bringSettings);

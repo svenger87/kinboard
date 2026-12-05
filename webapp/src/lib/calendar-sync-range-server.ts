@@ -16,7 +16,7 @@ export async function familyCalendarSyncFutureDays(
   familyId: string,
   db: ReturnType<typeof createAdminClient> = createAdminClient(),
 ): Promise<CalendarSyncRangeDays> {
-  const { data } = await (db as any)
+  const { data } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)

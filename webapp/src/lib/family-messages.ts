@@ -98,7 +98,7 @@ async function defaultInsertMessage({
   senderLabel,
 }: InsertMessageArgs): ReturnType<InsertMessageFn> {
   const supabase = createAdminClient();
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("messages")
     .insert({ family_id: familyId, body, sender_device_id: senderDeviceId, sender_label: senderLabel })
     .select()
@@ -131,7 +131,7 @@ async function defaultPushMessage({
     if (!isVapidConfigured()) return;
 
     const supabase = createAdminClient();
-    let query = (supabase as any)
+    let query = supabase
       .from("push_subscriptions")
       .select("*")
       .eq("family_id", familyId)
@@ -258,7 +258,7 @@ export async function isTrustNotice(
   db: ReturnType<typeof createAdminClient> = createAdminClient(),
 ): Promise<boolean> {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return false;
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("messages")
     .select("action_request_id")
     .eq("id", id)
@@ -324,7 +324,7 @@ export function describeMessage(row: MessageRow): MessageView {
 
 /** The family's RECENT_MESSAGES newest messages, acknowledged or not, newest first. Throws on a database error. */
 export async function listRecentMessages(familyId: string, db: MessageDb = createAdminClient()): Promise<MessageView[]> {
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("messages")
     .select(MESSAGE_COLUMNS)
     .eq("family_id", familyId)
@@ -354,7 +354,7 @@ export async function acknowledgeMessage(
 ): Promise<{ message: MessageView; already_acknowledged: boolean } | null> {
   if (!UUID_RE.test(id)) return null;
   const read = async () => {
-    const { data, error } = await (db as any)
+    const { data, error } = await db
       .from("messages")
       .select(MESSAGE_COLUMNS)
       .eq("id", id)
@@ -368,7 +368,7 @@ export async function acknowledgeMessage(
   if (!before) return null;
   if (before.acknowledged_at) return { message: describeMessage(before), already_acknowledged: true };
 
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("messages")
     .update({ acknowledged_at: now().toISOString(), acknowledged_by_device_id: null })
     .eq("id", id)

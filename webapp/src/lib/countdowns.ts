@@ -33,6 +33,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { invalidRequest, isUuid, type TaskDb } from "@/lib/integration-tasks";
 import { COUNTDOWN_ICONS, DEFAULT_COUNTDOWN_ICON } from "@/lib/countdown-icons";
+import { asJson } from "@/lib/db/json";
 
 export type CountdownDb = TaskDb;
 export { isUuid, COUNTDOWN_ICONS, DEFAULT_COUNTDOWN_ICON };
@@ -126,7 +127,7 @@ export function parseCountdown(
 }
 
 async function readRow(db: CountdownDb, familyId: string): Promise<{ value: unknown; updated_at: string | null } | null> {
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("settings")
     .select("value, updated_at")
     .eq("family_id", familyId)
@@ -156,17 +157,17 @@ export async function changeCountdowns(
       // No row yet. The unique (family_id, key) constraint makes a second
       // first-writer fail with 23505, which is the same "somebody wrote in
       // between" as an update matching nothing.
-      const { error } = await (db as any)
+      const { error } = await db
         .from("settings")
-        .insert({ family_id: familyId, key: SETTINGS_KEYS.countdowns, value: next });
+        .insert({ family_id: familyId, key: SETTINGS_KEYS.countdowns, value: asJson(next) });
       if (!error) return { written: next };
       if (error.code === "23505") continue;
       throw error;
     }
 
-    const update = (db as any)
+    const update = db
       .from("settings")
-      .update({ value: next })
+      .update({ value: asJson(next) })
       .eq("family_id", familyId)
       .eq("key", SETTINGS_KEYS.countdowns);
     // The column is nullable (no row written by this app leaves it so, but

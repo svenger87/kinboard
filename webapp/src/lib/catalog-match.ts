@@ -180,7 +180,7 @@ export function fuzzyMatch(
  */
 async function loadLocalCatalog(familyId: string): Promise<LocalCatalogItem[] | null> {
   const supabase = createAdminClient();
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("item_catalog")
     .select("*")
     .or(`family_id.eq.${familyId},family_id.is.null`)

@@ -3,6 +3,7 @@ import { collectSignals, resetSignalCaches, type CollectOptions } from "./signal
 import { answerStillHolds, evaluate, resolveDayContext, type EvaluatedItem, type FamilyRuleState } from "./engine";
 import { RULES, RULES_BY_ID } from "./rules";
 import { storedEventType } from "@/lib/event-names";
+import { asJson, jsonObject } from "@/lib/db/json";
 
 /** Stored under its old name until 2.0, like the triggers' events (lib/event-names.ts). */
 const CONTEXT_CHANGED = storedEventType("tiedenwerk_context_changed");
@@ -53,7 +54,7 @@ interface StoredItem {
 async function loadRuleState(familyId: string): Promise<Record<string, FamilyRuleState>> {
   try {
     const supabase = createAdminClient();
-    const { data } = await (supabase as any)
+    const { data } = await supabase
       .from("context_rules")
       .select("rule_id, enabled, config")
       .eq("family_id", familyId);
@@ -86,7 +87,7 @@ export async function runAttentionForFamily(
   const ruleState = await loadRuleState(familyId);
   const proposed = evaluate(signals, RULES, { ruleState });
 
-  const { data: existingRows } = await (supabase as any)
+  const { data: existingRows } = await supabase
     .from("attention_items")
     .select("id, item_key, state, snoozed_until")
     .eq("family_id", familyId)
@@ -122,12 +123,12 @@ export async function runAttentionForFamily(
       row.snoozed_until !== null &&
       new Date(row.snoozed_until) <= now;
 
-    await (supabase as any)
+    await supabase
       .from("attention_items")
       .update({
         title: item.title,
         detail: item.detail ?? null,
-        evidence: item.evidence ?? {},
+        evidence: asJson(item.evidence ?? {}),
         priority: item.priority,
         context: item.context,
         message_key: item.messageKey ?? null,
@@ -158,7 +159,7 @@ export async function runAttentionForFamily(
     // Fetched without a time bound and filtered below: a `once` rule's answer
     // holds for good, every other rule's for ANSWERED_LOOKBACK_MS. Keys carry
     // their day, so this stays a handful of rows.
-    const { data: answeredRows } = await (supabase as any)
+    const { data: answeredRows } = await supabase
       .from("attention_items")
       .select("item_key, rule_id, resolved_at")
       .eq("family_id", familyId)
@@ -179,14 +180,14 @@ export async function runAttentionForFamily(
   }
 
   if (fresh.length > 0) {
-    await (supabase as any).from("attention_items").insert(
+    await supabase.from("attention_items").insert(
       fresh.map((item) => ({
         family_id: familyId,
         rule_id: item.ruleId,
         item_key: item.key,
         title: item.title,
         detail: item.detail ?? null,
-        evidence: item.evidence ?? {},
+        evidence: asJson(item.evidence ?? {}),
         priority: item.priority,
         context: item.context,
         message_key: item.messageKey ?? null,
@@ -207,7 +208,7 @@ export async function runAttentionForFamily(
     // Resolved, not deleted. "Three things you have already dealt with today"
     // is worth showing, and keeping the row also stops a flapping signal from
     // raising a brand-new item every few minutes.
-    await (supabase as any)
+    await supabase
       .from("attention_items")
       .update({ resolved_at: nowIso })
       .eq("family_id", familyId)
@@ -247,7 +248,7 @@ async function emitContextChange(
     const supabase = createAdminClient();
     const context = resolveDayContext(now, timeZone);
 
-    const { data: last } = await (supabase as any)
+    const { data: last } = await supabase
       .from("domain_events")
       .select("payload")
       .eq("family_id", familyId)
@@ -256,10 +257,10 @@ async function emitContextChange(
       .limit(1)
       .maybeSingle();
 
-    const previous = last?.payload?.context ?? null;
+    const previous = jsonObject(last?.payload)?.context ?? null;
     if (previous === context) return;
 
-    await (supabase as any).from("domain_events").insert({
+    await supabase.from("domain_events").insert({
       family_id: familyId,
       event_type: CONTEXT_CHANGED,
       payload: { context, previous },
