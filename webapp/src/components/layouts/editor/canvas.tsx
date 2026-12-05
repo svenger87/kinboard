@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type Ref } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type Ref } from "react";
 import ReactGridLayout, { type EventCallback, type Layout as GridLayout } from "react-grid-layout";
 import { getCompactor, setTransform, type PositionStrategy } from "react-grid-layout/core";
 import "react-grid-layout/css/styles.css";
@@ -46,11 +46,33 @@ const FRAME_MIN_PX = 4;
  */
 const HANDLE_PX = 22;
 const HANDLE_MIN_PX = 6;
+/**
+ * The resize corner of a selected box on a touch screen, in screen pixels: a
+ * fingertip's target. Up to 40% of the box's shorter side inside it, as the
+ * corner above; the rest reaches out past the box's corner, so a small box
+ * keeps its middle to be moved by.
+ */
+const TOUCH_PX = 44;
 
 /** The resize corner of a box drawn `width` x `height` screen pixels, in screen pixels. */
 function handlePx(width: number, height: number): number {
   const side = Math.min(width, height);
   return Math.min(HANDLE_PX, Math.max(HANDLE_MIN_PX, side / 3), side * 0.4);
+}
+
+/** The touch corner (TOUCH_PX) of a box drawn `width` x `height` screen pixels: its part inside the box and how far it reaches out. */
+function touchHandlePx(width: number, height: number): { inside: number; reach: number } {
+  const inside = Math.max(handlePx(width, height), Math.min(TOUCH_PX, Math.min(width, height) * 0.4));
+  return { inside, reach: Math.max(0, TOUCH_PX - inside) };
+}
+
+/** Whether the screen has a touch pointer: then a tap selects, and the selected box's corner is a finger's target. */
+function useTouch() {
+  const [touch, setTouch] = useState(false);
+  useEffect(() => {
+    setTouch(window.matchMedia?.("(any-pointer: coarse)").matches ?? false);
+  }, []);
+  return [touch, setTouch] as const;
 }
 /** Room kept under the canvas, above the navigation bar, so it fits the window without scrolling. */
 const BOTTOM_ROOM = 16;
@@ -250,6 +272,8 @@ export function EditorCanvas({
   const [frame, setFrame] = useState<Rect | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
 
+  const [touch, setTouch] = useTouch();
+
   const pressBox = (e: ReactMouseEvent, id: string) => {
     if (!editable || e.button !== 0) return;
     pointerFocus.current = true;
@@ -326,6 +350,7 @@ export function EditorCanvas({
           data-width={grid.width}
           data-height={grid.height}
           data-surface={surface}
+          data-touch={touch || undefined}
           className="relative mx-auto overflow-hidden rounded-xl elev-lg ring-1 ring-border"
           style={{ width: grid.width * scale, height: grid.height * scale }}
         >
@@ -340,6 +365,10 @@ export function EditorCanvas({
               background: surface === "home" ? undefined : "linear-gradient(160deg, #23272f 0%, #12151a 100%)",
             }}
             onMouseDown={pressCanvas}
+            // A pen or a finger: the corners grow to a finger's size (the first touch tells, where the media query does not).
+            onPointerDownCapture={(e) => {
+              if (e.pointerType !== "mouse" && !touch) setTouch(true);
+            }}
           >
             <style>{`
               .kb-editor-screen .react-grid-item.react-grid-placeholder { background: hsl(var(--primary)); background-clip: content-box; padding: ${INSET}px; opacity: 0.35; border-radius: ${12 + INSET}px; }
@@ -347,6 +376,12 @@ export function EditorCanvas({
               .kb-editor-screen .react-grid-item > .react-resizable-handle { opacity: 0; }
               .kb-editor-screen .react-grid-item:hover > .react-resizable-handle,
               .kb-editor-screen .react-grid-item[data-selected="true"] > .react-resizable-handle { opacity: 1; }
+              [data-touch] > .kb-editor-screen .react-grid-item[data-selected="true"] { z-index: 2; }
+              [data-touch] > .kb-editor-screen .react-grid-item[data-selected="true"] > .react-resizable-handle { --kb-handle-now: var(--kb-handle-touch); }
+              [data-touch] > .kb-editor-screen .react-grid-item[data-selected="true"] > .react-resizable-handle::before {
+                content: ""; position: absolute; left: 0; top: 0;
+                right: calc(-1 * var(--kb-handle-reach)); bottom: calc(-1 * var(--kb-handle-reach));
+              }
             `}</style>
             <GridOverlay grid={grid} display={display} scale={scale} />
             <ReactGridLayout
@@ -371,7 +406,8 @@ export function EditorCanvas({
                   <span
                     ref={handleRef as Ref<HTMLSpanElement>}
                     className={`react-resizable-handle react-resizable-handle-${axis} pointer-events-auto absolute cursor-se-resize`}
-                    style={{ width: "var(--kb-handle)", height: "var(--kb-handle)", right: INSET, bottom: INSET }}
+                    // No panning or zooming under a finger on the corner: the drag is the resize.
+                    style={{ width: "var(--kb-handle-now, var(--kb-handle))", height: "var(--kb-handle-now, var(--kb-handle))", right: INSET, bottom: INSET, touchAction: "none" }}
                   >
                     <span
                       className="absolute rounded-br-md border-b-white border-r-white"
@@ -390,6 +426,7 @@ export function EditorCanvas({
                 const box = { width: Math.round(rect.width), height: Math.round(rect.height) };
                 const selected = selectedIds.includes(item.id);
                 const handle = handlePx(rect.width * zoom, rect.height * zoom);
+                const touchHandle = touchHandlePx(rect.width * zoom, rect.height * zoom);
                 return (
                   <div
                     key={item.id}
@@ -413,6 +450,8 @@ export function EditorCanvas({
                       // Home's title rows are text M for the screen in every box (home-widgets/frame.tsx).
                       ["--kb-head-em" as string]: `${surface === "home" ? homeTextPx("M", grid.width, grid.height) : fontSize(item)}px`,
                       ["--kb-handle" as string]: `${handle / zoom}px`,
+                      ["--kb-handle-touch" as string]: `${touchHandle.inside / zoom}px`,
+                      ["--kb-handle-reach" as string]: `${touchHandle.reach / zoom}px`,
                       // The corner's mark: 3px on screen, thinner on a small corner.
                       ["--kb-handle-line" as string]: `${Math.min(3, handle / 7) / zoom}px`,
                     }}
@@ -423,9 +462,14 @@ export function EditorCanvas({
                       // Here, not on the item: the library's drag handler replaces the item's own onMouseDown.
                       onMouseDown={(e) => pressBox(e, item.id)}
                       onClick={(e) => clickBox(e, item.id)}
+                      // A finger or a pen: the library cancels the touch to drag, and with it the mouse events a tap would send, so the press and the tap are the pointer's.
+                      onPointerDown={(e: ReactPointerEvent) => e.pointerType !== "mouse" && pressBox(e, item.id)}
+                      onPointerUp={(e: ReactPointerEvent) => e.pointerType !== "mouse" && clickBox(e, item.id)}
                       className={`pointer-events-auto absolute rounded-xl ${editable ? "cursor-grab active:cursor-grabbing" : ""}`}
                       style={{
                         inset: INSET,
+                        // A drag on the box moves it; the page does not pan under it.
+                        touchAction: editable ? "none" : undefined,
                         boxShadow: selected
                           ? `0 0 0 ${3 / (scale || 1)}px hsl(var(--primary))`
                           : below(item)

@@ -11,8 +11,10 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   AlignVerticalDistributeCenter,
+  Minus,
   MoveHorizontal,
   MoveVertical,
+  Plus,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
@@ -56,7 +58,9 @@ const FIELDS = ["x", "y", "w", "h"] as const;
 type Field = (typeof FIELDS)[number];
 
 /**
- * The selected box's position and size as numbers, in steps. A field is
+ * The selected box's position and size as numbers, in steps, each with a
+ * − and a + button that moves or resizes it by one step (as the arrow keys
+ * and Alt+arrows do), so a touch screen needs no keyboard. A field is
  * applied on Enter or on leaving it; one that cannot be (off the screen,
  * under the minimum, onto another box, not a whole number) goes back to the
  * box's value and the reason stays under the fields until the next value
@@ -68,12 +72,15 @@ function BoxFields({
   min,
   disabled,
   onBox,
+  onStep,
 }: {
   item: Item;
   /** The widget's smallest box on its surface, in steps. */
   min: { w: number; h: number };
   disabled: boolean;
   onBox: (box: Box) => ArrangeReason | null;
+  /** The box moved (x, y) or resized (w, h) by `by` steps: null when done, else why not. */
+  onStep: (field: Field, by: -1 | 1) => ArrangeReason | null;
 }) {
   const t = useTranslations("settings.layouts.editor.inspector");
   const id = useId();
@@ -104,6 +111,12 @@ function BoxFields({
     setRefused(reason ? { field, reason, at } : null);
   };
 
+  const step = (field: Field, by: -1 | 1) => {
+    drop(field);
+    const reason = onStep(field, by);
+    setRefused(reason ? { field, reason, at } : null);
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>, field: Field) => {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -116,18 +129,32 @@ function BoxFields({
   return (
     <fieldset className="flex flex-col gap-2" disabled={disabled} data-testid="inspector-box">
       <legend className="mb-2 text-sm font-medium">{t("box.title")}</legend>
-      <div className="grid grid-cols-4 gap-2">
+      <div className="flex flex-col gap-2">
         {FIELDS.map((field) => {
           const invalid = refusal?.field === field;
           return (
-            <label key={field} className="flex flex-col gap-1 text-xs text-muted-foreground" title={t(`box.${field}Name`)}>
-              <span aria-hidden="true">{t(`box.${field}`)}</span>
+            <div key={field} className="flex items-center gap-1.5">
+              <label htmlFor={`${id}-${field}`} className="w-5 shrink-0 text-xs text-muted-foreground" title={t(`box.${field}Name`)}>
+                {t(`box.${field}`)}
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-11 shrink-0"
+                data-testid={`inspector-${field}-less`}
+                aria-label={t(`box.less.${field}`)}
+                onClick={() => step(field, -1)}
+              >
+                <Minus className="size-4" aria-hidden="true" />
+              </Button>
               <Input
+                id={`${id}-${field}`}
                 type="number"
                 inputMode="numeric"
                 step={1}
                 min={0}
-                className="h-8 px-2 tabular-nums"
+                className="h-11 min-w-0 flex-1 px-2 text-center tabular-nums"
                 data-testid={`inspector-${field}`}
                 aria-label={t(`box.${field}Name`)}
                 aria-invalid={invalid || undefined}
@@ -137,7 +164,18 @@ function BoxFields({
                 onKeyDown={(e) => onKeyDown(e, field)}
                 onBlur={() => applyField(field)}
               />
-            </label>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-11 shrink-0"
+                data-testid={`inspector-${field}-more`}
+                aria-label={t(`box.more.${field}`)}
+                onClick={() => step(field, 1)}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+              </Button>
+            </div>
           );
         })}
       </div>
@@ -169,6 +207,7 @@ export function EditorInspector({
   onRemove,
   onArrange,
   onBox,
+  onStep,
   onFit,
 }: {
   /** On Home with the layout's area: a widget's minimum follows it and the box's text size (home-size.ts). */
@@ -184,6 +223,8 @@ export function EditorInspector({
   onArrange: (command: ArrangeCommand) => void;
   /** The selected box put at these numbers: null when done, else why not. */
   onBox: (box: Box) => ArrangeReason | null;
+  /** The selected box moved or resized by one step (the − and + buttons): null when done, else why not. */
+  onStep: (field: "x" | "y" | "w" | "h", by: -1 | 1) => ArrangeReason | null;
   /**
    * Grows every box under its minimum to fit (the layout's "Fit"), moving
    * what is below; false when there is no room to. Offered while the
@@ -261,7 +302,7 @@ export function EditorInspector({
               {fitFailed && <p className="text-xs text-muted-foreground" data-testid="inspector-fit-failed">{t("fitFailed")}</p>}
             </div>
           )}
-          <BoxFields key={item.id} item={item} min={spec?.min ?? { w: 1, h: 1 }} disabled={disabled} onBox={onBox} />
+          <BoxFields key={item.id} item={item} min={spec?.min ?? { w: 1, h: 1 }} disabled={disabled} onBox={onBox} onStep={onStep} />
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium" id="inspector-text-size">
               {t("textSize")}

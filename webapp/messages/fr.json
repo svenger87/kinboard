@@ -3823,6 +3823,18 @@
             "yName": "Distance depuis le bord supérieur, en pas",
             "wName": "Largeur en pas",
             "hName": "Hauteur en pas",
+            "less": {
+              "x": "Déplacer d’un pas vers la gauche",
+              "y": "Déplacer d’un pas vers le haut",
+              "w": "Un pas plus étroit",
+              "h": "Un pas moins haut"
+            },
+            "more": {
+              "x": "Déplacer d’un pas vers la droite",
+              "y": "Déplacer d’un pas vers le bas",
+              "w": "Un pas plus large",
+              "h": "Un pas plus haut"
+            },
             "refused": {
               "out_of_bounds": "Non appliqué : le widget sortirait de l’écran, ou la valeur n’est pas un nombre entier.",
               "below_minimum": "Non appliqué : le widget serait plus petit que son minimum.",
