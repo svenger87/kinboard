@@ -131,13 +131,20 @@ async function queueEndPush(db: TimerDb, familyId: string, timer: Timer) {
  * phone buzzes for something that no longer exists. `related_entity_type` and
  * `related_entity_id` are exactly the handle for it.
  */
-export async function cancelScheduledPush(db: TimerDb, familyId: string, timerId: string) {
-  const { error } = await db
+export async function cancelScheduledPush(db: TimerDb, familyId: string, timerId: string, endingAt?: number) {
+  let query = db
     .from("scheduled_notifications")
     .delete()
     .eq("family_id", familyId)
     .eq("related_entity_type", "timer")
     .eq("related_entity_id", timerId);
+  // Only the push queued for that end (stalePushes' second of slack).
+  if (endingAt !== undefined) {
+    query = query
+      .gt("scheduled_for", new Date(endingAt - 1000).toISOString())
+      .lt("scheduled_for", new Date(endingAt + 1000).toISOString());
+  }
+  const { error } = await query;
   if (error) console.error("[timers] could not cancel the push:", error);
 }
 
@@ -158,17 +165,17 @@ export async function dismissTimer(db: TimerDb, familyId: string, id: string) {
 }
 
 /**
- * Pause a running timer: its clock stops at `paused_at` on every screen. Only
- * a running timer can be paused: the result is null for one that is missing,
- * dismissed, already paused or already ringing. The update only applies
- * while the row is still neither paused nor dismissed, so two screens
- * pausing at once pause it once.
+ * Pause a running timer: its clock stops at `paused_at` on every screen, and
+ * the push queued for the end it had is cancelled. Only a running timer can
+ * be paused: the result is null for one that is missing, dismissed, already
+ * paused or already ringing. The update only applies while the row is still
+ * neither paused nor dismissed, so two screens pausing at once pause it once.
  *
- * Its queued push stays queued: the sender drops a push whose timer is
- * paused, or no longer ends when the push was queued for (stalePushes
- * below). Deleting it here raced with a resume on another screen: the
- * resume queued its push for the new end, this delete -- a step behind --
- * took that one too, and the running timer rang without a push.
+ * Only the push for that end goes: deleting every push of the timer raced
+ * with a resume on another screen, which queued its push for the new end
+ * before this delete -- a step behind -- took that one too, and the running
+ * timer rang without a push. Should a push outlive a pause anyway, the
+ * sender drops it (stalePushes below).
  */
 export async function pauseTimer(db: TimerDb, familyId: string, id: string, now = new Date()) {
   const { data: row, error } = await db.from("timers").select("*").eq("id", id).eq("family_id", familyId).maybeSingle();
@@ -185,6 +192,7 @@ export async function pauseTimer(db: TimerDb, familyId: string, id: string, now 
     .select()
     .maybeSingle();
   if (updateError || !data) return { timer: null, error: updateError };
+  await cancelScheduledPush(db, familyId, id, endsAt(row as Timer));
   return { timer: data as Timer, error: null };
 }
 
