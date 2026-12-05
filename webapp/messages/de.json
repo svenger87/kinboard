@@ -4457,10 +4457,6 @@
     },
     "cards": {
       "scene": {
-        "typeScene": "Szene",
-        "typeScript": "Skript",
-        "lastTriggered": "Zuletzt: {time}",
-        "runningLabel": "Wird ausgeführt…",
         "activate": "Aktivieren",
         "execute": "Ausführen"
       },
@@ -4470,13 +4466,9 @@
         "activate": "Aktivieren"
       },
       "light": {
-        "ariaLabel": "{label} Lichtsteuerung, {state}",
-        "stateOnAria": "eingeschaltet",
-        "stateOffAria": "ausgeschaltet"
+        "ariaLabel": "{label} Lichtsteuerung, {state}"
       },
       "lock": {
-        "lockButton": "Verriegeln",
-        "unlockButton": "Entriegeln",
         "confirmTitle": "Schloss entriegeln?",
         "confirmDescription": "Möchtest du das Schloss „{label}“ wirklich entriegeln?"
       },
@@ -4485,8 +4477,6 @@
         "mode": "Modus"
       },
       "person": {
-        "locationUnknown": "Unbekannt",
-        "locationHome": "Zuhause",
         "lastSeen": "Zuletzt: {date} {time}"
       },
       "alarm": {
@@ -4496,43 +4486,27 @@
         "armNight": "Nacht"
       },
       "camera": {
-        "loadingError": "Fehler beim Laden",
         "refreshButton": "Aktualisieren",
-        "streamStop": "Stream stoppen",
-        "streamStart": "Live-Stream",
         "offline": "Offline"
       },
       "climate": {
-        "currentLabel": "Aktuell",
-        "targetLabel": "Zieltemperatur",
         "decreaseAria": "Temperatur senken",
         "increaseAria": "Temperatur erhöhen"
       },
       "cover": {
         "position": "Position",
-        "openAria": "Öffnen",
-        "closeAria": "Schließen",
-        "stopAria": "Stopp"
+        "openAria": "Öffnen"
       },
       "mediaPlayer": {
         "previousAria": "Vorheriger Titel",
         "nextAria": "Nächster Titel",
-        "pauseAria": "Pause",
-        "playAria": "Abspielen",
         "muteAria": "Stummschalten",
         "unmuteAria": "Ton einschalten",
         "albumArt": "Albumcover"
       },
       "vacuum": {
         "start": "Start",
-        "pause": "Pause",
-        "fanSpeedLabel": "Saugstärke",
-        "fanSpeedDefault": "Standard",
-        "stopAria": "Stoppen",
-        "dockAria": "Zur Station zurück"
-      },
-      "weather": {
-        "forecastHeading": "Vorhersage"
+        "pause": "Pause"
       }
     },
     "sensorDeviceClass": {
@@ -4544,18 +4518,13 @@
       "humidity": "Luftfeuchtigkeit",
       "illuminance": "Helligkeit",
       "power": "Leistung",
-      "power_factor": "Leistungsfaktor",
       "pressure": "Druck",
       "signal_strength": "Signalstärke",
       "temperature": "Temperatur",
       "voltage": "Spannung",
       "gas": "Gas",
       "moisture": "Feuchtigkeit",
-      "pm1": "PM1",
-      "pm10": "PM10",
-      "pm25": "PM2.5",
-      "timestamp": "Zeitstempel",
-      "monetary": "Kosten"
+      "timestamp": "Zeitstempel"
     },
     "lockState": {
       "locked": "Verriegelt",
@@ -5107,28 +5076,11 @@
       "tamperOff": "OK"
     },
     "editor": {
-      "createTitle": "Neues Dashboard erstellen",
       "editTitle": "Dashboard bearbeiten",
-      "createDescription": "Erstelle ein neues Dashboard für deine Geräte.",
-      "editDescription": "Bearbeite den Namen und das Symbol deines Dashboards.",
-      "fieldType": "Dashboard-Typ",
-      "typeCustom": "Benutzerdefiniert",
-      "typeCustomDescription": "Beliebige Geräte",
-      "typeEnergy": "Energie",
-      "typeEnergyDescription": "Solar & Verbrauch",
       "fieldName": "Name",
-      "namePlaceholderEnergy": "z.B. Energie",
-      "namePlaceholderCustom": "z.B. Wohnzimmer",
       "fieldIcon": "Symbol",
       "saving": "Speichern…",
-      "createButton": "Erstellen",
-      "iconHome": "Zuhause",
-      "iconGrid": "Übersicht",
-      "iconLight": "Beleuchtung",
-      "iconTv": "Medien",
-      "iconClimate": "Klima",
-      "iconGarden": "Garten",
-      "iconEnergy": "Energie"
+      "createButton": "Erstellen"
     },
     "unreachableTitle": "Home Assistant nicht erreichbar",
     "unreachableBody": "Bis die Verbindung zurück ist, lässt sich hier nichts steuern.",

@@ -4457,10 +4457,6 @@
     },
     "cards": {
       "scene": {
-        "typeScene": "Scène",
-        "typeScript": "Script",
-        "lastTriggered": "Dernier : {time}",
-        "runningLabel": "En cours…",
         "activate": "Activer",
         "execute": "Exécuter"
       },
@@ -4470,13 +4466,9 @@
         "activate": "Activer"
       },
       "light": {
-        "ariaLabel": "Contrôle de la lumière {label}, {state}",
-        "stateOnAria": "allumée",
-        "stateOffAria": "éteinte"
+        "ariaLabel": "Contrôle de la lumière {label}, {state}"
       },
       "lock": {
-        "lockButton": "Verrouiller",
-        "unlockButton": "Déverrouiller",
         "confirmTitle": "Déverrouiller la porte ?",
         "confirmDescription": "Voulez-vous vraiment déverrouiller \"{label}\" ?"
       },
@@ -4485,8 +4477,6 @@
         "mode": "Mode"
       },
       "person": {
-        "locationUnknown": "Inconnu",
-        "locationHome": "Maison",
         "lastSeen": "Dernier : {date} {time}"
       },
       "alarm": {
@@ -4496,43 +4486,27 @@
         "armNight": "Nuit"
       },
       "camera": {
-        "loadingError": "Échec du chargement",
         "refreshButton": "Actualiser",
-        "streamStop": "Arrêter le flux",
-        "streamStart": "Flux en direct",
         "offline": "Hors ligne"
       },
       "climate": {
-        "currentLabel": "Actuelle",
-        "targetLabel": "Température cible",
         "decreaseAria": "Diminuer la température",
         "increaseAria": "Augmenter la température"
       },
       "cover": {
         "position": "Position",
-        "openAria": "Ouvrir",
-        "closeAria": "Fermer",
-        "stopAria": "Arrêter"
+        "openAria": "Ouvrir"
       },
       "mediaPlayer": {
         "previousAria": "Piste précédente",
         "nextAria": "Piste suivante",
-        "pauseAria": "Pause",
-        "playAria": "Lire",
         "muteAria": "Muet",
         "unmuteAria": "Rétablir le son",
         "albumArt": "Pochette de l’album"
       },
       "vacuum": {
         "start": "Démarrer",
-        "pause": "Pause",
-        "fanSpeedLabel": "Puissance d'aspiration",
-        "fanSpeedDefault": "Standard",
-        "stopAria": "Arrêter",
-        "dockAria": "Retour à la base"
-      },
-      "weather": {
-        "forecastHeading": "Prévisions"
+        "pause": "Pause"
       }
     },
     "sensorDeviceClass": {
@@ -4544,18 +4518,13 @@
       "humidity": "Humidité",
       "illuminance": "Luminosité",
       "power": "Puissance",
-      "power_factor": "Facteur de puissance",
       "pressure": "Pression",
       "signal_strength": "Signal",
       "temperature": "Température",
       "voltage": "Tension",
       "gas": "Gaz",
       "moisture": "Humidité",
-      "pm1": "PM1",
-      "pm10": "PM10",
-      "pm25": "PM2,5",
-      "timestamp": "Horodatage",
-      "monetary": "Coût"
+      "timestamp": "Horodatage"
     },
     "lockState": {
       "locked": "Verrouillé",
@@ -5107,28 +5076,11 @@
       "tamperOff": "OK"
     },
     "editor": {
-      "createTitle": "Créer un nouveau tableau de bord",
       "editTitle": "Modifier le tableau de bord",
-      "createDescription": "Créez un nouveau tableau de bord pour vos appareils.",
-      "editDescription": "Modifiez le nom et l'icône de votre tableau de bord.",
-      "fieldType": "Type de tableau de bord",
-      "typeCustom": "Personnalisé",
-      "typeCustomDescription": "Appareils quelconques",
-      "typeEnergy": "Énergie",
-      "typeEnergyDescription": "Solaire et consommation",
       "fieldName": "Nom",
-      "namePlaceholderEnergy": "ex. Énergie",
-      "namePlaceholderCustom": "ex. Salon",
       "fieldIcon": "Icône",
       "saving": "Enregistrement…",
-      "createButton": "Créer",
-      "iconHome": "Maison",
-      "iconGrid": "Aperçu",
-      "iconLight": "Éclairage",
-      "iconTv": "Médias",
-      "iconClimate": "Climatisation",
-      "iconGarden": "Jardin",
-      "iconEnergy": "Énergie"
+      "createButton": "Créer"
     },
     "unreachableTitle": "Home Assistant injoignable",
     "unreachableBody": "Rien n'est contrôlable ici tant que la connexion n'est pas rétablie.",

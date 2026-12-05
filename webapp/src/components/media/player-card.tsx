@@ -40,9 +40,8 @@ export function PlayerCard({
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(() => new Date());
   // Radix Slider's own drag position, shown in place of `state.volume` while
-  // the thumb is moving so a slow poll can't fight the finger on it — the
-  // same pattern home-assistant/cards/media-player-card.tsx and light-card.tsx
-  // use, committed on release rather than on every step.
+  // the thumb is moving so a slow poll can't fight the finger on it,
+  // committed on release rather than on every step.
   const [localVolume, setLocalVolume] = useState<number | null>(null);
 
   // Only the clock ticks; the position comes from arithmetic, not a request.
@@ -201,9 +200,9 @@ export function PlayerCard({
       )}
 
       {can("volume") && (
-        // A bare Slider carries no accessible name of its own — light-card.tsx
-        // solves this the same way, with a labelled group around it rather
-        // than a prop the styled Slider wrapper doesn't forward to its thumb.
+        // A bare Slider carries no accessible name of its own, so it gets a
+        // labelled group around it rather than a prop the styled Slider
+        // wrapper doesn't forward to its thumb.
         <div className="flex items-center gap-2 px-1" role="group" aria-label={t("volume")}>
           <Slider
             value={[displayVolume]}
