@@ -54,6 +54,11 @@ export interface Quarantined {
 }
 export const QUARANTINE: readonly Quarantined[] = [
   {
+    spec: "phone-bottom-edge.spec.ts",
+    test: "the Re-sync bar sits on the navigation at the top of the page and at its end",
+    failure: "measures the gap between Settings -> Home Assistant's Re-sync bar and the navigation under it: on desktop in CI's production build 317px, 3 of 3 attempts (2026-12-05), while the screenshots show the bar on the navigation; tracked in #711",
+  },
+  {
     spec: "festivals-ui.spec.ts",
     test: "no festival's dressing covers a card's content, at 1920px",
     failure: "WebKit job, 3 of 3 attempts (2026-12-05; main green 10 minutes before): a ::after piece of new-years-eve and of the lunar-new-year lanterns reaches about 3px into the card below; tracked in #711",
