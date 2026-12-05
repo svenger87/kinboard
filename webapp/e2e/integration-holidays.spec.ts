@@ -8,6 +8,7 @@ import { holidayList, parseHolidayRange, readHolidays, MAX_HOLIDAY_DAYS, type Ho
 import { schoolDayStatus } from "../src/lib/school-days";
 import { GET as holidaysRoute } from "../src/app/api/integration/v1/holidays/route";
 import { codeOnly } from "./source-helpers";
+import { seedStoredDays } from "./helpers/stored-days";
 
 /**
  * `GET /api/integration/v1/holidays` and `list_school_holidays`: the family's
@@ -27,6 +28,8 @@ type Row = Record<string, unknown>;
 type Filter = [op: "eq" | "in" | "isnull" | "lte" | "gte" | "or", column: string, value?: unknown];
 
 function fakeDb(tables: Record<string, Row[]>) {
+  // As the database stores them: every all-day row with its dates (#733).
+  seedStoredDays(tables.events, TZ);
   const queries: Array<{ table: string; filters: Filter[] }> = [];
   const value = (table: string, row: Row, column: string) => {
     if (table === "events" && column.startsWith("calendars.")) {

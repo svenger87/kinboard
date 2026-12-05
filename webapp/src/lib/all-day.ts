@@ -27,7 +27,8 @@ export interface AllDayRowLike {
   starts_on?: string | null;
   ends_on?: string | null;
   start_at: string;
-  end_at: string;
+  /** Missing reads as zero length. */
+  end_at?: string | null;
 }
 
 const DAY_MS = 86_400_000;
@@ -79,7 +80,7 @@ export function allDayDays(row: AllDayRowLike, timeZone: string): AllDayDays | n
     return { first, last: last < first ? first : last };
   }
   const start = Date.parse(row.start_at);
-  const end = Date.parse(row.end_at);
+  const end = Date.parse(row.end_at ?? row.start_at);
   let first: string;
   let last: string;
   const noon = (ms: number, zone: string) => timeOfDay(ms, zone) === "12:00:00" && ms % 1000 === 0;
@@ -118,4 +119,66 @@ export function allDayLocalRange(days: AllDayDays): { start: Date; end: Date } {
   const [fy, fm, fd] = days.first.split("-").map(Number);
   const [ly, lm, ld] = days.last.split("-").map(Number);
   return { start: new Date(fy, fm - 1, fd), end: new Date(ly, lm - 1, ld, 23, 59, 59, 999) };
+}
+
+/**
+ * A PostgREST `or` filter for events that overlap a range: an all-day event
+ * by its dates (`firstDay`..`lastDay`, inclusive), any other by its instants
+ * (`start`..`end`, ISO). Every query that looks for events in a range uses
+ * this, so an all-day event is found on its own days, not on the instants
+ * stored beside them (#733).
+ */
+export function overlapFilter(range: { firstDay: string; lastDay: string; start: string; end: string }): string {
+  for (const day of [range.firstDay, range.lastDay]) {
+    if (!DATE.test(day)) throw new Error(`overlapFilter: not a YYYY-MM-DD day: ${day}`);
+  }
+  for (const iso of [range.start, range.end]) {
+    if (Number.isNaN(Date.parse(iso)) || /[,()"]/.test(iso)) throw new Error(`overlapFilter: not an instant: ${iso}`);
+  }
+  return `and(all_day.is.true,starts_on.lte.${range.lastDay},ends_on.gte.${range.firstDay}),` +
+    `and(all_day.not.is.true,start_at.lte.${range.end},end_at.gte.${range.start})`;
+}
+
+/**
+ * How far an all-day event's stored instants can lie outside its days: the
+ * family's midnight in the furthest zones (UTC-12 to UTC+14), or 12:00 UTC on
+ * a row not rewritten since migrations/121. A query that may not use
+ * overlapFilter (the event search keeps its filters single-valued) widens
+ * its instant window by this and keeps an all-day row only if
+ * overlapsRange says so.
+ */
+export const ALL_DAY_PAD_MS = 14 * 3_600_000;
+
+/**
+ * Whether a row overlaps a range: an all-day one when its days meet
+ * `firstDay`..`lastDay`, any other when its instants meet `[start, end)`.
+ */
+export function overlapsRange(
+  row: AllDayRowLike,
+  range: { firstDay: string; lastDay: string; start: Date; end: Date },
+  timeZone: string,
+): boolean {
+  const days = allDayDays(row, timeZone);
+  if (days) return days.first <= range.lastDay && days.last >= range.firstDay;
+  return Date.parse(row.start_at) < range.end.getTime() && Date.parse(row.end_at ?? row.start_at) > range.start.getTime();
+}
+
+const viewerZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/**
+ * An event as a screen draws it: an all-day one from the viewer's midnight of
+ * its first day to the end of its last (allDayLocalRange), any other at its
+ * instants. Every list, widget and calendar view takes its Dates from here.
+ */
+export function eventLocalRange(row: AllDayRowLike): { start: Date; end: Date } {
+  const days = allDayDays(row, viewerZone());
+  return days ? allDayLocalRange(days) : { start: new Date(row.start_at), end: new Date(row.end_at ?? row.start_at) };
+}
+
+/** The first day a screen files an event under, `YYYY-MM-DD`: an all-day one's date, else the viewer's day of its start. */
+export function eventLocalFirstDay(row: AllDayRowLike): string {
+  const days = allDayDays(row, viewerZone());
+  if (days) return days.first;
+  const start = new Date(row.start_at);
+  return `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
 }

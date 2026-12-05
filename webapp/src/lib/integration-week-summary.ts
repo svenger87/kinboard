@@ -27,6 +27,7 @@
  */
 
 import { addDays, familyDateKey } from "@/lib/family-time";
+import { allDayDays, type AllDayRowLike } from "@/lib/all-day";
 import { zonedWallTimeToUtc } from "@/lib/integration-event-input";
 import { isRealDate, toMealEntry, type MealEntryRow } from "@/lib/integration-meal-input";
 import { eventsOverlapping, familyCalendarIds, type ListedEvent, type SearchDb } from "@/lib/integration-event-search";
@@ -317,12 +318,15 @@ export async function readWeekSummary(
   const nextStart = addDays(today, 1);
   const nextEnd = addDays(today, NEXT_DAYS);
   const [past, upcoming, birthdays, countdowns] = await Promise.all([
-    eventsOverlapping(db, calendarIds, from, to),
-    eventsOverlapping(db, calendarIds, dayStart(nextStart, timeZone), dayStart(addDays(nextEnd, 1), timeZone)),
+    eventsOverlapping(db, calendarIds, from, to, timeZone),
+    eventsOverlapping(db, calendarIds, dayStart(nextStart, timeZone), dayStart(addDays(nextEnd, 1), timeZone), timeZone),
     listBirthdays(familyId, today, db),
     listCountdowns(familyId, today, db),
   ]);
-  const localDate = (e: ListedEvent) => familyDateKey(new Date(e.start_at), timeZone);
+  // An all-day event's first day is its date (#733), a timed one's the
+  // family's day of its start.
+  const localDate = (e: ListedEvent) =>
+    allDayDays(e as ListedEvent & AllDayRowLike, timeZone)?.first ?? familyDateKey(new Date(e.start_at), timeZone);
   const title = (e: ListedEvent) => (typeof e.title === "string" ? e.title : "");
   // Notable: what happened once in the range. A title that comes round
   // again (swimming every Tuesday) is routine and only counted.

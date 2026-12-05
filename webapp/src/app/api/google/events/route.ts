@@ -135,7 +135,7 @@ export async function POST(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   const body = await request.json();
-  const { family_id, event_id, calendar_id, title, description, location, start_at, end_at, all_day, person_id } = body;
+  const { family_id, event_id, calendar_id, title, description, location, start_at, end_at, all_day, starts_on, ends_on, person_id } = body;
 
   if (!family_id || !calendar_id) {
     return NextResponse.json(
@@ -187,8 +187,8 @@ export async function POST(request: NextRequest) {
       summary: title,
       description: description || undefined,
       location: location || undefined,
-      start: googleEventStart(start_at, !!all_day, timeZone),
-      end: googleEventEnd(end_at, !!all_day, timeZone),
+      start: googleEventStart(start_at, !!all_day, timeZone, starts_on),
+      end: googleEventEnd(end_at, !!all_day, timeZone, ends_on),
     };
 
     // Store person_id in extended properties if provided
@@ -236,7 +236,7 @@ export async function PATCH(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   const body = await request.json();
-  const { family_id, event_id, title, description, location, start_at, end_at, all_day, person_id } = body;
+  const { family_id, event_id, title, description, location, start_at, end_at, all_day, starts_on, ends_on, person_id } = body;
 
   if (!family_id || !event_id) {
     return NextResponse.json(
@@ -296,8 +296,8 @@ export async function PATCH(request: NextRequest) {
     if (title !== undefined) googleEvent.summary = title;
     if (description !== undefined) googleEvent.description = description;
     if (location !== undefined) googleEvent.location = location;
-    if (start_at !== undefined) googleEvent.start = forPatch(googleEventStart(start_at, !!all_day, timeZone));
-    if (end_at !== undefined) googleEvent.end = forPatch(googleEventEnd(end_at, !!all_day, timeZone));
+    if (start_at !== undefined) googleEvent.start = forPatch(googleEventStart(start_at, !!all_day, timeZone, starts_on));
+    if (end_at !== undefined) googleEvent.end = forPatch(googleEventEnd(end_at, !!all_day, timeZone, ends_on));
     if (person_id !== undefined) {
       googleEvent.extendedProperties = {
         private: { person_id: person_id || "" },

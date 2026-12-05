@@ -10,6 +10,7 @@ import {
 } from "../src/lib/google-calendar-reconcile";
 import { fetchSchoolBreaks, type SchoolDb } from "../src/lib/school-days";
 import { codeOnly } from "./source-helpers";
+import { seedStoredDays } from "./helpers/stored-days";
 
 /**
  * Unticking a Google calendar in Settings -> Google Calendar used to change
@@ -31,6 +32,8 @@ type Filter =
 
 /** A stand-in for the service-role client: enough of PostgREST for these reads and writes. */
 function fakeDb(tables: Record<string, Row[]>) {
+  // As the database stores them: every all-day row with its dates (#733).
+  seedStoredDays(tables.events, "Europe/Berlin");
   const log: Array<{ table: string; verb: string; filters: Filter[]; patch?: Row }> = [];
 
   const get = (table: string, row: Row, column: string): unknown => {

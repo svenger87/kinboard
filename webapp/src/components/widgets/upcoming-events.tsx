@@ -19,6 +19,7 @@ import { EventPill } from "@/components/event-pill";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
+import { eventLocalRange } from "@/lib/all-day";
 
 interface UpcomingEventsProps {
   maxEvents?: number;
@@ -85,7 +86,8 @@ export function UpcomingEvents({
     return {
       id: event.id,
       title: event.title,
-      start: new Date(event.start_at),
+      // An all-day event on its own date (#733).
+      start: eventLocalRange(event).start,
       color: person?.color || event.calendar?.color || "#3b82f6",
       allDay: event.all_day ?? false,
       holiday: false,

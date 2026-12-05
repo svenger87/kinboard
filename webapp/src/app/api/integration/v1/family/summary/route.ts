@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { withIntegrationAuth } from "@/lib/integration-route";
 import { createAdminClient } from "@/lib/db/server";
 import { VISIBLE_CALENDARS } from "@/lib/google-calendar-reconcile";
-import { toLocalDateKey } from "@/lib/local-date";
+import { toLocalDateKey, addDays } from "@/lib/local-date";
+import { allDayColumns, allDayDays, coversDay, overlapFilter } from "@/lib/all-day";
 import { storedDateHasYear } from "@/lib/birthday";
 import { resolveDayContext } from "@/lib/attention/engine";
 import { detectWasteType } from "@/lib/waste-types";
@@ -53,7 +54,8 @@ export interface FamilySummary {
   } | null;
   events_today: {
     state: number;
-    events: { title: string; start_at: string; ongoing: boolean; all_day: boolean }[];
+    /** starts_on / ends_on: an all-day event's first and last day, null on a timed one (#733). */
+    events: { title: string; start_at: string; ongoing: boolean; all_day: boolean; starts_on: string | null; ends_on: string | null }[];
   };
   shopping_items: number;
   meal_today: { state: string | null; meal: string | null; recipe_id: string | null };
@@ -356,27 +358,41 @@ export async function GET(request: NextRequest) {
 
         const { data: events } = await (supabase as any)
           .from("events")
-          .select("id, title, start_at, end_at, all_day, location, person_id")
+          .select("id, title, start_at, end_at, all_day, starts_on, ends_on, location, person_id")
           .in("calendar_id", calendarIds)
-          .lt("start_at", horizon.toISOString())
-          .gte("end_at", startOfToday.toISOString())
+          // All-day events by their dates (#733), timed ones by their instants.
+          .or(overlapFilter({
+            firstDay: today,
+            lastDay: addDays(today, 14),
+            start: startOfToday.toISOString(),
+            end: new Date(horizon.getTime() - 1).toISOString(),
+          }))
           .order("start_at", { ascending: true })
           .limit(200);
 
-        const rows = (events ?? []) as {
+        // An all-day event's start is its first day's midnight in the
+        // family's zone, from its date: a subscribed one may still be stored
+        // at 12:00 UTC, which is the next day from UTC+12 on.
+        const rows = ((events ?? []) as {
           id: string; title: string; start_at: string; end_at: string;
-          all_day: boolean | null; location: string | null; person_id: string | null;
-        }[];
+          all_day: boolean | null; starts_on: string | null; ends_on: string | null;
+          location: string | null; person_id: string | null;
+        }[]).map((e) => {
+          const days = allDayDays(e, zone);
+          return { ...e, days, start_at: days ? allDayColumns(days.first, days.last, zone).start_at : e.start_at };
+        }).sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
 
         todaysEvents = rows
-          .filter((e) => new Date(e.start_at) < endOfToday)
+          .filter((e) => (e.days ? coversDay(e.days, today) : new Date(e.start_at) < endOfToday))
           .map((e) => ({
           title: e.title,
           start_at: e.start_at,
           // So a consumer can tell "started last month, still running" from
           // "at 16:30 today" without re-deriving it.
-          ongoing: new Date(e.start_at) < startOfToday,
+          ongoing: e.days ? e.days.first < today : new Date(e.start_at) < startOfToday,
           all_day: Boolean(e.all_day),
+          starts_on: e.days?.first ?? null,
+          ends_on: e.days?.last ?? null,
           }));
 
         // Still the next event to START. An all-day holiday that began in
@@ -516,20 +532,24 @@ export async function GET(request: NextRequest) {
         // put the bin out should not be told the next one is next week.
         const { data: wasteRows } = await (supabase as any)
           .from("events")
-          .select("title, start_at")
+          .select("title, start_at, end_at, all_day, starts_on, ends_on")
           .in("calendar_id", wasteCalendarIds)
-          .gte("start_at", familyDayBounds(now, zone).start.toISOString())
+          // An all-day collection by its date (#733), a timed one by its start.
+          .or(`and(all_day.is.true,ends_on.gte.${today}),and(all_day.not.is.true,start_at.gte.${familyDayBounds(now, zone).start.toISOString()})`)
           .order("start_at", { ascending: true })
           .limit(10);
 
-        const rows = (wasteRows ?? []) as { title: string; start_at: string }[];
+        const rows = (wasteRows ?? []) as {
+          title: string; start_at: string; end_at: string;
+          all_day: boolean | null; starts_on: string | null; ends_on: string | null;
+        }[];
         const upcoming = rows.map((row) => ({
           title: row.title,
           // The same matcher the widget uses, so the board and the sensor
           // cannot disagree about whether Thursday is paper day.
           type: detectWasteType(row.title)?.id ?? null,
-          date: familyDateKey(new Date(row.start_at), zone),
-        }));
+          date: allDayDays(row, zone)?.first ?? familyDateKey(new Date(row.start_at), zone),
+        })).sort((a, b) => a.date.localeCompare(b.date));
 
         const next = upcoming[0];
         if (next) {

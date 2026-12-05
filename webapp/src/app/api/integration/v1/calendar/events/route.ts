@@ -108,15 +108,18 @@ export async function GET(request: NextRequest) {
         return NextResponse.json(query?.ok ? { events: [] } : { events: [], has_more: false });
       }
 
+      // The family's zone turns the window into the days an all-day event
+      // is matched by (#733).
+      const timeZone = await familyTimeZone(context.familyId);
       if (query?.ok) {
         const events = await searchEvents(
-          supabase, calendarIds, query.value, range.start!, range.end!,
+          supabase, calendarIds, query.value, range.start!, range.end!, timeZone,
         );
         return NextResponse.json({ events });
       }
 
       // At most RANGE_LIMIT; `has_more` says the window held more.
-      const page = await eventsOverlappingPage(supabase, calendarIds, range.start!, range.end!);
+      const page = await eventsOverlappingPage(supabase, calendarIds, range.start!, range.end!, timeZone);
       return NextResponse.json({ events: page.events, has_more: page.has_more });
     } catch (err) {
       await logApiError("integration/calendar/events", err);
@@ -193,7 +196,7 @@ export async function POST(request: NextRequest) {
           ...(event.location !== undefined ? { location: event.location } : {}),
           ...(event.personId !== undefined ? { person_id: event.personId } : {}),
         })
-        .select("id, calendar_id, title, description, start_at, end_at, all_day, location, person_id")
+        .select("id, calendar_id, title, description, start_at, end_at, all_day, starts_on, ends_on, location, person_id")
         .single();
       if (error) throw error;
       const sync = await syncCreatedCalendarEvent(

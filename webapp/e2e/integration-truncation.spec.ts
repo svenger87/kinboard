@@ -151,7 +151,7 @@ test.describe("GET /calendar/events says when a range was cut", () => {
 
   test(`more than ${RANGE_LIMIT} events: the earliest ${RANGE_LIMIT} and has_more`, async () => {
     const db = fakeTable("events", scramble(Array.from({ length: RANGE_LIMIT + 20 }, (_, i) => event(i)))) as unknown as SearchDb;
-    const page = await eventsOverlappingPage(db, [CAL], WINDOW.start, WINDOW.end);
+    const page = await eventsOverlappingPage(db, [CAL], WINDOW.start, WINDOW.end, "Europe/Berlin");
     expect(page.events).toHaveLength(RANGE_LIMIT);
     expect(page.has_more).toBe(true);
     expect(page.events[0].id).toBe(id(0));
@@ -160,7 +160,7 @@ test.describe("GET /calendar/events says when a range was cut", () => {
 
   test(`exactly ${RANGE_LIMIT}: all of them, has_more false`, async () => {
     const db = fakeTable("events", Array.from({ length: RANGE_LIMIT }, (_, i) => event(i))) as unknown as SearchDb;
-    const page = await eventsOverlappingPage(db, [CAL], WINDOW.start, WINDOW.end);
+    const page = await eventsOverlappingPage(db, [CAL], WINDOW.start, WINDOW.end, "Europe/Berlin");
     expect(page).toMatchObject({ has_more: false });
     expect(page.events).toHaveLength(RANGE_LIMIT);
   });

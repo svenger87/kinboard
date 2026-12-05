@@ -584,3 +584,40 @@ test("a file under another family's key in a hand-made archive is not placed", a
     await rmdir(join(ROOT!, "recipe-images", other)).catch(() => {});
   }
 });
+
+test("an all-day event's dates travel through the backup, the archive and the restore (#733)", async () => {
+  const [calendar] = await rows("calendars", "family_id", source.id, "id");
+  const [event] = await insert("events", {
+    calendar_id: calendar.id, title: "claude-backup-holiday", all_day: true,
+    starts_on: "2026-12-24", ends_on: "2026-12-26",
+    start_at: "2026-12-24T12:00:00Z", end_at: "2026-12-26T12:00:00Z",
+  });
+  const restoredDays = async (familyId: string) => {
+    const [restoredCalendar] = await rows("calendars", "family_id", familyId, "id");
+    const found = await rows("events", "calendar_id", restoredCalendar.id, "title, starts_on, ends_on");
+    return found.find((e) => e.title === "claude-backup-holiday");
+  };
+  try {
+    const exported = await exportBackup(req(`/api/export?family_id=${source.id}`, { cookie: source.cookie }));
+    const document = await exported.json();
+    expect(document.data.events.find((e: any) => e.id === event.id)).toMatchObject({ starts_on: "2026-12-24", ends_on: "2026-12-26" });
+
+    const fromJson = await restore(document);
+    expect(fromJson.status, JSON.stringify(fromJson.json)).toBe(200);
+    expect(await restoredDays(fromJson.json.family_id)).toMatchObject({ starts_on: "2026-12-24", ends_on: "2026-12-26" });
+
+    const fromArchive = await restoreArchive(await archiveBytes(source.cookie), source.cookie);
+    expect(fromArchive.status, JSON.stringify(fromArchive.json)).toBe(200);
+    expect(await restoredDays(fromArchive.json.family_id)).toMatchObject({ starts_on: "2026-12-24", ends_on: "2026-12-26" });
+
+    // A backup made before the dates existed: the database reads them from
+    // the instants it carries (migrations/120), here the family's midnights.
+    const old = structuredClone(document);
+    for (const e of old.data.events) { delete e.starts_on; delete e.ends_on; }
+    const fromOld = await restore(old);
+    expect(fromOld.status, JSON.stringify(fromOld.json)).toBe(200);
+    expect(await restoredDays(fromOld.json.family_id)).toMatchObject({ starts_on: "2026-12-24", ends_on: "2026-12-26" });
+  } finally {
+    await db.from("events").delete().eq("id", event.id);
+  }
+});

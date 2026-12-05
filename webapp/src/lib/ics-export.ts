@@ -3,6 +3,8 @@
 // CRLF line endings, 75-octet line folding, and escaping for
 // backslash/semicolon/comma/newline in TEXT values.
 
+import { allDayDays, exclusiveEndDate } from "@/lib/all-day";
+
 export interface ExportEvent {
   id: string;
   title: string;
@@ -11,9 +13,14 @@ export interface ExportEvent {
   start_at: string;
   end_at: string;
   all_day: boolean;
+  /** An all-day event's first and last day, inclusive (#733). */
+  starts_on?: string | null;
+  ends_on?: string | null;
 }
 
 const CRLF = "\r\n";
+
+const compactDate = (day: string) => day.replaceAll("-", "");
 const MAX_OCTETS = 75;
 
 function icsEscape(s: string): string {
@@ -172,7 +179,16 @@ export function buildVEventLines(
   lines.push(`UID:${uid}`);
   lines.push(`DTSTAMP:${dtstamp}`);
 
-  if (event.all_day) {
+  const days = event.all_day && event.starts_on && event.ends_on
+    ? allDayDays(event, timeZone)
+    : null;
+  if (days) {
+    // The event's own dates (#733): DTEND is iCalendar's exclusive end.
+    lines.push(`DTSTART;VALUE=DATE:${compactDate(days.first)}`);
+    lines.push(`DTEND;VALUE=DATE:${compactDate(exclusiveEndDate(days))}`);
+  } else if (event.all_day) {
+    // A row without dates (from before migrations/120, or a caller that did
+    // not select them): read from the instants, as before.
     // RFC 5545 §3.6.1 wants an exclusive DTEND: the day after the last.
     // Every writer today stores the INCLUSIVE last day, so it gets +1:
     //

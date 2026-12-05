@@ -1,5 +1,6 @@
 import { getHolidays, getObservances, type Holiday } from "@/lib/holidays";
 import { toLocalDateKey } from "@/lib/local-date";
+import { eventLocalFirstDay } from "@/lib/all-day";
 
 /**
  * Holidays as the event lists show them (RFC-014): the Events widget, the
@@ -47,7 +48,10 @@ export interface SchoolHolidayRowLike {
 export interface EventLike {
   title: string;
   start_at: string;
+  end_at?: string | null;
   all_day?: boolean | null;
+  starts_on?: string | null;
+  ends_on?: string | null;
   calendar?: { is_holidays?: boolean | null } | null;
 }
 
@@ -182,7 +186,8 @@ export function withoutDuplicateHolidays(
   const holidayCalendarDays = new Set<string>();
   const namedDays = new Set<string>();
   for (const event of events) {
-    const day = toLocalDateKey(new Date(event.start_at));
+    // An all-day event's own date (#733), else the viewer's day of its start.
+    const day = eventLocalFirstDay(event);
     if (event.calendar?.is_holidays) holidayCalendarDays.add(day);
     namedDays.add(`${day}|${normalizeHolidayName(event.title)}`);
   }

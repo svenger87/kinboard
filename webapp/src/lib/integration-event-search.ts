@@ -3,6 +3,7 @@ import { zonedWallTimeToUtc } from "@/lib/integration-event-input";
 import type { createAdminClient } from "@/lib/db/server";
 import { VISIBLE_CALENDARS } from "@/lib/google-calendar-reconcile";
 import { takePage } from "@/lib/integration-page";
+import { ALL_DAY_PAD_MS, overlapsRange, type AllDayRowLike } from "@/lib/all-day";
 
 /**
  * The real admin client, not a narrowed interface: a method the client
@@ -47,7 +48,7 @@ export const SEARCH_DEFAULT_DAYS = 365;
 export const MAX_QUERY_LENGTH = 200;
 
 /** What the list endpoint has always returned for an event. */
-export const LISTED_EVENT_COLUMNS = "id, title, description, location, start_at, end_at, all_day, person_id";
+export const LISTED_EVENT_COLUMNS = "id, title, description, location, start_at, end_at, all_day, starts_on, ends_on, person_id";
 
 /** The query as the caller meant it, or why it cannot be used. */
 export function parseSearchQuery(raw: string): { ok: true; value: string } | { ok: false; error: string } {
@@ -103,17 +104,19 @@ export async function searchEvents(
   query: string,
   start: Date,
   end: Date,
+  timeZone: string,
 ): Promise<ListedEvent[]> {
   if (calendarIds.length === 0) return [];
   const pattern = literalPattern(query);
+  const padded = paddedWindow(start, end);
   const answers = await Promise.all(
     SEARCH_COLUMNS.map((column) =>
       db
         .from("events")
         .select(LISTED_EVENT_COLUMNS)
         .in("calendar_id", calendarIds)
-        .lt("start_at", end.toISOString())
-        .gt("end_at", start.toISOString())
+        .lt("start_at", padded.end)
+        .gt("end_at", padded.start)
         .regexIMatch(column, pattern)
         .order("start_at", { ascending: true })
         .order("id", { ascending: true })
@@ -121,9 +124,10 @@ export async function searchEvents(
     ),
   );
   const byId = new Map<string, ListedEvent>();
+  const inRange = inRangeOf(start, end, timeZone);
   for (const { data, error } of answers) {
     if (error) throw error;
-    for (const event of (data ?? []) as ListedEvent[]) byId.set(event.id, event);
+    for (const event of (data ?? []) as ListedEvent[]) if (inRange(event)) byId.set(event.id, event);
   }
   return [...byId.values()]
     .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at) || a.id.localeCompare(b.id))
@@ -160,8 +164,32 @@ export async function eventsOverlapping(
   calendarIds: string[],
   start: Date,
   end: Date,
+  timeZone: string,
 ): Promise<ListedEvent[]> {
-  return (await eventsOverlappingPage(db, calendarIds, start, end)).events;
+  return (await eventsOverlappingPage(db, calendarIds, start, end, timeZone)).events;
+}
+
+/**
+ * The instant window widened by ALL_DAY_PAD_MS: an all-day event is matched
+ * by its days (#733), and its stored instants may lie up to that far outside
+ * them. inRangeOf then keeps exactly the rows that overlap.
+ */
+function paddedWindow(start: Date, end: Date): { start: string; end: string } {
+  return {
+    start: new Date(start.getTime() - ALL_DAY_PAD_MS).toISOString(),
+    end: new Date(end.getTime() + ALL_DAY_PAD_MS).toISOString(),
+  };
+}
+
+/** `[start, end)` as the family's days for an all-day row, as instants for any other. */
+function inRangeOf(start: Date, end: Date, timeZone: string): (event: ListedEvent) => boolean {
+  const range = {
+    firstDay: familyDateKey(start, timeZone),
+    lastDay: familyDateKey(new Date(Math.max(start.getTime(), end.getTime() - 1)), timeZone),
+    start,
+    end,
+  };
+  return (event) => overlapsRange(event as ListedEvent & AllDayRowLike, range, timeZone);
 }
 
 /**
@@ -175,18 +203,22 @@ export async function eventsOverlappingPage(
   calendarIds: string[],
   start: Date,
   end: Date,
+  timeZone: string,
 ): Promise<{ events: ListedEvent[]; has_more: boolean }> {
   if (calendarIds.length === 0) return { events: [], has_more: false };
+  const padded = paddedWindow(start, end);
   const { data, error } = await (db as any)
     .from("events")
     .select(LISTED_EVENT_COLUMNS)
     .in("calendar_id", calendarIds)
-    .lt("start_at", end.toISOString())
-    .gt("end_at", start.toISOString())
+    .lt("start_at", padded.end)
+    .gt("end_at", padded.start)
     .order("start_at", { ascending: true })
     .order("id", { ascending: true })
     .limit(RANGE_LIMIT + 1);
   if (error) throw error;
-  const page = takePage((data ?? []) as ListedEvent[], RANGE_LIMIT);
-  return { events: page.rows, has_more: page.has_more };
+  const read = (data ?? []) as ListedEvent[];
+  const page = takePage(read.filter(inRangeOf(start, end, timeZone)), RANGE_LIMIT);
+  // More rows than the cap in the padded window: there may be more in range.
+  return { events: page.rows, has_more: page.has_more || read.length > RANGE_LIMIT };
 }

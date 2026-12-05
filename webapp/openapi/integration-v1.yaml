@@ -4444,6 +4444,21 @@ components:
         start_at: { type: string, format: date-time }
         end_at: { type: string, format: date-time }
         all_day: { type: [boolean, "null"] }
+        starts_on:
+          type: [string, "null"]
+          format: date
+          description: |
+            An all-day event's first day; null for a timed event. The day the
+            event is on, in every zone: read this rather than the date of
+            `start_at`, which is an instant (the family's midnight, or 12:00
+            UTC on an event not written since the change).
+        ends_on:
+          type: [string, "null"]
+          format: date
+          description: |
+            An all-day event's last day, inclusive (a one-day event has
+            `ends_on` equal to `starts_on`); null for a timed event. iCalendar
+            and Google use an exclusive end: the day after this one.
         person_id: { type: [string, "null"], format: uuid }
 
     CalendarSync:
@@ -4537,6 +4552,14 @@ components:
                     type: boolean
                     description: Started before today and still running.
                   all_day: { type: boolean }
+                  starts_on:
+                    type: [string, "null"]
+                    format: date
+                    description: An all-day event's first day; null for a timed event.
+                  ends_on:
+                    type: [string, "null"]
+                    format: date
+                    description: An all-day event's last day, inclusive; null for a timed event.
         shopping_items:
           type: integer
           description: Open (unchecked) items.

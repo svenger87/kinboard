@@ -1,6 +1,7 @@
 import type { SignalSchoolBreak } from "@/lib/attention/types";
 import { isSchoolBreakOn } from "@/lib/attention/types";
 import { addDays } from "@/lib/local-date";
+import { allDayDays } from "@/lib/all-day";
 import { publicHolidayBreaks } from "@/lib/holidays/school";
 import type { Holiday } from "@/lib/holidays/types";
 
@@ -74,6 +75,9 @@ export interface HolidayCalendarEventInput {
   title?: unknown;
   start_at?: string | null;
   end_at?: string | null;
+  all_day?: boolean | null;
+  starts_on?: string | null;
+  ends_on?: string | null;
 }
 
 /**
@@ -88,6 +92,14 @@ export function holidayCalendarBreaks(
   const out: SignalSchoolBreak[] = [];
   for (const row of events ?? []) {
     if (!row?.start_at || !row?.end_at) continue;
+    // An all-day event closes school on its own dates (#733), whatever the
+    // zone: a holiday from a subscribed calendar at UTC+13 used to read as
+    // the day after.
+    const days = allDayDays({ ...row, start_at: row.start_at, end_at: row.end_at }, timeZone);
+    if (days) {
+      out.push({ name: String(row.title ?? ""), startsOn: days.first, endsOn: days.last, source: "calendar" });
+      continue;
+    }
     const start = new Date(row.start_at);
     const end = new Date(row.end_at);
     if (end.getTime() < start.getTime()) continue;

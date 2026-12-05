@@ -37,6 +37,8 @@ import type {
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { DEVICE_SELECT } from "@/lib/device-columns";
 import { RequestError } from "@/lib/user-error";
+import { toLocalDateKey } from "@/lib/local-date";
+import { overlapFilter } from "@/lib/all-day";
 
 // ===================
 // HELPERS
@@ -1232,11 +1234,16 @@ export function useEvents(
       if (holidaysOnly) query = query.eq("calendar.is_holidays", true);
 
       if (startDate && endDate) {
-        // Include events that overlap the range (not just start within it)
-        // An event overlaps if: event.start <= range.end AND event.end >= range.start
-        query = query
-          .lte("start_at", endDate)
-          .gte("end_at", startDate);
+        // Include events that overlap the range (not just start within it):
+        // a timed one by its instants, an all-day one by its dates (#733),
+        // the range's own local days -- its instants are the family's
+        // midnight, which need not be this screen's.
+        query = query.or(overlapFilter({
+          firstDay: toLocalDateKey(new Date(startDate)),
+          lastDay: toLocalDateKey(new Date(endDate)),
+          start: startDate,
+          end: endDate,
+        }));
       }
 
       const { data, error } = await query.order("start_at");
@@ -1345,6 +1352,9 @@ export function useCreateEvent() {
             start_at: event.start_at,
             end_at: event.end_at,
             all_day: event.all_day,
+            // The days themselves: what Google is sent for an all-day event (#733).
+            starts_on: createdEvent.starts_on,
+            ends_on: createdEvent.ends_on,
             person_id: event.person_id,
           }),
         });
@@ -1517,6 +1527,8 @@ export function useUpdateEvent() {
               start_at: updates.start_at,
               end_at: updates.end_at,
               all_day: updates.all_day,
+              starts_on: updatedEvent.starts_on,
+              ends_on: updatedEvent.ends_on,
               person_id: updates.person_id,
             }),
           });
