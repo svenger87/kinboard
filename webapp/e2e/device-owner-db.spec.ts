@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { dbContainer } from "./whole-database";
+import { acquireWholeDatabase, dbContainer, releaseWholeDatabase } from "./whole-database";
 
 /**
  * devices.person_id (RFC-017 §8.2, migrations/077_device_owner.sql),
@@ -80,7 +80,7 @@ test("the column: a nullable uuid that refers to people and is cleared when the 
   psql(`INSERT INTO people (id, family_id, name, is_child) VALUES ('${CHILD}', '${FAMILY}', 'claude-owner-kid', true)`);
 });
 
-test("the grants migration runs again on the next boot and changes nothing", () => {
+test("the grants migration runs again on the next boot and changes nothing", async () => {
   // 106_device_identifier_columns.sql sets every browser privilege on devices
   // from scratch (077's writes, narrowed, and the reads). Not 077 again: it
   // would hand the identifiers back to the browser until 106 ran, and a spec
@@ -90,10 +90,24 @@ test("the grants migration runs again on the next boot and changes nothing", () 
   const files = ["migrations/106_device_identifier_columns.sql", "migrations/116_device_removal_server_only.sql"]
     .map((f) => readFileSync(join(process.cwd(), "docker", f), "utf8"));
   const grants = () => psql(`SELECT string_agg(grantee || ':' || privilege_type || ':' || column_name, ',' ORDER BY grantee, privilege_type, column_name)
-    FROM information_schema.column_privileges WHERE table_name = 'devices' AND grantee IN ('anon', 'authenticated')`);
-  const before = grants();
-  for (const file of [...files, ...files]) psql(file);
-  expect(grants()).toBe(before);
+    FROM information_schema.column_privileges WHERE table_name = 'devices' AND grantee IN ('anon', 'authenticated')`)
+    + "|" + psql(`SELECT has_table_privilege('authenticated', 'public.devices', 'DELETE')`);
+  // Between 106 and 116 the browser holds DELETE and UPDATE (is_kiosk) again:
+  // under the whole-database lock, so no spec asserting the privileges
+  // (device-removal-db.spec.ts) runs in that window, and 116 always follows,
+  // so the stack is left as migrate.sh leaves it, even when an assertion fails.
+  await acquireWholeDatabase();
+  try {
+    const before = grants();
+    try {
+      for (const file of [...files, ...files]) psql(file);
+    } finally {
+      psql(files[1]);
+    }
+    expect(grants()).toBe(before);
+  } finally {
+    releaseWholeDatabase();
+  }
 });
 
 // Written only by the server, like person_id: screen (085_device_screen.sql,
