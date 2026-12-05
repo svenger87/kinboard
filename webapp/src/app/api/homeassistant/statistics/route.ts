@@ -4,6 +4,7 @@ import type { HomeAssistantSettings } from "@/types/home-assistant";
 import { homeAssistantBase } from "@/lib/integration-energy";
 import { fetchHaStatistics, HaStatisticsError } from "@/lib/home/ha-statistics";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { isHaTimestamp } from "@/lib/ha-ids";
 
 // GET: Fetch statistics for entities
 // Proxies the household's own Home Assistant with the token stored for that
@@ -42,6 +43,13 @@ export async function GET(request: NextRequest) {
       { error: "start_time is required" },
       { status: 400 }
     );
+  }
+
+  // The start time becomes a path segment on the household's Home Assistant
+  // (the history fallback in lib/home/ha-statistics.ts), requested with its
+  // token: a time, nothing else, or ".." would step out of that endpoint.
+  if (!isHaTimestamp(startTime) || (endTime && !isHaTimestamp(endTime))) {
+    return NextResponse.json({ error: "start_time and end_time must be ISO 8601 times" }, { status: 400 });
   }
 
   // Get Home Assistant settings (with secrets merged in) from Supabase

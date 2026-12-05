@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMergedSetting } from "@/lib/integration-secrets";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { connectTimeout } from "@/lib/connect-timeout";
 
 interface ImmichSettings {
   url: string;
@@ -64,14 +65,19 @@ export async function GET(request: NextRequest) {
       ? `${immichSettings.url}/api/assets/${assetId}/original`
       : `${immichSettings.url}/api/assets/${assetId}/thumbnail?size=${size}`;
 
+    // The time limit covers getting the answer's headers; the picture itself
+    // is passed through as it arrives and stops when the viewer goes away.
+    const deadline = connectTimeout(20_000, request.signal);
     const response = await fetch(imageUrl, {
       headers: {
         "x-api-key": immichSettings.api_key,
       },
-      signal: AbortSignal.timeout(20_000),
+      signal: deadline.signal,
     });
+    deadline.connected();
 
     if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
       console.error("Immich image fetch error:", response.status);
       return NextResponse.json(
         { error: "Failed to fetch image from Immich" },
@@ -79,18 +85,25 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Get the image data
-    const imageBuffer = await response.arrayBuffer();
-    const contentType = response.headers.get("content-type") || "image/jpeg";
+    // Only a picture is passed on, under this server's own address: an
+    // original can be a video or anything else the library holds, and SVG is
+    // a document that can carry script.
+    const contentType = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (!contentType.startsWith("image/") || contentType === "image/svg+xml") {
+      await response.body?.cancel().catch(() => undefined);
+      return NextResponse.json({ error: "Immich did not return a picture" }, { status: 502 });
+    }
 
-    // Return the image with appropriate headers
-    return new NextResponse(imageBuffer, {
-      status: 200,
-      headers: {
-        "Content-Type": contentType,
-        "Cache-Control": "public, max-age=3600", // Cache for 1 hour
-      },
-    });
+    // Streamed, not buffered: an original is the full-size file, and reading
+    // it into memory first held all of it per request.
+    const headers = {
+      "Content-Type": contentType,
+      // The answer depends on the session cookie (whose library, whether it
+      // is answered at all), so no shared cache may keep it.
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+    };
+    return new NextResponse(response.body, { status: 200, headers });
   } catch (err) {
     console.error("Error proxying Immich image:", err);
     return NextResponse.json(

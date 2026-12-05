@@ -249,3 +249,117 @@ function calls(code: string, region: Region, names: Set<string>): boolean {
   }
   return false;
 }
+
+const CONDITIONAL_HEAD = /(?:^|[^\w$.])(?:if|for|while|switch|catch|with)\s*$/;
+const FUNCTION_HEAD = /(?:^|[^\w$.])function\s*\*?\s*[\w$]*\s*$/;
+
+/**
+ * Whether the code at `pos` runs every time the function `region` runs, as
+ * far as its shape says: not inside an `if`/`else`/loop/`switch`/`catch`
+ * block, not in a nested function or callback, and not on the far side of a
+ * `?`, `&&`, `||` or `??` in its own statement, nor in a braceless `if`.
+ * An early `return` before it is not considered.
+ *
+ * `if (familyId) { const auth = await requireSession(request); … }` is the
+ * case this exists for: the call is in the handler, so a search of the text
+ * finds it, and a request without a family id never reaches it.
+ */
+export function reachedUnconditionally(code: string, region: Region, pos: number): boolean {
+  const stack: Array<{ open: string; conditional: boolean }> = [];
+  // Where the statement around the current position began, per brace level.
+  const statementStart: number[] = [region.start];
+  let ownBodySeen = false;
+
+  for (let k = region.start; k < pos; k++) {
+    const c = code[k];
+    if (c === "(" || c === "[") {
+      stack.push({ open: c, conditional: false });
+    } else if (c === "{") {
+      const before = code.slice(region.start, k).trimEnd();
+      let conditional = false;
+      let fnBody = false;
+      if (before.endsWith("=>")) fnBody = true;
+      else if (/(?:^|[^\w$.])(?:else|do)$/.test(before)) conditional = true;
+      else if (before.endsWith(")")) {
+        // Find the `(` this `)` closes, then look at what precedes it.
+        let depth = 0;
+        let open = before.length - 1;
+        for (; open >= 0; open--) {
+          if (before[open] === ")") depth++;
+          else if (before[open] === "(" && --depth === 0) break;
+        }
+        const head = before.slice(0, Math.max(0, open));
+        if (CONDITIONAL_HEAD.test(head)) conditional = true;
+        else if (FUNCTION_HEAD.test(head) || /[\w$]\s*$/.test(head)) fnBody = true;
+      }
+      if (/\)\s*:\s*[^(){};=]*$/.test(before)) fnBody = true; // `): Promise<Response> {`
+      if (!ownBodySeen && stack.length === 0) {
+        // The first block outside any parentheses is the function's own body.
+        ownBodySeen = true;
+        conditional = false;
+      } else if (fnBody) {
+        // A callback or a nested function, which may never be called.
+        conditional = true;
+      }
+      stack.push({ open: c, conditional });
+      statementStart.push(k + 1);
+    } else if (c === ")" || c === "]" || c === "}") {
+      const top = stack.pop();
+      if (top?.open === "{") {
+        statementStart.pop();
+        statementStart[statementStart.length - 1] = k + 1;
+      }
+    } else if (c === ";" && (stack.length === 0 || stack[stack.length - 1].open === "{")) {
+      statementStart[statementStart.length - 1] = k + 1;
+    }
+  }
+
+  if (stack.some((s) => s.conditional)) return false;
+  const statement = code.slice(statementStart[statementStart.length - 1], pos);
+  if (/^\s*(?:if|else|while|for|case|default)\b/.test(statement)) return false;
+  if (/&&|\|\||\?\?|\?(?!\.)/.test(statement)) return false;
+  return true;
+}
+
+/**
+ * Like `handlersWhere`, but a call only counts where it is reached
+ * unconditionally: `call` is the pattern of the call that must hold
+ * (matched in blanked code), and a call to a helper that holds counts only
+ * when that call is itself unconditional.
+ */
+export function handlersCallingUnconditionally(
+  source: string,
+  call: RegExp,
+  extra: (v: Views, region: Region) => boolean = () => false,
+): Array<{ method: string; ok: boolean }> {
+  const v = views(source);
+  const fns = functions(v.code);
+  const global = new RegExp(call.source, call.flags.includes("g") ? call.flags : `${call.flags}g`);
+  const holdsIn = (region: Region, names: Set<string>): boolean => {
+    if (extra(v, region)) return true;
+    const body = v.code.slice(region.start, region.end);
+    const patterns = [global];
+    for (const name of names) {
+      if (name === region.name) continue;
+      patterns.push(new RegExp(`(?:^|[^\\w$.])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\(`, "g"));
+    }
+    for (const re of patterns) {
+      for (const m of body.matchAll(re)) {
+        if (reachedUnconditionally(v.code, region, region.start + m.index!)) return true;
+      }
+    }
+    return false;
+  };
+  const good = new Set<string>();
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const f of fns) {
+      if (good.has(f.name)) continue;
+      if (holdsIn(f, good)) {
+        good.add(f.name);
+        changed = true;
+      }
+    }
+  }
+  return handlers(v.code).map((h) => ({ method: h.name, ok: h.end > h.start && holdsIn(h, good) }));
+}

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { handlersWhere, views, type Region, type Views } from "./helpers/route-source";
+import { handlersCallingUnconditionally, handlersWhere, views, type Region, type Views } from "./helpers/route-source";
 
 /**
  * Every API route that reaches past Row-Level Security must check the session.
@@ -155,6 +155,37 @@ function regionGuarded(v: Views, r: Region): boolean {
 }
 
 /**
+ * Handlers that call a boundary on some requests only, on purpose: the rest
+ * of what they do needs no session, or is checked by a credential of its own.
+ * Keyed `route#METHOD`, a decision with its argument, like PUBLIC_HANDLERS.
+ */
+const CONDITIONAL_GUARD_BY_DESIGN: Record<string, string> = {
+  // The language switcher on /join sets a cookie before anyone has a session;
+  // writing the family's stored language happens only inside the branch that
+  // requires the session and matches its family.
+  "locale/route.ts#POST": "the cookie half is public by design; the family write sits inside the session branch",
+  // The desktop app's radar reports with the dashboard's session; the
+  // presence sensor with a bearer token compared in constant time. A request
+  // takes exactly one of the two paths, and each is checked.
+  "presence/route.ts#POST": "session cookie path or the sensor's bearer token; each is checked",
+};
+
+/**
+ * The handlers of a file and whether each one is guarded: it calls a boundary
+ * where every request reaches it, not inside an `if` or behind a `&&`. Reader
+ * mode called requireSession only `if (familyId)`, which a search for the
+ * call was satisfied by while a request without a family id went unchecked.
+ * A handler in CONDITIONAL_GUARD_BY_DESIGN only has to call one somewhere.
+ */
+function guardedHandlers(source: string, rel = ""): Array<{ method: string; ok: boolean }> {
+  const loose = handlersWhere(source, regionGuarded);
+  return handlersCallingUnconditionally(source, GUARD_CALL, (v, r) => behindCronSecret(v.noComments.slice(r.start, r.end))).map((h, i) => ({
+    method: h.method,
+    ok: h.ok || (`${rel}#${h.method}` in CONDITIONAL_GUARD_BY_DESIGN && loose[i]?.method === h.method && loose[i].ok),
+  }));
+}
+
+/**
  * Single handlers that are reachable without a session while the rest of
  * their file is not. Keyed `route#METHOD`, so the exemption cannot spread to
  * a handler added beside it later. Same rule as PUBLIC_BY_DESIGN: a decision
@@ -168,7 +199,7 @@ const PUBLIC_HANDLERS: Record<string, string> = {
 };
 
 function guarded(source: string, rel = ""): boolean {
-  const handlers = handlersWhere(source, regionGuarded);
+  const handlers = guardedHandlers(source, rel);
   return handlers.length > 0 && handlers.every((h) => h.ok || `${rel}#${h.method}` in PUBLIC_HANDLERS);
 }
 
@@ -451,7 +482,7 @@ test("each single-handler exemption names a handler that exists and needs it", (
       wrong.push(`${key}: no such route`);
       continue;
     }
-    const handler = handlersWhere(source, regionGuarded).find((h) => h.method === method);
+    const handler = guardedHandlers(source, rel).find((h) => h.method === method);
     if (!handler) wrong.push(`${key}: no such handler`);
     else if (handler.ok) wrong.push(`${key}: already guarded`);
   }
@@ -721,6 +752,97 @@ test("guarded means every handler calls a boundary, not that the file mentions o
   expect(guarded(mentionOnly)).toBe(false);
   expect(guarded(stringOnly)).toBe(false);
   expect(guarded(oneOfTwo)).toBe(false);
+});
+
+test("each conditional-guard exemption names a handler that needs it", () => {
+  // An entry for a handler that is now guarded on every request, or that no
+  // longer calls a boundary at all, reads as a decision while deciding nothing.
+  const wrong: string[] = [];
+  for (const key of Object.keys(CONDITIONAL_GUARD_BY_DESIGN)) {
+    const [rel, method] = key.split("#");
+    const source = readFileSync(join(ROOT, rel), "utf8");
+    const strict = handlersCallingUnconditionally(source, GUARD_CALL).find((h) => h.method === method);
+    const loose = handlersWhere(source, regionGuarded).find((h) => h.method === method);
+    if (!strict || !loose) wrong.push(`${key}: no such handler`);
+    else if (strict.ok) wrong.push(`${key}: already guarded on every request`);
+    else if (!loose.ok) wrong.push(`${key}: calls no boundary at all`);
+  }
+  expect(wrong).toEqual([]);
+});
+
+test("a boundary called only on some requests does not guard the handler", () => {
+  // Reader mode's shape: the call is in the handler, inside an `if`.
+  const onlyWithFamily = `
+    export async function GET(request: NextRequest): Promise<Response> {
+      const familyId = request.nextUrl.searchParams.get("family_id");
+      if (familyId) {
+        const auth = await requireSession(request);
+        if (!auth.ok) return auth.response;
+      }
+      return fetch(request.nextUrl.searchParams.get("url"));
+    }`;
+  const braceless = `
+    export async function GET(request) {
+      if (request.headers.get("x")) await requireSession(request);
+      return fetch(u);
+    }`;
+  const shortCircuit = `
+    export async function GET(request) {
+      const auth = request.headers.get("x") && (await requireSession(request));
+      return fetch(u);
+    }`;
+  const ternary = `
+    export async function GET(request) {
+      const auth = flag ? await requireSession(request) : null;
+      return fetch(u);
+    }`;
+  const inElse = `
+    export async function GET(request) {
+      if (demo) { return Response.json(1); } else { await requireSession(request); }
+      return fetch(u);
+    }`;
+  const inCatch = `
+    export async function GET(request) {
+      try { work(); } catch (e) { await requireSession(request); }
+      return fetch(u);
+    }`;
+  const inCallback = `
+    export async function GET(request) {
+      const later = async () => { await requireSession(request); };
+      return fetch(u);
+    }`;
+  const helperCalledConditionally = `
+    async function authorise(request) { return requireSession(request); }
+    export async function GET(request) {
+      if (request.nextUrl.searchParams.get("family_id")) await authorise(request);
+      return fetch(u);
+    }`;
+  for (const [name, source] of Object.entries({ onlyWithFamily, braceless, shortCircuit, ternary, inElse, inCatch, inCallback, helperCalledConditionally })) {
+    expect(guarded(source), name).toBe(false);
+  }
+
+  // Unconditional shapes stay guarded.
+  const inTry = `
+    export async function POST(request: NextRequest) {
+      try {
+        const auth = await requireSession(request);
+        if (!auth.ok) return auth.response;
+        return Response.json(1);
+      } catch { return Response.json(2); }
+    }`;
+  const typedArrow = `
+    export const GET = async (request: NextRequest): Promise<Response> => {
+      const auth = await requireSession(request);
+      if (!auth.ok) return auth.response;
+      return fetch(u);
+    };`;
+  const integration = `
+    export async function GET(request: NextRequest) {
+      return withIntegrationAuth(request, "read", async (ctx) => { return Response.json(ctx); });
+    }`;
+  expect(guarded(inTry), "inTry").toBe(true);
+  expect(guarded(typedArrow), "typedArrow").toBe(true);
+  expect(guarded(integration), "integration").toBe(true);
 });
 
 test("every Integration API handler answers only through withIntegrationAuth", () => {

@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { JSDOM } from "jsdom";
 import { Readability } from "@mozilla/readability";
 import DOMPurify from "isomorphic-dompurify";
-import { NEWS_PROVIDERS, customFeedHosts } from "@/lib/news-providers";
-import { loadCustomFeeds } from "@/lib/news-custom-feeds";
 import { isDemoMode, findDemoArticle } from "@/lib/demo-news";
-import { safeFetch, BlockedAddressError } from "@/lib/safe-fetch";
+import { safeFetch, isBlockedAddressError } from "@/lib/safe-fetch";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { browserCompatibleUserAgent } from "@/lib/user-agent";
 import { decodeBody } from "@/lib/http-text";
+import { TtlCache } from "@/lib/ttl-cache";
+import { hitLimit } from "@/lib/rate-limit";
 
 // Extracts the main article content from a news URL using Mozilla
 // Readability (the same library that powers Firefox Reader View),
@@ -18,6 +18,15 @@ import { decodeBody } from "@/lib/http-text";
 //
 // Why server-side: jsdom is heavy (~10 MB+) and CORS would block
 // us from fetching arbitrary news sites client-side anyway.
+//
+// Which sites: any public http(s) address, for a signed-in screen. A feed
+// such as Hacker News links to every site there is, so a list of allowed
+// hosts left most of its items unreadable. What keeps this from being a
+// general fetcher is everything around it: a session on every request;
+// safeFetch, which refuses private, loopback, link-local and metadata
+// addresses by name, by DNS answer at connect time, and at every redirect;
+// no credentials in the URL; HTML only, capped in size and time; a bounded
+// cache; and a per-family limit on fetches (READER_FETCHES_PER_WINDOW).
 //
 // Cache: in-process, 60-min per URL — articles are mostly immutable
 // after publication and our traffic is tiny.
@@ -39,54 +48,31 @@ interface ArticleResult {
 
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const MAX_ARTICLE_BYTES = 2 * 1024 * 1024;
-const articleCache: Map<string, { data: ArticleResult; expiresAt: number }> = new Map();
-
-const ALLOWED_HOSTS = new Set(
-  NEWS_PROVIDERS.flatMap((p) => {
-    try {
-      const u = new URL(p.url);
-      return [u.hostname];
-    } catch {
-      return [];
-    }
-  }),
-);
-
-// We also allow the canonical-content host of each provider in case the
-// RSS uses a different subdomain than the article URL — e.g. RSS lives
-// on `feeds.bbci.co.uk` but articles are on `www.bbc.com`. Pre-seed
-// known mappings. Any other host is refused ("host-not-allowed") and the
-// client opens the link in a new tab instead — so a feed whose items point
-// at arbitrary sites (Hacker News) never opens in reader mode. A family's
-// own feeds add their hosts for that family only (isHostAllowed below).
-const HOST_ALIASES: Record<string, string[]> = {
-  "feeds.bbci.co.uk": ["www.bbc.com", "www.bbc.co.uk"],
-  "rss.nytimes.com": ["www.nytimes.com"],
-  "newsfeed.zeit.de": ["www.zeit.de"],
-  "feeds.arstechnica.com": ["arstechnica.com"],
-};
-for (const [_, hosts] of Object.entries(HOST_ALIASES)) {
-  for (const h of hosts) ALLOWED_HOSTS.add(h);
-}
+// An article can be up to MAX_ARTICLE_BYTES of text once extracted, so the
+// cache holds a fixed number of them (lib/ttl-cache.ts), not every URL ever read.
+const MAX_CACHED_ARTICLES = 100;
+const MAX_CACHED_BYTES = 32 * 1024 * 1024;
+const articleCache = new TtlCache<ArticleResult>(MAX_CACHED_ARTICLES, CACHE_TTL_MS, {
+  maxBytes: MAX_CACHED_BYTES,
+  sizeOf: (a) => Buffer.byteLength(a.contentHtml ?? "") + Buffer.byteLength(a.textContent ?? ""),
+});
 
 /**
- * `extra` carries the hosts of one family's own feeds, and is never
- * merged into ALLOWED_HOSTS. A feed URL someone typed on their own
- * dashboard widens reader mode for that household only — otherwise the
- * first person to add a feed would quietly extend what every other
- * install's server is willing to fetch.
+ * Fetches (cache misses) one family may cause per window: 30 in 5 minutes.
+ * Reading the news is a few articles a minute at most, from every screen of
+ * the household together, and a cached article costs nothing; well beyond
+ * that is a device using the server to fetch pages, which is refused with
+ * the same "open it in a new tab" a page that can't be read gets.
  */
-function isHostAllowed(host: string, extra: ReadonlyArray<string> = []): boolean {
-  // Exact match or one-level subdomain (`a.bbc.com` allowed if `bbc.com`).
-  for (const h of [...ALLOWED_HOSTS, ...extra]) {
-    if (host === h || host.endsWith("." + h)) return true;
-  }
-  return false;
-}
+const READER_FETCHES_PER_WINDOW = 30;
+const READER_WINDOW_MS = 5 * 60 * 1000;
+
+/** The kinds of document reader mode reads; anything else opens in a new tab. */
+const HTML_TYPES = new Set(["text/html", "application/xhtml+xml"]);
 
 async function fetchArticle(
   url: string,
-  extraHosts: ReadonlyArray<string> = [],
+  mayFetch: () => boolean,
 ): Promise<ArticleResult> {
   let parsedUrl: URL;
   try {
@@ -97,21 +83,18 @@ async function fetchArticle(
   if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
     return { readable: false, url, reason: "invalid-protocol" };
   }
-  // Checked before the cache is consulted, not after. The cache is keyed
-  // by URL and shared across families; looking up first would hand a
-  // family an article from a host only some other family had allowed.
-  if (!isHostAllowed(parsedUrl.hostname, extraHosts)) {
-    return { readable: false, url, reason: "host-not-allowed" };
+  // A user name or password in the address would be sent to the site.
+  if (parsedUrl.username || parsedUrl.password) {
+    return { readable: false, url, reason: "invalid-url" };
   }
 
   const cached = articleCache.get(url);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.data;
-  }
+  if (cached) return cached;
+  if (!mayFetch()) return { readable: false, url, reason: "rate-limited" };
 
   try {
-    // The host allowlist above limits the starting URL. safeFetch also checks
-    // DNS at connection time and validates each redirect destination.
+    // safeFetch refuses a private or loopback address by name, by every DNS
+    // answer (also at connect time) and at every redirect hop.
     const response = await safeFetch(url, {
       headers: {
         "User-Agent":
@@ -123,6 +106,11 @@ async function fetchArticle(
     });
     if (!response.ok) {
       return { readable: false, url, reason: `http-${response.status}` };
+    }
+    const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (!HTML_TYPES.has(type)) {
+      await response.body?.cancel().catch(() => undefined);
+      return { readable: false, url, reason: "not-html" };
     }
     if (Number(response.headers.get("content-length")) > MAX_ARTICLE_BYTES) {
       return { readable: false, url, reason: "article-too-large" };
@@ -221,25 +209,35 @@ async function fetchArticle(
       excerpt: article.excerpt ?? null,
       siteName: article.siteName ?? null,
       publishedAt: article.publishedTime ?? null,
-      contentHtml: sanitized.replace(
-        /<a /g,
-        '<a target="_blank" rel="noopener noreferrer" ',
-      ),
+      // Pictures load from the article's site in the viewer's browser: no
+      // Referer, so that site does not learn the board's own address (its
+      // cookies are the board's origin's and never go there anyway).
+      contentHtml: sanitized
+        .replace(/<a /g, '<a target="_blank" rel="noopener noreferrer" ')
+        .replace(/<img /g, '<img referrerpolicy="no-referrer" '),
       textContent: article.textContent?.trim() ?? "",
       lengthChars: article.length ?? sanitized.length,
     };
-    articleCache.set(url, { data: result, expiresAt: Date.now() + CACHE_TTL_MS });
+    articleCache.set(url, result);
     return result;
   } catch (err) {
     return {
       readable: false,
       url,
-      reason: err instanceof BlockedAddressError ? "address-not-allowed" : err instanceof Error ? err.message : "unknown-error",
+      // Also when the refusal came at connect time, wrapped by fetch.
+      reason: isBlockedAddressError(err) ? "address-not-allowed" : err instanceof Error ? err.message : "unknown-error",
     };
   }
 }
 
 export async function GET(request: NextRequest) {
+  // Reader mode makes this server fetch a page, so it answers signed-in
+  // screens only — every request, not just those naming a family.
+  const auth = await requireSession(request);
+  if (!auth.ok) {
+    return NextResponse.json({ readable: false, error: "not authenticated" }, { status: 401 });
+  }
+
   const url = request.nextUrl.searchParams.get("url");
   if (!url) {
     return NextResponse.json(
@@ -275,24 +273,15 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  // Only pay for the settings read when the URL isn't already covered by
-  // the built-in catalog, which is the overwhelmingly common case.
-  let extraHosts: string[] = [];
-  const familyId = request.nextUrl.searchParams.get("family_id");
-  if (familyId) {
-    const auth = await requireSession(request);
-    if (!auth.ok || !familyMatchesSession(auth.session, familyId)) {
-      return NextResponse.json({ readable: false, error: "not authenticated" }, { status: 401 });
-    }
-    try {
-      if (!isHostAllowed(new URL(url).hostname)) {
-        extraHosts = customFeedHosts(await loadCustomFeeds(familyId));
-      }
-    } catch {
-      // Malformed URL — fetchArticle reports it properly below.
-    }
+  // A family_id the request still sends must be the session's family.
+  if (!familyMatchesSession(auth.session, request.nextUrl.searchParams.get("family_id"))) {
+    return NextResponse.json({ readable: false, error: "not authenticated" }, { status: 401 });
   }
 
-  const result = await fetchArticle(url, extraHosts);
+  const familyId = auth.session.familyId;
+  const result = await fetchArticle(
+    url,
+    () => !hitLimit(`news-reader:${familyId}`, READER_FETCHES_PER_WINDOW, READER_WINDOW_MS).limited,
+  );
   return NextResponse.json(result);
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getMergedSetting } from "@/lib/integration-secrets";
 import type { HomeAssistantSettings, HistoryPoint, EntityHistory } from "@/types/home-assistant";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { isHaTimestamp } from "@/lib/ha-ids";
 
 // GET: Fetch historical state data for entities
 // Proxies the household's own Home Assistant with the token stored for that
@@ -40,6 +41,13 @@ export async function GET(request: NextRequest) {
       { error: "start_time is required" },
       { status: 400 }
     );
+  }
+
+  // The start time becomes a path segment on the household's Home Assistant
+  // (/api/history/period/<start>), requested with its token: a time, nothing
+  // else, or ".." would step out of the history endpoint.
+  if (!isHaTimestamp(startTime) || (endTime && !isHaTimestamp(endTime))) {
+    return NextResponse.json({ error: "start_time and end_time must be ISO 8601 times" }, { status: 400 });
   }
 
   // Get Home Assistant settings (with secrets merged in) from Supabase

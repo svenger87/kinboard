@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getMergedSetting } from "@/lib/integration-secrets";
 import type { HomeAssistantSettings, HAServiceCall } from "@/types/home-assistant";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { isEntityIdList, isHaIdentifier } from "@/lib/ha-ids";
 
 // POST: Call a Home Assistant service
 // Proxies the household's own Home Assistant with the token stored for that
@@ -47,6 +48,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // `domain` and `service` become two segments of a path on the household's
+    // Home Assistant, requested with its long-lived token. Anything but a
+    // plain identifier ("..", a slash, an encoded one) would turn this route
+    // into a way to reach any other Home Assistant endpoint with that token,
+    // so only identifiers pass, and the entity ids are held to the pattern the
+    // camera route uses. Checked before the settings are even read.
+    if (!isHaIdentifier(domain) || !isHaIdentifier(service)) {
+      return NextResponse.json({ error: "invalid domain or service" }, { status: 400 });
+    }
+    if (entity_id !== undefined && entity_id !== null && !isEntityIdList(entity_id)) {
+      return NextResponse.json({ error: "invalid entity_id" }, { status: 400 });
+    }
+
     // Get Home Assistant settings (with secrets merged in) from Supabase
     const haSettings = await getMergedSetting<HomeAssistantSettings>(family_id, "home_assistant");
 
@@ -72,7 +86,7 @@ export async function POST(request: NextRequest) {
 
     // Call Home Assistant service
     const response = await fetch(
-      `${haSettings.url}/api/services/${domain}/${service}`,
+      `${haSettings.url}/api/services/${encodeURIComponent(domain)}/${encodeURIComponent(service)}`,
       {
         method: "POST",
         headers: {
