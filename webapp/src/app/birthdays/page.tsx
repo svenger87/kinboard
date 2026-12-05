@@ -43,17 +43,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -91,6 +80,7 @@ import {
 } from "@/hooks";
 import type { Birthday } from "@/types/database";
 import { formatDay } from "@/lib/format-day";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 function BirthdaysSkeleton() {
   return (
@@ -883,30 +873,20 @@ export default function BirthdaysPage() {
                                   >
                                     <Edit className="size-4" />
                                   </Button>
-                                  <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                      <Button variant="ghost" size="icon" className="size-9 text-destructive hover:text-destructive" aria-label={t("deleteAria", { name: birthday.name })}>
-                                        <Trash2 className="size-4" />
-                                      </Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                      <AlertDialogHeader>
-                                        <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
-                                        <AlertDialogDescription>
-                                          {t("deleteDescription", { name: birthday.name })}
-                                        </AlertDialogDescription>
-                                      </AlertDialogHeader>
-                                      <AlertDialogFooter>
-                                        <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-                                        <AlertDialogAction
-                                          onClick={() => handleDelete(birthday)}
-                                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                        >
-                                          {tCommon("delete")}
-                                        </AlertDialogAction>
-                                      </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                  </AlertDialog>
+                                  <ConfirmDestructive
+                                    title={t("deleteTitle")}
+                                    description={t("deleteDescription", { name: birthday.name })}
+                                    onConfirm={() => handleDelete(birthday)}
+                                  >
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="size-9 text-destructive hover:text-destructive"
+                                      aria-label={t("deleteAria", { name: birthday.name })}
+                                    >
+                                      <Trash2 className="size-4" />
+                                    </Button>
+                                  </ConfirmDestructive>
                                 </div>
                               </div>
                             </CardContent>
@@ -1045,35 +1025,20 @@ export default function BirthdaysPage() {
                                       >
                                         <Edit className="size-4" />
                                       </Button>
-                                      <AlertDialog>
-                                        <AlertDialogTrigger asChild>
-                                          <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            className="size-9 text-destructive hover:text-destructive"
-                                            aria-label={t("deleteAria", { name: birthday.name })}
-                                          >
-                                            <Trash2 className="size-4" />
-                                          </Button>
-                                        </AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                          <AlertDialogHeader>
-                                            <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
-                                            <AlertDialogDescription>
-                                              {t("deleteDescription", { name: birthday.name })}
-                                            </AlertDialogDescription>
-                                          </AlertDialogHeader>
-                                          <AlertDialogFooter>
-                                            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-                                            <AlertDialogAction
-                                              onClick={() => handleDelete(birthday)}
-                                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                            >
-                                              {tCommon("delete")}
-                                            </AlertDialogAction>
-                                          </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                      </AlertDialog>
+                                      <ConfirmDestructive
+                                        title={t("deleteTitle")}
+                                        description={t("deleteDescription", { name: birthday.name })}
+                                        onConfirm={() => handleDelete(birthday)}
+                                      >
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="size-9 text-destructive hover:text-destructive"
+                                          aria-label={t("deleteAria", { name: birthday.name })}
+                                        >
+                                          <Trash2 className="size-4" />
+                                        </Button>
+                                      </ConfirmDestructive>
                                     </div>
                                   </motion.div>
                                 );

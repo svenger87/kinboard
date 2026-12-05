@@ -22,16 +22,6 @@ import { noteStyle } from "@/lib/note-style";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -81,6 +71,7 @@ import { useTranslations } from "next-intl";
 import type { Note } from "@/types/database";
 import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 // The generated types carry pinned/person_id/kind/strokes; the alias
 // keeps the page's intent readable where it leans on them.
@@ -778,29 +769,14 @@ export default function NotesPage() {
         />
 
         {/* Delete confirmation */}
-        <AlertDialog open={!!deleteNoteId} onOpenChange={(open) => { if (!open) setDeleteNoteId(null); }}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t("deleteDescription")}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={handleConfirmDelete}
-                disabled={deleteNote.isPending}
-              >
-                {deleteNote.isPending ? (
-                  <Loader2 className="size-4 animate-spin mr-2" />
-                ) : null}
-                {tCommon("delete")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmDestructive
+          open={!!deleteNoteId}
+          onOpenChange={(open) => { if (!open) setDeleteNoteId(null); }}
+          title={t("deleteTitle")}
+          description={t("deleteDescription")}
+          pending={deleteNote.isPending}
+          onConfirm={() => void handleConfirmDelete()}
+        />
       </main>
     </TooltipProvider>
   );

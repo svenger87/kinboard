@@ -58,14 +58,11 @@ import {
 } from "@/components/ui/dialog";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
   Select,
@@ -153,6 +150,7 @@ import { useWeekStart } from "@/hooks/use-week-start";
 
 import { TASK_UNASSIGNED_COLOR, eventCoversDay, toCalendarEvent as rowToCalendarEvent, type CalendarEvent } from "@/lib/calendar-event";
 import { formatDay } from "@/lib/format-day";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 /** Which occurrences of a repeating event a change or a delete is for. */
 type SeriesScope = "this" | "following" | "all";
@@ -2159,35 +2157,22 @@ export default function CalendarPage() {
                           {tCommon("delete")}
                         </Button>
                       ) : (
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button variant="destructive" className="flex-1" disabled={deleteEvent.isPending}>
-                              {deleteEvent.isPending ? (
-                                <Loader2 className="size-4 animate-spin" />
-                              ) : (
-                                <>
-                                  <Trash2 className="size-4 mr-2" />
-                                  {tCommon("delete")}
-                                </>
-                              )}
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>{t("deleteDialogTitle")}</AlertDialogTitle>
-                              <AlertDialogDescription>{t("deleteConfirm")}</AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-                              <AlertDialogAction
-                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                onClick={() => void deleteOneEvent(selectedEvent)}
-                              >
+                        <ConfirmDestructive
+                          title={t("deleteDialogTitle")}
+                          description={t("deleteConfirm")}
+                          onConfirm={() => void deleteOneEvent(selectedEvent)}
+                        >
+                          <Button variant="destructive" className="flex-1" disabled={deleteEvent.isPending}>
+                            {deleteEvent.isPending ? (
+                              <Loader2 className="size-4 animate-spin" />
+                            ) : (
+                              <>
+                                <Trash2 className="size-4 mr-2" />
                                 {tCommon("delete")}
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
+                              </>
+                            )}
+                          </Button>
+                        </ConfirmDestructive>
                       )}
                     </div>
                   </div>

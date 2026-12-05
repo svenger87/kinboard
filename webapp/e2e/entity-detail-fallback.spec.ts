@@ -1107,10 +1107,13 @@ test.describe("dangerous actions ask first — RFC-008 §6", () => {
     // second pattern with the confirm button under the thumb.
     expect(gateSource).toContain('import { ConfirmDestructive } from "@/components/confirm-destructive"');
     const confirmSource = codeOnly(
-      readFileSync(join(__dirname, "../src/components/confirm-destructive.tsx"), "utf8"),
+      readFileSync(join(__dirname, "../src/components/confirm-dialog.tsx"), "utf8"),
     );
-    expect(confirmSource).toContain("<AlertDialogCancel>{t(\"cancel\")}</AlertDialogCancel>");
+    expect(confirmSource).toContain('{cancelLabel ?? t("cancel")}</AlertDialogCancel>');
     expect(confirmSource).toContain("bg-destructive");
+    expect(
+      readFileSync(join(__dirname, "../src/components/confirm-destructive.tsx"), "utf8"),
+    ).toContain("<ConfirmDialog {...props} destructive />");
   });
 
   test("the three implemented rows declare the key the table is filed under", () => {

@@ -11,20 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/page-header";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { useTickers, useCreateTicker, useDeleteTicker, useUpdateTicker } from "@/hooks/use-tickers";
 import { useSymbolSearch } from "@/hooks/use-stonks";
 import { getDriver } from "@/plugins/stonks/drivers/registry";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 const driver = getDriver("yahoo-finance");
 const DriverConfigForm = driver?.ConfigForm;
@@ -155,30 +145,17 @@ export default function StonksSettingsPage() {
                           )}
                         </div>
                       </div>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="sm" aria-label={t("deleteAria", { symbol: tk.symbol })}>
-                            <Trash2 className="size-4 text-destructive" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>{t("confirmDeleteTitle")}</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              {t("confirmDeleteDescription", { symbol: tk.symbol })}
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>{t("cancelButton")}</AlertDialogCancel>
-                            <AlertDialogAction
-                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                              onClick={() => deleteTicker.mutateAsync(tk.id).catch(() => toast.error(t("deleteFailed")))}
-                            >
-                              {t("deleteButton")}
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
+                      <ConfirmDestructive
+                        title={t("confirmDeleteTitle")}
+                        description={t("confirmDeleteDescription", { symbol: tk.symbol })}
+                        cancelLabel={t("cancelButton")}
+                        confirmLabel={t("deleteButton")}
+                        onConfirm={() => void deleteTicker.mutateAsync(tk.id).catch(() => toast.error(t("deleteFailed")))}
+                      >
+                        <Button variant="ghost" size="sm" aria-label={t("deleteAria", { symbol: tk.symbol })}>
+                          <Trash2 className="size-4 text-destructive" />
+                        </Button>
+                      </ConfirmDestructive>
                     </div>
                     {DriverConfigForm && (
                       <div className="mt-3 pt-3 border-t border-border">

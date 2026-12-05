@@ -43,17 +43,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import {
   useCameras,
   useCameraSettings,
   useAddCamera,
@@ -69,6 +58,7 @@ import type { CameraConfig, CameraSettings, CameraStreamType, HAEntity } from "@
 /** The wiki section the doorbell field's help links to. */
 const DOORBELL_DOCS_URL = "https://github.com/svenger87/tiedenwerk/wiki/Home-Assistant#doorbell--camera";
 import type { CameraDriver } from "./types";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 // ============================================================================
 // Go2rtcCard — the /cameras grid (extracted from app/cameras/page.tsx)
@@ -411,35 +401,22 @@ function Go2rtcConfigForm() {
                           <Pencil className="size-4" />
                         </Button>
 
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="size-8 text-destructive hover:text-destructive"
-                              aria-label={t("deleteAria", { name: camera.name })}
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>{t("deleteDialogTitle")}</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                {t("deleteDialogDescription", { name: camera.name })}
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>{t("deleteCancel")}</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => handleDelete(camera.id)}
-                                className="bg-destructive text-destructive-foreground"
-                              >
-                                {t("deleteConfirm")}
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
+                        <ConfirmDestructive
+                          title={t("deleteDialogTitle")}
+                          description={t("deleteDialogDescription", { name: camera.name })}
+                          cancelLabel={t("deleteCancel")}
+                          confirmLabel={t("deleteConfirm")}
+                          onConfirm={() => handleDelete(camera.id)}
+                        >
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 text-destructive hover:text-destructive"
+                            aria-label={t("deleteAria", { name: camera.name })}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </ConfirmDestructive>
                       </div>
                     </div>
                   ))}

@@ -9,16 +9,6 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/page-header";
 import {
   useCurrency,
@@ -48,6 +38,7 @@ import {
 } from "@/components/ui/select";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatNumber } from "@/i18n/format-number";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 // Locale-aware short weekday names indexed 0=Sun..6=Sat. Built once
 // per locale via Intl.DateTimeFormat off a known Sunday so we don't
@@ -474,36 +465,24 @@ export default function PocketMoneySettingsPage() {
           isSubmitting={txn.isPending}
         />
 
-        <AlertDialog
+        <ConfirmDestructive
           open={Boolean(pendingDelete)}
           onOpenChange={(o) => !o && setPendingDelete(null)}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("confirmDeleteTitle")}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t("confirmDeleteDescription")}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  if (pendingDelete)
-                    del
-                      .mutateAsync(pendingDelete)
-                      // The dialog closes on click either way, so a failed
-                      // delete looked exactly like a successful one — the
-                      // account just quietly reappeared.
-                      .catch(() => toast.error(t("errorGeneric")));
-                  setPendingDelete(null);
-                }}
-              >
-                {t("delete")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          title={t("confirmDeleteTitle")}
+          description={t("confirmDeleteDescription")}
+          cancelLabel={t("cancel")}
+          confirmLabel={t("delete")}
+          onConfirm={() => {
+            if (pendingDelete)
+              del
+                .mutateAsync(pendingDelete)
+                // The dialog closes on click either way, so a failed
+                // delete looked exactly like a successful one — the
+                // account just quietly reappeared.
+                .catch(() => toast.error(t("errorGeneric")));
+            setPendingDelete(null);
+          }}
+        />
       </div>
     </main>
   );

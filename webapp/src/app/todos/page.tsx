@@ -82,17 +82,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { ErrorState } from "@/components/error-state";
@@ -138,6 +127,7 @@ import { asksWhoDidIt } from "@/lib/done-by";
 import { useFestivalLook } from "@/hooks/use-festival";
 import { formatDay } from "@/lib/format-day";
 import { pressable } from "@/lib/pressable";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 // Priority types and config
 type Priority = "low" | "medium" | "high";
@@ -760,36 +750,21 @@ export default function TodosPage() {
 
               {/* Delete Completed Button */}
               {completedCount > 0 && (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-2 text-destructive hover:text-destructive"
-                      disabled={deleteTodo.isPending}
-                    >
-                      <Trash2 className="size-4" />
-                      {t("deleteCompletedButton", { count: completedCount })}
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>{t("deleteCompletedTitle")}</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        {t("deleteCompletedMessage", { count: completedCount })}
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-                      <AlertDialogAction
-                        onClick={handleDeleteCompleted}
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                      >
-                        {tCommon("delete")}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                <ConfirmDestructive
+                  title={t("deleteCompletedTitle")}
+                  description={t("deleteCompletedMessage", { count: completedCount })}
+                  onConfirm={() => void handleDeleteCompleted()}
+                >
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2 text-destructive hover:text-destructive"
+                    disabled={deleteTodo.isPending}
+                  >
+                    <Trash2 className="size-4" />
+                    {t("deleteCompletedButton", { count: completedCount })}
+                  </Button>
+                </ConfirmDestructive>
               )}
 
               {/* Add Task Button */}

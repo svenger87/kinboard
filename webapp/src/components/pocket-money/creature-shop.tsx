@@ -6,16 +6,6 @@ import { toast } from "sonner";
 import { Check, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useBuyItem, useShopPrices } from "@/hooks/use-point-rewards";
 import { useUpdateCreature } from "@/hooks/use-creatures";
 import { CreatureAvatar } from "./creature-avatar";
@@ -34,6 +24,7 @@ import {
 } from "@/lib/pocket-money/creatures";
 import type { AvatarTier } from "@/lib/pocket-money/types";
 import type { PointTotals } from "@/lib/pocket-money/points";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 /**
  * The shop (RFC-017 §5): things a child buys for their creature with task
@@ -69,7 +60,6 @@ export function CreatureShop({
   totals: PointTotals;
 }) {
   const t = useTranslations("shop");
-  const tCommon = useTranslations("common");
   const buy = useBuyItem();
   const update = useUpdateCreature();
   const [confirming, setConfirming] = useState<ShopItem | null>(null);
@@ -235,26 +225,18 @@ export function CreatureShop({
         );
       })}
 
-      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{confirming ? t("confirmTitle", { item: itemName(confirming) }) : ""}</AlertDialogTitle>
-            <AlertDialogDescription>{t("confirmDescription", { count: confirming ? price(confirming) : 0 })}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              data-testid="shop-confirm"
-              onClick={() => {
-                if (confirming) purchase(confirming);
-                setConfirming(null);
-              }}
-            >
-              {t("buy")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirming !== null}
+        onOpenChange={(open) => !open && setConfirming(null)}
+        title={confirming ? t("confirmTitle", { item: itemName(confirming) }) : ""}
+        description={t("confirmDescription", { count: confirming ? price(confirming) : 0 })}
+        confirmLabel={t("buy")}
+        confirmTestId="shop-confirm"
+        onConfirm={() => {
+          if (confirming) purchase(confirming);
+          setConfirming(null);
+        }}
+      />
     </section>
   );
 }

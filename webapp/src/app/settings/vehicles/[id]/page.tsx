@@ -16,17 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
 import { useFamilyStore } from "@/stores/family-store";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 export default function EditVehiclePage({
   params,
@@ -35,7 +25,6 @@ export default function EditVehiclePage({
 }) {
   const { id } = use(params);
   const t = useTranslations("settings.vehicles");
-  const tCommon = useTranslations("common");
   const tSettings = useTranslations("settings");
   const tComponents = useTranslations("components");
   const router = useRouter();
@@ -130,30 +119,15 @@ export default function EditVehiclePage({
           backLabel={tComponents("backTo", { target: tSettings("itemVehiclesLabel") })}
           actions={
             <>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button variant="destructive" size="sm">
-                    {t("delete")}
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t("deleteDialogTitle")}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t("confirmDelete", { name: vehicle.nickname })}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-                    <AlertDialogAction
-                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                      onClick={handleDelete}
-                    >
-                      {tCommon("delete")}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+              <ConfirmDestructive
+                title={t("deleteDialogTitle")}
+                description={t("confirmDelete", { name: vehicle.nickname })}
+                onConfirm={handleDelete}
+              >
+                <Button variant="destructive" size="sm">
+                  {t("delete")}
+                </Button>
+              </ConfirmDestructive>
               <Button size="sm" className="min-h-[44px]" onClick={handleSave} disabled={isSaving}>
                 {isSaving ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Save className="size-4 mr-2" />}
                 {isSaving ? t("saving") : t("save")}
@@ -229,30 +203,15 @@ export default function EditVehiclePage({
             <Link href="/settings/vehicles">{t("back")}</Link>
           </Button>
           <div className="flex gap-2">
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="destructive">
-                  {t("delete")}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{t("deleteDialogTitle")}</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t("confirmDelete", { name: vehicle.nickname })}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-                  <AlertDialogAction
-                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    onClick={handleDelete}
-                  >
-                    {tCommon("delete")}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDestructive
+              title={t("deleteDialogTitle")}
+              description={t("confirmDelete", { name: vehicle.nickname })}
+              onConfirm={handleDelete}
+            >
+              <Button variant="destructive">
+                {t("delete")}
+              </Button>
+            </ConfirmDestructive>
             <Button onClick={handleSave} disabled={isSaving}>
               {isSaving ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Save className="size-4 mr-2" />}
               {isSaving ? t("saving") : t("save")}

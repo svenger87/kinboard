@@ -76,16 +76,6 @@ import {
 } from "@/components/ui/dialog";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -120,6 +110,7 @@ import { parseInstructions } from "@/lib/recipe-instructions";
 import { formatRecipeTime } from "@/lib/recipe-time";
 import type { MealPlanEntryWithRecipe, MealType, Recipe } from "@/types/database";
 import { pressable } from "@/lib/pressable";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 // Meal type icon mapping
 const MEAL_TYPE_ICONS: Record<MealType, typeof Coffee> = {
@@ -1919,44 +1910,34 @@ export default function MealPlannerPage() {
           </DialogContent>
         </Dialog>
 
-        <AlertDialog open={!!entryPendingDelete} onOpenChange={(open) => !open && setEntryPendingDelete(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("deleteDialogTitle")}</AlertDialogTitle>
-              <AlertDialogDescription>{t("deleteDialogDescription")}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={async () => {
-                  const entry = entryPendingDelete;
-                  setEntryPendingDelete(null);
-                  if (!entry) return;
-                  try {
-                    await deleteEntry.mutateAsync({ entryId: entry.id, weekStart });
-                    showUndoToast({
-                      message: t("entryDeleted"),
-                      undoLabel: tCommon("undo"),
-                      errorMessage: tCommon("undoFailed"),
-                      onUndo: async () => {
-                        if (!family?.id) throw new Error("no family");
-                        await restoreFromBin(family.id, "meal_plan_entries", entry.id);
-                        queryClient.invalidateQueries({
-                          queryKey: mealPlanQueryKeys.week(family.id, weekStart),
-                        });
-                      },
-                    });
-                  } catch {
-                    toast.error(t("deleteFailed"));
-                  }
-                }}
-              >
-                {tCommon("delete")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmDestructive
+          open={!!entryPendingDelete}
+          onOpenChange={(open) => !open && setEntryPendingDelete(null)}
+          title={t("deleteDialogTitle")}
+          description={t("deleteDialogDescription")}
+          onConfirm={async () => {
+            const entry = entryPendingDelete;
+            setEntryPendingDelete(null);
+            if (!entry) return;
+            try {
+              await deleteEntry.mutateAsync({ entryId: entry.id, weekStart });
+              showUndoToast({
+                message: t("entryDeleted"),
+                undoLabel: tCommon("undo"),
+                errorMessage: tCommon("undoFailed"),
+                onUndo: async () => {
+                  if (!family?.id) throw new Error("no family");
+                  await restoreFromBin(family.id, "meal_plan_entries", entry.id);
+                  queryClient.invalidateQueries({
+                    queryKey: mealPlanQueryKeys.week(family.id, weekStart),
+                  });
+                },
+              });
+            } catch {
+              toast.error(t("deleteFailed"));
+            }
+          }}
+        />
 
         {/* Mobile add FAB */}
         <FAB

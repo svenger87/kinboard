@@ -25,17 +25,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { IntegrationStatusRow } from "@/components/integration-status-row";
 import { useRealtimeStatusStore } from "@/stores/realtime-status-store";
 import { usePushServerConfigured } from "@/hooks/use-push-notifications";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { useFamilyStore } from "@/stores/family-store";
 import { useKeyboardShortcuts, useSwipeNavigation, useIsOnline, useDeleteDevice, useHomeAssistantStatus, useHomeAssistantConnectionCheck, useGoogleCalendarStatus, useBringSettings, useImmichStatus, isImmichConnected, useUnsplashStatus, useDlnaStatus, useIcloudStatus, useRegenerateJoinCode, useRenameFamily, useCalendars
 } from "@/hooks";
@@ -78,6 +67,8 @@ import { useEnabledPlugins, isPluginEnabled } from "@/hooks/use-enabled-plugins"
 import { getPlugin } from "@/plugins/registry";
 import { copyText } from "@/lib/clipboard";
 import { useDateFnsLocale } from "@/hooks/use-intl-locale";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 /** Where Tiedenwerk's source lives, linked from the version line at the foot of the page. */
 const SOURCE_CODE_URL = "https://github.com/svenger87/tiedenwerk";
@@ -192,6 +183,9 @@ export default function SettingsPage() {
   const menuVisibility = useMemo(() => ({ pluginEnabled }), [pluginEnabled]);
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const pinDigitsRef = useRef<PinDigitsHandle>(null);
+  // The join-code confirmation opens from the TTL picker, which is gone by
+  // then; focus goes back to the button that started it.
+  const regenButtonRef = useRef<HTMLButtonElement>(null);
   const dateLocale = useDateFnsLocale();
   const regenerateJoinCode = useRegenerateJoinCode();
   const renameFamily = useRenameFamily();
@@ -596,6 +590,7 @@ export default function SettingsPage() {
           </Button>
           {/* Regenerate trigger — opens the TTL picker */}
           <Button
+            ref={regenButtonRef}
             variant="outline"
             size="icon"
             title={t("regenerateCode")}
@@ -718,89 +713,62 @@ export default function SettingsPage() {
 
   const familyExits = (
     <div className="flex flex-wrap justify-center gap-2">
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button variant="ghost" className="text-destructive hover:text-destructive">
-            {t("leaveFamilyButton")}
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("leaveFamilyTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("leaveFamilyDescription", { name: family?.name ?? "" })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={async () => {
-                // Delete the device row server-side BEFORE clearing the
-                // local cookie — otherwise the next visit to /join
-                // re-recognizes this device by fingerprint and shows a
-                // "Welcome back" rejoin card, making "leave" feel
-                // broken. A wall screen leaving needs the settings PIN
-                // (DELETE /api/devices/[id]): "pin_required" puts the PIN
-                // screen back up and the screen stays in the family. Any
-                // other failure is swallowed so the local cookie still
-                // clears (better to be logged out client-side than stuck).
-                if (device?.id) {
-                  try {
-                    await deleteDevice.mutateAsync(device.id);
-                  } catch (err) {
-                    if (err instanceof Error && err.message === "pin_required") return;
-                    console.error("leave-family: device delete failed:", err);
-                  }
-                }
-                clearSession();
-                window.location.href = "/join";
-              }}
-            >
-              {t("leaveFamilyConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructive
+        title={t("leaveFamilyTitle")}
+        description={t("leaveFamilyDescription", { name: family?.name ?? "" })}
+        confirmLabel={t("leaveFamilyConfirm")}
+        onConfirm={async () => {
+          // Delete the device row server-side BEFORE clearing the
+          // local cookie — otherwise the next visit to /join
+          // re-recognizes this device by fingerprint and shows a
+          // "Welcome back" rejoin card, making "leave" feel
+          // broken. A wall screen leaving needs the settings PIN
+          // (DELETE /api/devices/[id]): "pin_required" puts the PIN
+          // screen back up and the screen stays in the family. Any
+          // other failure is swallowed so the local cookie still
+          // clears (better to be logged out client-side than stuck).
+          if (device?.id) {
+            try {
+              await deleteDevice.mutateAsync(device.id);
+            } catch (err) {
+              if (err instanceof Error && err.message === "pin_required") return;
+              console.error("leave-family: device delete failed:", err);
+            }
+          }
+          clearSession();
+          window.location.href = "/join";
+        }}
+      >
+        <Button variant="ghost" className="text-destructive hover:text-destructive">
+          {t("leaveFamilyButton")}
+        </Button>
+      </ConfirmDestructive>
 
       {/* Danger zone: delete family */}
-      <AlertDialog
+      <ConfirmDestructive
         open={deleteFamilyOpen}
         onOpenChange={(open) => {
           setDeleteFamilyOpen(open);
           if (!open) setDeleteConfirmName("");
         }}
-      >
-        <AlertDialogTrigger asChild>
-          <Button variant="ghost" className="text-destructive hover:text-destructive">
-            {t("deleteFamilyButton")}
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("deleteFamilyTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("deleteFamilyDescription")}</AlertDialogDescription>
-          </AlertDialogHeader>
+        title={t("deleteFamilyTitle")}
+        description={t("deleteFamilyDescription")}
+        body={
           <Input
             value={deleteConfirmName}
             onChange={(e) => setDeleteConfirmName(e.target.value)}
             placeholder={family?.name ?? ""}
             autoComplete="off"
           />
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={!family?.name || deleteConfirmName !== family.name || isDeletingFamily}
-              onClick={() => {
-                handleDeleteFamily();
-              }}
-            >
-              {t("deleteFamilyConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        }
+        confirmDisabled={!family?.name || deleteConfirmName !== family.name || isDeletingFamily}
+        confirmLabel={t("deleteFamilyConfirm")}
+        onConfirm={() => void handleDeleteFamily()}
+      >
+        <Button variant="ghost" className="text-destructive hover:text-destructive">
+          {t("deleteFamilyButton")}
+        </Button>
+      </ConfirmDestructive>
     </div>
   );
 
@@ -1151,40 +1119,29 @@ export default function SettingsPage() {
     </Dialog>
 
     {/* Confirm dialog — sibling root, no nesting with Dialog */}
-    <AlertDialog open={regenConfirmOpen} onOpenChange={setRegenConfirmOpen}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("regenerateCode")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("regenerateConfirm")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => setRegenConfirmOpen(false)}>
-            {tCommon("cancel")}
-          </AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => {
-              setRegenConfirmOpen(false);
-              regenerateJoinCode.mutate(
-                { ttlHours: selectedTtl },
-                {
-                  onSuccess: () => {
-                    toast.success(t("regenerateSuccess"));
-                  },
-                  onError: (err) => {
-                    // pin_required puts the PIN screen back up on its own.
-                    if (err.message !== "pin_required") toast.error(t("regenerateFailed"));
-                  },
-                }
-              );
-            }}
-          >
-            {t("regenerateCode")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={regenConfirmOpen}
+      onOpenChange={setRegenConfirmOpen}
+      title={t("regenerateCode")}
+      description={t("regenerateConfirm")}
+      confirmLabel={t("regenerateCode")}
+      returnFocusTo={regenButtonRef}
+      onConfirm={() => {
+        setRegenConfirmOpen(false);
+        regenerateJoinCode.mutate(
+          { ttlHours: selectedTtl },
+          {
+            onSuccess: () => {
+              toast.success(t("regenerateSuccess"));
+            },
+            onError: (err) => {
+              // pin_required puts the PIN screen back up on its own.
+              if (err.message !== "pin_required") toast.error(t("regenerateFailed"));
+            },
+          }
+        );
+      }}
+    />
     </>
   );
 }

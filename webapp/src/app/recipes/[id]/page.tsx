@@ -31,16 +31,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ChecklistItem } from "@/components/checklist-item";
 import { PageHeader } from "@/components/page-header";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -74,6 +64,7 @@ import type { RecipeInstruction, MealType } from "@/types/database";
 import { formatNumber } from "@/i18n/format-number";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { pressable } from "@/lib/pressable";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 // Difficulty colors
 const DIFFICULTY_COLORS: Record<string, { bg: string; text: string }> = {
@@ -594,29 +585,14 @@ export default function RecipeDetailPage() {
         </div>
 
         {/* Delete Dialog */}
-        <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t("detail.deleteRecipeDescription", { title: recipe.title })}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleDelete}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              >
-                {deleteRecipe.isPending ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  tCommon("delete")
-                )}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmDestructive
+          open={showDeleteDialog}
+          onOpenChange={setShowDeleteDialog}
+          title={t("deleteTitle")}
+          description={t("detail.deleteRecipeDescription", { title: recipe.title })}
+          pending={deleteRecipe.isPending}
+          onConfirm={() => void handleDelete()}
+        />
 
         {/* Meal Plan Dialog */}
         <Dialog open={showMealPlanDialog} onOpenChange={setShowMealPlanDialog}>
