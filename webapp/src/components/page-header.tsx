@@ -66,11 +66,14 @@ export function PageHeader({
     >
       <div className="flex items-center gap-3 min-w-0">
         {resolvedBackHref && (
-          <Link href={resolvedBackHref} title={resolvedBackLabel}>
-            <Button variant="ghost" size="icon" className="shrink-0" aria-label={resolvedBackLabel ?? t("back")}>
-              <ChevronLeft className="size-5" />
-            </Button>
-          </Link>
+          // One focusable control: the link itself, styled as the icon
+          // button. A button inside the link was two Tab stops for one way
+          // back, the first of them without a name.
+          <Button asChild variant="ghost" size="icon" className="shrink-0">
+            <Link href={resolvedBackHref} title={resolvedBackLabel} aria-label={resolvedBackLabel ?? t("back")}>
+              <ChevronLeft className="size-5" aria-hidden="true" />
+            </Link>
+          </Button>
         )}
         {iconSlot ?? (
           Icon && (
