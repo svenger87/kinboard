@@ -72,10 +72,10 @@ export async function DELETE(request: NextRequest) {
   // Its stored files: photos, uploads, pictures kept from the web. Only once
   // the rows are gone, and only files no other row names (a family restored
   // from this one's JSON backup still shows them). A failure here does not
-  // undo the deletion; it is logged with the folder name. The nightly sweep
-  // does not retry: it never touches the folder of a family the database
-  // does not hold (lib/files/sweep.ts), so what is left stays until removed
-  // by hand.
+  // undo the deletion; it is logged with the folder name. The family is
+  // written down first, and the nightly sweep retries until its folders are
+  // gone (lib/files/sweep.ts noteDeletedFamily); the one exception to its
+  // rule of never touching the folder of a family the database does not hold.
   try {
     const files = await removeDeletedFamilyFiles(family.id);
     if (files && (files.removed > 0 || files.referenced > 0)) {
@@ -83,7 +83,7 @@ export async function DELETE(request: NextRequest) {
     }
   } catch (err) {
     console.error(
-      `[family] removing the deleted family's files failed; they stay in <bucket>/${family.id}/ under the files folder until removed by hand:`,
+      `[family] removing the deleted family's files failed; the nightly run tries again; if it cannot either, remove <bucket>/${family.id}/ under the files folder by hand:`,
       err,
     );
   }

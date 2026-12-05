@@ -9,13 +9,18 @@ import {
   CLOCK_SLACK_MS,
   STATE_FILE,
   SWEEP_GRACE_MS,
+  BACKLOG_BATCH,
+  NIGHTLY_RUN,
   claimStoredFile,
   clockRefusal,
+  nextRunDate,
+  noteDeletedFamily,
   listStoredFiles,
   removalLimit,
   removalOverride,
   removeFamilyFiles,
   removeStoredFile,
+  sweepReport,
   sweepStoredFiles,
   withFileLock,
 } from "../src/lib/files/sweep";
@@ -419,7 +424,7 @@ test.describe("the clock", () => {
   const DAY = 24 * HOUR;
 
   test("refuses when it reads earlier than the last run, a first-seen time or the newest file", () => {
-    const st = { recordedAt: NOW - 10 * DAY, lastRun: NOW - DAY, candidates: {} };
+    const st = { recordedAt: NOW - 10 * DAY, lastRun: NOW - DAY, candidates: {}, firstListedAt: null, backlogNoted: false, backlogConfirmed: false, deletedFamilies: [] };
     expect(clockRefusal(NOW, st, null)).toBeNull();
     expect(clockRefusal(NOW - DAY - CLOCK_SLACK_MS - 1, st, null)).toMatch(/behind the sweep's last run/);
     expect(clockRefusal(NOW - DAY - CLOCK_SLACK_MS, st, null)).toBeNull();
@@ -531,7 +536,184 @@ test.describe("more than half of all files", () => {
   });
 });
 
+test.describe("the backlog from before the sweep", () => {
+  const DAY = 24 * HOUR;
+  /** `total` files dated long before the record, the first `orphans` of them named by no row. */
+  function install(total: number, orphans: number) {
+    const fam = randomUUID();
+    const names = Array.from({ length: total }, (_, i) => `recipe-images/${fam}/f${String(i).padStart(3, "0")}.webp`);
+    const long = new Date(LONG_AGO - DAY);
+    for (const n of names) utimesSync(put("recipe-images", n.slice("recipe-images/".length)), long, long);
+    return { fam, names, orphans: names.slice(0, orphans), live: names.slice(orphans) };
+  }
+  /** Nightly runs from a fresh record; the answer may change per night. */
+  async function nights(count: number, refs: (night: number) => string[], override?: (night: number) => number | undefined, from = 0) {
+    const out: Array<{ removed: number; refused: string | null; started: { queued: number; nights: number } | null; wouldRemove: string[] }> = [];
+    for (let n = 0; n < count; n++) {
+      const r = await sweepStoredFiles({ root, fetchReferences: answerOf(refs(n)), now: LATER + (from + n) * DAY, maxRemovals: override?.(n) });
+      out.push({ removed: r.removed, refused: r.refused, started: r.backlogStarted, wouldRemove: r.wouldRemove });
+    }
+    return out;
+  }
+
+  test("70 of 100 files unreferenced since before: it waits for the operator, then goes 20 a night and says so once", async () => {
+    const { orphans, live } = install(100, 70);
+    // More than half of all files: it asks first, every night, and nothing goes.
+    const waiting = await nights(4, () => live);
+    expect(waiting.map((r) => r.removed)).toEqual([0, 0, 0, 0]);
+    expect(waiting.slice(1).every((r) => /70 of 100 files are unreferenced leftovers/.test(r.refused ?? ""))).toBe(true);
+    expect(waiting[1].wouldRemove.length).toBe(20);
+    // The operator sets FILES_SWEEP_MAX_REMOVALS=70@<that night> once.
+    const run = await nights(5, () => live, (n) => (n === 0 ? 70 : undefined), 4);
+    expect(run.map((r) => r.removed)).toEqual([20, 20, 20, 10, 0]);
+    expect(run.every((r) => r.refused === null)).toBe(true);
+    expect(run.filter((r) => r.started).map((r) => r.started)).toEqual([{ queued: 70, nights: 4 }]);
+    expect(orphans.filter((n) => existsSync(path.join(root, ...n.split("/"))))).toEqual([]);
+    expect(live.every((n) => existsSync(path.join(root, ...n.split("/"))))).toBe(true);
+    expect(BACKLOG_BATCH).toBe(20);
+  });
+
+  test("a less-than-confirming override is not a confirmation", async () => {
+    const { live } = install(100, 70);
+    const run = await nights(3, () => live, (n) => (n === 2 ? 69 : undefined));
+    expect(run.map((r) => r.removed)).toEqual([0, 0, 0]);
+    expect(run[2].refused).toMatch(/leftovers/);
+  });
+
+  test("a database already wrong at the first look is held, every night", async () => {
+    // An older dump with the same family ids: it names 20 of 300.
+    const { names } = install(300, 0);
+    const run = await nights(10, () => names.slice(0, 20));
+    expect(run.reduce((n, r) => n + r.removed, 0)).toBe(0);
+    expect(run.slice(1).every((r) => /280 of 300 files are unreferenced leftovers/.test(r.refused ?? ""))).toBe(true);
+  });
+
+  test("a state lost on a night the database answers short goes through the same gate", async () => {
+    const { names } = install(300, 50);
+    const good = names.slice(50);
+    await nights(3, () => good);
+    rmSync(path.join(root, STATE_FILE));
+    // Rebuilt: everything not named now looks like backlog.
+    const run = await nights(5, () => names.slice(270), undefined, 3);
+    expect(run.reduce((n, r) => n + r.removed, 0)).toBe(0);
+    expect(run.slice(1).every((r) => /of \d+ files are unreferenced leftovers/.test(r.refused ?? ""))).toBe(true);
+  });
+
+  test("120 of 300: six nights, and new files let go meanwhile go too", async () => {
+    const { fam, live } = install(300, 120);
+    // Recorded long ago, so that a file made now counts as made since.
+    recordedLongAgo();
+    const fresh = put("recipe-images", `${fam}/new.webp`);
+    const run = await nights(8, () => live);
+    expect(run.map((r) => r.removed)).toEqual([0, 21, 20, 20, 20, 20, 20, 0]);
+    expect(existsSync(fresh)).toBe(false);
+  });
+
+  test("a database that answers short later is still refused, backlog or not", async () => {
+    const { live } = install(300, 120);
+    // From the fourth night on it misses 100 rows that named old files.
+    const run = await nights(7, (n) => (n >= 3 ? live.slice(100) : live));
+    expect(run.map((r) => r.removed)).toEqual([0, 0, 20, 20, 0, 0, 0]);
+    expect(run.slice(4).every((r) => /100 files are due, more than one run may remove/.test(r.refused ?? ""))).toBe(true);
+  });
+
+  test("an old file that loses its row after the first look is not backlog", async () => {
+    const { live } = install(300, 0);
+    const run = await nights(6, (n) => (n >= 2 ? live.slice(120) : live));
+    expect(run.map((r) => r.removed)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(run.slice(3).every((r) => r.refused !== null)).toBe(true);
+  });
+});
+
+test.describe("a deleted family's leftovers", () => {
+  test("are retried each night until its folders are gone, then forgotten", async () => {
+    const gone = randomUUID();
+    const other = randomUUID();
+    const a = put("recipe-images", `${gone}/a.webp`);
+    const photo = put("family-photos", `${gone}/p.jpg`);
+    const shown = put("goal-images", `${gone}/shown.webp`);
+    put("recipe-images", `${other}/live.webp`);
+    known.delete(gone);
+    await noteDeletedFamily(root, gone);
+    expect(state().deleted_families).toEqual([gone]);
+    // The removal at deletion failed; another family still shows one picture.
+    const refs = answerOf([`recipe-images/${other}/live.webp`, `goal-images/${gone}/shown.webp`]);
+    const night1 = await sweepStoredFiles({ root, fetchReferences: refs, now: LATER });
+    expect(night1.deletedFamilyFiles).toBe(2);
+    expect([existsSync(a), existsSync(photo), existsSync(shown)]).toEqual([false, false, true]);
+    expect(existsSync(path.join(root, "recipe-images", gone))).toBe(false);
+    expect(state().deleted_families, "a folder is left: still listed").toEqual([gone]);
+    // Once nothing names it any more, it goes, and the family is forgotten.
+    await sweepStoredFiles({ root, fetchReferences: answerOf([`recipe-images/${other}/live.webp`]), now: LATER + HOUR });
+    expect(existsSync(shown)).toBe(false);
+    expect(existsSync(path.join(root, "goal-images", gone))).toBe(false);
+    expect(state().deleted_families).toEqual([]);
+  });
+
+  test("also after the last family, but never the frequent pass, and never a family that exists", async () => {
+    const gone = randomUUID();
+    const file = put("family-photos", `${gone}/p.jpg`);
+    await noteDeletedFamily(root, gone);
+    // The frequent pass leaves it to the night.
+    await sweepStoredFiles({ root, fetchReferences: answerOf([], 0), now: LATER, remove: false });
+    expect(existsSync(file)).toBe(true);
+    // A database holding that very family: not touched (and not forgotten).
+    const holds = async () => ({ families: 1, family_ids: [gone], references: ["recipe-images/x/y"] });
+    await sweepStoredFiles({ root, fetchReferences: holds, now: LATER + HOUR });
+    expect(existsSync(file)).toBe(true);
+    // No family left at all (the sweep itself would refuse): the retry still runs.
+    const r = await sweepStoredFiles({ root, fetchReferences: answerOf([], 0), now: LATER + 2 * HOUR });
+    expect(r.deletedFamilyFiles).toBe(1);
+    expect(existsSync(file)).toBe(false);
+    expect(state().deleted_families).toEqual([]);
+  });
+
+  test("writing one down needs a family id, keeps the state, and twice is once", async () => {
+    recordedLongAgo({ "recipe-images/x/y.webp": LATER });
+    const id = randomUUID();
+    await expect(noteDeletedFamily(root, "../etc")).rejects.toThrow(/not a family id/);
+    await noteDeletedFamily(root, id);
+    await noteDeletedFamily(root, id.toUpperCase());
+    expect(state().deleted_families).toEqual([id]);
+    expect(Object.keys(state().candidates)).toEqual(["recipe-images/x/y.webp"]);
+    writeFileSync(path.join(root, STATE_FILE), JSON.stringify({ ...state(), deleted_families: ["../x"] }));
+    await expect(noteDeletedFamily(root, id)).rejects.toThrow(/not a file sweep state/);
+  });
+});
+
 test.describe("FILES_SWEEP_MAX_REMOVALS", () => {
+  test("the refusal names the value for the next run, in the date the check reads", () => {
+    const at = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo - 1, d, h, mi).getTime();
+    // The run itself, just after 03:30: the next one is tomorrow's.
+    expect(nextRunDate(at(2026, 12, 7, 3, 30) + 5_000)).toBe("2026-12-08");
+    // Before 03:30 (a run by hand after midnight): tonight's is today's.
+    expect(nextRunDate(at(2026, 12, 8, 0, 10))).toBe("2026-12-08");
+    // Late evening: across midnight.
+    expect(nextRunDate(at(2026, 12, 7, 23, 50))).toBe("2026-12-08");
+    // Month and year boundaries.
+    expect(nextRunDate(at(2026, 11, 30, 3, 31))).toBe("2026-12-01");
+    expect(nextRunDate(at(2026, 12, 31, 4, 0))).toBe("2027-01-01");
+    // What the hint names is what the check accepts on that run, and nothing else.
+    const refusedAt = at(2026, 12, 7, 3, 30) + 5_000;
+    const swept = {
+      files: 300, removed: 0, waiting: 120, recent: 0, noFamily: 0, recording: false, due: 120,
+      refused: "120 files are due, more than one run may remove (75 of 300)", wouldRemove: ["recipe-images/f/a.webp"],
+      backlogRemoved: 0, backlogStarted: null, deletedFamilyFiles: 0,
+    };
+    const line = sweepReport(swept, refusedAt).find(([level]) => level === "error")![1];
+    const value = /FILES_SWEEP_MAX_REMOVALS=(\S+)/.exec(line)![1];
+    expect(value).toBe("120@2026-12-08");
+    expect(removalOverride(value, at(2026, 12, 8, 3, 30)).maxRemovals).toBe(120);
+    expect(removalOverride(value, refusedAt).maxRemovals).toBeUndefined();
+  });
+
+  test("the run time is the one the scheduler uses", () => {
+    const jobs = readFileSync(path.join(__dirname, "../src/lib/schedule/jobs.ts"), "utf8");
+    const schedule = /job\("purge-recycle-bin", "0 (\d+) (\d+) \* \* \*"\)/.exec(jobs);
+    expect(schedule, "purge-recycle-bin's schedule").not.toBeNull();
+    expect({ hour: Number(schedule![2]), minute: Number(schedule![1]) }).toEqual(NIGHTLY_RUN);
+  });
+
   const at = new Date(2026, 11, 6, 3, 30).getTime();
 
   test("applies only on the night it names, and is logged whenever set", () => {
@@ -557,6 +739,7 @@ test.describe("a deleted family's files", () => {
     const restored = put("goal-images", `${gone}/shown-by-other.webp`);
     const othersOrphan = put("recipe-images", `${other}/orphan.webp`);
     const othersLive = put("recipe-images", `${other}/live.webp`);
+    known.delete(gone);
 
     const result = await removeFamilyFiles({
       root,

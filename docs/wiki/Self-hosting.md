@@ -332,7 +332,7 @@ Open Tiedenwerk on a device that isn't signed in, choose **Restore from a backup
 
 - **Who can restore.** On a server with no family yet, anyone who can reach it — the same as creating the first family. On a server that already has one, only when `TIEDENWERK_ALLOW_NEW_FAMILIES=true` is set, and then a `.zip` only from a device signed in to this server (so a stranger can't fill its disk with uploads). One restore runs at a time, and a restore that would leave less than 1 GB free on the disk is refused before it starts.
 - **What is checked.** Every file in the archive must be listed in its `tiedenwerk-backup.json` with exactly that size and SHA-256, and the archive must be complete. A download that was cut short, a changed file, a file the list doesn't name or a name pointing outside its folder is refused, and nothing is restored: no family, no files. The archive is a plain, uncompressed `.zip` (photos are already compressed), so Windows Explorer and macOS Finder open it to look inside, but a backup that was unpacked and zipped again is no longer one Tiedenwerk restores — keep the file you downloaded.
-- **Backups from before.** A `.json` backup from an earlier release still restores as it did. Its photos are not in the file: they come from this server's files folder when the family's files are there (a restore on the same server, or on one the old files folder was copied to), otherwise they are left out and the restore says how many. Deleting a family deletes its photos and pictures from the server too, so a `.json` backup of a family that has since been deleted restores without them; a `.zip` backup carries its files and restores whole.
+- **Backups from before.** A `.json` backup from an earlier release still restores as it did. Its photos are not in the file: they come from this server's files folder when the family's files are there (a restore on the same server, or on one the old files folder was copied to), otherwise they are left out and the restore says how many. Deleting a family deletes its photos and pictures from the server too, so a `.json` backup of a family that has since been deleted restores without them; a `.zip` backup carries its files and restores whole. The same holds for a family that still exists: a `.json` backup of it restored as a copy shows a picture that was replaced or removed since the backup as missing, because the nightly clean-up has removed the old file; the `.zip` backup carries it.
 
 ### Behind a reverse proxy
 
@@ -428,24 +428,32 @@ over, as the next run records again and removes nothing.
 
 It only ever removes files in the folder of a family the database holds
 (`<bucket>/<family id>/`), whatever their age, so pictures left over from
-before this cleanup existed go too. A folder copied in for a family this
+before this cleanup existed go too: the ones it finds unused when it first
+looks go 20 a night, oldest first, and the log says once how many there are
+and how many nights that takes. When they are more than half of all stored
+files, it asks first: it removes nothing and logs, every night, how many
+there are, the first 20 and the setting that lets it start (below), because
+that is also what a database restored from an older backup looks like. A folder copied in for a family this
 database does not have is never touched.
 
 It removes nothing at all, and logs why, when the database holds no family,
 names no stored file while there are files, or when the server's clock reads
 earlier than its last run or than the newest file (a clock not yet set after a
 reboot). It also refuses a night when more than a quarter of all files would
-go (at least 20, at most 200), or more than half of them; with three files or
-fewer it removes one a night instead. A refusal is logged with the list of
-what it would have removed; after checking that list,
-`FILES_SWEEP_MAX_REMOVALS=<n>@<YYYY-MM-DD>` lets that one night's run remove
-up to `n`. It names the date (the server's date at the 03:30 run) so that a
-value left behind does nothing on any other night; every run logs a warning
-while it is set. Deleting a family is different: its files are removed right
+go (at least 20, at most 200), or more than half of them, counting everything
+but those leftovers; with three files or fewer it removes one a night instead. A refusal is logged with the list of
+what it would have removed and the exact setting for the next night, such as
+`FILES_SWEEP_MAX_REMOVALS=120@2026-12-08`; after checking that list, set it
+and that night's run removes up to `n`. It names the date (the server's date
+at the 03:30 run) so that a value left behind does nothing on any other night;
+every run logs a warning while it is set. The date is the webapp's: on a
+compose install whose scheduler container runs in another time zone than the
+webapp, the run can fall on the webapp's previous or next day, so use the date
+the log line prints rather than the scheduler's. Deleting a family is different: its files are removed right
 away, apart from any that another family on the server still shows. If that
-fails, the log names the family's id, and its folders stay until you remove
-them: the nightly cleanup does not touch the folder of a family that no longer
-exists.
+fails, the nightly run tries again until the family's folders are gone; the
+log names the family's id, so a folder that still will not go can be removed
+by hand.
 
 Per-family settings live in `public.settings` (JSONB) and come along with the `pg_dump`.
 

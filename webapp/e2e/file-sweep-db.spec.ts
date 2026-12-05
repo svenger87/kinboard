@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { dbContainer, SKIP_WITHOUT_DATABASE } from "./whole-database";
-import { CANDIDATE_WAIT_MS, STATE_FILE, SWEEP_GRACE_MS, removeFamilyFiles, sweepStoredFiles, type SweepResult } from "../src/lib/files/sweep";
+import { CANDIDATE_WAIT_MS, STATE_FILE, SWEEP_GRACE_MS, noteDeletedFamily, removeFamilyFiles, sweepStoredFiles, type SweepResult } from "../src/lib/files/sweep";
 import { PRIVATE_BUCKETS, PUBLIC_BUCKETS } from "../src/lib/files/store";
 import { isReferenced, referenceAnswer } from "../src/lib/files/references";
 
@@ -233,6 +233,32 @@ test("a URL is a reference in every shape text gives it", async () => {
   expect(await sweep()).toMatchObject({ removed: 1 });
   expect(remaining(control)).toBe(false);
   expect(Object.entries(files).filter(([, f]) => !remaining(f)).map(([label]) => label)).toEqual([]);
+});
+
+test("a deleted family whose files could not be removed then is cleaned up by the next night", async () => {
+  const fam = makeFamily();
+  const keeper = makeFamily();
+  const photo = stored("family-photos", `${fam}/p.jpg`);
+  const pic = stored("recipe-images", `${fam}/r.webp`);
+  const shared = stored("recipe-images", `${fam}/shared.webp`);
+  psql(`INSERT INTO family_photos (family_id, mime_type, byte_size, storage_path) VALUES ('${fam}', 'image/jpeg', 1, '${fam}/p.jpg');`);
+  psql(`INSERT INTO recipes (family_id, title, image_url) VALUES ('${fam}', 'r', '${pic.url}');`);
+  // Another family shows one of its pictures (restored from its JSON backup).
+  psql(`INSERT INTO recipes (family_id, title, image_url) VALUES ('${keeper}', 's', '${shared.url}');`);
+  // The route writes the family down, deletes it, and its removal fails.
+  await noteDeletedFamily(root, fam);
+  expect(psql(`SELECT public.delete_family('${fam}');`)).toBe("t");
+  expect([remaining(photo), remaining(pic), remaining(shared)]).toEqual([true, true, true]);
+  // One night later: by the same rule as at the deletion, at once.
+  const r = await night();
+  expect(r.deletedFamilyFiles).toBe(2);
+  expect([remaining(photo), remaining(pic), remaining(shared)]).toEqual([false, false, true]);
+  expect(JSON.parse(readFileSync(path.join(root, STATE_FILE), "utf8")).deleted_families).toEqual([fam]);
+  psql(`DELETE FROM recipes WHERE family_id = '${keeper}';`);
+  psql(`SELECT public.purge_deleted('recipes', id) FROM recipes WHERE family_id = '${keeper}';`);
+  await night();
+  expect(remaining(shared)).toBe(false);
+  expect(JSON.parse(readFileSync(path.join(root, STATE_FILE), "utf8")).deleted_families).toEqual([]);
 });
 
 test("deleting a family removes its files, keeps what another family's rows show, and leaves the other family alone", async () => {

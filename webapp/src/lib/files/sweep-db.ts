@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/db/server";
 import { filesRoot } from "@/lib/files/store";
-import { removalOverride, removeFamilyFiles, sweepStoredFiles, type FamilyFilesResult, type SweepResult } from "@/lib/files/sweep";
+import { noteDeletedFamily, removalOverride, removeFamilyFiles, sweepStoredFiles, type FamilyFilesResult, type SweepResult } from "@/lib/files/sweep";
 
 /**
  * The file sweep (lib/files/sweep.ts) wired to this install: FILES_DIR and the
@@ -35,9 +35,19 @@ export async function recordFileCandidates(): Promise<SweepResult | null> {
   return sweepStoredFiles({ root, fetchReferences: fetchStoredFileReferences, remove: false });
 }
 
-/** A deleted family's files; null when this install keeps no files here. */
+/**
+ * A deleted family's files; null when this install keeps no files here. The
+ * family is written down first, so the nightly run retries whatever this
+ * leaves (noteDeletedFamily); a failure to write it down is logged and the
+ * removal still runs.
+ */
 export async function removeDeletedFamilyFiles(familyId: string): Promise<FamilyFilesResult | null> {
   const root = filesRoot();
   if (!root) return null;
+  try {
+    await noteDeletedFamily(root, familyId);
+  } catch (err) {
+    console.error("[file sweep] could not write down the deleted family for a retry:", err instanceof Error ? err.message : err);
+  }
   return removeFamilyFiles({ root, familyId, fetchReferences: fetchStoredFileReferences });
 }
