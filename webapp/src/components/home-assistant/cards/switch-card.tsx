@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { useToggleEntity } from "@/hooks";
 import type { HAEntity, DashboardCard } from "@/types/home-assistant";
 import { EntityDetailSheet } from "../entity-detail-sheet";
+import { pressable } from "@/lib/pressable";
 
 interface SwitchCardProps {
   card: DashboardCard;
@@ -36,7 +37,7 @@ export function SwitchCard({ card, entity }: SwitchCardProps) {
             ? "bg-state-on/10 border-state-on/30"
             : "border-border hover:border-primary/30"
         } ${isUnavailable ? "opacity-50" : ""}`}
-        onClick={() => setDetailOpen(true)}
+        {...pressable(() => setDetailOpen(true))}
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">

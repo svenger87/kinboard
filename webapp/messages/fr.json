@@ -1062,7 +1062,9 @@
     "edit": {
       "title": "Modifier la recette",
       "updateFailed": "Échec de la mise à jour de la recette"
-    }
+    },
+    "favoriteAria": "Favori : {title}",
+    "deleteAria": "Supprimer {title}"
   },
   "shopping": {
     "title": "Liste de courses",
@@ -1118,7 +1120,9 @@
     "toastClearedPartial": "{deleted} sur {total} articles supprimés",
     "toastClearedAll": "{count, plural, one {# article supprimé} other {# articles supprimés}}",
     "toastImageUpdateFailed": "Échec de la mise à jour de l'image",
-    "toastUpdateFailed": "Échec de la mise à jour de l'article"
+    "toastUpdateFailed": "Échec de la mise à jour de l'article",
+    "imageRemoveAria": "Retirer l’image",
+    "deleteItemAria": "Supprimer {name}"
   },
   "settings": {
     "layoutBackLabel": "Paramètres",
@@ -1969,7 +1973,9 @@
       "passwordLabel": "Mot de passe",
       "saveButton": "Enregistrer",
       "savingButton": "Enregistrement…",
-      "addSubmitButton": "Ajouter"
+      "addSubmitButton": "Ajouter",
+      "showUrlsAria": "Afficher les adresses",
+      "hideUrlsAria": "Masquer les adresses"
     },
     "people": {
       "title": "Membres de la famille",
@@ -2022,7 +2028,8 @@
       "ageYears": "{count, plural, one {# an} other {# ans}}",
       "birthDateLabel": "Date de naissance",
       "avatarUploaded": "Avatar importé",
-      "avatarPreview": "Aperçu de l’avatar"
+      "avatarPreview": "Aperçu de l’avatar",
+      "avatarNoneAria": "Pas d’avatar"
     },
     "homeassistant": {
       "title": "Home Assistant",
@@ -2762,7 +2769,9 @@
       "holidayInclusiveHint": "Les deux jours sont inclus. Pour un seul jour, indiquez deux fois la même date.",
       "toastHolidaySaveFailed": "La période de vacances n'a pas pu être enregistrée",
       "toastHolidayDeleteFailed": "La période de vacances n'a pas pu être supprimée",
-      "holidaysMovedLink": "Les vacances scolaires se trouvent dans <link>Paramètres → Jours fériés</link>."
+      "holidaysMovedLink": "Les vacances scolaires se trouvent dans <link>Paramètres → Jours fériés</link>.",
+      "slotDeleteAria": "Supprimer le cours",
+      "slotAddAria": "Nouveau cours, {day}, {period}e heure"
     },
     "holidays": {
       "title": "Jours fériés",
@@ -3221,7 +3230,8 @@
       "rewardAdd": "Ajouter",
       "creaturesLinkTitle": "Créatures et récompenses",
       "creaturesLinkDescription": "Les créatures, les points de tâches et les récompenses ont maintenant leur propre page.",
-      "errorNoCreature": "Aucune créature n'est activée pour cet enfant."
+      "errorNoCreature": "Aucune créature n'est activée pour cet enfant.",
+      "deleteAccountAria": "Supprimer le compte de {name}"
     },
     "news": {
       "title": "Sources d'actualités",
@@ -4512,7 +4522,9 @@
         "start": "Démarrer",
         "pause": "Pause",
         "fanSpeedLabel": "Puissance d'aspiration",
-        "fanSpeedDefault": "Standard"
+        "fanSpeedDefault": "Standard",
+        "stopAria": "Arrêter",
+        "dockAria": "Retour à la base"
       },
       "weather": {
         "forecastHeading": "Prévisions"
@@ -4909,7 +4921,9 @@
       "memberCount": "{count, plural, one {# membre} other {# membres}}",
       "openInCalendar": "Ouvrir le calendrier",
       "openInTodos": "Ouvrir les tâches",
-      "openInCameras": "Ouvrir les caméras"
+      "openInCameras": "Ouvrir les caméras",
+      "stepDownAria": "Diminuer : {label}",
+      "stepUpAria": "Augmenter : {label}"
     },
     "entityBrowser": {
       "searchPlaceholder": "Rechercher des appareils…",
@@ -4927,7 +4941,8 @@
       "searchHint": "Essayez un autre terme de recherche",
       "selectedCount": "{count} sélectionné(s)",
       "addCount": "{count, plural, one {Ajouter #} other {Ajouter #}}",
-      "domainHeading": "{label} ({count})"
+      "domainHeading": "{label} ({count})",
+      "addAria": "Ajouter {name}"
     },
     "roomEntityBrowser": {
       "title": "Sélectionner des entités",
@@ -6912,5 +6927,17 @@
     "shoppingAddItem": "Ajouter un article",
     "shoppingAddItemShort": "Ajouter",
     "shoppingAddItemDescription": "Ajouter un nouvel article à la liste de courses"
+  },
+  "colorNames": {
+    "blue": "Bleu",
+    "pink": "Rose",
+    "purple": "Violet",
+    "green": "Vert",
+    "orange": "Orange",
+    "cyan": "Cyan",
+    "yellow": "Jaune",
+    "red": "Rouge",
+    "slate": "Gris ardoise",
+    "custom": "Couleur personnalisée"
   }
 }

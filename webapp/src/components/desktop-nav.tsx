@@ -10,6 +10,7 @@ import { isNoNavPath, navEntryLabel } from "@/lib/constants";
 import { useVisibleNavItems } from "@/hooks/use-visible-nav-items";
 import { useNavIconsOnly, useSettingsIconOnly } from "@/hooks/use-hidden-nav-items";
 import { useNavBadges } from "@/hooks/use-nav-badges";
+import { scrollBehavior } from "@/lib/motion";
 
 export function DesktopNav() {
   const tNav = useTranslations("nav");
@@ -35,7 +36,7 @@ export function DesktopNav() {
   useEffect(() => {
     const el = activeRef.current;
     if (el) {
-      el.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+      el.scrollIntoView({ inline: "center", block: "nearest", behavior: scrollBehavior() });
     }
     const timer = setTimeout(updateScrollIndicators, 350);
     return () => clearTimeout(timer);
@@ -132,7 +133,7 @@ export function DesktopNav() {
             e.preventDefault();
             scrollRef.current?.scrollBy({
               left: e.key === "ArrowRight" ? 120 : -120,
-              behavior: "smooth",
+              behavior: scrollBehavior(),
             });
           }
         }}

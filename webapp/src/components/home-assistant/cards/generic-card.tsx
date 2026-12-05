@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useCallService } from "@/hooks";
 import type { HAEntity, DashboardCard } from "@/types/home-assistant";
 import { EntityDetailSheet } from "../entity-detail-sheet";
+import { pressable } from "@/lib/pressable";
 
 interface GenericCardProps {
   card: DashboardCard;
@@ -67,7 +68,7 @@ export function GenericCard({ card, entity }: GenericCardProps) {
             ? "bg-primary/10 border-primary/30"
             : "border-border hover:border-primary/30"
         } ${isUnavailable ? "opacity-50" : ""}`}
-        onClick={() => setDetailOpen(true)}
+        {...pressable(() => setDetailOpen(true))}
       >
         <div className="flex items-start justify-between mb-2">
           <div

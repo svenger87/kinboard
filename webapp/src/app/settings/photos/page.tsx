@@ -64,6 +64,7 @@ import { DEFAULT_MONTHLY_TERMS, allMonthTerms, customizedTerms } from "@/lib/uns
 import { PageHeader } from "@/components/page-header";
 import { IntegrationConfigHint } from "@/components/integration-config-hint";
 import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
+import { pressable } from "@/lib/pressable";
 
 export default function PhotoSettingsPage() {
   const t = useTranslations("settings.photos");
@@ -554,7 +555,7 @@ export default function PhotoSettingsPage() {
                               ? "border-primary bg-primary/5"
                               : "border-border hover:border-primary/50"
                           }`}
-                          onClick={() => handleAlbumChange(album.id)}
+                          {...pressable(() => handleAlbumChange(album.id))} aria-pressed={selectedAlbum === album.id || (!selectedAlbum && currentMonthAlbum?.id === album.id)}
                         >
                           <p className="font-medium text-sm truncate">{album.name}</p>
                           <p className="text-xs text-muted-foreground">

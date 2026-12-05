@@ -74,6 +74,7 @@ import { parseInstructions } from "@/lib/recipe-instructions";
 import type { RecipeInstruction, MealType } from "@/types/database";
 import { formatNumber } from "@/i18n/format-number";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { pressable } from "@/lib/pressable";
 
 // Difficulty colors
 const DIFFICULTY_COLORS: Record<string, { bg: string; text: string }> = {
@@ -527,7 +528,7 @@ export default function RecipeDetailPage() {
                           ? "bg-success/10 opacity-60"
                           : "hover:bg-muted/50"
                       }`}
-                      onClick={() => toggleStep(instruction.step)}
+                      {...pressable(() => toggleStep(instruction.step))} role="checkbox" aria-checked={completedSteps.has(instruction.step)}
                     >
                       <div
                         className={`shrink-0 size-8 rounded-full flex items-center justify-center font-medium ${

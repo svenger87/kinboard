@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
+import { presetColorName } from "@/lib/preset-colors";
 import { Users, Plus, Pencil, Trash2, User, ImagePlus, Link, Upload, Loader2, GraduationCap, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,7 @@ const isUploadedAvatar = (avatar: string | null): boolean => {
 export default function PeopleSettingsPage() {
   const t = useTranslations("settings.people");
   const tColor = useTranslations("personColor");
+  const tColorNames = useTranslations("colorNames");
 
   // Fetch people from Supabase
   const { data: people = [], isLoading, error, refetch } = usePeople();
@@ -268,7 +270,7 @@ export default function PeopleSettingsPage() {
                 {emoji}
               </button>
             ))}
-            <button
+            <button aria-label={t("avatarNoneAria")} aria-pressed={!newAvatar && !avatarUrl && !uploadedFile}
               type="button"
               onClick={() => {
                 setNewAvatar(null);
@@ -508,7 +510,7 @@ export default function PeopleSettingsPage() {
                   <Label>{t("colorLabel")}</Label>
                   <div className="flex flex-wrap gap-2">
                     {PRESET_COLORS.map((color) => (
-                      <button
+                      <button aria-label={tColorNames(presetColorName(color))} aria-pressed={newColor === color}
                         key={color}
                         type="button"
                         onClick={() => setNewColor(color)}
@@ -682,7 +684,7 @@ export default function PeopleSettingsPage() {
                             <Label>{t("colorLabel")}</Label>
                             <div className="flex flex-wrap gap-2">
                               {PRESET_COLORS.map((color) => (
-                                <button
+                                <button aria-label={tColorNames(presetColorName(color))} aria-pressed={newColor === color}
                                   key={color}
                                   type="button"
                                   onClick={() => setNewColor(color)}

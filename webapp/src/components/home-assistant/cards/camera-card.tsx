@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { useFamilyStore } from "@/stores/family-store";
 import type { HAEntity, DashboardCard } from "@/types/home-assistant";
+import { pressable } from "@/lib/pressable";
 
 interface CameraCardProps {
   card: DashboardCard;
@@ -104,7 +105,7 @@ export function CameraCard({ card, entity }: CameraCardProps) {
         className={`rounded-2xl border bg-card overflow-hidden transition-all hover:border-primary/30 cursor-pointer ${
           isUnavailable ? "opacity-50" : ""
         }`}
-        onClick={handleOpenFullscreen}
+        {...pressable(handleOpenFullscreen)}
       >
         {/* Camera Preview */}
         <div className="relative aspect-video bg-black/90">

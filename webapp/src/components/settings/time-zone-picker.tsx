@@ -15,6 +15,7 @@ import {
   timeZoneOptions,
   zoneLabel,
 } from "@/lib/time-zones";
+import { scrollBehavior } from "@/lib/motion";
 
 interface TimeZonePickerProps {
   /** The family's zone; null for automatic. */
@@ -49,7 +50,7 @@ export function TimeZonePicker({ value, serverZone, onPick, disabled }: TimeZone
   // The list opens below the button, often under the fold of the tablet's
   // screen: bring it into view, clear of the bottom navigation.
   useEffect(() => {
-    if (open) panel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (open) panel.current?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
   }, [open]);
 
   // Made when the list opens — an offset is a formatter per zone — not on

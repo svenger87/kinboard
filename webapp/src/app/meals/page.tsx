@@ -123,6 +123,7 @@ import { FAB } from "@/components/fab";
 import { parseInstructions } from "@/lib/recipe-instructions";
 import { formatRecipeTime } from "@/lib/recipe-time";
 import type { MealPlanEntryWithRecipe, MealType, Recipe } from "@/types/database";
+import { pressable } from "@/lib/pressable";
 
 // Meal type icon mapping
 const MEAL_TYPE_ICONS: Record<MealType, typeof Coffee> = {
@@ -211,7 +212,7 @@ function RecipeSuggestions({
           <Card
             key={recipe.id}
             className="group cursor-pointer hover:bg-accent/40 transition-all"
-            onClick={onSelect}
+            {...pressable(onSelect)}
           >
             <CardContent className="p-4 flex items-center gap-3">
               {recipe.image_url ? (
@@ -467,7 +468,7 @@ function MealEntryCard({
 
           <div
             className="min-w-0 pr-6 sm:pr-0"
-            onClick={handleClick}
+            {...pressable(handleClick)}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
             onTouchMove={handleTouchMove}
@@ -617,6 +618,7 @@ export default function MealPlannerPage() {
 
   const t = useTranslations("meals");
   const tCommon = useTranslations("common");
+  const tRecipes = useTranslations("recipes");
   const intlLocale = useIntlLocale();
   const mealTypeLabel = (type: MealType) => t(`mealType.${type}` as "mealType.breakfast");
 
@@ -1006,7 +1008,7 @@ export default function MealPlannerPage() {
             actions={
               <>
                 <div className="hidden md:flex items-center border rounded-lg p-1">
-                  <Button
+                  <Button aria-label={tRecipes("gridViewAria")} aria-pressed={viewMode === "grid"}
                     variant={viewMode === "grid" ? "outline" : "ghost"}
                     size="sm"
                     onClick={() => setViewMode("grid")}
@@ -1014,7 +1016,7 @@ export default function MealPlannerPage() {
                   >
                     <Grid3X3 className="size-4" />
                   </Button>
-                  <Button
+                  <Button aria-label={tRecipes("listViewAria")} aria-pressed={viewMode === "list"}
                     variant={viewMode === "list" ? "outline" : "ghost"}
                     size="sm"
                     onClick={() => setViewMode("list")}
@@ -1651,7 +1653,7 @@ export default function MealPlannerPage() {
                     ingredientRecipe.ingredients.map((ingredient) => (
                       <div
                         key={ingredient.id}
-                        onClick={() => toggleIngredient(ingredient.id)}
+                        {...pressable(() => toggleIngredient(ingredient.id))} role="checkbox" aria-checked={selectedIngredients.has(ingredient.id)}
                         className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/50 cursor-pointer transition-colors"
                       >
                         <div

@@ -1062,7 +1062,9 @@
     "edit": {
       "title": "编辑食谱",
       "updateFailed": "更新食谱失败"
-    }
+    },
+    "favoriteAria": "收藏：{title}",
+    "deleteAria": "删除{title}"
   },
   "shopping": {
     "title": "购物清单",
@@ -1118,7 +1120,9 @@
     "toastClearedPartial": "已删除 {total} 个条目中的 {deleted} 个",
     "toastClearedAll": "{count, plural, one {# 个条目已删除} other {# 个条目已删除}}",
     "toastImageUpdateFailed": "更新图片失败",
-    "toastUpdateFailed": "更新条目失败"
+    "toastUpdateFailed": "更新条目失败",
+    "imageRemoveAria": "移除图片",
+    "deleteItemAria": "删除{name}"
   },
   "settings": {
     "layoutBackLabel": "设置",
@@ -1969,7 +1973,9 @@
       "passwordLabel": "密码",
       "saveButton": "保存",
       "savingButton": "保存中…",
-      "addSubmitButton": "添加"
+      "addSubmitButton": "添加",
+      "showUrlsAria": "显示地址",
+      "hideUrlsAria": "隐藏地址"
     },
     "people": {
       "title": "家庭成员",
@@ -2022,7 +2028,8 @@
       "ageYears": "{count, plural, one {# 岁} other {# 岁}}",
       "birthDateLabel": "出生日期",
       "avatarUploaded": "已上传的头像",
-      "avatarPreview": "头像预览"
+      "avatarPreview": "头像预览",
+      "avatarNoneAria": "不使用头像"
     },
     "homeassistant": {
       "title": "Home Assistant",
@@ -2762,7 +2769,9 @@
       "holidayInclusiveHint": "首尾两天都包括在内。对于单日假期，两次使用同一日期。",
       "toastHolidaySaveFailed": "假期时段无法保存",
       "toastHolidayDeleteFailed": "假期时段无法删除",
-      "holidaysMovedLink": "学校假期在 <link>设置 → 节假日</link> 中。"
+      "holidaysMovedLink": "学校假期在 <link>设置 → 节假日</link> 中。",
+      "slotDeleteAria": "删除课程",
+      "slotAddAria": "新课程，{day}，第{period}节"
     },
     "holidays": {
       "title": "节假日",
@@ -3221,7 +3230,8 @@
       "rewardAdd": "添加",
       "creaturesLinkTitle": "小伙伴与奖励",
       "creaturesLinkDescription": "小伙伴、任务积分和奖励现在有自己的页面。",
-      "errorNoCreature": "此孩子没有开启小伙伴。"
+      "errorNoCreature": "此孩子没有开启小伙伴。",
+      "deleteAccountAria": "删除{name}的账户"
     },
     "news": {
       "title": "新闻来源",
@@ -4512,7 +4522,9 @@
         "start": "开始",
         "pause": "暂停",
         "fanSpeedLabel": "吸力",
-        "fanSpeedDefault": "标准"
+        "fanSpeedDefault": "标准",
+        "stopAria": "停止",
+        "dockAria": "返回充电座"
       },
       "weather": {
         "forecastHeading": "预报"
@@ -4909,7 +4921,9 @@
       "memberCount": "{count, plural, other {# 个成员}}",
       "openInCalendar": "打开日历",
       "openInTodos": "打开待办",
-      "openInCameras": "打开摄像头"
+      "openInCameras": "打开摄像头",
+      "stepDownAria": "降低{label}",
+      "stepUpAria": "提高{label}"
     },
     "entityBrowser": {
       "searchPlaceholder": "搜索设备…",
@@ -4927,7 +4941,8 @@
       "searchHint": "试试其他搜索词",
       "selectedCount": "已选 {count} 个",
       "addCount": "{count, plural, one {添加 #} other {添加 #}}",
-      "domainHeading": "{label}（{count}）"
+      "domainHeading": "{label}（{count}）",
+      "addAria": "添加{name}"
     },
     "roomEntityBrowser": {
       "title": "选择实体",
@@ -6912,5 +6927,17 @@
     "shoppingAddItem": "添加商品",
     "shoppingAddItemShort": "添加",
     "shoppingAddItemDescription": "向购物清单添加新商品"
+  },
+  "colorNames": {
+    "blue": "蓝色",
+    "pink": "粉色",
+    "purple": "紫色",
+    "green": "绿色",
+    "orange": "橙色",
+    "cyan": "青色",
+    "yellow": "黄色",
+    "red": "红色",
+    "slate": "石板灰",
+    "custom": "自定义颜色"
   }
 }

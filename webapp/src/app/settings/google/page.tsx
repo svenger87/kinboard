@@ -532,7 +532,7 @@ export default function GoogleSettingsPage() {
                                 {/* Holidays calendar toggle */}
                                 <Tooltip>
                                   <TooltipTrigger asChild>
-                                    <button
+                                    <button aria-label={localCal.is_holidays ? t("holidaysTooltip") : t("markHolidaysTooltip")} aria-pressed={!!localCal.is_holidays}
                                       onClick={() => {
                                         updateCalendar.mutate({
                                           id: localCal.id,
@@ -555,7 +555,7 @@ export default function GoogleSettingsPage() {
                                 {/* Waste collection calendar toggle */}
                                 <Tooltip>
                                   <TooltipTrigger asChild>
-                                    <button
+                                    <button aria-label={localCal.is_waste_collection ? t("wasteTooltip") : t("markWasteTooltip")} aria-pressed={!!localCal.is_waste_collection}
                                       onClick={() => {
                                         updateCalendar.mutate({
                                           id: localCal.id,

@@ -18,6 +18,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useFamilyStore } from "@/stores/family-store";
+import { pressable } from "@/lib/pressable";
 
 interface RecipeImagePickerProps {
   value?: string | null;
@@ -306,7 +307,7 @@ export function RecipeImagePicker({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                 />
-                <Button onClick={handleSearch} disabled={isSearching}>
+                <Button aria-label={t("tabSearch")} onClick={handleSearch} disabled={isSearching}>
                   {isSearching ? (
                     <Loader2 className="size-4 animate-spin" />
                   ) : (
@@ -387,7 +388,7 @@ export function RecipeImagePicker({
                 }}
                 onDragLeave={() => setDragOver(false)}
                 onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
+                {...pressable(() => fileInputRef.current?.click())}
               >
                 <input
                   ref={fileInputRef}

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { prefersReducedMotion } from "@/lib/motion";
+import { scrollBehavior } from "@/lib/motion";
 
 const HIGHLIGHT = "settings-anchor-highlight";
 const HIGHLIGHT_MS = 2000;
@@ -57,8 +57,7 @@ export function useSettingsAnchor() {
           if (performance.now() - started < FIND_FOR_MS) frame = requestAnimationFrame(find);
           return;
         }
-        const reduce = prefersReducedMotion();
-        el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+        el.scrollIntoView({ block: "start", behavior: scrollBehavior() });
         unlight();
         // Restart the animation when the same section is opened twice running.
         el.classList.remove(HIGHLIGHT);

@@ -1062,7 +1062,9 @@
     "edit": {
       "title": "Rezept bearbeiten",
       "updateFailed": "Rezept konnte nicht aktualisiert werden"
-    }
+    },
+    "favoriteAria": "Favorit: {title}",
+    "deleteAria": "{title} löschen"
   },
   "shopping": {
     "title": "Einkaufsliste",
@@ -1118,7 +1120,9 @@
     "toastClearedPartial": "{deleted} von {total} Artikeln gelöscht",
     "toastClearedAll": "{count, plural, one {# Artikel gelöscht} other {# Artikel gelöscht}}",
     "toastImageUpdateFailed": "Bild konnte nicht aktualisiert werden",
-    "toastUpdateFailed": "Artikel konnte nicht aktualisiert werden"
+    "toastUpdateFailed": "Artikel konnte nicht aktualisiert werden",
+    "imageRemoveAria": "Bild entfernen",
+    "deleteItemAria": "{name} löschen"
   },
   "settings": {
     "layoutBackLabel": "Einstellungen",
@@ -1969,7 +1973,9 @@
       "passwordLabel": "Passwort",
       "saveButton": "Speichern",
       "savingButton": "Speichern...",
-      "addSubmitButton": "Hinzufügen"
+      "addSubmitButton": "Hinzufügen",
+      "showUrlsAria": "Adressen zeigen",
+      "hideUrlsAria": "Adressen verbergen"
     },
     "people": {
       "title": "Familienmitglieder",
@@ -2022,7 +2028,8 @@
       "ageYears": "{count, plural, one {# Jahr} other {# Jahre}}",
       "birthDateLabel": "Geburtsdatum",
       "avatarUploaded": "Hochgeladener Avatar",
-      "avatarPreview": "Avatar-Vorschau"
+      "avatarPreview": "Avatar-Vorschau",
+      "avatarNoneAria": "Kein Avatar"
     },
     "homeassistant": {
       "title": "Home Assistant",
@@ -2762,7 +2769,9 @@
       "holidayInclusiveHint": "Beide Tage zählen dazu. Für einen einzelnen freien Tag zweimal dasselbe Datum wählen.",
       "toastHolidaySaveFailed": "Ferienzeitraum konnte nicht gespeichert werden",
       "toastHolidayDeleteFailed": "Ferienzeitraum konnte nicht gelöscht werden",
-      "holidaysMovedLink": "Die Schulferien findest du unter <link>Einstellungen → Feiertage</link>."
+      "holidaysMovedLink": "Die Schulferien findest du unter <link>Einstellungen → Feiertage</link>.",
+      "slotDeleteAria": "Stunde löschen",
+      "slotAddAria": "Neue Stunde, {day}, {period}. Stunde"
     },
     "holidays": {
       "title": "Feiertage",
@@ -3221,7 +3230,8 @@
       "rewardAdd": "Hinzufügen",
       "creaturesLinkTitle": "Kreaturen & Belohnungen",
       "creaturesLinkDescription": "Kreaturen, Aufgabenpunkte und Belohnungen haben jetzt eine eigene Seite.",
-      "errorNoCreature": "Für dieses Kind ist keine Kreatur eingeschaltet."
+      "errorNoCreature": "Für dieses Kind ist keine Kreatur eingeschaltet.",
+      "deleteAccountAria": "Konto von {name} löschen"
     },
     "news": {
       "title": "Nachrichtenquellen",
@@ -4512,7 +4522,9 @@
         "start": "Start",
         "pause": "Pause",
         "fanSpeedLabel": "Saugstärke",
-        "fanSpeedDefault": "Standard"
+        "fanSpeedDefault": "Standard",
+        "stopAria": "Stoppen",
+        "dockAria": "Zur Station zurück"
       },
       "weather": {
         "forecastHeading": "Vorhersage"
@@ -4909,7 +4921,9 @@
       "memberCount": "{count, plural, one {# Mitglied} other {# Mitglieder}}",
       "openInCalendar": "Kalender öffnen",
       "openInTodos": "Aufgaben öffnen",
-      "openInCameras": "Kameras öffnen"
+      "openInCameras": "Kameras öffnen",
+      "stepDownAria": "{label} verringern",
+      "stepUpAria": "{label} erhöhen"
     },
     "entityBrowser": {
       "searchPlaceholder": "Geräte suchen…",
@@ -4927,7 +4941,8 @@
       "searchHint": "Versuche einen anderen Suchbegriff",
       "selectedCount": "{count} ausgewählt",
       "addCount": "{count, plural, one {# hinzufügen} other {# hinzufügen}}",
-      "domainHeading": "{label} ({count})"
+      "domainHeading": "{label} ({count})",
+      "addAria": "{name} hinzufügen"
     },
     "roomEntityBrowser": {
       "title": "Entitäten auswählen",
@@ -6912,5 +6927,17 @@
     "shoppingAddItem": "Artikel hinzufügen",
     "shoppingAddItemShort": "Hinzufügen",
     "shoppingAddItemDescription": "Neuen Artikel zur Einkaufsliste hinzufügen"
+  },
+  "colorNames": {
+    "blue": "Blau",
+    "pink": "Rosa",
+    "purple": "Lila",
+    "green": "Grün",
+    "orange": "Orange",
+    "cyan": "Türkis",
+    "yellow": "Gelb",
+    "red": "Rot",
+    "slate": "Schiefergrau",
+    "custom": "Eigene Farbe"
   }
 }

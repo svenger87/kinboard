@@ -256,7 +256,7 @@ export default function PocketMoneySettingsPage() {
                     );
                   })()}
                 </div>
-                <Button
+                <Button aria-label={t("deleteAccountAria", { name: kidPerson?.name ?? acct.person_id.slice(0, 8) })}
                   variant="ghost"
                   size="sm"
                   onClick={() => setPendingDelete(acct.id)}

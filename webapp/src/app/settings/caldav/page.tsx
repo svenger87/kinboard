@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
+import { presetColorName } from "@/lib/preset-colors";
 import {
   Server,
   Plus,
@@ -117,6 +118,7 @@ const emptyConnection = (): ConnectionForm => ({
 
 export default function CaldavSettingsPage() {
   const t = useTranslations("settings.caldav");
+  const tColorNames = useTranslations("colorNames");
   const tCommon = useTranslations("common");
   const tSettings = useTranslations("settings");
   const tComponents = useTranslations("components");
@@ -623,7 +625,7 @@ export default function CaldavSettingsPage() {
                 <Label>{t("colorLabel")}</Label>
                 <div className="flex flex-wrap gap-2">
                   {PRESET_COLORS.map((c) => (
-                    <button
+                    <button aria-label={tColorNames(presetColorName(c))} aria-pressed={editForm.color === c}
                       key={c}
                       type="button"
                       onClick={() => setEditForm((f) => f && { ...f, color: c })}

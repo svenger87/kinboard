@@ -54,7 +54,7 @@ export function FanCard({ card, entity }: FanCardProps) {
     >
       {/* Header */}
       <div className="flex items-start justify-between mb-3">
-        <button
+        <button aria-label={label} aria-pressed={isOn}
           onClick={handleToggle}
           disabled={isPending || isUnavailable}
           className={`p-2 rounded-lg transition-colors ${

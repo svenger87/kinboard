@@ -885,7 +885,7 @@ export default function ShoppingPage() {
                         alt={t("imagePreviewAlt")}
                         className="absolute inset-0 size-full object-cover object-center"
                       />
-                      <button
+                      <button aria-label={t("imageRemoveAria")}
                         onClick={() => setSelectedImage(null)}
                         className="absolute -top-1 -right-1 size-4 bg-destructive text-white rounded-full flex items-center justify-center z-10"
                       >
@@ -1017,7 +1017,7 @@ export default function ShoppingPage() {
                       <Mic className={`size-4 ${isListening ? "animate-pulse" : ""}`} strokeWidth={1.75} />
                     </Button>
                   )}
-                  <Button
+                  <Button aria-label={t("addItemAria")}
                     onClick={handleAddItem}
                     disabled={!inputValue.trim() || createItem.isPending}
                   >
@@ -1392,7 +1392,7 @@ export default function ShoppingPage() {
                                                 <Check className="size-4 mr-1" />
                                                 {t("editSave")}
                                               </Button>
-                                              <Button
+                                              <Button aria-label={t("deleteItemAria", { name: item.name })}
                                                 variant="outline"
                                                 size="sm"
                                                 className="text-destructive hover:text-destructive hover:bg-destructive/10"
@@ -1481,7 +1481,7 @@ export default function ShoppingPage() {
               }}
               className="flex-1"
             />
-            <Button
+            <Button aria-label={t("imageSearchTooltip")}
               onClick={() => handleImageSearch(imageSearchQuery)}
               disabled={imageSearchLoading || imageSearchQuery.length < 2}
             >

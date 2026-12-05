@@ -281,15 +281,16 @@ function Stepper({
   onStep: (direction: -1 | 1) => void | Promise<void>;
   disabled?: boolean;
 }) {
+  const t = useTranslations("homeAutomation.entityDetail");
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-sm text-muted-foreground">{label}</span>
       <div className="flex items-center gap-2">
-        <Button size="icon" variant="outline" onClick={() => void onStep(-1)} disabled={disabled}>
+        <Button aria-label={t("stepDownAria", { label })} size="icon" variant="outline" onClick={() => void onStep(-1)} disabled={disabled}>
           <Minus />
         </Button>
         <span className="min-w-16 text-center text-lg font-semibold tabular-nums">{display}</span>
-        <Button size="icon" variant="outline" onClick={() => void onStep(1)} disabled={disabled}>
+        <Button aria-label={t("stepUpAria", { label })} size="icon" variant="outline" onClick={() => void onStep(1)} disabled={disabled}>
           <Plus />
         </Button>
       </div>

@@ -1062,7 +1062,9 @@
     "edit": {
       "title": "Edit recipe",
       "updateFailed": "Failed to update recipe"
-    }
+    },
+    "favoriteAria": "Favorite: {title}",
+    "deleteAria": "Delete {title}"
   },
   "shopping": {
     "title": "Shopping list",
@@ -1118,7 +1120,9 @@
     "toastClearedPartial": "{deleted} of {total} items deleted",
     "toastClearedAll": "{count, plural, one {# item deleted} other {# items deleted}}",
     "toastImageUpdateFailed": "Failed to update image",
-    "toastUpdateFailed": "Failed to update item"
+    "toastUpdateFailed": "Failed to update item",
+    "imageRemoveAria": "Remove picture",
+    "deleteItemAria": "Delete {name}"
   },
   "settings": {
     "layoutBackLabel": "Settings",
@@ -1969,7 +1973,9 @@
       "passwordLabel": "Password",
       "saveButton": "Save",
       "savingButton": "Saving…",
-      "addSubmitButton": "Add"
+      "addSubmitButton": "Add",
+      "showUrlsAria": "Show addresses",
+      "hideUrlsAria": "Hide addresses"
     },
     "people": {
       "title": "Family members",
@@ -2022,7 +2028,8 @@
       "ageYears": "{count, plural, one {# year} other {# years}}",
       "birthDateLabel": "Date of birth",
       "avatarUploaded": "Uploaded avatar",
-      "avatarPreview": "Avatar preview"
+      "avatarPreview": "Avatar preview",
+      "avatarNoneAria": "No avatar"
     },
     "homeassistant": {
       "title": "Home Assistant",
@@ -2762,7 +2769,9 @@
       "holidayInclusiveHint": "Both days are included. For a single day off, use the same date twice.",
       "toastHolidaySaveFailed": "Holiday period could not be saved",
       "toastHolidayDeleteFailed": "Holiday period could not be deleted",
-      "holidaysMovedLink": "School holidays are under <link>Settings → Holidays</link>."
+      "holidaysMovedLink": "School holidays are under <link>Settings → Holidays</link>.",
+      "slotDeleteAria": "Delete lesson",
+      "slotAddAria": "New lesson, {day}, period {period}"
     },
     "holidays": {
       "title": "Holidays",
@@ -3221,7 +3230,8 @@
       "rewardAdd": "Add",
       "creaturesLinkTitle": "Creatures & rewards",
       "creaturesLinkDescription": "Creatures, task points and rewards now have their own page.",
-      "errorNoCreature": "This child has no creature switched on."
+      "errorNoCreature": "This child has no creature switched on.",
+      "deleteAccountAria": "Delete {name}’s account"
     },
     "news": {
       "title": "News sources",
@@ -4512,7 +4522,9 @@
         "start": "Start",
         "pause": "Pause",
         "fanSpeedLabel": "Suction power",
-        "fanSpeedDefault": "Standard"
+        "fanSpeedDefault": "Standard",
+        "stopAria": "Stop",
+        "dockAria": "Return to dock"
       },
       "weather": {
         "forecastHeading": "Forecast"
@@ -4909,7 +4921,9 @@
       "memberCount": "{count, plural, one {# member} other {# members}}",
       "openInCalendar": "Open the calendar",
       "openInTodos": "Open the to-dos",
-      "openInCameras": "Open the cameras"
+      "openInCameras": "Open the cameras",
+      "stepDownAria": "Lower {label}",
+      "stepUpAria": "Raise {label}"
     },
     "entityBrowser": {
       "searchPlaceholder": "Search devices…",
@@ -4927,7 +4941,8 @@
       "searchHint": "Try a different search term",
       "selectedCount": "{count} selected",
       "addCount": "{count, plural, one {Add #} other {Add #}}",
-      "domainHeading": "{label} ({count})"
+      "domainHeading": "{label} ({count})",
+      "addAria": "Add {name}"
     },
     "roomEntityBrowser": {
       "title": "Select entities",
@@ -6912,5 +6927,17 @@
     "shoppingAddItem": "Add item",
     "shoppingAddItemShort": "Add",
     "shoppingAddItemDescription": "Add a new item to the shopping list"
+  },
+  "colorNames": {
+    "blue": "Blue",
+    "pink": "Pink",
+    "purple": "Purple",
+    "green": "Green",
+    "orange": "Orange",
+    "cyan": "Cyan",
+    "yellow": "Yellow",
+    "red": "Red",
+    "slate": "Slate grey",
+    "custom": "Custom colour"
   }
 }

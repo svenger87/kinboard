@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
+import { presetColorName } from "@/lib/preset-colors";
 import { Rss, Plus, Pencil, Trash2, Copy, Check, Loader2, Info, RefreshCw, Users, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -92,6 +93,7 @@ const emptyForm = (): FeedFormState => ({
 
 export default function IcsSettingsPage() {
   const t = useTranslations("settings.ics");
+  const tColorNames = useTranslations("colorNames");
   const tReasons = useTranslations("settings.ics.testReasons");
   const tCommon = useTranslations("common");
   const intlLocale = useIntlLocale();
@@ -506,7 +508,7 @@ export default function IcsSettingsPage() {
               <Label>{t("colorLabel")}</Label>
               <div className="flex flex-wrap gap-2">
                 {PRESET_COLORS.map((c) => (
-                  <button
+                  <button aria-label={tColorNames(presetColorName(c))} aria-pressed={form.color === c}
                     key={c}
                     type="button"
                     onClick={() => setForm((f) => ({ ...f, color: c }))}

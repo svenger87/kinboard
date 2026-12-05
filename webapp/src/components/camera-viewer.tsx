@@ -29,6 +29,7 @@ import {
   type RtspRecovery,
 } from "@/lib/camera-live";
 import type { CameraConfig } from "@/types/home-assistant";
+import { pressable } from "@/lib/pressable";
 
 interface CameraViewerProps {
   camera: CameraConfig;
@@ -93,6 +94,7 @@ export function CameraViewer({
   onClose,
 }: CameraViewerProps) {
   const t = useTranslations("components.cameraViewer");
+  const tMedia = useTranslations("homeAutomation.cards.mediaPlayer");
   const { family } = useFamilyStore();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -578,7 +580,7 @@ export function CameraViewer({
       {!fullscreenOnly && (
         <div
           className={`rounded-2xl border bg-card overflow-hidden transition-all hover:border-primary/30 cursor-pointer group ${className}`}
-          onClick={() => setFullscreenOpen(true)}
+          {...pressable(() => setFullscreenOpen(true))}
         >
           {/* Camera Preview */}
           <div className="relative">
@@ -653,7 +655,7 @@ export function CameraViewer({
               </div>
               <div className="flex items-center gap-2">
                 {showsLiveVideo && (
-                  <Button
+                  <Button aria-label={isMuted ? tMedia("unmuteAria") : tMedia("muteAria")} aria-pressed={isMuted}
                     variant="outline"
                     size="sm"
                     onClick={() => setIsMuted(!isMuted)}

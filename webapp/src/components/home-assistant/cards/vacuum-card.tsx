@@ -183,7 +183,7 @@ export function VacuumCard({ card, entity }: VacuumCardProps) {
 
           {isPaused && (
             <>
-              <Button
+              <Button aria-label={t("start")}
                 size="sm"
                 variant="outline"
                 onClick={() => handleAction("start")}
@@ -196,7 +196,7 @@ export function VacuumCard({ card, entity }: VacuumCardProps) {
                   <Play className="size-4" />
                 )}
               </Button>
-              <Button
+              <Button aria-label={t("stopAria")}
                 size="sm"
                 variant="outline"
                 onClick={() => handleAction("stop")}
@@ -212,7 +212,7 @@ export function VacuumCard({ card, entity }: VacuumCardProps) {
           )}
 
           {(isCleaning || isPaused) && (
-            <Button
+            <Button aria-label={t("dockAria")}
               size="sm"
               variant="outline"
               onClick={() => handleAction("dock")}
