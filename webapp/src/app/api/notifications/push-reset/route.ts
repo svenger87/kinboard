@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
   const current = vapidKeyFingerprint(getPublicVapidKey());
   if (!current) return NextResponse.json({ devices: [] });
   try {
-    const supabase = createAdminClient() as any;
+    const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("push_subscriptions")
       .select("device_id, is_active, vapid_key_fingerprint, vapid_key_retired_at")
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
   const current = vapidKeyFingerprint(getPublicVapidKey());
   if (!current) return NextResponse.json({ ok: true });
   try {
-    const { error } = await (createAdminClient() as any)
+    const { error } = await createAdminClient()
       .from("push_subscriptions")
       .delete()
       .eq("family_id", auth.session.familyId)

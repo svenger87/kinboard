@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
   }
 
    
-  const supabase = createAdminClient() as any;
+  const supabase = createAdminClient();
 
   // Get pending notifications
   const { data: pending } = await supabase
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
     }
 
      
-    const supabase = createAdminClient() as any;
+    const supabase = createAdminClient();
 
     switch (action) {
       case "process": {
@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
 
         // Mark as processed
          
-        await (supabase as any)
+        await supabase
           .from("scheduled_notifications")
           .update({ processed: true })
           .in("id", pending.map((n: { id: string }) => n.id));

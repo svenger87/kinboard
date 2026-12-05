@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
   if (q.length < 2) return NextResponse.json({ results: [] });
 
   const supabase = createAdminClient();
-  const { data: catalogRows, error } = await (supabase as any)
+  const { data: catalogRows, error } = await supabase
     .from("item_catalog")
     .select("name, image_url, source")
     .ilike("name", `%${q}%`)
