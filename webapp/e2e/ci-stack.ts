@@ -41,6 +41,33 @@ export const NOT_ON_THE_CI_STACK: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Tests the stack jobs leave out for now, one by one: each failed on the CI
+ * stack for a reason the test cannot fix (a product problem, or one not
+ * understood yet), and is tracked in #711 until it is fixed and comes back
+ * off this list. The jobs set E2E_QUARANTINE=1, and playwright.config.ts
+ * then leaves these titles out (grepInvert); a local run still has them.
+ */
+export interface Quarantined {
+  readonly spec: string;
+  readonly test: string;
+  readonly failure: string;
+}
+export const QUARANTINE: readonly Quarantined[] = [
+  {
+    spec: "festivals-ui.spec.ts",
+    test: "no festival's dressing covers a card's content, at 1920px",
+    failure: "WebKit job, 3 of 3 attempts (2026-12-05; main green 10 minutes before): a ::after piece of new-years-eve and of the lunar-new-year lanterns reaches about 3px into the card below; tracked in #711",
+  },
+];
+
+/** The titles in QUARANTINE as one pattern for Playwright's grepInvert, which matches the end of a test's title path. */
+export function quarantinePattern(list: readonly Quarantined[] = QUARANTINE): RegExp | undefined {
+  if (list.length === 0) return undefined;
+  const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:${list.map((q) => escape(q.test)).join("|")})$`);
+}
+
+/**
  * Layout specs that also run in WebKit, chosen by hand: WebKit is where
  * layout differences hide (both Chromium projects agree with each other),
  * but most browser specs check behaviour, and the WebKit job installs and

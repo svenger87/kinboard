@@ -102,8 +102,17 @@ async function screen(browser: Browser, device: string, viewport = WALL): Promis
   return { context, page };
 }
 
-/** Nothing wider than the screen, and every cell inside the card and clear of the others. */
+/**
+ * Nothing wider than the screen, and every cell inside the card and clear of
+ * the others, once the layout has settled: in WebKit the card can still be
+ * growing round its cells when they are first counted (2026-12-05: cell 3's
+ * bottom at 966 under a card ending at 792, tidy on the retry).
+ */
 async function expectTidy(page: Page, card: Locator, cells: Locator) {
+  await expect(async () => checkTidy(page, card, cells)).toPass({ timeout: 10_000 });
+}
+
+async function checkTidy(page: Page, card: Locator, cells: Locator) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, "no horizontal scroll").toBeLessThanOrEqual(0);
   const box = (await card.boundingBox())!;

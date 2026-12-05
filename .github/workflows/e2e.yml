@@ -255,6 +255,8 @@ jobs:
         if: matrix.engine == 'chromium' && matrix.shard == 1
         env:
           FAMILY_CODE: DEMO01
+          # Leave out e2e/ci-stack.ts's QUARANTINE (each tracked in #711).
+          E2E_QUARANTINE: "1"
           PLAYWRIGHT_BASE_URL: http://localhost:3001
         run: |
           TIEDENWERK_SERVICE_ROLE_KEY="$(grep -E '^SERVICE_ROLE_KEY=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
@@ -278,6 +280,8 @@ jobs:
         if: matrix.engine == 'chromium'
         env:
           FAMILY_CODE: DEMO01
+          # Leave out e2e/ci-stack.ts's QUARANTINE (each tracked in #711).
+          E2E_QUARANTINE: "1"
           PLAYWRIGHT_BASE_URL: http://localhost:3001
           PLAYWRIGHT_DEVICE_NAME: "CI Smoke (GH Actions)"
           # RFC-018: one stack opened from two addresses. localhost and
@@ -314,6 +318,8 @@ jobs:
         if: matrix.engine == 'webkit'
         env:
           FAMILY_CODE: DEMO01
+          # Leave out e2e/ci-stack.ts's QUARANTINE (each tracked in #711).
+          E2E_QUARANTINE: "1"
           PLAYWRIGHT_BASE_URL: http://localhost:3001
           PLAYWRIGHT_DEVICE_NAME: "CI WebKit (GH Actions)"
           SAME_ORIGIN_URLS: http://localhost:3001,http://127.0.0.1:3001

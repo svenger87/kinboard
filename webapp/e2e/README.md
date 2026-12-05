@@ -92,7 +92,11 @@ layout specs in WebKit. A new spec runs there without being registered. One
 that needs something the CI stack doesn't have (a real Home Assistant, a dev
 server, a database it may empty) goes into `NOT_ON_THE_CI_STACK` with the
 reason; `ci-stack.spec.ts` fails on a spec that is in neither, and on a
-spec named in the workflow by hand.
+spec named in the workflow by hand. A single test that fails on the CI stack
+for a reason the test cannot fix (a product problem, or one not understood
+yet) goes into `QUARANTINE` there, with what it showed and "tracked in #711";
+the stack jobs set `E2E_QUARANTINE=1` and leave it out, a local run keeps it.
+It comes off the list with the fix.
 
 ## Writing a spec
 

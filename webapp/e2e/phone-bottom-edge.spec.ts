@@ -62,10 +62,15 @@ function measure(page: Page) {
     let box: HTMLElement | null = button.parentElement;
     while (box && !box.className.toString().includes("border-t")) box = box.parentElement;
     const bar = box!.getBoundingClientRect();
+    // The navigation along the screen's bottom edge: a fixed nav on screen
+    // that reaches the bottom. Others (one off screen, one at the top) are
+    // not it; counting them measured 293px and 524px with the bar visibly on it.
     const navs = Array.from(document.querySelectorAll<HTMLElement>("nav")).filter((n) => {
       const cs = getComputedStyle(n);
-      return cs.position === "fixed" && cs.display !== "none" && n.getBoundingClientRect().height > 0;
+      const r = n.getBoundingClientRect();
+      return cs.position === "fixed" && cs.display !== "none" && r.height > 0 && r.top < innerHeight && r.bottom >= innerHeight - 1;
     });
+    if (navs.length === 0) throw new Error("no navigation along the bottom edge");
     const navTop = Math.min(...navs.map((n) => n.getBoundingClientRect().top));
     // The page's cards (ui/card: rounded-2xl, elev-md); the bar is none of them.
     const cards = Array.from(document.querySelectorAll<HTMLElement>("#main-content .rounded-2xl.elev-md"));
@@ -75,9 +80,6 @@ function measure(page: Page) {
 }
 
 test("the Re-sync bar sits on the navigation at the top of the page and at its end", async ({ page }, testInfo) => {
-  // Under the desktop project on CI's stack the measured gap is 293px while
-  // the screenshot shows the bar on the navigation; the phone run passes.
-  test.skip(testInfo.project.name !== "mobile", "needs investigation: on a desktop viewport the measurement disagrees with the screenshot, tracked in #711");
   test.setTimeout(90_000);
   await establishSession(page, code, `${P}device-${testInfo.project.name}`);
   await page.goto("/settings/homeassistant", { waitUntil: "domcontentloaded" });

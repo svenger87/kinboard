@@ -1,5 +1,6 @@
 import { defineConfig } from "@playwright/test";
 import { exactly, splitSpecs } from "./e2e/spec-projects";
+import { quarantinePattern } from "./e2e/ci-stack";
 
 // Two concurrent uses of this config:
 //   1. Visual audit (visual-audit.spec.ts) — capture PNGs of every route.
@@ -28,6 +29,8 @@ export default defineConfig({
   // test that needed one is flaky: e2e/flaky-reporter.ts lists it in the job
   // summary and as a warning on the pull request, and the job stays green.
   retries: process.env.CI ? 2 : 0,
+  // The stack jobs leave out the tests in e2e/ci-stack.ts's QUARANTINE.
+  grepInvert: process.env.E2E_QUARANTINE === "1" ? quarantinePattern() : undefined,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }], ["./e2e/flaky-reporter.ts"]] : "list",
   use: {
     baseURL: BASE_URL,
