@@ -11,6 +11,8 @@
  * wrong; the family's zone turns it into the app's own convention here.
  */
 
+import { UUID_RE } from "@/lib/uuid";
+
 /** Same bound as the read window: longer is a mistake, not an event. */
 export const MAX_EVENT_DAYS = 370;
 
@@ -34,7 +36,6 @@ export interface EventInput {
   personId?: string | null;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -114,7 +115,7 @@ export function isFamilyTimeZone(timeZone: unknown): timeZone is string {
 /** The same words `familyPersonId` uses for a malformed id. */
 const PERSON_ID_ERROR = "`person_id` must be a uuid or null";
 function isPersonIdShape(value: unknown): value is string | null {
-  return value === null || (typeof value === "string" && UUID.test(value));
+  return value === null || (typeof value === "string" && UUID_RE.test(value));
 }
 
 export type EventInputResult = { ok: true; value: EventInput } | { ok: false; error: string };
@@ -125,7 +126,7 @@ export function parseEventInput(body: Record<string, unknown>, timeZone: string)
   const title = typeof body.title === "string" ? body.title.trim() : "";
   if (!title || title.length > 300) return fail("`title` is required and at most 300 characters");
   const calendarId = typeof body.calendar_id === "string" ? body.calendar_id : "";
-  if (!UUID.test(calendarId)) return fail("`calendar_id` must be a calendar ID");
+  if (!UUID_RE.test(calendarId)) return fail("`calendar_id` must be a calendar ID");
   if (body.all_day !== undefined && typeof body.all_day !== "boolean") return fail("`all_day` must be a boolean");
   if (body.description !== undefined && (typeof body.description !== "string" || body.description.length > 2000)) {
     return fail("`description` must be a string of at most 2000 characters");

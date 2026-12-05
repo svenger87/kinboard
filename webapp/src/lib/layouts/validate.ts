@@ -10,6 +10,7 @@ import { gridFor, GRID } from "./grid";
 import { HOME_WIDGETS, SAVER_WIDGETS, widgetsFor } from "./widgets";
 import { homeMin } from "./home-size";
 import type { HomeWidgetKey, LayoutItem, SaverWidgetKey, Surface, TextSize } from "./types";
+import { UUID_RE } from "@/lib/uuid";
 
 export type LayoutError =
   | "unknown_widget"
@@ -26,7 +27,6 @@ export type ValidateResult<K extends string = SaverWidgetKey> =
   | { ok: false; error: LayoutError; itemId?: string };
 
 const TEXT_SIZES: readonly string[] = ["S", "M", "L", "XL"];
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (error: LayoutError, itemId?: string) => ({ ok: false as const, error, itemId });
 
 /** The person a Home item is for, or undefined for a widget shown for everyone. */
@@ -93,7 +93,7 @@ export function validateItems(
     }
     if (surface === "home" && item.options && Object.hasOwn(item.options, "personId")) {
       const p = item.options.personId;
-      if (!HOME_WIDGETS[item.widget as HomeWidgetKey].perChild || typeof p !== "string" || !UUID.test(p)) {
+      if (!HOME_WIDGETS[item.widget as HomeWidgetKey].perChild || typeof p !== "string" || !UUID_RE.test(p)) {
         return fail("bad_person", id);
       }
     }

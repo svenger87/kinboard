@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { UUID_RE } from "../src/lib/uuid";
 
 /**
  * Both proxies build their URL as `<trusted base from settings>/<path>/<id>`,
@@ -18,7 +19,8 @@ const ha = readFileSync(join(__dirname, "..", "src", "app", "api", "homeassistan
 const immich = readFileSync(join(__dirname, "..", "src", "app", "api", "immich", "image", "route.ts"), "utf8");
 
 const HA_ENTITY = /^[a-z0-9_]+\.[a-z0-9_]+$/;
-const IMMICH_UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+// The route checks with the shared row-id pattern (lib/uuid.ts); see the source check below.
+const IMMICH_UUID = UUID_RE;
 
 test.describe("Home Assistant entity ids", () => {
   test("real entity ids still pass", () => {
@@ -87,6 +89,8 @@ test.describe("Immich asset ids", () => {
     const guard = immich.indexOf("invalid asset_id");
     expect(guard).toBeGreaterThan(-1);
     expect(guard).toBeLessThan(immich.indexOf("/api/assets/"));
+    // The pattern tested above is the one the route checks with.
+    expect(immich).toContain("if (!UUID_RE.test(assetId))");
   });
 
   test("size is restricted to the three Immich understands", () => {

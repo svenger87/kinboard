@@ -5,8 +5,8 @@
  */
 import { isValidTimeZone } from "@/lib/integration-event-input";
 import { dayFromKey, parseRepeatRule, wallParts, type RepeatRule } from "@/lib/event-repeat";
+import { UUID_RE } from "@/lib/uuid";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** An occurrence lasts at most this long; a series of month-long events is not one. */
 export const MAX_SPAN_MS = 31 * 86_400_000;
 
@@ -43,7 +43,7 @@ export function parseSeriesFields(body: Record<string, unknown>): Parsed<SeriesF
   const location = optionalText(body.location, 500);
   if (location === false) return fail("location must be text (at most 500 characters)");
   const personId = body.person_id ?? null;
-  if (personId !== null && (typeof personId !== "string" || !UUID.test(personId))) return fail("person_id must be an id");
+  if (personId !== null && (typeof personId !== "string" || !UUID_RE.test(personId))) return fail("person_id must be an id");
   return {
     ok: true,
     value: { title, ...(sent ? { description } : {}), location, personId: personId as string | null },
@@ -82,7 +82,7 @@ export function parseSeriesCreate(body: unknown): Parsed<{
 }> {
   if (!body || typeof body !== "object") return fail("a JSON body is required");
   const b = body as Record<string, unknown>;
-  if (typeof b.calendar_id !== "string" || !UUID.test(b.calendar_id)) return fail("calendar_id must be an id");
+  if (typeof b.calendar_id !== "string" || !UUID_RE.test(b.calendar_id)) return fail("calendar_id must be an id");
   if (!isValidTimeZone(b.time_zone)) return fail("time_zone must be a time zone name");
   const fields = parseSeriesFields(b);
   if (!fields.ok) return fields;
@@ -116,7 +116,7 @@ export function parseSeriesUpdate(body: unknown, timeZone: string): Parsed<{
 }> {
   if (!body || typeof body !== "object") return fail("a JSON body is required");
   const b = body as Record<string, unknown>;
-  if (typeof b.occurrence_id !== "string" || !UUID.test(b.occurrence_id)) return fail("occurrence_id must be an id");
+  if (typeof b.occurrence_id !== "string" || !UUID_RE.test(b.occurrence_id)) return fail("occurrence_id must be an id");
   const fields = parseSeriesFields(b);
   if (!fields.ok) return fields;
   const timing = parseSeriesTiming(b);

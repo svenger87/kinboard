@@ -18,6 +18,7 @@ import { getPushTranslator } from "@/lib/notifications/messages";
 import { getFamilyLocale } from "@/lib/family-locale";
 import type { Message } from "@/types/database";
 import { clientLabel } from "@/lib/home/action-requests";
+import { UUID_RE } from "@/lib/uuid";
 
 export const MAX_MESSAGE_BODY = 200;
 
@@ -257,7 +258,7 @@ export async function isTrustNotice(
   id: string,
   db: ReturnType<typeof createAdminClient> = createAdminClient(),
 ): Promise<boolean> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return false;
+  if (!UUID_RE.test(id)) return false;
   const { data, error } = await db
     .from("messages")
     .select("action_request_id")
@@ -282,7 +283,6 @@ type MessageDb = ReturnType<typeof createAdminClient>;
 export const RECENT_MESSAGES = 20;
 
 const MESSAGE_COLUMNS = "id, body, created_at, sender_label, sender_device_id, acknowledged_at";
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type MessageRow = {
   id: string;

@@ -36,6 +36,7 @@
 import { createAdminClient } from "@/lib/db/server";
 import { familyDateKey } from "@/lib/family-time";
 import { asJson } from "@/lib/db/json";
+import { UUID_RE } from "@/lib/uuid";
 
 // ── the wire shape ───────────────────────────────────────────────────────────
 
@@ -70,7 +71,6 @@ export interface LedgerSyncRequest {
   allowMassDelete: boolean;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isRealDate(value: string): boolean {
@@ -116,7 +116,7 @@ export function parseLedgerSyncBody(body: unknown, today: string):
       return { ok: false, error: "each account must be an object" };
     }
     const a = rawAccount as Record<string, unknown>;
-    if (typeof a.account_id !== "string" || !UUID.test(a.account_id)) {
+    if (typeof a.account_id !== "string" || !UUID_RE.test(a.account_id)) {
       return { ok: false, error: "account_id must be the id of a pocket money account (GET /pocket-money)" };
     }
     const accountId = a.account_id.toLowerCase();

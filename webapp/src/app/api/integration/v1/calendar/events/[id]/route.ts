@@ -15,10 +15,9 @@ import { isRecurrenceInstance } from "@/lib/caldav-serialize";
 import { parseEventPatch } from "@/lib/integration-event-input";
 import { familyTimeZone } from "@/lib/family-time";
 import { familyPersonId } from "@/lib/integration-tasks";
+import { UUID_RE } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** What the response shows: the same shape POST answers with. */
 const RESPONSE_COLUMNS = ["id", "calendar_id", "title", "description", "start_at", "end_at", "all_day", "starts_on", "ends_on", "location", "person_id"] as const;

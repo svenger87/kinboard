@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { withIntegrationAuth } from "@/lib/integration-route";
 import { logApiError } from "@/lib/api-error";
 import { RESTORE_TYPES, isRestoreType, restoreDeletedItem } from "@/lib/integration-recycle-bin";
+import { UUID_RE } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * POST /api/integration/v1/recycle-bin/{type}/{id}/restore

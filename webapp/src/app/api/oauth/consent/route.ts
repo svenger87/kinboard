@@ -12,10 +12,9 @@ import { decideConsent, type ConsentDeps } from "@/lib/oauth/consent";
 import { logApiError } from "@/lib/api-error";
 import { assistantsEnabledFor } from "@/lib/oauth/enabled";
 import type { AuthRequest } from "@/lib/oauth/types";
+import { UUID_RE } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function pending(r: AuthRequest | null, now: Date): r is AuthRequest {
   return !!r && !r.familyId && !r.usedAt && new Date(r.expiresAt).getTime() > now.getTime();
@@ -56,7 +55,7 @@ export async function GET(request: NextRequest) {
   const disabled = await assistantsDisabled(auth.session.familyId);
   if (disabled) return disabled;
   const id = request.nextUrl.searchParams.get("request") ?? "";
-  if (!UUID.test(id)) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  if (!UUID_RE.test(id)) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (!cookieMatches(request, id)) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const r = await createOAuthStore().getAuthRequest(id);
   if (!pending(r, new Date())) return NextResponse.json({ error: "not_found" }, { status: 404 });
@@ -96,7 +95,7 @@ export async function POST(request: NextRequest) {
   if (disabled) return disabled;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const id = typeof body?.request === "string" ? body.request : "";
-  if (!UUID.test(id)) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  if (!UUID_RE.test(id)) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (!cookieMatches(request, id)) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
   const now = new Date();

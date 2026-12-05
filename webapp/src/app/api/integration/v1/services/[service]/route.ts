@@ -25,6 +25,7 @@ import {
 import { addShoppingItemFromText } from "@/lib/shopping-enrich";
 import { createServiceTask } from "@/lib/integration-tasks";
 import { addPocketMoneyService } from "@/lib/pocket-money/service";
+import { UUID_RE } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
 
@@ -117,8 +118,6 @@ function text(value: unknown, max = 500): string | null {
   if (t.length === 0 || t.length > max) return null;
   return t;
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Exported for the spec, which calls a service's handler directly. */
 export const SERVICES: Record<string, ServiceDef> = {
@@ -223,7 +222,7 @@ export const SERVICES: Record<string, ServiceDef> = {
         // Only a value shaped like a UUID may reach the `or` filter: it is
         // interpolated into PostgREST's filter syntax, where a comma or a
         // parenthesis in free text would change the filter's meaning.
-        query = UUID.test(attentionId)
+        query = UUID_RE.test(attentionId)
           ? query.or(`item_key.eq.${attentionId},id.eq.${attentionId}`)
           : query.eq("item_key", attentionId);
       } else {

@@ -5,8 +5,9 @@
  * without a database, applied by the route.
  */
 
+import { UUID_RE } from "@/lib/uuid";
+
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
@@ -63,7 +64,7 @@ export function parseMealEntryInput(body: Record<string, unknown>): MealEntryInp
   const value: MealEntryInput = { date, mealType: mealType as MealType };
 
   if (hasRecipe) {
-    if (typeof body.recipe_id !== "string" || !UUID.test(body.recipe_id)) {
+    if (typeof body.recipe_id !== "string" || !UUID_RE.test(body.recipe_id)) {
       return fail("`recipe_id` must be a recipe ID");
     }
     value.recipeId = body.recipe_id;

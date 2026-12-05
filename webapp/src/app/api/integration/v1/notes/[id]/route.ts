@@ -4,10 +4,9 @@ import { destructiveLimitResponse } from "@/lib/integration-limits";
 import { createAdminClient } from "@/lib/db/server";
 import { logApiError } from "@/lib/api-error";
 import { notePatch, notePatchRefusal } from "@/lib/note-patch";
+import { UUID_RE } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * PATCH/DELETE /api/integration/v1/notes/{id}

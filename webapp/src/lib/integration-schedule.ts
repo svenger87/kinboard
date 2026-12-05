@@ -1,14 +1,13 @@
 import { createAdminClient } from "@/lib/db/server";
 import { isRealDate } from "@/lib/integration-meal-input";
 import { loadTimetables, schoolOn, type SchoolDb } from "@/lib/school-days";
+import { UUID_RE } from "@/lib/uuid";
 
 /**
  * `GET /schedule` for assistants (RFC-012 §4): the school timetable, read
  * only. Without `day`, each child's lessons per weekday; with `day`, who has
  * school that date — nobody on a holiday or a weekend, with the reason.
  */
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type ScheduleResult =
   | { status: 200; body: Record<string, unknown> }

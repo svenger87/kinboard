@@ -10,6 +10,7 @@ import {
   type ApiKeySource,
   type ApiKeysStatus,
 } from "@/lib/api-key-status";
+import { UUID_RE } from "@/lib/uuid";
 
 /**
  * The resolver for the three install keys (RFC-023 §4.4): the family's own
@@ -88,8 +89,6 @@ export async function resolveGoogleClient(familyId: string, deps?: ResolveDeps):
   return { clientId: values[0], clientSecret: values[1], source };
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** Which family a device belongs to; null when there is no such device. Throws when the read fails. */
 export type DeviceFamilyLoader = (deviceId: string) => Promise<string | null>;
 
@@ -135,7 +134,7 @@ export async function presenceSensorToken(
   }: ResolveDeps & { deviceFamily?: DeviceFamilyLoader; anyFamilyToken?: () => Promise<boolean> } = {},
 ): Promise<string | null> {
   let stored: Record<string, unknown> | null = null;
-  if (typeof deviceId === "string" && UUID.test(deviceId) && (await anyFamilyToken())) {
+  if (typeof deviceId === "string" && UUID_RE.test(deviceId) && (await anyFamilyToken())) {
     const familyId = await deviceFamily(deviceId);
     if (familyId) stored = await load(familyId, "presence_sensor");
   }

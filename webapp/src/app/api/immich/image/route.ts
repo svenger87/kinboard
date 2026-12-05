@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getMergedSetting } from "@/lib/integration-secrets";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { connectTimeout } from "@/lib/connect-timeout";
+import { UUID_RE } from "@/lib/uuid";
 
 interface ImmichSettings {
   url: string;
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
   // Same reasoning as the Home Assistant camera proxy: this id lands in the
   // path of a request carrying the family's Immich API key, so it has to be
   // an asset id and nothing else. Immich asset ids are UUIDs.
-  if (!/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(assetId)) {
+  if (!UUID_RE.test(assetId)) {
     return NextResponse.json({ error: "invalid asset_id" }, { status: 400 });
   }
 
