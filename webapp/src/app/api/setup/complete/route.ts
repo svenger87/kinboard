@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
 
   const supabase = createAdminClient();
    
-  const { error } = await (supabase as any)
+  const { error } = await supabase
     .from("families")
     .update({ setup_completed: true })
     .eq("id", familyId);

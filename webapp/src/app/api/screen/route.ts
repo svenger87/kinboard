@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
   const { familyId, deviceId } = auth.session;
   if (!deviceId) return new NextResponse(null, { status: 204 });
 
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const screen = { ...parsed.screen, reportedAt: new Date().toISOString() };
   const { data, error } = await db
     .from("devices")

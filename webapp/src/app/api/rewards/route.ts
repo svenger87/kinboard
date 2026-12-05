@@ -24,9 +24,10 @@ export async function POST(request: NextRequest) {
   const parsed = parseReward(body ?? {}, false);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("point_rewards")
-    .insert({ ...parsed.fields, family_id: auth.session.familyId })
+    // A full parse (partial: false) sets title and cost_points or refuses.
+    .insert({ ...parsed.fields, title: parsed.fields.title!, cost_points: parsed.fields.cost_points!, family_id: auth.session.familyId })
     .select()
     .single();
   if (error) {

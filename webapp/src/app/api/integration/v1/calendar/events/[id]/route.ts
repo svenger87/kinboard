@@ -106,7 +106,7 @@ export async function PATCH(
         }
       }
 
-      const { data: updated, error } = await (createAdminClient() as any)
+      const { data: updated, error } = await createAdminClient()
         .from("events")
         .update(columns)
         .eq("id", event.id)
@@ -157,7 +157,7 @@ export async function DELETE(
         return NextResponse.json({ error: verdict.error, code: verdict.code, sync }, { status: verdict.status });
       }
 
-      const { error } = await (createAdminClient() as any)
+      const { error } = await createAdminClient()
         .from("events")
         .delete()
         .eq("id", event.id)

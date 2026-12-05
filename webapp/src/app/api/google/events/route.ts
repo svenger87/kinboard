@@ -210,7 +210,7 @@ export async function POST(request: NextRequest) {
     if (event_id && createdEvent.id) {
       const owned = await loadOwnedEvent(supabase, family_id, event_id);
       if (owned) {
-        await (supabase as any)
+        await supabase
           .from("events")
           .update({ google_event_id: createdEvent.id })
           .eq("id", event_id);

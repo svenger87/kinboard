@@ -21,10 +21,10 @@ export function useTodoHistory(fromKey: string, toKey: string, options?: { enabl
     enabled: Boolean(familyId) && (options?.enabled ?? true) && fromKey <= toKey,
     queryFn: async (): Promise<TodoHistory> => {
       const supabase = createClient();
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("todo_occurrences")
         .select("todo_id,day,person_id,status")
-        .eq("family_id", familyId)
+        .eq("family_id", familyId!) // enabled only with a family
         .gte("day", fromKey)
         .lte("day", toKey);
       if (error) throw error;
@@ -47,10 +47,10 @@ export function useTodoEvents(limit: number) {
     enabled: Boolean(familyId),
     queryFn: async (): Promise<TodoEvent[]> => {
       const supabase = createClient();
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("todo_events")
         .select("*")
-        .eq("family_id", familyId)
+        .eq("family_id", familyId!) // enabled only with a family
         .order("at", { ascending: false })
         .limit(limit);
       if (error) throw error;

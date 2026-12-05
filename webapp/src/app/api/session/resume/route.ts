@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
 
   const userAgent = request.headers.get("user-agent") ?? null;
 
-  await (supabase as any)
+  await supabase
     .from("devices")
     .update({
       last_seen: new Date().toISOString(),

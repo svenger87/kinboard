@@ -141,7 +141,7 @@ export async function searchEvents(
  * database error.
  */
 export async function familyCalendarIds(db: SearchDb, familyId: string): Promise<string[]> {
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("calendars")
     .select("id")
     .eq("family_id", familyId)
@@ -207,7 +207,7 @@ export async function eventsOverlappingPage(
 ): Promise<{ events: ListedEvent[]; has_more: boolean }> {
   if (calendarIds.length === 0) return { events: [], has_more: false };
   const padded = paddedWindow(start, end);
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("events")
     .select(LISTED_EVENT_COLUMNS)
     .in("calendar_id", calendarIds)

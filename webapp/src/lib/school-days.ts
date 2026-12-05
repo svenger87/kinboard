@@ -74,13 +74,13 @@ export async function fetchSchoolBreaks(
   db: SchoolDb = createAdminClient(),
 ): Promise<SignalSchoolBreak[]> {
   const [stored, calendarEvents, settings] = await Promise.all([
-    (db as any)
+    db
       .from("school_holidays")
       .select("name, starts_on, ends_on, source, hidden")
       .eq("family_id", familyId)
       .lte("starts_on", to)
       .gte("ends_on", from),
-    (db as any)
+    db
       .from("events")
       .select("title, start_at, end_at, all_day, starts_on, ends_on, calendars!inner(family_id, is_holidays)")
       .eq("calendars.family_id", familyId)
@@ -90,7 +90,7 @@ export async function fetchSchoolBreaks(
       .or(VISIBLE_CALENDARS, { referencedTable: "calendars" })
       // All-day events by their dates (#733), others by their instants.
       .or(overlapFilter({ firstDay: from, lastDay: to, start: `${from}T00:00:00Z`, end: `${to}T23:59:59Z` })),
-    (db as any)
+    db
       .from("settings")
       .select("key, value")
       .eq("family_id", familyId)
@@ -213,14 +213,14 @@ export async function loadTimetables(
   options: { dayOfWeek?: number; personId?: string } = {},
   db: SchoolDb = createAdminClient(),
 ): Promise<ChildLessons[]> {
-  let peopleQuery = (db as any)
+  let peopleQuery = db
     .from("people")
     .select("id, name, is_child")
     .eq("family_id", familyId)
     .is("deleted_at", null);
   if (options.personId) peopleQuery = peopleQuery.eq("id", options.personId);
 
-  let scheduleQuery = (db as any)
+  let scheduleQuery = db
     .from("schedules")
     .select("person_id, day_of_week, time_slots")
     .eq("family_id", familyId);

@@ -98,7 +98,7 @@ export function useUpdateNotificationPreferences() {
       };
 
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("notification_preferences")
         .upsert(upsertData, { onConflict: "family_id,device_id" })
         .select()

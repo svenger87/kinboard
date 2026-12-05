@@ -21,7 +21,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   // one the reward already has, which may predate the picker.
   let storedIcon: string | null = null;
   if (typeof body?.icon === "string") {
-    const { data: current } = await (createAdminClient() as any)
+    const { data: current } = await createAdminClient()
       .from("point_rewards")
       .select("icon")
       .eq("id", id)
@@ -32,7 +32,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const parsed = parseReward(body ?? {}, true, { storedIcon });
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("point_rewards")
     .update(parsed.fields)
     .eq("id", id)
@@ -56,7 +56,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (locked) return locked;
   if (!UUID.test(id)) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("point_rewards")
     .delete()
     .eq("id", id)
