@@ -39,7 +39,9 @@ import { isReferenced, referenceAnswer, type ReferenceAnswer } from "@/lib/files
  *  - any file in the folder of a family the database does not hold (by the
  *    folder's name, migrations/123_stored_file_family_ids.sql): files
  *    copied in for another server's family, a deleted family's leftovers,
- *    the old family id a JSON restore's rows still point at. A file in an
+ *    the old family id a JSON restore's rows still point at -- except a
+ *    family written down when it was deleted (noteDeletedFamily), whose
+ *    leftovers each night removes as removeFamilyFiles would. A file in an
  *    existing family's folder is the sweep's whatever its age, so pictures
  *    left over from before the sweep go too, by the same two runs;
  *  - anything outside `<FILES_DIR>/<bucket>/<family id>/…` of the app's own
@@ -64,6 +66,12 @@ import { isReferenced, referenceAnswer, type ReferenceAnswer } from "@/lib/files
  * what a database restored from an older dump looks like on a small
  * install. Up to TINY_INSTALL files in all, that last rule lets one file go
  * a run instead, so a household with two or three pictures is still tidied.
+ * The backlog -- files older than the record that the first run after it
+ * already found unreferenced -- is left out of those two counts and goes
+ * BACKLOG_BATCH a night on nights the rest passed them: an install with
+ * years of leftovers converges instead of refusing every night. A database
+ * that answers short later makes files unreferenced that were not so then,
+ * and those are judged with everything else.
  * FILES_SWEEP_MAX_REMOVALS lets one named night past the last two
  * (removalOverride). Files are listed first and the references read after,
  * so a row written meanwhile is in the answer. Each removal stands on its
@@ -99,6 +107,16 @@ export const SMALL_REMOVALS = 20;
  * run where more than half of them are due removes nothing.
  */
 export const TINY_INSTALL = 3;
+/**
+ * How many files of the backlog from before the sweep -- unreferenced already
+ * when it first looked, in the folder of a family that exists -- one night
+ * removes, besides what the rules above let go. Small on purpose: if the
+ * database was already wrong on the update night, it is what a night can
+ * lose, and the log says each night how many went.
+ */
+export const BACKLOG_BATCH = 20;
+/** When the nightly run starts, server time (purge-recycle-bin in lib/schedule/jobs.ts). */
+export const NIGHTLY_RUN = { hour: 3, minute: 30 } as const;
 /** How far the clock may read behind a recorded time before a run refuses. */
 export const CLOCK_SLACK_MS = 5 * 60_000;
 
@@ -262,6 +280,16 @@ export interface SweepState {
   lastRun: number;
   /** Unreferenced files, and when a run first found them so. */
   candidates: Record<string, number>;
+  /**
+   * The first run after the record that listed the candidates; null until
+   * one has. What it found unreferenced among files older than the record
+   * is the backlog from before the sweep (see BACKLOG_BATCH).
+   */
+  firstListedAt: number | null;
+  /** Whether the backlog's size has been logged. */
+  backlogNoted: boolean;
+  /** Families deleted while their files could not all be removed: retried each night. */
+  deletedFamilies: string[];
 }
 
 /** The state; null when there is none (or it was deleted). Throws on a file it cannot read. */
@@ -273,7 +301,10 @@ export async function readState(root: string): Promise<SweepState | null> {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
   }
-  const parsed = JSON.parse(text) as { recorded_at?: unknown; last_run?: unknown; candidates?: unknown };
+  const parsed = JSON.parse(text) as {
+    recorded_at?: unknown; last_run?: unknown; candidates?: unknown;
+    first_listed_at?: unknown; backlog_noted?: unknown; deleted_families?: unknown;
+  };
   const recordedAt = typeof parsed.recorded_at === "string" ? Date.parse(parsed.recorded_at) : NaN;
   // A state from before last_run was written: its recorded_at stands in.
   const lastRun = parsed.last_run === undefined ? recordedAt
@@ -283,9 +314,22 @@ export async function readState(root: string): Promise<SweepState | null> {
       Object.values(c).some((t) => typeof t !== "string" || !Number.isFinite(Date.parse(t)))) {
     throw new Error(`${STATE_FILE} is not a file sweep state`);
   }
+  // Fields added later: a state without them reads as before.
+  const firstListedAt = parsed.first_listed_at === undefined || parsed.first_listed_at === null ? null
+    : typeof parsed.first_listed_at === "string" ? Date.parse(parsed.first_listed_at) : NaN;
+  const deleted = parsed.deleted_families ?? [];
+  if ((firstListedAt !== null && !Number.isFinite(firstListedAt)) ||
+      (parsed.backlog_noted !== undefined && typeof parsed.backlog_noted !== "boolean") ||
+      !Array.isArray(deleted) || deleted.some((id) => !isUuid(id))) {
+    throw new Error(`${STATE_FILE} is not a file sweep state`);
+  }
   const candidates: Record<string, number> = {};
   for (const [name, t] of Object.entries(c as Record<string, string>)) candidates[name] = Date.parse(t);
-  return { recordedAt, lastRun, candidates };
+  return {
+    recordedAt, lastRun, candidates, firstListedAt,
+    backlogNoted: parsed.backlog_noted === true,
+    deletedFamilies: (deleted as string[]).map((id) => id.toLowerCase()),
+  };
 }
 
 async function writeState(root: string, state: SweepState): Promise<void> {
@@ -298,6 +342,9 @@ async function writeState(root: string, state: SweepState): Promise<void> {
       "and restarts every file's wait.",
     recorded_at: new Date(state.recordedAt).toISOString(),
     last_run: new Date(state.lastRun).toISOString(),
+    first_listed_at: state.firstListedAt === null ? null : new Date(state.firstListedAt).toISOString(),
+    backlog_noted: state.backlogNoted,
+    deleted_families: state.deletedFamilies,
     candidates: Object.fromEntries(
       Object.entries(state.candidates).sort(([a], [b]) => a.localeCompare(b)).map(([k, t]) => [k, new Date(t).toISOString()]),
     ),
@@ -349,11 +396,24 @@ export function clockRefusal(
  * template or an env file cannot switch the limits off for good. `note` is
  * what to log, on every run while the variable is set at all.
  */
+/** The server's date at `t`, YYYY-MM-DD: what FILES_SWEEP_MAX_REMOVALS names. */
+export function serverDate(t: number): string {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** The server's date of the first nightly run after `now`: what to write into the override. */
+export function nextRunDate(now: number): string {
+  const d = new Date(now);
+  const run = new Date(d.getFullYear(), d.getMonth(), d.getDate(), NIGHTLY_RUN.hour, NIGHTLY_RUN.minute);
+  if (run.getTime() <= now) run.setDate(run.getDate() + 1);
+  return serverDate(run.getTime());
+}
+
 export function removalOverride(value: string | undefined, now: number): { maxRemovals?: number; note: string | null } {
   const raw = value?.trim();
   if (!raw) return { note: null };
-  const d = new Date(now);
-  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = serverDate(now);
   const m = /^(\d{1,6})@(\d{4}-\d{2}-\d{2})$/.exec(raw);
   if (!m) {
     return { note: `FILES_SWEEP_MAX_REMOVALS="${raw}" is ignored: it must name the night it is for, as <count>@${today}` };
@@ -371,7 +431,7 @@ export interface SweepResult {
   /** Files under family folders. */
   files: number;
   removed: number;
-  /** Written down this run, or still waiting out CANDIDATE_WAIT_MS. */
+  /** Written down this run, or still waiting out CANDIDATE_WAIT_MS (the backlog's queue included). */
   waiting: number;
   /** Due, but the inode changed within the grace period. */
   recent: number;
@@ -381,8 +441,16 @@ export interface SweepResult {
   recording: boolean;
   /** Why this run removed nothing although files were due; null when it did not refuse. */
   refused: string | null;
+  /** How many files a refused run found due. */
+  due: number;
   /** What a refused run would have removed (or, for an empty answer, what it found), at most 20. */
   wouldRemove: string[];
+  /** Removed from the backlog from before the sweep (counted in `removed` too). */
+  backlogRemoved: number;
+  /** Set on the first night the backlog is worked through: its size and the nights it takes. */
+  backlogStarted: { queued: number; nights: number } | null;
+  /** Files removed from deleted families' folders on a retry (not in `removed`). */
+  deletedFamilyFiles: number;
 }
 
 /**
@@ -402,6 +470,70 @@ export async function sweepStoredFiles(options: {
   return withFileLock(path.join(options.root, STATE_FILE), () => sweepOnce(options));
 }
 
+/**
+ * What the nightly run logs for a result: [level, line] pairs. A refusal
+ * names the override for the next run, as the check reads it.
+ */
+export function sweepReport(swept: SweepResult, now: number): Array<["log" | "error", string]> {
+  const out: Array<["log" | "error", string]> = [];
+  if (swept.deletedFamilyFiles > 0) {
+    out.push(["log", `file sweep: removed ${swept.deletedFamilyFiles} file(s) a deleted family had left`]);
+  }
+  if (swept.refused) {
+    out.push(["error",
+      `file sweep refused, nothing removed: ${swept.refused}.` +
+        (swept.wouldRemove.length > 0
+          ? ` It would have removed (first ${swept.wouldRemove.length}): ${swept.wouldRemove.join(", ")}. ` +
+            `If that list is right, set FILES_SWEEP_MAX_REMOVALS=${swept.due}@${nextRunDate(now)} ` +
+            "and the next run removes up to that many; it does nothing on any other night."
+          : ""),
+    ]);
+    return out;
+  }
+  if (swept.backlogStarted) {
+    const { queued, nights } = swept.backlogStarted;
+    out.push(["log",
+      `file sweep: ${queued} file(s) from before the clean-up existed are unreferenced; ` +
+        `it removes them ${BACKLOG_BATCH} a night, about ${nights} night(s)`,
+    ]);
+  }
+  if (swept.recording && swept.files > 0) {
+    out.push(["log", `file sweep: recorded its start over ${swept.files} file(s); it removes nothing before its next runs`]);
+  } else if (swept.removed > 0 || swept.waiting > 0) {
+    out.push(["log",
+      `file sweep: removed ${swept.removed} unreferenced file(s) (${swept.backlogRemoved} from before); ${swept.waiting} waiting, ` +
+        `${swept.recent} touched recently, ${swept.noFamily} in folders of no family here left alone`,
+    ]);
+  }
+  return out;
+}
+
+/**
+ * Write down a family that has just been deleted, before its files are
+ * removed (removeFamilyFiles): if that fails or stops halfway, the nightly
+ * run tries again until its folders are gone. Its id comes from the
+ * deletion itself, so this is the one case where the sweep touches the
+ * folder of a family the database does not hold.
+ */
+export async function noteDeletedFamily(root: string, familyId: string, now = Date.now()): Promise<void> {
+  if (!isUuid(familyId)) throw new Error(`not a family id: ${familyId}`);
+  const id = familyId.toLowerCase();
+  await withFileLock(path.join(root, STATE_FILE), async () => {
+    const state = (await readState(root)) ?? {
+      recordedAt: now, lastRun: now, candidates: {}, firstListedAt: null, backlogNoted: false, deletedFamilies: [],
+    };
+    if (state.deletedFamilies.includes(id)) return;
+    await writeState(root, { ...state, deletedFamilies: [...state.deletedFamilies, id] });
+  });
+}
+
+async function hasFamilyFolder(root: string, familyId: string): Promise<boolean> {
+  for (const bucket of BUCKETS) {
+    if (await isRealDirectory(path.join(root, bucket, familyId))) return true;
+  }
+  return false;
+}
+
 async function sweepOnce(options: {
   root: string;
   fetchReferences: () => Promise<unknown>;
@@ -412,14 +544,31 @@ async function sweepOnce(options: {
   const { root, fetchReferences } = options;
   const now = options.now ?? Date.now();
   const remove = options.remove ?? true;
+  const result: SweepResult = {
+    files: 0, removed: 0, waiting: 0, recent: 0, noFamily: 0, recording: false, refused: null, due: 0,
+    wouldRemove: [], backlogRemoved: 0, backlogStarted: null, deletedFamilyFiles: 0,
+  };
+
+  // Deleted families whose files could not all be removed at the time: try
+  // again, by removeFamilyFiles's rules (no wait, no cap, no refusal for a
+  // database with no family left), and forget each once its folders are gone.
+  let pending = await readState(root);
+  if (remove && pending && pending.deletedFamilies.length > 0) {
+    const kept: string[] = [];
+    for (const id of pending.deletedFamilies) {
+      const r = await familyFilesGone(root, id, fetchReferences);
+      result.deletedFamilyFiles += r.removed;
+      if (await hasFamilyFolder(root, id)) kept.push(id);
+    }
+    pending = { ...pending, deletedFamilies: kept };
+    await writeState(root, pending);
+  }
 
   const files = await listStoredFiles(root);
   const state = await readState(root);
   const { families, familyIds, refs } = await answer(fetchReferences);
   if (!familyIds) throw new Error("the database did not list its families (migration 123); nothing removed");
-  const result: SweepResult = {
-    files: files.length, removed: 0, waiting: 0, recent: 0, noFamily: 0, recording: false, refused: null, wouldRemove: [],
-  };
+  result.files = files.length;
   const sample = (list: StoredFile[]) => list.slice(0, 20).map(nameOf);
 
   if (files.length > 0 && families === 0) {
@@ -447,15 +596,23 @@ async function sweepOnce(options: {
   if (!state) {
     // Nothing to wait from yet: record nothing, or the record would cover an
     // empty folder and not the files copied in after it.
-    if (files.length > 0) await writeState(root, { recordedAt: now, lastRun: now, candidates: {} });
+    if (files.length > 0) {
+      await writeState(root, {
+        recordedAt: now, lastRun: now, candidates: {}, firstListedAt: null, backlogNoted: false, deletedFamilies: [],
+      });
+    }
     return { ...result, recording: true };
   }
 
+  const firstListedAt = state.firstListedAt ?? now;
   const candidates: Record<string, number> = {};
   const due: StoredFile[] = [];
+  const backlog: StoredFile[] = [];
+  let backlogQueued = 0;
   for (const f of files) {
     if (isReferenced(f.bucket, f.key, refs)) continue;
-    if (!stats.has(f)) continue;
+    const st = stats.get(f);
+    if (!st) continue;
     // Only ever a file in the folder of a family this database holds: a
     // folder copied in for another (another server's family, a deleted one,
     // a JSON restore's old id) is never the sweep's.
@@ -466,14 +623,24 @@ async function sweepOnce(options: {
     const name = nameOf(f);
     const firstSeen = state.candidates[name] ?? now;
     candidates[name] = firstSeen;
-    if (remove && now - firstSeen >= CANDIDATE_WAIT_MS) due.push(f);
-    else result.waiting++;
+    // The backlog: older than the record, and already unreferenced when the
+    // first run after it looked. A file that lost its row later is judged
+    // like any other, whatever its age.
+    const isBacklog = st.mtimeMs < state.recordedAt && firstSeen <= firstListedAt;
+    if (isBacklog) backlogQueued++;
+    if (!remove || now - firstSeen < CANDIDATE_WAIT_MS) result.waiting++;
+    else (isBacklog ? backlog : due).push(f);
   }
 
+  const next = { ...state, lastRun: now, candidates, firstListedAt };
   const refuse = async (why: string) => {
-    await writeState(root, { recordedAt: state.recordedAt, lastRun: now, candidates });
-    return { ...result, waiting: result.waiting + due.length, refused: why, wouldRemove: sample(due) };
+    await writeState(root, next);
+    return {
+      ...result, waiting: result.waiting + due.length + backlog.length, refused: why, due: due.length, wouldRemove: sample(due),
+    };
   };
+  // Everything since the record is judged as one: a database that answers
+  // short shows up here, all at once, and nothing goes.
   const override = options.maxRemovals;
   const limit = removalLimit(files.length, override);
   if (due.length > limit) {
@@ -490,17 +657,30 @@ async function sweepOnce(options: {
     due.splice(1);
   }
 
-  for (const f of due) {
+  // The backlog goes in batches, longest waiting first, on nights the rest
+  // passed the rules above.
+  backlog.sort((a, b) => candidates[nameOf(a)] - candidates[nameOf(b)] || nameOf(a).localeCompare(nameOf(b)));
+  const batch = backlog.slice(0, BACKLOG_BATCH);
+  result.waiting += backlog.length - batch.length;
+  if (batch.length > 0 && !state.backlogNoted) {
+    next.backlogNoted = true;
+    result.backlogStarted = { queued: backlogQueued, nights: Math.ceil(backlogQueued / BACKLOG_BATCH) };
+  }
+
+  for (const f of [...due, ...batch]) {
     const r = await removeStoredFile(f, root, now - SWEEP_GRACE_MS);
     if (r === "removed" || r === "gone") {
       delete candidates[nameOf(f)];
-      if (r === "removed") result.removed++;
+      if (r === "removed") {
+        result.removed++;
+        if (batch.includes(f)) result.backlogRemoved++;
+      }
     } else if (r === "recent") {
       result.recent++;
     }
   }
   // Candidates a row names again, or that are gone, are not carried over.
-  await writeState(root, { recordedAt: state.recordedAt, lastRun: now, candidates });
+  await writeState(root, next);
   return result;
 }
 
@@ -548,10 +728,19 @@ export async function removeFamilyFiles(options: {
   familyId: string;
   fetchReferences: () => Promise<unknown>;
 }): Promise<FamilyFilesResult> {
-  const { root, familyId, fetchReferences } = options;
+  return familyFilesGone(options.root, options.familyId, options.fetchReferences);
+}
+
+async function familyFilesGone(
+  root: string,
+  familyId: string,
+  fetchReferences: () => Promise<unknown>,
+): Promise<FamilyFilesResult> {
   const files = await listStoredFiles(root, familyId);
-  const { refs } = await answer(fetchReferences);
+  const { familyIds, refs } = await answer(fetchReferences);
   const result: FamilyFilesResult = { removed: 0, referenced: 0 };
+  // Never a family the database (still, or again) holds.
+  if (familyIds?.has(familyId.toLowerCase())) return { removed: 0, referenced: files.length };
   for (const f of files) {
     if (isReferenced(f.bucket, f.key, refs)) {
       result.referenced++;

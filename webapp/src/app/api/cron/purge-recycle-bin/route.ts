@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireCronAuth } from "@/lib/cron-auth";
 import { sweepFilesNow } from "@/lib/files/sweep-db";
+import { sweepReport } from "@/lib/files/sweep";
 
 export const dynamic = "force-dynamic";
 
@@ -54,21 +55,8 @@ export async function POST(request: NextRequest) {
   let filesRemoved = 0;
   try {
     const swept = await sweepFilesNow();
-    if (swept?.refused) {
-      console.error(
-        `[purge-recycle-bin] file sweep refused, nothing removed: ${swept.refused}.` +
-          (swept.wouldRemove.length > 0
-            ? ` It would have removed (first ${swept.wouldRemove.length}): ${swept.wouldRemove.join(", ")}. ` +
-              "If that list is right, FILES_SWEEP_MAX_REMOVALS=<n>@<date of the night, YYYY-MM-DD> lets that one night's run remove up to n files."
-            : ""),
-      );
-    } else if (swept?.recording && swept.files > 0) {
-      console.log(`[purge-recycle-bin] file sweep: recorded its start over ${swept.files} file(s); it removes nothing before its next runs`);
-    } else if (swept && (swept.removed > 0 || swept.waiting > 0)) {
-      console.log(
-        `[purge-recycle-bin] file sweep: removed ${swept.removed} unreferenced file(s); ${swept.waiting} waiting a day, ` +
-          `${swept.recent} touched recently, ${swept.noFamily} in folders of no family here left alone`,
-      );
+    if (swept) {
+      for (const [level, line] of sweepReport(swept, Date.now())) console[level](`[purge-recycle-bin] ${line}`);
     }
     if (swept) filesRemoved = swept.removed;
   } catch (err) {
