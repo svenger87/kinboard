@@ -1,4 +1,4 @@
-import { lstat, readdir, readFile, rename, unlink, utimes, writeFile } from "node:fs/promises";
+import { lstat, readdir, readFile, rename, rmdir, unlink, utimes, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { PRIVATE_BUCKETS, PUBLIC_BUCKETS, objectFile, type Bucket } from "@/lib/files/store";
@@ -56,6 +56,9 @@ import { isReferenced, referenceAnswer, type ReferenceAnswer } from "@/lib/files
  * Each removal stands on its own, and the state file is replaced atomically,
  * so a run that stops halfway is finished by the next one, and a second run
  * finds nothing more to do.
+ *
+ * A family's deletion removes its files at once, by the same reference rule
+ * but without the wait (removeFamilyFiles).
  */
 
 /** How long a file's inode must have been left alone before the sweep may remove it. */
@@ -373,5 +376,67 @@ export async function sweepStoredFiles(options: {
   }
   // Candidates a row names again, or that are gone, are not carried over.
   await writeState(root, { recordedAt: state.recordedAt, candidates });
+  return result;
+}
+
+/** Remove empty folders under `dir`, deepest first, and `dir` itself if it ends up empty. */
+async function removeEmptyDirs(dir: string, depth = 0): Promise<void> {
+  if (depth > MAX_DEPTH) return;
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (entry.isDirectory()) await removeEmptyDirs(path.join(dir, entry.name), depth + 1);
+  }
+  await rmdir(dir).catch(() => {});
+}
+
+export interface FamilyFilesResult {
+  removed: number;
+  /** Still named by a row (another family's, restored from a backup of this one). */
+  referenced: number;
+}
+
+/**
+ * After a family is deleted: remove every file under its folders that no row
+ * names, at once, then the folders it emptied. Call it only once the
+ * family's rows are gone.
+ *
+ * Unlike the nightly sweep: no day's wait, no record of files from before,
+ * no cap and no refusal for an empty database. No row of a family that no
+ * longer exists can be about to name a file, deleting the family is the
+ * household asking for exactly this, and the database that answers is the
+ * one that has just deleted the family (it may rightly hold no family any
+ * more). What another family's rows still name is kept: a family restored
+ * from this one's JSON backup still shows those files.
+ *
+ * So a deleted family's photo library and pictures are gone from the
+ * server. An old JSON backup of it restores without them (it never carried
+ * files; the restore found them on this disk); the .zip backup carries its
+ * files and restores whole.
+ */
+export async function removeFamilyFiles(options: {
+  root: string;
+  familyId: string;
+  fetchReferences: () => Promise<unknown>;
+}): Promise<FamilyFilesResult> {
+  const { root, familyId, fetchReferences } = options;
+  const files = await listStoredFiles(root, familyId);
+  const { refs } = await answer(fetchReferences);
+  const result: FamilyFilesResult = { removed: 0, referenced: 0 };
+  for (const f of files) {
+    if (isReferenced(f.bucket, f.key, refs)) {
+      result.referenced++;
+      continue;
+    }
+    if ((await removeStoredFile(f, root)) === "removed") result.removed++;
+  }
+  for (const bucket of BUCKETS) {
+    const dir = path.join(root, bucket, familyId);
+    if (await isRealDirectory(dir)) await removeEmptyDirs(dir);
+  }
   return result;
 }

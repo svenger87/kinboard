@@ -11,7 +11,9 @@ import { objectFile, placeObject } from "@/lib/files/store";
  * `family-photos/<family id>/…`): a restore on the same server, or on one the
  * old server's files folder was copied to, finds them under the backup's
  * family and links them in under the restored family's own keys. A photo
- * whose file is nowhere is left out, and the restore says how many.
+ * whose file is nowhere is left out, and the restore says how many. That is
+ * every photo of a family that was deleted on this server: its files are
+ * deleted with it, so only its .zip backup brings them back.
  *
  * Linked, not copied, where the disk allows: the same bytes, no second copy
  * of a large library. Each family deletes only its own key, so deleting one
@@ -31,8 +33,9 @@ export type DiskFileAccess = true | "not_signed_in" | "unknown_family" | "unchec
  *  - it doesn't exist here: only when the restore is the install's first
  *    family (a move to a new server, whose files folder the operator copied
  *    there). On a server that already has families the folder may hold what
- *    a deleted family left, and a hand-made backup naming that family's id
- *    must not pull it out.
+ *    a family deleted before #705 left (since then a deleted family's files
+ *    go with it: lib/files/sweep.ts removeFamilyFiles), and a hand-made
+ *    backup naming that family's id must not pull it out.
  */
 export function diskFileAccess(input: {
   lookupFailed: boolean;

@@ -332,7 +332,7 @@ Open Tiedenwerk on a device that isn't signed in, choose **Restore from a backup
 
 - **Who can restore.** On a server with no family yet, anyone who can reach it — the same as creating the first family. On a server that already has one, only when `TIEDENWERK_ALLOW_NEW_FAMILIES=true` is set, and then a `.zip` only from a device signed in to this server (so a stranger can't fill its disk with uploads). One restore runs at a time, and a restore that would leave less than 1 GB free on the disk is refused before it starts.
 - **What is checked.** Every file in the archive must be listed in its `tiedenwerk-backup.json` with exactly that size and SHA-256, and the archive must be complete. A download that was cut short, a changed file, a file the list doesn't name or a name pointing outside its folder is refused, and nothing is restored: no family, no files. The archive is a plain, uncompressed `.zip` (photos are already compressed), so Windows Explorer and macOS Finder open it to look inside, but a backup that was unpacked and zipped again is no longer one Tiedenwerk restores — keep the file you downloaded.
-- **Backups from before.** A `.json` backup from an earlier release still restores as it did. Its photos are not in the file: they come from this server's files folder when the family's files are there (a restore on the same server, or on one the old files folder was copied to), otherwise they are left out and the restore says how many.
+- **Backups from before.** A `.json` backup from an earlier release still restores as it did. Its photos are not in the file: they come from this server's files folder when the family's files are there (a restore on the same server, or on one the old files folder was copied to), otherwise they are left out and the restore says how many. Deleting a family deletes its photos and pictures from the server too, so a `.json` backup of a family that has since been deleted restores without them; a `.zip` backup carries its files and restores whole.
 
 ### Behind a reverse proxy
 
@@ -429,7 +429,8 @@ night (at least 20, at most 200) is refused and logged with the list of what it
 would have removed; after checking that list, `FILES_SWEEP_MAX_REMOVALS=<n>`
 lets a run remove up to `n`. A files folder copied back with `cp -a`,
 `rsync -a` or `tar` keeps the dates that protect it; a plain `cp` gives every
-file today's date.
+file today's date. Deleting a family is different: its files are removed right
+away, apart from any that another family on the server still shows.
 
 Per-family settings live in `public.settings` (JSONB) and come along with the `pg_dump`.
 
