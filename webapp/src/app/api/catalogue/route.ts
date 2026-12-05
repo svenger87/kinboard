@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { familyIdFrom, rowInFamily } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -41,8 +42,8 @@ export async function GET(request: NextRequest) {
     .order("name", { ascending: true });
 
   if (error) {
-    console.error("[catalogue] list error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("catalogue GET", error);
+    return apiError("could not load the catalogue", "internal_error");
   }
   return NextResponse.json({ items: data ?? [] });
 }
@@ -163,8 +164,8 @@ export async function POST(request: NextRequest) {
     if ((error as { code?: string }).code === "23505") {
       return NextResponse.json({ error: "already_exists" }, { status: 409 });
     }
-    console.error("[catalogue] insert error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("catalogue POST", error);
+    return apiError("could not add the catalogue item", "internal_error");
   }
 
   return NextResponse.json({ item }, { status: 201 });

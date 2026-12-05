@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import type { VehicleInsert } from "@/types/database";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -30,8 +31,8 @@ export async function GET(request: NextRequest) {
     .order("position", { ascending: true });
 
   if (error) {
-    console.error("[vehicles] list error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("vehicles GET", error);
+    return apiError("could not load the vehicles", "internal_error");
   }
 
   return NextResponse.json({ vehicles: data ?? [] });
@@ -85,8 +86,8 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) {
-    console.error("[vehicles] insert error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("vehicles POST", error);
+    return apiError("could not add the vehicle", "internal_error");
   }
 
   return NextResponse.json({ vehicle: data }, { status: 201 });

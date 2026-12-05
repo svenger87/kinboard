@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
@@ -54,7 +55,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .eq("id", id)
     .eq("family_id", familyId)
     .maybeSingle();
-  if (rowErr) return NextResponse.json({ error: rowErr.message }, { status: 500 });
+  if (rowErr) {
+    await logApiError("layouts/[id] PATCH", rowErr);
+    return apiError("could not save the layout", "internal_error");
+  }
   if (!row) return notFound();
   if (row.grid !== LAYOUT_GRID) return gridChanged();
 
@@ -75,7 +79,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (!checked.ok) return NextResponse.json({ error: checked.error, itemId: checked.itemId }, { status: 400 });
     const people = await checkHomePeople(db, familyId, checked.items);
     if (!people.ok) {
-      if (people.error === "db") return NextResponse.json({ error: people.message }, { status: 500 });
+      if (people.error === "db") {
+        await logApiError("layouts/[id] PATCH", people.message);
+        return apiError("could not save the layout", "internal_error");
+      }
       return NextResponse.json({ error: people.error, itemId: people.itemId }, { status: 400 });
     }
     patch.home = checked.items;
@@ -91,7 +98,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .eq("grid", LAYOUT_GRID)
     .select("*")
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("layouts/[id] PATCH", error);
+    return apiError("could not save the layout", "internal_error");
+  }
   if (!data) {
     const { data: again, error: againErr } = await db
       .from("layouts")
@@ -99,7 +109,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       .eq("id", id)
       .eq("family_id", familyId)
       .maybeSingle();
-    if (againErr) return NextResponse.json({ error: againErr.message }, { status: 500 });
+    if (againErr) {
+      await logApiError("layouts/[id] PATCH", againErr);
+      return apiError("could not save the layout", "internal_error");
+    }
     return again ? fail("stale", 409) : notFound();
   }
   return NextResponse.json({ layout: data });
@@ -129,7 +142,10 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     .eq("family_id", familyId)
     .select("id")
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("layouts/[id] DELETE", error);
+    return apiError("could not delete the layout", "internal_error");
+  }
   if (!gone) return notFound();
 
   // A failure from here on leaves the layout deleted but the default still
@@ -140,7 +156,10 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     .eq("family_id", familyId)
     .eq("key", DEFAULTS_KEY)
     .maybeSingle();
-  if (settingErr) return NextResponse.json({ error: settingErr.message }, { status: 500 });
+  if (settingErr) {
+    await logApiError("layouts/[id] DELETE", settingErr);
+    return apiError("could not delete the layout", "internal_error");
+  }
   if (setting) {
     const d = readDefaults(setting.value);
     if (d.portrait === id || d.landscape === id) {
@@ -153,7 +172,10 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
         .update({ value: next, updated_at: new Date().toISOString() })
         .eq("family_id", familyId)
         .eq("key", DEFAULTS_KEY);
-      if (setErr) return NextResponse.json({ error: setErr.message }, { status: 500 });
+      if (setErr) {
+        await logApiError("layouts/[id] DELETE", setErr);
+        return apiError("could not delete the layout", "internal_error");
+      }
     }
   }
   return new NextResponse(null, { status: 204 });

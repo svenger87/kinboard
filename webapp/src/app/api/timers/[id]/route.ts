@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { familyIdFrom, rowInFamily } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -33,8 +34,8 @@ export async function PATCH(
   const { data, error } = await dismissTimer(supabase, familyId, id);
 
   if (error) {
-    console.error("[timers] dismiss error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("timers/[id] PATCH", error);
+    return apiError("could not save the timer", "internal_error");
   }
   return NextResponse.json({ timer: data });
 }
@@ -62,8 +63,8 @@ export async function DELETE(
 
   const { error } = await deleteTimer(supabase, familyId, id);
   if (error) {
-    console.error("[timers] delete error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("timers/[id] DELETE", error);
+    return apiError("could not delete the timer", "internal_error");
   }
   return NextResponse.json({ ok: true });
 }

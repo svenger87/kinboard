@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import type { TickerInsert } from "@/types/database";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -31,8 +32,8 @@ export async function GET(request: NextRequest) {
     .order("position", { ascending: true });
 
   if (error) {
-    console.error("[tickers] list error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("tickers GET", error);
+    return apiError("could not load the tickers", "internal_error");
   }
 
   return NextResponse.json({ tickers: data ?? [] });
@@ -91,8 +92,8 @@ export async function POST(request: NextRequest) {
     if ((error as { code?: string }).code === "23505") {
       return NextResponse.json({ error: "already_exists" }, { status: 409 });
     }
-    console.error("[tickers] insert error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("tickers POST", error);
+    return apiError("could not add the ticker", "internal_error");
   }
 
   return NextResponse.json({ ticker: data }, { status: 201 });

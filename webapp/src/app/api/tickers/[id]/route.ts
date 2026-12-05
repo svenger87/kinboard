@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { familyIdFrom, rowInFamily } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -34,7 +35,8 @@ export async function GET(
     .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("tickers/[id] GET", error);
+    return apiError("could not load the ticker", "internal_error");
   }
   if (!data) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -86,7 +88,8 @@ export async function PATCH(
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("tickers/[id] PATCH", error);
+    return apiError("could not save the ticker", "internal_error");
   }
   return NextResponse.json({ ticker: data });
 }
@@ -118,7 +121,8 @@ export async function DELETE(
     .eq("family_id", familyId);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("tickers/[id] DELETE", error);
+    return apiError("could not delete the ticker", "internal_error");
   }
   return NextResponse.json({ ok: true });
 }
