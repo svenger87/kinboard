@@ -4026,7 +4026,7 @@ export type Database = {
       }
       stored_file_references: {
         Args: never
-        Returns: string[]
+        Returns: Json
       }
       todo_actor: {
         Args: {

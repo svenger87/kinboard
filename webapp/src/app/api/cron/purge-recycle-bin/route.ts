@@ -46,24 +46,31 @@ export async function POST(request: NextRequest) {
     console.log(`[purge-recycle-bin] purged ${purgedEvents} task log entr${purgedEvents === 1 ? "y" : "ies"}`);
   }
 
-  // Stored files no row names any more (#705): after the purge, so a picture
-  // whose row has just left the bin goes the same night. Logged, not fatal,
-  // like the task log; a run that fails removes nothing it was unsure of.
+  // Stored files no row names any more (#705), in two phases
+  // (lib/files/sweep.ts): after the purge, so a picture whose row has just
+  // left the bin is written down tonight and removed a night later if
+  // nothing names it by then. Logged, not fatal, like the task log; a run
+  // that fails or refuses removes nothing.
   let filesRemoved = 0;
   try {
     const swept = await sweepFilesNow();
-    if (swept) {
-      filesRemoved = swept.removed;
-      if (swept.firstRun) {
-        console.log(`[purge-recycle-bin] file sweep: first run, ${swept.fromBefore} unreferenced file(s) from before recorded and left alone`);
-      } else if (swept.removed > 0 || swept.fromBefore > 0) {
-        console.log(
-          `[purge-recycle-bin] file sweep: removed ${swept.removed} unreferenced file(s); ${swept.recent} too recent, ${swept.fromBefore} from before the first sweep left alone`,
-        );
-      }
+    if (swept?.refused) {
+      console.error(
+        `[purge-recycle-bin] file sweep refused, nothing removed: ${swept.refused}. ` +
+          `It would have removed (first ${swept.wouldRemove.length}): ${swept.wouldRemove.join(", ")}. ` +
+          "If that list is right, FILES_SWEEP_MAX_REMOVALS=<n> lets one run remove up to n files.",
+      );
+    } else if (swept?.recording && swept.files > 0) {
+      console.log(`[purge-recycle-bin] file sweep: recorded its start; the ${swept.files} file(s) there now are never removed by it`);
+    } else if (swept && (swept.removed > 0 || swept.waiting > 0)) {
+      console.log(
+        `[purge-recycle-bin] file sweep: removed ${swept.removed} unreferenced file(s); ${swept.waiting} waiting a day, ` +
+          `${swept.recent} touched recently, ${swept.fromBefore} from before the sweep left alone`,
+      );
     }
+    if (swept) filesRemoved = swept.removed;
   } catch (err) {
-    console.error("[purge-recycle-bin] file sweep failed:", err);
+    console.error("[purge-recycle-bin] file sweep skipped, nothing removed:", err instanceof Error ? err.message : err);
   }
   return NextResponse.json({ purged, purged_task_log: purgedEvents, files_removed: filesRemoved });
 }

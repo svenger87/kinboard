@@ -416,6 +416,21 @@ what a [rollback](https://github.com/svenger87/tiedenwerk/blob/main/UPGRADING.md
 
 Files are write-once, so this can be `tar`'d while the stack is up.
 
+**Pictures nothing shows any more.** Each night, after the recycle bin is
+emptied, Tiedenwerk removes a stored picture once no row of any family names it
+(a row in the recycle bin still counts). Not on the night it was let go: a run
+first writes it down, and a later run, at least 20 hours on, removes it if it
+is still unused. It never removes a file dated before its first run on this
+install, which it records in `storage/files/.file-sweep-state.json`; deleting
+that file only makes it more careful, as the next run records again and removes
+nothing. It removes nothing at all when the database holds no family, or names
+no stored file while there are files. More than a quarter of all files in one
+night (at least 20, at most 200) is refused and logged with the list of what it
+would have removed; after checking that list, `FILES_SWEEP_MAX_REMOVALS=<n>`
+lets a run remove up to `n`. A files folder copied back with `cp -a`,
+`rsync -a` or `tar` keeps the dates that protect it; a plain `cp` gives every
+file today's date.
+
 Per-family settings live in `public.settings` (JSONB) and come along with the `pg_dump`.
 
 ### The config folder (installs that have one)

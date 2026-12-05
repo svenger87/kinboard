@@ -10,7 +10,7 @@
 --
 -- The webapp's nightly sweep (src/lib/files/sweep.ts) removes a file only
 -- when no row anywhere names it. This function is how it asks: every
--- `<bucket>/<key>` that any row of any family names, as one array.
+-- `<bucket>/<key>` that any row of any family names.
 --
 -- Deliberately wider than any list of image columns:
 --   * every text, varchar, json and jsonb column (and arrays of them) of
@@ -27,33 +27,44 @@
 -- (093), it does not show anything, and counting it would keep every copy
 -- forever.
 --
--- A table that cannot be read raises, and the sweep then removes nothing:
--- a missed reference must never be the reason a file goes.
+-- Fails rather than answering short: a table that cannot be read raises,
+-- and so does a row that row level security would hide (row_security is
+-- off for the call, which raises instead of filtering). The sweep then
+-- removes nothing. A missed reference must never be the reason a file goes.
 --
--- Returns an array rather than a set, so no row limit in front of the
--- database can shorten the list.
+-- What counts as a URL's key, and which way each error goes: the match
+-- stops at whitespace, quotes, brackets of every kind, `?`, `#`, `,`, `;`,
+-- `|`, a backtick and a backslash, and a trailing `.`, `:` or `!` (the end
+-- of a sentence) is dropped. Cut too short, a reference is still the start
+-- of the file's key; too long, the webapp also tries it up to the first
+-- character no key contains (lib/files/references.ts). Both keep the file.
+-- Array columns are unnested, not read as one `{a,b}` string.
+--
+-- Answers {"families": <count>, "references": [...]}: the webapp removes
+-- nothing when there is no family at all (an empty or wrong database), and
+-- one object cannot be shortened by a row limit in front of the database.
+-- It carries its own statement_timeout, which PostgREST applies to the
+-- call, so a large install is not cut off by the API role's 8 s.
 --
 -- Additive: one new function. Server only: the browser roles cannot run it.
 
 CREATE OR REPLACE FUNCTION public.stored_file_references()
-RETURNS text[]
+RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
+SET row_security = off
+SET statement_timeout = '120s'
 AS $$
 DECLARE
   c record;
   found text[];
   refs text[] := ARRAY[]::text[];
-  -- <bucket>/<key> after the storage path, up to whatever cannot be part of
-  -- a key the app writes: whitespace, a quote, a query, a fragment, a
-  -- bracket. A key cut short this way is still a prefix of the real one,
-  -- which the sweep counts as a reference (lib/files/references.ts).
-  pattern CONSTANT text := '/storage/v1/object/(?:public|sign)/([A-Za-z0-9_-]+/[^[:space:]"''?#()<>\\]+)';
+  pattern CONSTANT text := '/storage/v1/object/(?:public|sign)/([A-Za-z0-9_-]+/[^][:space:]"''?#()<>{},;|`\\]+)';
 BEGIN
   FOR c IN
-    SELECT n.nspname AS sch, cl.relname AS tbl, a.attname AS col
+    SELECT n.nspname AS sch, cl.relname AS tbl, a.attname AS col, (e.oid IS NOT NULL) AS is_array
       FROM pg_attribute a
       JOIN pg_class cl ON cl.oid = a.attrelid
       JOIN pg_namespace n ON n.oid = cl.relnamespace
@@ -67,12 +78,21 @@ BEGIN
             OR e.typcategory = 'S' OR e.typname IN ('json', 'jsonb'))
        AND NOT (n.nspname = 'public' AND cl.relname = 'kept_images')
   LOOP
-    EXECUTE format(
-      'SELECT coalesce(array_agg(DISTINCT m[1]), ARRAY[]::text[])
-         FROM %I.%I x, regexp_matches(x.%I::text, $1, ''g'') m
-        WHERE x.%I::text LIKE ''%%/storage/v1/object/%%''',
-      c.sch, c.tbl, c.col, c.col)
-      INTO found USING pattern;
+    IF c.is_array THEN
+      EXECUTE format(
+        'SELECT coalesce(array_agg(DISTINCT m[1]), ARRAY[]::text[])
+           FROM %I.%I x, unnest(x.%I) u(v), regexp_matches(u.v::text, $1, ''g'') m
+          WHERE u.v::text LIKE ''%%/storage/v1/object/%%''',
+        c.sch, c.tbl, c.col)
+        INTO found USING pattern;
+    ELSE
+      EXECUTE format(
+        'SELECT coalesce(array_agg(DISTINCT m[1]), ARRAY[]::text[])
+           FROM %I.%I x, regexp_matches(x.%I::text, $1, ''g'') m
+          WHERE x.%I::text LIKE ''%%/storage/v1/object/%%''',
+        c.sch, c.tbl, c.col, c.col)
+        INTO found USING pattern;
+    END IF;
     refs := refs || found;
   END LOOP;
 
@@ -83,7 +103,14 @@ BEGIN
      WHERE k IS NOT NULL AND k <> ''
   );
 
-  RETURN ARRAY(SELECT DISTINCT r FROM unnest(refs) r ORDER BY r);
+  RETURN jsonb_build_object(
+    'families', (SELECT count(*) FROM public.families),
+    'references', to_jsonb(ARRAY(
+      SELECT DISTINCT regexp_replace(r, '[.:!]+$', '')
+        FROM unnest(refs) r
+       ORDER BY 1
+    ))
+  );
 END $$;
 
 -- Only the service role: it reads every family's rows.

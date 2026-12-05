@@ -17,5 +17,8 @@ async function fetchStoredFileReferences(): Promise<unknown> {
 export async function sweepFilesNow(): Promise<SweepResult | null> {
   const root = filesRoot();
   if (!root) return null;
-  return sweepStoredFiles({ root, fetchReferences: fetchStoredFileReferences });
+  // An operator who has read a refusal's list can let one larger run through.
+  const raw = process.env.FILES_SWEEP_MAX_REMOVALS?.trim();
+  const maxRemovals = raw && /^\d+$/.test(raw) ? Number(raw) : undefined;
+  return sweepStoredFiles({ root, fetchReferences: fetchStoredFileReferences, maxRemovals });
 }
