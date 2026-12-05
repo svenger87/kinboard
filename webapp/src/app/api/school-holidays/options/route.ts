@@ -44,7 +44,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(await schoolRegionOptions(country, subdivision ? topLevel(subdivision) : null, language, deps));
   } catch (err) {
     if (err instanceof SyncError) {
-      return NextResponse.json({ error: err.message, code: "openholidays_unreachable" }, { status: 502 });
+      await logApiError("school-holidays/options", err);
+      return NextResponse.json({ error: "OpenHolidays could not be reached", code: "openholidays_unreachable" }, { status: 502 });
     }
     await logApiError("school-holidays/options", err);
     return NextResponse.json({ error: "could not load the options" }, { status: 500 });

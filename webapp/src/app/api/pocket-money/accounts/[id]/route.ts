@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import type { PocketMoneyAccountUpdate } from "@/types/database";
 import { familyIdFrom } from "@/lib/family-scope";
@@ -73,7 +74,10 @@ export async function GET(
     .eq("family_id", familyId)
     .maybeSingle();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("pocket-money/accounts/[id] GET", error);
+    return apiError("could not load the pocket-money account", "internal_error");
+  }
   if (!data) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ account: data });
 }
@@ -151,7 +155,10 @@ export async function PATCH(
       .eq("id", id)
       .eq("family_id", familyId)
       .maybeSingle();
-    if (acctErr) return NextResponse.json({ error: acctErr.message }, { status: 500 });
+    if (acctErr) {
+      await logApiError("pocket-money/accounts/[id] PATCH", acctErr);
+      return apiError("could not save the pocket-money account", "internal_error");
+    }
     if (!acct) return NextResponse.json({ error: "not found" }, { status: 404 });
     const written = await applyCreaturePatch({
       db: supabase,
@@ -180,7 +187,10 @@ export async function PATCH(
         .eq("family_id", familyId)
         .maybeSingle();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("pocket-money/accounts/[id] PATCH", error);
+    return apiError("could not save the pocket-money account", "internal_error");
+  }
   if (!data) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ account: data });
 }
@@ -215,6 +225,9 @@ export async function DELETE(
     .eq("id", id)
     .eq("family_id", familyId);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("pocket-money/accounts/[id] DELETE", error);
+    return apiError("could not delete the pocket-money account", "internal_error");
+  }
   return NextResponse.json({ ok: true });
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { UUID } from "@/lib/home/action-requests";
@@ -36,7 +37,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .eq("id", id)
     .eq("family_id", auth.session.familyId)
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("pocket-money/accounts/[id]/redemptions POST", error);
+    return apiError("could not look the account up", "internal_error");
+  }
   if (!account) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   const result = await requestRedemption(db as RpcClient, {

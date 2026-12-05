@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
@@ -74,6 +75,7 @@ export async function PUT(request: NextRequest) {
     if (error) throw new Error(error.message);
     return NextResponse.json({ points: standard ? null : after.slice(1), kept: floors.length });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : "growth" }, { status: 500 });
+    await logApiError("creatures/growth PUT", err);
+    return apiError("could not save the growth points", "internal_error");
   }
 }

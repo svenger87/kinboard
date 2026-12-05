@@ -97,7 +97,8 @@ export async function POST(request: NextRequest) {
         options = await schoolRegionOptions(derived.country, topLevel(target), await deps.store.language(familyId), deps);
       } catch (err) {
         if (err instanceof SyncError) {
-          return NextResponse.json({ error: err.message, code: "openholidays_unreachable" }, { status: 502 });
+          await logApiError("school-holidays/sync", err);
+          return NextResponse.json({ error: "OpenHolidays could not be reached", code: "openholidays_unreachable" }, { status: 502 });
         }
         throw err;
       }

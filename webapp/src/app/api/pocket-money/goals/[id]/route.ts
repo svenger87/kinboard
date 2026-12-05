@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import type { PocketMoneyGoalUpdate } from "@/types/database";
 import { familyIdFrom, rowInFamily, accountInFamily } from "@/lib/family-scope";
@@ -71,7 +72,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .select()
     .maybeSingle();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("pocket-money/goals/[id] PATCH", error);
+    return apiError("could not save the goal", "internal_error");
+  }
   if (!data) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ goal: data });
 }
@@ -128,7 +132,10 @@ export async function DELETE(
     .from("pocket_money_goals")
     .delete()
     .eq("id", id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("pocket-money/goals/[id] DELETE", error);
+    return apiError("could not delete the goal", "internal_error");
+  }
 
   return NextResponse.json({ ok: true, account_id: goal.account_id });
 }

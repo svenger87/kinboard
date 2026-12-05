@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
@@ -22,7 +23,10 @@ export async function GET(request: NextRequest) {
     .select("*")
     .eq("family_id", auth.session.familyId)
     .order("created_at", { ascending: true });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("creatures GET", error);
+    return apiError("could not load the creature", "internal_error");
+  }
   return NextResponse.json({ creatures: data ?? [] });
 }
 
@@ -63,7 +67,10 @@ export async function POST(request: NextRequest) {
     .eq("person_id", personId)
     .eq("family_id", familyId)
     .maybeSingle();
-  if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 });
+  if (readErr) {
+    await logApiError("creatures POST", readErr);
+    return apiError("could not save the creature", "internal_error");
+  }
 
   if (existing) {
     const { data, error } = await db
@@ -73,7 +80,10 @@ export async function POST(request: NextRequest) {
       .eq("family_id", familyId)
       .select()
       .single();
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      await logApiError("creatures POST", error);
+      return apiError("could not save the creature", "internal_error");
+    }
     return NextResponse.json({ creature: data });
   }
 
@@ -86,7 +96,8 @@ export async function POST(request: NextRequest) {
   if (error) {
     // Two screens switching the same child on at once: the other one won.
     if ((error as { code?: string }).code === "23505") return NextResponse.json({ error: "already_exists" }, { status: 409 });
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("creatures POST", error);
+    return apiError("could not save the creature", "internal_error");
   }
   return NextResponse.json({ creature: data }, { status: 201 });
 }

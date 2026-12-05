@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { getMergedSetting } from "@/lib/integration-secrets";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -35,11 +36,12 @@ export async function GET(request: NextRequest) {
   ]);
 
   if (familyR.error) {
-    return NextResponse.json({ error: familyR.error.message }, { status: 500 });
+    await logApiError("setup/state GET", familyR.error);
+    return apiError("could not load the setup state", "internal_error");
   }
   if (peopleR.error) {
-    console.error("setup/state: people query failed:", peopleR.error);
-    return NextResponse.json({ error: peopleR.error.message }, { status: 500 });
+    await logApiError("setup/state GET", peopleR.error);
+    return apiError("could not load the setup state", "internal_error");
   }
   if (calendarsR.error) {
     // Calendar is a skippable step — treat a failed read as "no calendar"

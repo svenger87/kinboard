@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 
@@ -63,7 +64,8 @@ export async function DELETE(request: NextRequest) {
   });
 
   if (deleteError) {
-    return NextResponse.json({ error: deleteError.message }, { status: 500 });
+    await logApiError("family DELETE", deleteError);
+    return apiError("could not delete the family", "internal_error");
   }
 
   return NextResponse.json({ deleted: true });
