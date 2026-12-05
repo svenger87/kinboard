@@ -2,6 +2,7 @@ import { google } from "googleapis";
 import { createAdminClient } from "@/lib/db/server";
 import { getMergedSetting, splitSecrets, upsertSecrets } from "@/lib/integration-secrets";
 import { resolveGoogleClient } from "@/lib/api-keys";
+import type { Json } from "@/types/database";
 
 interface GoogleCalendarSettings {
   access_token: string;
@@ -36,9 +37,11 @@ export async function getGoogleOAuth2Client(familyId: string) {
         ...credentials,
         expiry_date: refreshed.expiry_date,
       });
-      await (createAdminClient() as any)
+      await createAdminClient()
         .from("settings")
-        .update({ value: publicValue, updated_at: new Date().toISOString() })
+        // splitSecrets hands back the settings object it was given, minus
+        // the secret fields: JSON, typed `unknown` only by its signature.
+        .update({ value: publicValue as Json, updated_at: new Date().toISOString() })
         .eq("family_id", familyId)
         .eq("key", "google_calendar");
       oauth2Client.setCredentials(refreshed);

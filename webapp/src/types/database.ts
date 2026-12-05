@@ -73,6 +73,39 @@ type Part<T extends keyof GeneratedTables, P extends "Row" | "Insert" | "Update"
       : Retype<GeneratedTables[T][P], T extends keyof ColumnTypes ? ColumnTypes[T] : {}>
     : Retype<GeneratedTables[T][P], T extends keyof ColumnTypes ? ColumnTypes[T] : {}>;
 
+type GeneratedFunctions = Generated["public"]["Functions"];
+
+/**
+ * Function arguments the SQL takes as NULL on purpose. The generator types
+ * every argument without a DEFAULT as non-null, because PostgreSQL records
+ * no nullability for arguments; these are the ones whose body handles NULL.
+ */
+type NullableArgs = {
+  /** NULL note: no note; NULL created_at: booked now (migrations/107_integration_sync.sql). */
+  book_pocket_money_dated: "p_note" | "p_created_at";
+};
+
+/** Every function and argument `NullableArgs` names exists, or this is not `true`. */
+type StrayArgs = {
+  [F in keyof NullableArgs]: F extends keyof GeneratedFunctions
+    ? Exclude<NullableArgs[F], keyof GeneratedFunctions[F]["Args"]>
+    : F;
+}[keyof NullableArgs];
+export type _NullableArgsNameRealArguments = Expect<[StrayArgs] extends [never] ? true : false>;
+
+type Functions = {
+  [F in keyof GeneratedFunctions]: F extends keyof NullableArgs
+    ? {
+        Args: {
+          [A in keyof GeneratedFunctions[F]["Args"]]: A extends NullableArgs[F]
+            ? GeneratedFunctions[F]["Args"][A] | null
+            : GeneratedFunctions[F]["Args"][A];
+        };
+        Returns: GeneratedFunctions[F]["Returns"];
+      }
+    : GeneratedFunctions[F];
+};
+
 type Tables = {
   [T in keyof GeneratedTables]: {
     Row: Part<T, "Row">;
@@ -86,7 +119,7 @@ export type Database = {
   public: {
     Tables: Tables;
     Views: Generated["public"]["Views"];
-    Functions: Generated["public"]["Functions"];
+    Functions: Functions;
     Enums: Generated["public"]["Enums"];
     CompositeTypes: Generated["public"]["CompositeTypes"];
   };

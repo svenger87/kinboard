@@ -31,6 +31,7 @@
  */
 
 import { createAdminClient } from "@/lib/db/server";
+import type { TableInsert, TableUpdate } from "@/types/database";
 import { storedDateHasYear, yearlessBirthdayDate } from "@/lib/birthday";
 import { familyPersonId, invalidRequest, isUuid, type TaskDb } from "@/lib/integration-tasks";
 
@@ -199,7 +200,7 @@ type Result = { status: number; response: Record<string, unknown> };
 export async function listBirthdays(familyId: string, today: string, db: BirthdayDb = createAdminClient()): Promise<Birthday[]> {
   // No cap: a household's birthdays are household-sized, and a capped read
   // without an order would drop an arbitrary one without saying so.
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("birthdays")
     .select(COLUMNS)
     .eq("family_id", familyId)
@@ -222,10 +223,12 @@ export async function createBirthday(
   const fields = parseBirthdayFields(body, today);
   if (!fields.ok) return invalidRequest(fields.error);
 
-  const row: Record<string, unknown> = {
+  const row: TableInsert<"birthdays"> = {
     family_id: familyId,
-    name: fields.value.name,
-    date: fields.value.date,
+    // Both present: `name` and `date` were required above, and a field that
+    // is sent is either parsed or refused.
+    name: fields.value.name!,
+    date: fields.value.date!,
     notify_days_before: fields.value.notify_days_before ?? DEFAULT_NOTIFY_DAYS,
     person_id: null,
   };
@@ -235,7 +238,7 @@ export async function createBirthday(
     row.person_id = person.value;
   }
 
-  const { data, error } = await (db as any).from("birthdays").insert(row).select(COLUMNS).single();
+  const { data, error } = await db.from("birthdays").insert(row).select(COLUMNS).single();
   if (error) throw error;
   return { status: 201, response: { birthday: describeBirthday(data as Row, today) } };
 }
@@ -252,7 +255,7 @@ export async function updateBirthday(
 
   const fields = parseBirthdayFields(body, today);
   if (!fields.ok) return invalidRequest(fields.error);
-  const patch: Record<string, unknown> = { ...fields.value };
+  const patch: TableUpdate<"birthdays"> = { ...fields.value };
   if ("person_id" in body) {
     const person = await familyPersonId(db, familyId, body.person_id);
     if (!person.ok) return invalidRequest(person.error);
@@ -262,7 +265,7 @@ export async function updateBirthday(
     return invalidRequest("nothing to change — send name, date, person_id or notify_days_before");
   }
 
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("birthdays")
     .update(patch)
     .eq("id", id)
@@ -289,7 +292,7 @@ export async function updateBirthday(
  */
 export async function deleteBirthday(familyId: string, id: string, db: BirthdayDb = createAdminClient()): Promise<boolean> {
   if (!isUuid(id)) return false;
-  const { data: existing, error: selectErr } = await (db as any)
+  const { data: existing, error: selectErr } = await db
     .from("birthdays")
     .select("id")
     .eq("id", id)
@@ -299,7 +302,7 @@ export async function deleteBirthday(familyId: string, id: string, db: BirthdayD
   if (selectErr) throw selectErr;
   if (!existing) return false;
 
-  const { error } = await (db as any)
+  const { error } = await db
     .from("birthdays")
     .delete()
     .eq("id", id)

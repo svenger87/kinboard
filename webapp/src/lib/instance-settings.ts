@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/db/server";
  * table (migrations/065_instance_settings.sql).
  */
 export async function readInstanceKey(key: string): Promise<string | null> {
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("instance_settings")
     .select("value")
     .eq("key", key)
@@ -16,7 +16,7 @@ export async function readInstanceKey(key: string): Promise<string | null> {
 }
 
 export async function writeInstanceKey(key: string, value: string): Promise<void> {
-  const { error } = await (createAdminClient() as any)
+  const { error } = await createAdminClient()
     .from("instance_settings")
     .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: "key" });
   if (error) throw new Error(error.message);

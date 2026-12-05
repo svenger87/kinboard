@@ -49,7 +49,7 @@ async function schemaDefinitions(): Promise<Definitions> {
 }
 
 async function probeWrite(): Promise<boolean> {
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const { error } = await db
     .from("instance_settings")
     .upsert({ key: PROBE_KEY, value: new Date().toISOString(), updated_at: new Date().toISOString() }, { onConflict: "key" });

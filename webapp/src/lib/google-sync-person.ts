@@ -29,7 +29,7 @@ type Db = ReturnType<typeof createAdminClient>;
 
 /** Ids of the family's people who are not in the recycle bin. Throws on a database error. */
 export async function familyPersonIds(db: Db, familyId: string): Promise<Set<string>> {
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("people")
     .select("id")
     .eq("family_id", familyId)
@@ -44,7 +44,7 @@ export async function familyPersonIds(db: Db, familyId: string): Promise<Set<str
  * Throws on a database error.
  */
 export async function familyMembers(db: Db, familyId: string): Promise<PersonNameCandidate[]> {
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("people")
     .select("id, name")
     .eq("family_id", familyId)

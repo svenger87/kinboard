@@ -11,6 +11,7 @@
 
 import { createHash } from "node:crypto";
 import { createAdminClient } from "@/lib/db/server";
+import { asJson } from "@/lib/db/json";
 
 /**
  * Bounded, because the key is stored and echoed. Long enough for a UUID (36)
@@ -78,7 +79,7 @@ export async function findStoredResult(
 ): Promise<StoredResult | null> {
   const supabase = createAdminClient();
 
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("integration_idempotency")
     .select("status, response, request_hash")
     .eq("family_id", familyId)
@@ -107,13 +108,13 @@ export async function storeResult(params: {
   try {
     const supabase = createAdminClient();
 
-    await (supabase as any).from("integration_idempotency").insert({
+    await supabase.from("integration_idempotency").insert({
       family_id: params.familyId,
       idempotency_key: params.key,
       service: params.service,
       request_hash: params.requestHash,
       status: params.status,
-      response: params.response,
+      response: asJson(params.response),
     });
   } catch {
     // A failure to remember means at worst the work happens twice on a retry —
@@ -147,7 +148,7 @@ export interface IdempotencyStore {
 
 export const liveIdempotencyStore: IdempotencyStore = {
   async reserve({ familyId, key, service, requestHash }) {
-    const db = createAdminClient() as any;
+    const db = createAdminClient();
     const { error } = await db.from("integration_idempotency").insert({
       family_id: familyId, idempotency_key: key, service, request_hash: requestHash,
       status: IN_PROGRESS, response: { in_progress: true },
@@ -165,9 +166,9 @@ export const liveIdempotencyStore: IdempotencyStore = {
     return { kind: "taken", stored: (data as StoredResult | null) ?? { status: IN_PROGRESS, response: {}, request_hash: requestHash } };
   },
   async complete({ familyId, key, status, response }) {
-    const { data, error } = await (createAdminClient() as any)
+    const { data, error } = await createAdminClient()
       .from("integration_idempotency")
-      .update({ status, response })
+      .update({ status, response: asJson(response) })
       .eq("family_id", familyId)
       .eq("idempotency_key", key)
       .eq("status", IN_PROGRESS)
@@ -176,7 +177,7 @@ export const liveIdempotencyStore: IdempotencyStore = {
     if ((data ?? []).length === 0) throw new Error("The reservation was gone");
   },
   async release({ familyId, key }) {
-    const { error } = await (createAdminClient() as any)
+    const { error } = await createAdminClient()
       .from("integration_idempotency")
       .delete()
       .eq("family_id", familyId)
