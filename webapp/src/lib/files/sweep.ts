@@ -2,6 +2,7 @@ import { lstat, readdir, readFile, rename, unlink, utimes, writeFile } from "nod
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { PRIVATE_BUCKETS, PUBLIC_BUCKETS, objectFile, type Bucket } from "@/lib/files/store";
+import { isUuid } from "@/lib/uuid";
 import { isReferenced, referenceAnswer, type ReferenceAnswer } from "@/lib/files/references";
 
 /**
@@ -90,7 +91,6 @@ export function removalLimit(files: number, override?: number): number {
 }
 
 const BUCKETS: readonly Bucket[] = [...PUBLIC_BUCKETS, ...PRIVATE_BUCKETS];
-const FAMILY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Keys are `<family>/<name>`; the photo library and restores nest a little. */
 const MAX_DEPTH = 6;
 
@@ -159,7 +159,7 @@ async function walk(bucket: Bucket, root: string, dir: string, segments: string[
  * family's when `familyId` is given.
  */
 export async function listStoredFiles(root: string, familyId?: string): Promise<StoredFile[]> {
-  if (familyId !== undefined && !FAMILY_ID.test(familyId)) throw new Error(`not a family id: ${familyId}`);
+  if (familyId !== undefined && !isUuid(familyId)) throw new Error(`not a family id: ${familyId}`);
   const out: StoredFile[] = [];
   for (const bucket of BUCKETS) {
     const bucketDir = path.join(root, bucket);
@@ -171,7 +171,7 @@ export async function listStoredFiles(root: string, familyId?: string): Promise<
       continue;
     }
     for (const entry of families) {
-      if (!entry.isDirectory() || !FAMILY_ID.test(entry.name)) continue;
+      if (!entry.isDirectory() || !isUuid(entry.name)) continue;
       if (familyId !== undefined && entry.name.toLowerCase() !== familyId.toLowerCase()) continue;
       await walk(bucket, root, path.join(bucketDir, entry.name), [entry.name], out);
     }
