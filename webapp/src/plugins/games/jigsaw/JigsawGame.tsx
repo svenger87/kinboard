@@ -281,7 +281,13 @@ function initJigsaw(
     const l = L!;
     for (const p of pieces) {
       if (p.snapped) continue;
-      const cx = Math.random() * Math.max(1, l.stageW - l.cellW);
+      // The piece's box is wider than its cell by the knob margin M on each
+      // side; keep the whole box on the stage, so a tossed piece never sits
+      // past the right edge (on a phone that made the page wider than the
+      // screen in about one load in three).
+      const lo = l.cellW * M / 100;
+      const hi = l.stageW - l.cellW * (1 + M / 100);
+      const cx = lo + Math.random() * Math.max(1, hi - lo);
       const cy = l.trayTop + Math.random() * Math.max(1, l.stageH - l.trayTop - l.cellH * 0.85);
       p.fx = cx / l.stageW;
       p.fy = cy / l.stageH;

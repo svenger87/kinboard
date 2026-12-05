@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Clapperboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import { useSetting } from "@/hooks/use-supabase-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { parseVideoSites, type VideoLaunchMode } from "@/lib/videos";
@@ -35,10 +36,7 @@ export default function VideosPage() {
   return (
     <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="relative z-10 mx-auto max-w-5xl space-y-6">
-        <div className="flex items-center gap-3">
-          <Clapperboard className="size-6 text-muted-foreground" aria-hidden="true" />
-          <h1 className="text-xl font-semibold">{t("title")}</h1>
-        </div>
+        <PageHeader icon={Clapperboard} title={t("title")} />
 
         {mode && (
           <p

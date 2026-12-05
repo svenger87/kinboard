@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Gamepad2 } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
 import { GAMES } from "@/plugins/games/catalog";
 import type { GameId } from "@/plugins/games/catalog";
 
@@ -17,10 +18,7 @@ export default function GamesPage() {
   return (
     <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="relative z-10 mx-auto max-w-5xl space-y-6">
-        <div className="flex items-center gap-3">
-          <Gamepad2 className="size-6 text-muted-foreground" aria-hidden="true" />
-          <h1 className="text-xl font-semibold">{t("title")}</h1>
-        </div>
+        <PageHeader icon={Gamepad2} title={t("title")} />
 
         <p className="text-sm text-muted-foreground">{t("intro")}</p>
 

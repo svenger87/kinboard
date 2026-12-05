@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "child_process";
-import { createThrowawayFamily, deleteThrowawayFamily } from "./throwaway-family";
+import { createThrowawayFamily, deleteThrowawayFamily, gotoAfterJoin } from "./throwaway-family";
 import { dbContainer } from "./whole-database";
 
 /**
@@ -58,6 +58,41 @@ test("games ship off, and the saved switch turns them on", async ({ page }) => {
     await expect(page).toHaveURL(/\/games$/, { timeout: 30_000 });
     for (const id of ["jigsaw", "minesweeper", "sudoku", "words", "trivia", "solitaire"]) {
       await expect(page.locator(`a[href="/games/${id}"]`).first()).toBeVisible({ timeout: 30_000 });
+    }
+  });
+});
+
+test("the jigsaw's tossed pieces never make a phone page wider than the screen", async ({ page }) => {
+  /*
+    The pile is tossed at random on every load, and a piece's box is wider
+    than its cell by the knob margin: tossed near the right edge it sat past
+    the stage, and on a 390 px phone the page grew 1-6 px wider than the
+    screen in 3 loads out of 10 (WebKit). One load proves little either way,
+    so this takes twelve.
+  */
+  test.setTimeout(240_000);
+  await withFamily(page, "jigsawwidth", async (familyId) => {
+    psql(
+      `INSERT INTO settings (family_id, key, value) VALUES (${sqlLit(familyId)}, 'enabled_plugins', '{"games": true}')`,
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (let load = 1; load <= 12; load++) {
+      // The app re-navigates once after a fresh join; WebKit can collide with it.
+      await gotoAfterJoin(page, "/games/jigsaw");
+      await expect(page.locator(".kb-game-jigsaw .piece").first()).toBeAttached({ timeout: 60_000 });
+      await page.waitForTimeout(1_000);
+      const { scrollWidth, innerWidth, wide } = await page.evaluate(() => {
+        let wide = "";
+        for (const el of document.body.querySelectorAll("*")) {
+          const r = el.getBoundingClientRect();
+          if (r.width && r.right > window.innerWidth + 1 && getComputedStyle(el).position !== "fixed") {
+            wide = `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""} right=${Math.round(r.right)}`;
+            break;
+          }
+        }
+        return { scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth, wide };
+      });
+      expect(scrollWidth, `load ${load}: wider than the screen (${wide})`).toBeLessThanOrEqual(innerWidth + 1);
     }
   });
 });

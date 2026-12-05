@@ -2,7 +2,10 @@
    nothing here sets one. */
 .kb-game-jigsaw, .kb-game-jigsaw * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 .kb-game-jigsaw { background: var(--g-surface); color: var(--g-ink); border-radius: 18px;
-  display: flex; flex-direction: column; align-items: center; padding: 16px 12px 40px; }
+  display: flex; flex-direction: column; align-items: center; padding: 16px 12px 40px;
+  /* A piece dragged towards an edge may hang over the stage on purpose;
+     the game card is where it stops, never the page (no scroll container). */
+  overflow-x: clip; }
 .kb-game-jigsaw .pickerLabel { font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--g-faint); margin-bottom: 6px; text-align: center; }
 .kb-game-jigsaw .picker { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px; max-width: 640px; }
 .kb-game-jigsaw #sampleSlot { margin-bottom: 12px; }
