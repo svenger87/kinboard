@@ -3,6 +3,7 @@ import { execFileSync } from "child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { seedCreature, type CreatureSeed } from "./helpers/creature-seed";
+import { createOwnFamily, deleteOwnFamilies } from "./helpers/own-family";
 import { establishSession } from "./session";
 import { acquireWholeDatabase, dbContainer, releaseWholeDatabase } from "./whole-database";
 
@@ -19,6 +20,10 @@ import { acquireWholeDatabase, dbContainer, releaseWholeDatabase } from "./whole
 const familyCode = process.env.FAMILY_CODE;
 test.skip(!familyCode, "Set FAMILY_CODE for the local stack");
 test.describe.configure({ mode: "serial" });
+// A family of its own: the stack's demo family is shared with specs that
+// change its children's creatures while this one runs.
+const PREFIX = "e2e-avatar-style-ui-";
+let joinCode = "";
 const DEVICE = "claude-avatar-style";
 const TAG = "claude-avatar";
 const PIN = "5381";
@@ -43,9 +48,11 @@ let hadPin = false;
 test.beforeAll(async () => {
   await acquireWholeDatabase();
   try {
-    familyId = psql(`SELECT id FROM families WHERE join_code = '${familyCode}'`);
-    [childId, childName] = psql(`SELECT id || '|' || name FROM people
-      WHERE family_id = '${familyId}' AND is_child AND deleted_at IS NULL ORDER BY created_at LIMIT 1`).split("|");
+    const own = createOwnFamily(PREFIX);
+    familyId = own.id;
+    joinCode = own.joinCode;
+    childName = "Mia";
+    childId = psql(`INSERT INTO people (family_id, name, is_child, color) VALUES ('${familyId}', '${childName}', true, '#56B6E8') RETURNING id`).split("\n")[0];
     expect(childId, "the family has a child").toMatch(/^[0-9a-f-]{36}$/);
     accountId = psql(`SELECT id FROM pocket_money_accounts WHERE person_id = '${childId}'`);
     if (!accountId) {
@@ -75,6 +82,7 @@ test.afterAll(async () => {
     if (createdAccount) psql(`DELETE FROM pocket_money_accounts WHERE id = '${accountId}'`);
     if (!hadPin) psql(`DELETE FROM integration_secrets WHERE family_id = '${familyId}' AND key = 'settings_pin'`);
     psql(`DELETE FROM devices WHERE hardware_id LIKE 'e2e-${DEVICE}%' OR hardware_id LIKE '${DEVICE}%'`);
+    deleteOwnFamilies(PREFIX);
   } finally {
     releaseWholeDatabase();
   }
@@ -102,7 +110,7 @@ const style = () => psql(`SELECT style FROM creatures WHERE person_id = '${child
 
 test("a child changes their own look with no PIN, a parent sees it behind the PIN, and the profile shows it", async ({ page }) => {
   test.setTimeout(240_000);
-  await establishSession(page, familyCode!, DEVICE);
+  await establishSession(page, joinCode, DEVICE);
 
   // The child's page: the classic picture until a look is chosen.
   await goto(page, `/pocket-money?child=${childId}`);
@@ -173,7 +181,7 @@ test("a child changes their own look with no PIN, a parent sees it behind the PI
 
 test("a stage gained in a drawn look plays the hatching scene; from the egg, the egg cracks first", async ({ page }) => {
   test.setTimeout(120_000);
-  await establishSession(page, familyCode!, DEVICE);
+  await establishSession(page, joinCode, DEVICE);
   creature!.set(`style = 'gumdrop', last_seen_tier = 1`);
 
   await goto(page, `/pocket-money?child=${childId}`);
@@ -197,7 +205,7 @@ test("a stage gained in a drawn look plays the hatching scene; from the egg, the
 
 test("a species without drawings offers only Classic, and the child's page offers no look to change", async ({ page }) => {
   test.setTimeout(120_000);
-  await establishSession(page, familyCode!, DEVICE);
+  await establishSession(page, joinCode, DEVICE);
   creature!.set(`species = 'wizard', style = 'sticker'`);
 
   await goto(page, `/pocket-money?child=${childId}`);
@@ -223,7 +231,7 @@ test("a species without drawings offers only Classic, and the child's page offer
 
 test("the new creatures: drawn and moving on the child's page; a drawn-only one stands still in Classic", async ({ page }) => {
   test.setTimeout(120_000);
-  await establishSession(page, familyCode!, DEVICE);
+  await establishSession(page, joinCode, DEVICE);
   const avatar = page.getByRole("button", { name: /^(Tap|.* antippen|Toucher) / });
   for (const species of ["rex", "unicorn", "princess", "prince", "cat", "fox", "robot", "stego"]) {
     creature!.set(`species = '${species}', style = 'sticker'`);
@@ -253,7 +261,7 @@ test("the species picker offers all fourteen drawn and the classic three, and a 
     releaseWholeDatabase();
   }
   try {
-    await establishSession(page, familyCode!, DEVICE);
+    await establishSession(page, joinCode, DEVICE);
     await goto(page, "/settings/creatures");
     const digits = page.locator('input[inputmode="numeric"]');
     await expect(digits.first()).toBeVisible({ timeout: 30_000 });

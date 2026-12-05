@@ -3,6 +3,7 @@ import { execFileSync } from "child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { seedCreature, type CreatureSeed } from "./helpers/creature-seed";
+import { createOwnFamily, deleteOwnFamilies } from "./helpers/own-family";
 import { establishSession } from "./session";
 import { acquireWholeDatabase, dbContainer, releaseWholeDatabase } from "./whole-database";
 
@@ -20,6 +21,10 @@ import { acquireWholeDatabase, dbContainer, releaseWholeDatabase } from "./whole
 const familyCode = process.env.FAMILY_CODE;
 test.skip(!familyCode, "Set FAMILY_CODE for the local stack");
 test.describe.configure({ mode: "serial" });
+// A family of its own: the stack's demo family is shared with specs that
+// change its children's creatures while this one runs.
+const PREFIX = "e2e-avatar-look-ui-";
+let joinCode = "";
 const DEVICE = "claude-avatar-look";
 const TAG = "claude-avatar-look";
 const SHOTS = process.env.AVATAR_SHOTS;
@@ -41,8 +46,10 @@ let creature: CreatureSeed | null = null;
 test.beforeAll(async () => {
   await acquireWholeDatabase();
   try {
-    familyId = psql(`SELECT id FROM families WHERE join_code = '${familyCode}'`);
-    childId = psql(`SELECT id FROM people WHERE family_id = '${familyId}' AND is_child AND deleted_at IS NULL ORDER BY created_at LIMIT 1`);
+    const own = createOwnFamily(PREFIX);
+    familyId = own.id;
+    joinCode = own.joinCode;
+    childId = psql(`INSERT INTO people (family_id, name, is_child, color) VALUES ('${familyId}', 'Mia', true, '#56B6E8') RETURNING id`).split("\n")[0];
     expect(childId, "the family has a child").toMatch(/^[0-9a-f-]{36}$/);
     accountId = psql(`SELECT id FROM pocket_money_accounts WHERE person_id = '${childId}'`);
     if (!accountId) {
@@ -66,6 +73,7 @@ test.afterAll(async () => {
     creature?.restore();
     if (createdAccount) psql(`DELETE FROM pocket_money_accounts WHERE id = '${accountId}'`);
     psql(`DELETE FROM devices WHERE hardware_id LIKE 'e2e-${DEVICE}%' OR hardware_id LIKE '${DEVICE}%'`);
+    deleteOwnFamilies(PREFIX);
   } finally {
     releaseWholeDatabase();
   }
@@ -105,7 +113,7 @@ for (const [label, width, height] of [["phone", 390, 844], ["tablet", 820, 1180]
     test.setTimeout(180_000);
     await page.setViewportSize({ width, height });
     creature!.set(`species = 'fox', style = 'gumdrop', look = '{}'`);
-    await establishSession(page, familyCode!, DEVICE);
+    await establishSession(page, joinCode, DEVICE);
     const editor = await openEditor(page);
     const preview = editor.locator('svg[data-species="fox"]').first();
     await expect(preview).toBeVisible();
@@ -164,7 +172,7 @@ test("the princess's editor: outfit, trim, hair and skin, and hairstyles (phone)
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
   creature!.set(`species = 'princess', style = 'sticker', look = '{"name":"Lia"}'`);
-  await establishSession(page, familyCode!, DEVICE);
+  await establishSession(page, joinCode, DEVICE);
   const editor = await openEditor(page);
   for (const h of [/^(Outfit colour|Kleiderfarbe|Couleur de la tenue)$/, /^(Trim colour|Besatzfarbe|Couleur des bordures)$/, /^(Hair colour|Haarfarbe|Couleur des cheveux)$/, /^(Skin tone|Hautfarbe|Couleur de peau)$/, /^(Hairstyle|Frisur|Coiffure)$/]) {
     await expect(editor.getByRole("heading", { name: h })).toBeVisible();
