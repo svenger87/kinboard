@@ -280,8 +280,8 @@ test.describe("the unified wiring", () => {
   test("the note hooks carry kind and strokes", () => {
     const hooks = read(join(SRC, "hooks", "use-supabase-queries.ts"));
     expect(hooks).toContain('kind: input.kind ?? "typed"');
-    expect(hooks).toContain("strokes: input.strokes ?? null");
-    expect(hooks).toContain("updates.strokes = strokes");
+    expect(hooks).toContain("strokes: asJson(input.strokes ?? null)");
+    expect(hooks).toContain("updates.strokes = asJson(strokes)");
   });
 
   test("both home widgets show a drawn note's ink instead of its empty text", () => {
