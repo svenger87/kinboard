@@ -48,7 +48,7 @@ export async function loadCustomFeeds(familyId: string): Promise<CustomFeed[]> {
 
   try {
     const supabase = createAdminClient();
-    const { data, error } = await (supabase as any)
+    const { data, error } = await supabase
       .from("settings")
       .select("value")
       .eq("family_id", familyId)

@@ -56,7 +56,7 @@ export interface DeletedItem {
   deleted_at: string;
 }
 
-const viaMealPlan = (table: RecyclableTable) => table === "meal_plan_entries";
+const viaMealPlan = (table: RecyclableTable): table is "meal_plan_entries" => table === "meal_plan_entries";
 
 /** See DeletedItem.detail. */
 function mealDetail(row: Record<string, unknown>, familyId: string): string | null {
@@ -94,15 +94,17 @@ export async function listDeletedItems(
     const columns = ["id", "deleted_at", cfg.title, cfg.subtitle].filter(Boolean).join(", ");
 
     let q = viaMealPlan(table)
-      ? (db as any).from(table)
+      ? db.from(table)
         .select(`${columns}, note, recipe:recipes(title, family_id, deleted_at), meal_plan:meal_plans!inner(family_id)`)
         .eq("meal_plan.family_id", familyId)
-      : (db as any).from(table).select(columns).eq("family_id", familyId);
+      : db.from(table).select(columns).eq("family_id", familyId);
     q = q.not("deleted_at", "is", null).order("deleted_at", { ascending: false }).limit(MAX_DELETED_ITEMS);
 
     const { data, error } = await q;
     if (error) throw error;
-    for (const row of (data ?? []) as Record<string, unknown>[]) {
+    // The columns are picked per table at run time, so the typed select
+    // cannot parse them; the rows are read field by field below.
+    for (const row of (data ?? []) as unknown as Record<string, unknown>[]) {
       const { id, title, subtitle, deleted_at } = describeDeletedRow(table, row);
       const detail = viaMealPlan(table) ? mealDetail(row, familyId) : null;
       const shown = name === "note" && !noteText ? HIDDEN_NOTE_TITLE : title;
@@ -133,9 +135,8 @@ export async function restoreDeletedItem(
 ): Promise<boolean> {
   const table = RESTORE_TYPES[type].table;
 
-  let update = (db as any).from(table).update({ deleted_at: null }).eq("id", id);
   if (viaMealPlan(table)) {
-    const { data: found, error } = await (db as any)
+    const { data: found, error } = await db
       .from(table)
       .select("id, meal_plan_id, meal_plan:meal_plans!inner(family_id)")
       .eq("id", id)
@@ -144,12 +145,24 @@ export async function restoreDeletedItem(
       .maybeSingle();
     if (error) throw error;
     if (!found) return false;
-    update = update.eq("meal_plan_id", found.meal_plan_id);
-  } else {
-    update = update.eq("family_id", familyId);
+    const { data, error: updateError } = await db
+      .from(table)
+      .update({ deleted_at: null })
+      .eq("id", id)
+      .eq("meal_plan_id", found.meal_plan_id)
+      .not("deleted_at", "is", null)
+      .select("id");
+    if (updateError) throw updateError;
+    return Array.isArray(data) && data.length > 0;
   }
 
-  const { data, error } = await update.not("deleted_at", "is", null).select("id");
+  const { data, error } = await db
+    .from(table)
+    .update({ deleted_at: null })
+    .eq("id", id)
+    .eq("family_id", familyId)
+    .not("deleted_at", "is", null)
+    .select("id");
   if (error) throw error;
   return Array.isArray(data) && data.length > 0;
 }

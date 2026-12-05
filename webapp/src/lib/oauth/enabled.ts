@@ -23,7 +23,7 @@ export const ENABLED_CACHE_MS = 30_000;
 let anywhereCache: { value: boolean; until: number } | null = null;
 
 async function loadAnywhere(): Promise<boolean> {
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("settings")
     .select("family_id")
     .eq("key", SETTINGS_KEYS.assistantsEnabled)
@@ -34,7 +34,7 @@ async function loadAnywhere(): Promise<boolean> {
 }
 
 async function loadFor(familyId: string): Promise<boolean> {
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("settings")
     .select("value")
     .eq("family_id", familyId)

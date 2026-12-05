@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/db/server";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { API_KEY_FIELDS } from "@/lib/api-key-status";
+import { asJson } from "@/lib/db/json";
 
 // Placeholder returned to the browser instead of a stored secret. Truthy,
 // so existing `!!settings?.access_token`-style connected-checks keep
@@ -410,7 +411,7 @@ export async function getStoredSecrets(
   key: string
 ): Promise<JsonObject | null> {
   const supabase = createAdminClient();
-  const { data } = await (supabase as any)
+  const { data } = await supabase
     .from("integration_secrets")
     .select("value")
     .eq("family_id", familyId)
@@ -428,7 +429,7 @@ export async function getMergedSetting<T>(
   key: string
 ): Promise<T | null> {
   const supabase = createAdminClient();
-  const { data } = await (supabase as any)
+  const { data } = await supabase
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
@@ -469,11 +470,11 @@ export async function upsertSecrets(
   const supabase = createAdminClient();
   const existing = (await getStoredSecrets(familyId, key)) ?? {};
   const merged = mergeStoredSecrets(key, existing, secretValue);
-  const { error } = await (supabase as any).from("integration_secrets").upsert(
+  const { error } = await supabase.from("integration_secrets").upsert(
     {
       family_id: familyId,
       key,
-      value: merged,
+      value: asJson(merged),
       updated_at: new Date().toISOString(),
     },
     { onConflict: "family_id,key" }
@@ -483,7 +484,7 @@ export async function upsertSecrets(
 
 export async function deleteSecrets(familyId: string, key: string): Promise<void> {
   const supabase = createAdminClient();
-  const { error } = await (supabase as any)
+  const { error } = await supabase
     .from("integration_secrets")
     .delete()
     .eq("family_id", familyId)

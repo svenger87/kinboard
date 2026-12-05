@@ -34,6 +34,7 @@
 
 import { createAdminClient } from "@/lib/db/server";
 import { itemSummary } from "@/lib/integration-lists";
+import { asJson } from "@/lib/db/json";
 
 /** Enough for a household's list; the list route caps reads at the same. */
 export const SHOPPING_SYNC_MAX_ITEMS = 500;
@@ -161,10 +162,10 @@ export async function reconcileShoppingList(
 
 export const liveShoppingSyncDeps: ShoppingSyncDeps = {
   async apply({ familyId, request, tokenId, tokenName }) {
-    const { data, error } = await (createAdminClient() as any).rpc("shopping_sync_apply", {
+    const { data, error } = await createAdminClient().rpc("shopping_sync_apply", {
       p_family_id: familyId,
       p_source: request.source,
-      p_items: request.items,
+      p_items: asJson(request.items),
       p_dry_run: request.dryRun,
       p_allow_mass_delete: request.allowMassDelete,
       p_adopt: request.adopt,

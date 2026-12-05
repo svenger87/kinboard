@@ -25,6 +25,8 @@
  */
 
 import { createAdminClient } from "@/lib/db/server";
+import type { TableUpdate } from "@/types/database";
+import { asJson } from "@/lib/db/json";
 import { parseInstructions } from "@/lib/recipe-instructions";
 import { matchCatalogItems, type CatalogMatch } from "@/lib/catalog-match";
 import {
@@ -186,7 +188,7 @@ const sortedIngredients = (row: RecipeRow) =>
  * household's recipe box is small.
  */
 export async function searchRecipes(familyId: string, search: RecipeSearch, db: RecipeDb = createAdminClient()): Promise<RecipeSummary[]> {
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("recipes")
     .select(SUMMARY_COLUMNS)
     .eq("family_id", familyId)
@@ -212,7 +214,7 @@ export async function searchRecipes(familyId: string, search: RecipeSearch, db: 
 }
 
 async function loadRecipe(familyId: string, recipeId: string, db: RecipeDb): Promise<RecipeRow | null> {
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("recipes")
     .select(DETAIL_COLUMNS)
     .eq("id", recipeId)
@@ -593,9 +595,9 @@ export function parseRecipeCreate(body: Record<string, unknown>): Result<NewReci
  */
 async function discardRecipe(db: RecipeDb, familyId: string, recipeId: string) {
   try {
-    const { error } = await (db as any).from("recipes").delete().eq("id", recipeId).eq("family_id", familyId);
+    const { error } = await db.from("recipes").delete().eq("id", recipeId).eq("family_id", familyId);
     if (error) throw error;
-    const purged = await (db as any).rpc("purge_deleted", { p_table: "recipes", p_id: recipeId });
+    const purged = await db.rpc("purge_deleted", { p_table: "recipes", p_id: recipeId });
     if (purged.error) throw purged.error;
   } catch (err) {
     console.error("[integration-recipes] could not take a half-saved recipe back out:", recipeId, err);
@@ -616,7 +618,7 @@ export async function createRecipe(familyId: string, input: NewRecipe, db: Recip
   const total = input.prepTimeMinutes === null && input.cookTimeMinutes === null
     ? null
     : (input.prepTimeMinutes ?? 0) + (input.cookTimeMinutes ?? 0);
-  const { data: recipe, error } = await (db as any)
+  const { data: recipe, error } = await db
     .from("recipes")
     .insert({
       family_id: familyId,
@@ -635,7 +637,7 @@ export async function createRecipe(familyId: string, input: NewRecipe, db: Recip
 
   let stored: IngredientRow[];
   try {
-    const { data, error: ingredientsError } = await (db as any)
+    const { data, error: ingredientsError } = await db
       .from("recipe_ingredients")
       .insert(input.ingredients.map((ing, index) => ({
         recipe_id: recipeId,
@@ -794,7 +796,7 @@ export async function updateRecipe(
 
   const prep = patch.prepTimeMinutes !== undefined ? patch.prepTimeMinutes : old.prep_time_minutes ?? null;
   const cook = patch.cookTimeMinutes !== undefined ? patch.cookTimeMinutes : old.cook_time_minutes ?? null;
-  const row: Record<string, unknown> = {};
+  const row: TableUpdate<"recipes"> = {};
   if (patch.title !== undefined) row.title = patch.title;
   if (patch.description !== undefined) row.description = patch.description;
   if (patch.servings !== undefined) row.servings = patch.servings;
@@ -806,9 +808,12 @@ export async function updateRecipe(
   if (patch.steps !== undefined) row.instructions = patch.steps.map((text, index) => ({ step: index + 1, text }));
 
   // What the row held before, for putting it back.
-  const before: Record<string, unknown> = {};
-  for (const column of Object.keys(row)) before[column] = (old as unknown as Record<string, unknown>)[column] ?? null;
-  if ("instructions" in row) before.instructions = old.instructions ?? [];
+  // Copied column by column: the same columns `row` writes, so the same type.
+  const before: TableUpdate<"recipes"> = {};
+  for (const column of Object.keys(row)) {
+    (before as Record<string, unknown>)[column] = (old as unknown as Record<string, unknown>)[column] ?? null;
+  }
+  if ("instructions" in row) before.instructions = asJson(old.instructions ?? []);
   const oldTags = tagNames(old);
   const oldIngredientIds = (old.ingredients ?? []).map((ing) => String(ing.id));
 
@@ -817,7 +822,7 @@ export async function updateRecipe(
   let tagsTouched = false;
   try {
     if (patch.ingredients) {
-      const { data, error } = await (db as any)
+      const { data, error } = await db
         .from("recipe_ingredients")
         .insert(patch.ingredients.map((ing, index) => ({
           recipe_id: recipeId,
@@ -835,7 +840,7 @@ export async function updateRecipe(
     }
     if (Object.keys(row).length > 0) {
       rowChanged = true;
-      const { data, error } = await (db as any)
+      const { data, error } = await db
         .from("recipes")
         .update({ ...row, updated_at: new Date().toISOString() })
         .eq("id", recipeId)
@@ -851,7 +856,7 @@ export async function updateRecipe(
       await syncRecipeTags(db, familyId, recipeId, patch.tags);
     }
     if (patch.ingredients && oldIngredientIds.length > 0) {
-      const { error } = await (db as any)
+      const { error } = await db
         .from("recipe_ingredients")
         .delete()
         .eq("recipe_id", recipeId)
@@ -906,9 +911,9 @@ async function undoRecipeUpdate(
   db: RecipeDb,
   familyId: string,
   recipeId: string,
-  undo: { added: string[]; row: Record<string, unknown> | null; tags: string[] | null },
+  undo: { added: string[]; row: TableUpdate<"recipes"> | null; tags: string[] | null },
 ) {
-  const attempt = async (what: string, step: () => Promise<{ error?: unknown } | void>) => {
+  const attempt = async (what: string, step: () => PromiseLike<{ error?: unknown } | void>) => {
     try {
       const result = await step();
       if (result && result.error) throw result.error;
@@ -917,11 +922,11 @@ async function undoRecipeUpdate(
     }
   };
   if (undo.added.length > 0) {
-    await attempt("ingredients", () => (db as any).from("recipe_ingredients").delete().eq("recipe_id", recipeId).in("id", undo.added));
+    await attempt("ingredients", () => db.from("recipe_ingredients").delete().eq("recipe_id", recipeId).in("id", undo.added));
   }
   if (undo.row) {
     const row = undo.row;
-    await attempt("recipe", () => (db as any).from("recipes").update(row).eq("id", recipeId).eq("family_id", familyId));
+    await attempt("recipe", () => db.from("recipes").update(row).eq("id", recipeId).eq("family_id", familyId));
   }
   if (undo.tags) {
     const tags = undo.tags;
