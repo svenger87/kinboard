@@ -20,6 +20,11 @@ export type ReferenceSet = ReadonlySet<string>;
 export interface ReferenceAnswer {
   /** How many families the database holds. */
   families: number;
+  /**
+   * The families' ids, lower case (migration 123); null from a database that
+   * only has 122, which the sweep treats as no answer.
+   */
+  familyIds: ReadonlySet<string> | null;
   refs: ReferenceSet;
 }
 
@@ -55,10 +60,15 @@ export function referenceSet(list: unknown): ReferenceSet | null {
 /** The database's answer, or null when it is not one. */
 export function referenceAnswer(answer: unknown): ReferenceAnswer | null {
   if (!answer || typeof answer !== "object" || Array.isArray(answer)) return null;
-  const { families, references } = answer as Record<string, unknown>;
+  const { families, family_ids: ids, references } = answer as Record<string, unknown>;
   if (typeof families !== "number" || !Number.isInteger(families) || families < 0) return null;
+  let familyIds: Set<string> | null = null;
+  if (ids !== undefined) {
+    if (!Array.isArray(ids) || ids.length !== families || ids.some((id) => typeof id !== "string")) return null;
+    familyIds = new Set((ids as string[]).map((id) => id.toLowerCase()));
+  }
   const refs = referenceSet(references);
-  return refs ? { families, refs } : null;
+  return refs ? { families, familyIds, refs } : null;
 }
 
 /** Whether any row names `<bucket>/<key>` (or a beginning of it, see above). */

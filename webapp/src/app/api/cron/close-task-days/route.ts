@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { logApiError } from "@/lib/api-error";
 import { isValidTimeZone } from "@/lib/integration-event-input";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { recordFileCandidates } from "@/lib/files/sweep-db";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,13 @@ export const dynamic = "force-dynamic";
  * (migrations/066_todo_turns.sql). Each family's own `timezone` setting
  * decides when its day ends; the server's TZ stands in for a family without
  * one, as everywhere else on the server.
+ *
+ * It also runs the stored-file sweep's frequent pass (lib/files/sweep.ts,
+ * #705), which removes nothing: it only keeps the sweep's list of
+ * unreferenced files current, so that a picture a row names again for a
+ * while waits its full day again. This job runs every quarter of an hour on
+ * every install, which is all the pass needs; a failure is logged and
+ * changes nothing here.
  */
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
@@ -31,6 +39,12 @@ export async function POST(request: NextRequest) {
   const { data, error } = await supabase.rpc("close_todo_days", {
     p_fallback_tz: isValidTimeZone(process.env.TZ) ? process.env.TZ : null,
   });
+
+  try {
+    await recordFileCandidates();
+  } catch (err) {
+    console.error("[close-task-days] file sweep pass skipped:", err instanceof Error ? err.message : err);
+  }
 
   if (error) {
     await logApiError("close-task-days", error);

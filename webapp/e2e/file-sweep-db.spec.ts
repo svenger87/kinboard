@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { dbContainer, SKIP_WITHOUT_DATABASE } from "./whole-database";
@@ -15,8 +16,9 @@ import { isReferenced, referenceAnswer } from "../src/lib/files/references";
  * to another one -- and exactly which files of a throwaway files folder
  * remain each time.
  *
- * migrations/122_stored_file_references.sql is applied before the tests
- * (CREATE OR REPLACE, read-only: it changes nothing any other spec reads).
+ * migrations/122_stored_file_references.sql and 123_stored_file_family_ids.sql
+ * are applied before the tests (CREATE OR REPLACE, read-only: they change
+ * nothing any other spec reads).
  * The files folder holds only this spec's families' files, so whatever the
  * rest of the database names cannot make a result here right by accident.
  */
@@ -40,12 +42,16 @@ const families: string[] = [];
 const devices: string[] = [];
 let root: string;
 let clock = Date.now() + 2 * SWEEP_GRACE_MS;
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 
 test.beforeAll(() => {
-  execFileSync("bash", ["-c", `docker exec -i ${dbContainer()} psql -U postgres -d postgres -q -v ON_ERROR_STOP=1 < webapp/docker/migrations/122_stored_file_references.sql`], {
-    cwd: process.cwd().replace(/\/webapp$/, ""),
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  for (const file of ["122_stored_file_references.sql", "123_stored_file_family_ids.sql"]) {
+    execFileSync("bash", ["-c", `docker exec -i ${dbContainer()} psql -U postgres -d postgres -q -v ON_ERROR_STOP=1 < webapp/docker/migrations/${file}`], {
+      cwd: process.cwd().replace(/\/webapp$/, ""),
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  }
 });
 
 test.beforeEach(() => {
@@ -181,6 +187,9 @@ test("a replaced picture goes; one put back before the sweep stays", async () =>
   const first = stored("recipe-images", `${fam}/first.webp`);
   const second = stored("recipe-images", `${fam}/second.webp`);
   const third = stored("recipe-images", `${fam}/third.webp`);
+  // Another recipe's picture, so that two going is not more than half of the files.
+  const other = stored("recipe-images", `${fam}/other.webp`);
+  psql(`INSERT INTO recipes (family_id, title, image_url) VALUES ('${fam}', 'o', '${other.url}');`);
   const id = psql(`INSERT INTO recipes (family_id, title, image_url) VALUES ('${fam}', 'r', '${first.url}') RETURNING id;`);
   psql(`UPDATE recipes SET image_url = '${second.url}' WHERE id = '${id}'; UPDATE recipes SET image_url = '${first.url}' WHERE id = '${id}';`);
   psql(`UPDATE recipes SET image_url = '${third.url}' WHERE id = '${id}';`);
@@ -303,6 +312,7 @@ test("every schema with the app's tables is one the function reads", () => {
 });
 
 test("the function is the service role's only, and answers with the family count", async () => {
+  const fresh = makeFamily();
   const acl = psql(`SELECT array_to_string(proacl, ',') FROM pg_proc WHERE proname = 'stored_file_references';`);
   expect(acl).toContain("service_role=X");
   expect(acl).not.toMatch(/(^|,)=X/);
@@ -313,4 +323,85 @@ test("the function is the service role's only, and answers with the family count
   const answer = referenceAnswer(await references());
   // Other specs add and remove families meanwhile: it counts them, at least ours.
   expect(answer?.families).toBeGreaterThanOrEqual(families.length);
+  // ...and lists them (123), as many ids as it counts.
+  expect(answer?.familyIds?.size).toBe(answer?.families);
+  expect(answer?.familyIds?.has(fresh)).toBe(true);
+});
+
+test("a picture named again between two nights, then let go again, waits a full day from then", async () => {
+  // Release, re-reference, release, all between two nightly runs: only the
+  // frequent pass sees the middle of it.
+  const fam = makeFamily();
+  const flip = stored("shopping-images", `${fam}/flip.webp`);
+  const live = [0, 1, 2].map((i) => stored("recipe-images", `${fam}/live${i}.webp`));
+  for (const l of live) psql(`INSERT INTO recipes (family_id, title, image_url) VALUES ('${fam}', 'l', '${l.url}');`);
+  const id = psql(`INSERT INTO shopping_items (family_id, name, image_url) VALUES ('${fam}', 'Milch', '${flip.url}') RETURNING id;`);
+  psql(`DELETE FROM shopping_items WHERE id = '${id}';`);
+  expect(await night()).toMatchObject({ waiting: 1, removed: 0 });
+  // The next afternoon: an undo brings the item back for a while...
+  const again = psql(`INSERT INTO shopping_items (family_id, name, image_url) VALUES ('${fam}', 'Milch', '${flip.url}') RETURNING id;`);
+  const pass = (at: number) => sweepStoredFiles({ root, fetchReferences: references, now: at, remove: false });
+  expect(await pass(clock + 12 * HOUR)).toMatchObject({ waiting: 0, removed: 0 });
+  // ...and it is deleted again, minutes before the night.
+  psql(`DELETE FROM shopping_items WHERE id = '${again}';`);
+  expect(await pass(clock + 12 * HOUR + 15 * MINUTE)).toMatchObject({ waiting: 1, removed: 0 });
+  expect(await night()).toMatchObject({ waiting: 1, removed: 0 });
+  expect(remaining(flip), "let go 12 h ago, not a day").toBe(true);
+  expect(await night()).toMatchObject({ removed: 1 });
+  expect(live.every(remaining)).toBe(true);
+});
+
+test("only folders of families the database holds: a folder for one it does not is never touched", async () => {
+  const fam = makeFamily();
+  const absent = randomUUID();
+  const live = [0, 1, 2].map((i) => stored("recipe-images", `${fam}/live${i}.webp`));
+  for (const l of live) psql(`INSERT INTO recipes (family_id, title, image_url) VALUES ('${fam}', 'l', '${l.url}');`);
+  // A picture from long before the sweep: the family exists, nothing names it.
+  const leftOver = stored("recipe-images", `${fam}/left-over.webp`);
+  const long = new Date("2019-06-01T00:00:00Z");
+  utimesSync(leftOver.file, long, long);
+  // Another server's family copied in (the old id a JSON restore's rows keep,
+  // or a moved folder), with old dates and new.
+  const theirs = [stored("family-photos", `${absent}/p.jpg`), stored("recipe-images", `${absent}/r.webp`)];
+  utimesSync(theirs[0].file, long, long);
+  const r = await sweep();
+  expect(r).toMatchObject({ removed: 1, noFamily: 2 });
+  expect([remaining(leftOver), ...theirs.map(remaining)]).toEqual([false, true, true]);
+});
+
+test("a restore in progress cannot lose its files", async () => {
+  // The .zip restore creates the family, links each file in under the new
+  // family's key (keeping the archive's old mtime, moving ctime), and only
+  // then inserts the rows. A night may fall anywhere in between.
+  const fam = makeFamily();
+  const staging = mkdtempSync(path.join(tmpdir(), "file-sweep-staging-"));
+  try {
+    const keys = ["a.webp", "b.webp", "c.webp"].map((n) => `${fam}/${n}`);
+    const placed = keys.map((key) => {
+      const src = path.join(staging, key.replace("/", "-"));
+      writeFileSync(src, "x");
+      utimesSync(src, new Date("2019-06-01T00:00:00Z"), new Date("2019-06-01T00:00:00Z"));
+      const file = path.join(root, "recipe-images", ...key.split("/"));
+      mkdirSync(path.dirname(file), { recursive: true });
+      linkSync(src, file); // what placeObject does
+      return { file, url: `/storage/v1/object/public/recipe-images/${key}` };
+    });
+    // The real clock: the files were linked just now.
+    const now = Date.now();
+    const run = (at: number) => sweepStoredFiles({ root, fetchReferences: references, now: at });
+    // A night while no row names them yet: written down, nothing more.
+    expect(await run(now)).toMatchObject({ removed: 0, waiting: 3 });
+    // The restore stalls for a whole day without its rows: still the inode's
+    // day (ctime), whatever the archive's dates, and more than half are due.
+    const stalled = await run(now + CANDIDATE_WAIT_MS);
+    expect(stalled.removed).toBe(0);
+    expect(placed.every((p) => existsSync(p.file))).toBe(true);
+    // The rows arrive: every file is named, and the list is empty again.
+    for (const p of placed) psql(`INSERT INTO recipes (family_id, title, image_url) VALUES ('${fam}', 'r', '${p.url}');`);
+    expect(await run(now + 2 * CANDIDATE_WAIT_MS)).toMatchObject({ removed: 0, waiting: 0 });
+    expect(JSON.parse(readFileSync(path.join(root, STATE_FILE), "utf8")).candidates).toEqual({});
+    expect(placed.every((p) => existsSync(p.file))).toBe(true);
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
 });

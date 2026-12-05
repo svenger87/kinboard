@@ -1,10 +1,11 @@
 import { createAdminClient } from "@/lib/db/server";
 import { filesRoot } from "@/lib/files/store";
-import { removeFamilyFiles, sweepStoredFiles, type FamilyFilesResult, type SweepResult } from "@/lib/files/sweep";
+import { removalOverride, removeFamilyFiles, sweepStoredFiles, type FamilyFilesResult, type SweepResult } from "@/lib/files/sweep";
 
 /**
  * The file sweep (lib/files/sweep.ts) wired to this install: FILES_DIR and the
- * database's list of referenced files (migrations/122_stored_file_references.sql).
+ * database's list of referenced files and of its families
+ * (migrations/122_stored_file_references.sql, 123_stored_file_family_ids.sql).
  */
 
 async function fetchStoredFileReferences(): Promise<unknown> {
@@ -17,10 +18,21 @@ async function fetchStoredFileReferences(): Promise<unknown> {
 export async function sweepFilesNow(): Promise<SweepResult | null> {
   const root = filesRoot();
   if (!root) return null;
-  // An operator who has read a refusal's list can let one larger run through.
-  const raw = process.env.FILES_SWEEP_MAX_REMOVALS?.trim();
-  const maxRemovals = raw && /^\d+$/.test(raw) ? Number(raw) : undefined;
-  return sweepStoredFiles({ root, fetchReferences: fetchStoredFileReferences, maxRemovals });
+  // An operator who has read a refusal's list can let one named night through.
+  const now = Date.now();
+  const { maxRemovals, note } = removalOverride(process.env.FILES_SWEEP_MAX_REMOVALS, now);
+  if (note) console.warn(`[file sweep] ${note}`);
+  return sweepStoredFiles({ root, fetchReferences: fetchStoredFileReferences, now, maxRemovals });
+}
+
+/**
+ * The frequent pass: brings the sweep's list up to date and removes nothing
+ * (see sweepStoredFiles). Null when this install keeps no files here.
+ */
+export async function recordFileCandidates(): Promise<SweepResult | null> {
+  const root = filesRoot();
+  if (!root) return null;
+  return sweepStoredFiles({ root, fetchReferences: fetchStoredFileReferences, remove: false });
 }
 
 /** A deleted family's files; null when this install keeps no files here. */

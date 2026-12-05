@@ -420,17 +420,32 @@ Files are write-once, so this can be `tar`'d while the stack is up.
 emptied, Tiedenwerk removes a stored picture once no row of any family names it
 (a row in the recycle bin still counts). Not on the night it was let go: a run
 first writes it down, and a later run, at least 20 hours on, removes it if it
-is still unused. It never removes a file dated before its first run on this
-install, which it records in `storage/files/.file-sweep-state.json`; deleting
-that file only makes it more careful, as the next run records again and removes
-nothing. It removes nothing at all when the database holds no family, or names
-no stored file while there are files. More than a quarter of all files in one
-night (at least 20, at most 200) is refused and logged with the list of what it
-would have removed; after checking that list, `FILES_SWEEP_MAX_REMOVALS=<n>`
-lets a run remove up to `n`. A files folder copied back with `cp -a`,
-`rsync -a` or `tar` keeps the dates that protect it; a plain `cp` gives every
-file today's date. Deleting a family is different: its files are removed right
-away, apart from any that another family on the server still shows.
+is still unused. A check every quarter of an hour that removes nothing keeps
+that list current, so a picture that comes back into use for a while (an undo,
+say) waits its full day again. Its notes are in
+`storage/files/.file-sweep-state.json`; deleting that file only makes it start
+over, as the next run records again and removes nothing.
+
+It only ever removes files in the folder of a family the database holds
+(`<bucket>/<family id>/`), whatever their age, so pictures left over from
+before this cleanup existed go too. A folder copied in for a family this
+database does not have is never touched.
+
+It removes nothing at all, and logs why, when the database holds no family,
+names no stored file while there are files, or when the server's clock reads
+earlier than its last run or than the newest file (a clock not yet set after a
+reboot). It also refuses a night when more than a quarter of all files would
+go (at least 20, at most 200), or more than half of them; with three files or
+fewer it removes one a night instead. A refusal is logged with the list of
+what it would have removed; after checking that list,
+`FILES_SWEEP_MAX_REMOVALS=<n>@<YYYY-MM-DD>` lets that one night's run remove
+up to `n`. It names the date (the server's date at the 03:30 run) so that a
+value left behind does nothing on any other night; every run logs a warning
+while it is set. Deleting a family is different: its files are removed right
+away, apart from any that another family on the server still shows. If that
+fails, the log names the family's id, and its folders stay until you remove
+them: the nightly cleanup does not touch the folder of a family that no longer
+exists.
 
 Per-family settings live in `public.settings` (JSONB) and come along with the `pg_dump`.
 
