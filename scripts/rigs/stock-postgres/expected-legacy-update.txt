@@ -24,3 +24,12 @@
 # do to a device row stays (device-removal-db.spec.ts).
 < ^colacl\|public\.devices\.is_kiosk\|authenticated\|UPDATE\|f$
 < ^relacl\|r\|public\.devices\|authenticated\|DELETE\|f$
+
+# 120_events_all_day_days.sql (#733): an all-day event's days as dates.
+# The new columns of events follow the table's grants (no column
+# privileges). Two functions only the service role may execute: the shape
+# rule that derives the days from the timestamps, and the trigger that fills
+# them when a write leaves them out (SECURITY DEFINER: it reads the family's
+# zone through family_time_zone()). events-all-day-days-db.spec.ts.
+> ^procacl\|public\.event_all_day_days\(p_start timestamp with time zone, p_end timestamp with time zone, p_zone text, OUT kind text, OUT starts_on date, OUT ends_on date\)\|service_role\|EXECUTE\|f\|f$
+> ^procacl\|public\.events_all_day_days\(\)\|service_role\|EXECUTE\|f\|t$
