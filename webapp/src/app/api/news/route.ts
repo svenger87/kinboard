@@ -13,6 +13,7 @@ import { safeFetch } from "@/lib/safe-fetch";
 import { readCappedText } from "@/lib/http-text";
 import { isDemoMode, getDemoNewsItems } from "@/lib/demo-news";
 import { browserCompatibleUserAgent } from "@/lib/user-agent";
+import { newsFeedCache, feedCacheKey, isFresh } from "@/lib/news-feed-cache";
 import { requireSession, familyMatchesSession } from "@/lib/require-session";
 
 interface NewsItem {
@@ -28,10 +29,10 @@ interface NewsItem {
   sourceName: string;
 }
 
-// Per-provider cache so swapping sources doesn't invalidate everything.
-// 10-minute TTL keeps RSS publishers happy and ensures fresh-enough news.
-const PROVIDER_CACHE_TTL_MS = 10 * 60 * 1000;
-const providerCache: Map<string, { items: NewsItem[]; expiresAt: number }> = new Map();
+// Per-feed cache so swapping sources doesn't invalidate everything. Fresh
+// for 10 minutes (keeps RSS publishers happy, news fresh enough); bounded by
+// count and bytes, and kept by address as well as id (lib/news-feed-cache.ts).
+const providerCache = newsFeedCache<NewsItem>();
 
 // Raised from 15/40. Fifteen headlines per source is roughly a day for a
 // wire service, which meant a household with two sources ran out of news
@@ -66,8 +67,9 @@ function toNewsItems(xml: string, provider: NewsProvider): NewsItem[] {
 }
 
 async function fetchProvider(provider: NewsProvider): Promise<NewsItem[]> {
-  const cached = providerCache.get(provider.id);
-  if (cached && cached.expiresAt > Date.now()) {
+  const key = feedCacheKey(provider);
+  const cached = providerCache.get(key);
+  if (cached && isFresh(cached)) {
     return cached.items;
   }
 
@@ -95,10 +97,7 @@ async function fetchProvider(provider: NewsProvider): Promise<NewsItem[]> {
     // Capped, and in the feed's own charset (lib/http-text.ts).
     const xml = await readCappedText(response, MAX_FEED_BYTES);
     const items = toNewsItems(xml, provider);
-    providerCache.set(provider.id, {
-      items,
-      expiresAt: Date.now() + PROVIDER_CACHE_TTL_MS,
-    });
+    providerCache.set(key, { items, fetchedAt: Date.now() });
     return items;
   } catch (err) {
     console.error(`[news] fetch ${provider.id} failed:`, err);
