@@ -8,6 +8,8 @@ import { holidayLabel } from "@/lib/holidays/label";
 import { addDays } from "@/lib/local-date";
 import { holidayCalendarBreaks, schoolBreaks } from "@/lib/school-day-rule";
 import type { SignalSchoolBreak } from "@/lib/attention/types";
+import { useFamilyDisplayZone } from "./use-family-time";
+import { deviceTimeZone } from "@/lib/family-wall-time";
 
 /** Same cadence as the event lists' school holidays (use-holiday-entries). */
 const SCHOOL_HOLIDAY_REFRESH_MS = 30 * 60 * 1000;
@@ -38,6 +40,7 @@ export function useSchoolBreaks(fromKey: string, toKey: string): SchoolBreaksSta
   const locale = useLocale();
   const tHolidays = useTranslations("holidays");
   const { region, isLoading: loadingRegion } = useHolidayRegion();
+  const displayZone = useFamilyDisplayZone();
   const { data: schoolRows, isLoading: loadingRows } = useSchoolHolidays({
     refetchInterval: SCHOOL_HOLIDAY_REFRESH_MS,
   });
@@ -51,7 +54,8 @@ export function useSchoolBreaks(fromKey: string, toKey: string): SchoolBreaksSta
   );
 
   const breaks = useMemo(() => {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    // The family's days (#700), else this device's.
+    const timeZone = displayZone ?? deviceTimeZone();
     return schoolBreaks(
       {
         region,
@@ -63,7 +67,7 @@ export function useSchoolBreaks(fromKey: string, toKey: string): SchoolBreaksSta
       fromKey,
       toKey,
     );
-  }, [region, schoolRows, calendarEvents, locale, tHolidays, fromKey, toKey]);
+  }, [region, schoolRows, calendarEvents, locale, tHolidays, fromKey, toKey, displayZone]);
 
   return { breaks, isLoading: loadingRegion || loadingRows || loadingEvents };
 }

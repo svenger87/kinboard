@@ -60,12 +60,6 @@ const ALLOWED: Record<string, { pattern: RegExp; why: string }[]> = {
     { pattern: /wallParts\(new Date\(occurrence\.(start_at|end_at)\)/, why: "a series occurrence's wall day and time in the series zone, which is how a series is made" },
   ],
   "lib/event-series-input.ts": [{ pattern: /new Date\(body\.(start_at|end_at)\)/, why: "parses the request, decides no day" }],
-  "components/widgets/today-strip.tsx": [
-    { pattern: /new Date\(\w+\.(start_at|end_at)\)/, why: "timed events only: all-day ones are filtered out first" },
-  ],
-  "components/layouts/home-widgets/today-strip.tsx": [
-    { pattern: /new Date\(\w+\.start_at\)/, why: "timed events only: all-day ones are filtered out first" },
-  ],
   "hooks/use-screensaver-data.ts": [
     { pattern: /start: new Date\(e\.start_at\),/, why: "nextEventLine, which skips all-day events" },
   ],

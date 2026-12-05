@@ -1,12 +1,17 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { useFamilyDisplayZone } from "@/hooks/use-family-time";
+import { familyNow } from "@/lib/family-wall-time";
 
 interface ClockState {
   hours: string;
   minutes: string;
   seconds: string;
+  /** Now as the family's wall time: for showing (lib/family-wall-time.ts). */
   date: Date;
+  /** Now as an instant: for comparing with other instants. */
+  instant: Date;
 }
 
 /**
@@ -20,20 +25,26 @@ function hoursFor(now: Date, use24Hour: boolean): string {
 }
 
 /**
- * Hook for real-time clock updates
+ * Hook for real-time clock updates, on the family's clock (#700): `date` is
+ * the family's wall time (lib/family-wall-time.ts), so Home's clock, date and
+ * greeting read the family's time on a device in another zone. Without a
+ * family zone it is this device's clock.
  * @param updateInterval - Update interval in milliseconds (default: 60000ms for minute updates)
  */
 export function useClock(
   updateInterval: number = 60000,
   use24Hour: boolean = true,
 ): ClockState {
+  const zone = useFamilyDisplayZone();
   const [time, setTime] = useState<ClockState>(() => {
-    const now = new Date();
+    const instant = new Date();
+    const now = familyNow(zone, instant.getTime());
     return {
       hours: hoursFor(now, use24Hour),
       minutes: now.getMinutes().toString().padStart(2, "0"),
       seconds: now.getSeconds().toString().padStart(2, "0"),
       date: now,
+      instant,
     };
   });
 
@@ -45,7 +56,8 @@ export function useClock(
     const showSeconds = updateInterval < 60000;
 
     const tick = () => {
-      const now = new Date();
+      const instant = new Date();
+      const now = familyNow(zone, instant.getTime());
       const hours = hoursFor(now, use24Hour);
       const minutes = now.getMinutes().toString().padStart(2, "0");
       const seconds = now.getSeconds().toString().padStart(2, "0");
@@ -63,7 +75,7 @@ export function useClock(
 
       if (shouldUpdate) {
         prevValues.current = { hours, minutes, seconds };
-        setTime({ hours, minutes, seconds, date: now });
+        setTime({ hours, minutes, seconds, date: now, instant });
       }
     };
 
@@ -95,7 +107,7 @@ export function useClock(
         clearInterval(intervalId);
       }
     };
-  }, [updateInterval, use24Hour]);
+  }, [updateInterval, use24Hour, zone]);
 
   return time;
 }

@@ -37,11 +37,12 @@ import { Button } from "@/components/ui/button";
 import type { Person, Todo, Event } from "@/types/database";
 import { startOfDay, addDays, endOfDay, isAfter } from "date-fns";
 import { todayPerson } from "@/lib/todo-turns";
-import { toLocalDateKey } from "@/lib/local-date";
 import { useFestivalLook } from "@/hooks/use-festival";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
 import { eventLocalRange } from "@/lib/all-day";
+import { useFamilyDisplayZone } from "@/hooks/use-family-time";
+import { familyNow, familyTodayKey, fromFamilyWall } from "@/lib/family-wall-time";
 
 /** An events row as the events query returns it, with its calendar. */
 type EventWithCalendar = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
@@ -123,10 +124,12 @@ export function FamilyMembers({ className = "", events: givenEvents, variant = "
   // During a festival, its outfit instead of the child's own item (RFC-020 §2.3).
   const festive = useFestivalLook();
 
-  // Only fetch upcoming events (today + next 7 days)
-  const today = startOfDay(new Date());
+  // Only fetch upcoming events (today + next 7 days of the family's, #700)
+  const zone = useFamilyDisplayZone();
+  const today = startOfDay(familyNow(zone));
   const weekFromNow = endOfDay(addDays(today, 7));
-  const { data: ownEvents } = useEvents(today.toISOString(), weekFromNow.toISOString(), { enabled: givenEvents === undefined });
+  const { data: ownEvents } = useEvents(fromFamilyWall(today, zone).toISOString(), fromFamilyWall(weekFromNow, zone).toISOString(), { enabled: givenEvents === undefined });
+  const todayKey = familyTodayKey(zone);
   const events = givenEvents ?? ownEvents;
 
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
@@ -135,8 +138,8 @@ export function FamilyMembers({ className = "", events: givenEvents, variant = "
   // Filter to only show events that haven't ended yet
   const upcomingEvents = events?.filter((e) => {
     // An all-day event lasts to the end of its last date (#733).
-    const eventEnd = eventLocalRange(e, undefined).end;
-    return isAfter(eventEnd, new Date());
+    const eventEnd = eventLocalRange(e, zone).end;
+    return isAfter(eventEnd, familyNow(zone));
   });
 
   if (loadingPeople) {
@@ -172,7 +175,7 @@ export function FamilyMembers({ className = "", events: givenEvents, variant = "
 
   const getMemberStatus = (personId: string) => {
     const personTodos = todos?.filter(
-      (t) => todayPerson(t, toLocalDateKey()) === personId && !t.completed
+      (t) => todayPerson(t, todayKey) === personId && !t.completed
     );
     // Check event's person_id first, then fall back to calendar's person_id
     const personEvents = upcomingEvents?.filter(
@@ -273,7 +276,7 @@ export function FamilyMembers({ className = "", events: givenEvents, variant = "
       {/* Person Details Dialog */}
       <PersonDetailsDialog
         person={selectedPerson}
-        todos={todos?.filter((t) => todayPerson(t, toLocalDateKey()) === selectedPerson?.id && !t.completed) || []}
+        todos={todos?.filter((t) => todayPerson(t, todayKey) === selectedPerson?.id && !t.completed) || []}
         events={upcomingEvents?.filter((e) => (e.person_id || e.calendar?.person_id) === selectedPerson?.id) || []}
         petAvatar={(() => {
           // The child's creature, in their own look, growing with what it
@@ -329,6 +332,7 @@ interface PersonDetailsDialogProps {
 }
 
 function PersonDetailsDialog({ person, todos, events, points, petAvatar, onClose }: PersonDetailsDialogProps) {
+  const zone = useFamilyDisplayZone();
   const t = useTranslations("familyMembers");
   const intlLocale = useIntlLocale();
   // The creature's mood: sleepy at night, happy once today's tasks are done.
@@ -488,7 +492,7 @@ function PersonDetailsDialog({ person, todos, events, points, petAvatar, onClose
                     <span className="truncate flex-1">{event.title}</span>
                     {event.start_at && (
                       <span className="text-xs text-muted-foreground shrink-0">
-                        {formatDay(new Date(event.start_at), intlLocale, "dayMonth")}
+                        {formatDay(eventLocalRange(event, zone).start, intlLocale, "dayMonth")}
                       </span>
                     )}
                   </li>

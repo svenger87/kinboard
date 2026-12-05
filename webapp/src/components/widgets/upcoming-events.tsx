@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { Calendar, ChevronRight } from "lucide-react";
-import { isToday, isTomorrow } from "date-fns";
+import { addDays, endOfDay, isSameDay } from "date-fns";
 import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -20,6 +20,8 @@ import { useTimeFormat } from "@/hooks/use-time-format";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
 import { eventLocalRange } from "@/lib/all-day";
+import { familyNow } from "@/lib/family-wall-time";
+import { HOME_EVENT_DAYS } from "@/lib/home-data";
 
 interface UpcomingEventsProps {
   maxEvents?: number;
@@ -68,11 +70,14 @@ export function UpcomingEvents({
   // Today and the next 14 days: Home's shared events window, keyed on the
   // day so a kiosk that runs for days follows it. The bins and the week
   // overview read the same request (hooks/use-home-data.ts).
-  const { today, startDate, endDate, data: events, isLoading, isError } = useHomeEvents();
+  const { today, zone, data: events, isLoading, isError } = useHomeEvents();
+  // The window as the family's wall time (#700): its today to the end of the fortnight.
+  const windowStart = useMemo(() => new Date(today), [today]);
+  const windowEnd = useMemo(() => endOfDay(addDays(windowStart, HOME_EVENT_DAYS)), [windowStart]);
   // Public and school holidays, behind the calendar's holiday switch; one a
   // holiday calendar already lists is not listed twice.
-  const todayKey = toLocalDateKey(new Date(today));
-  const { entries: holidays } = useHolidayEntries(todayKey, toLocalDateKey(new Date(endDate)), events, { eventList: true });
+  const todayKey = toLocalDateKey(windowStart);
+  const { entries: holidays } = useHolidayEntries(todayKey, toLocalDateKey(windowEnd), events, { eventList: true });
   const { data: people } = usePeople();
   // The tasks flagged for this list one by one (their dialog's "Show under
   // Events on Home"). The Tasks widget reads the same query, so Home asks once.
@@ -87,12 +92,12 @@ export function UpcomingEvents({
       id: event.id,
       title: event.title,
       // An all-day event on its own date (#733).
-      start: eventLocalRange(event, undefined).start,
+      start: eventLocalRange(event, zone).start,
       color: person?.color || event.calendar?.color || "#3b82f6",
       allDay: event.all_day ?? false,
       holiday: false,
     };
-  }), [events, people]);
+  }), [events, people, zone]);
 
   // Holidays are all-day items. A school break already under way is filed
   // under today, with the day it ends, so it is not lost before the window.
@@ -125,9 +130,10 @@ export function UpcomingEvents({
     const tasks = eventTaskOccurrences(
       todos ?? [],
       people ?? [],
-      new Date(startDate),
-      new Date(endDate),
+      windowStart,
+      windowEnd,
       "hsl(var(--muted-foreground))",
+      familyNow(zone),
     ).map((o) => ({
       id: o.id,
       title: o.personName
@@ -139,7 +145,7 @@ export function UpcomingEvents({
       holiday: false,
     }));
     return [...withHolidays, ...tasks].sort((a, b) => a.start.getTime() - b.start.getTime());
-  }, [calendarEvents, holidayEvents, todos, people, startDate, endDate, tCalendar]);
+  }, [calendarEvents, holidayEvents, todos, people, windowStart, windowEnd, zone, tCalendar]);
 
   if (isLoading) {
     return <UpcomingEventsSkeleton />;
@@ -198,10 +204,11 @@ export function UpcomingEvents({
         <motion.div variants={container} initial="hidden" animate="show" className="flex flex-col gap-1.5">
           {(() => {
             const sliced = displayEvents.slice(0, maxEvents);
+            // The family's today and tomorrow (#700), as the starts are its wall time.
             const dayLabels = sliced.map((event) =>
-              isToday(event.start)
+              isSameDay(event.start, today)
                 ? t("today")
-                : isTomorrow(event.start)
+                : isSameDay(event.start, addDays(today, 1))
                   ? t("tomorrow")
                   : formatDay(event.start, intlLocale, "longWeekdayDayMonth"),
             );

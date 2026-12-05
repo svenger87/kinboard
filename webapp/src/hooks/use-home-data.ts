@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useBirthdays, useEvents, usePeople, useTodos } from "./use-supabase-queries";
 import { useToday } from "./use-today";
+import { useFamilyDisplayZone } from "./use-family-time";
 import { homeEventWindow, type HomeDataNeeds } from "@/lib/home-data";
 
 /**
@@ -18,9 +19,10 @@ import { homeEventWindow, type HomeDataNeeds } from "@/lib/home-data";
  */
 export function useHomeEvents(options?: { enabled?: boolean }) {
   const today = useToday();
-  const { startDate, endDate } = useMemo(() => homeEventWindow(today), [today]);
+  const zone = useFamilyDisplayZone();
+  const { startDate, endDate } = useMemo(() => homeEventWindow(today, zone), [today, zone]);
   const query = useEvents(startDate, endDate, options);
-  return { today, startDate, endDate, ...query };
+  return { today, zone, startDate, endDate, ...query };
 }
 
 /**
@@ -43,7 +45,7 @@ export function useHomeData(needs?: Partial<HomeDataNeeds>) {
   const people = usePeople({ enabled: want("people") });
   const birthdays = useBirthdays({ enabled: want("birthdays") });
 
-  const { today, startDate, endDate } = events;
+  const { today, zone, startDate, endDate } = events;
   const { data: eventRows, isLoading: eventsLoading, isError: eventsError } = events;
   const { data: todoRows, isLoading: todosLoading, isError: todosError } = todos;
   const { data: peopleRows, isLoading: peopleLoading, isError: peopleError } = people;
@@ -51,8 +53,10 @@ export function useHomeData(needs?: Partial<HomeDataNeeds>) {
 
   return useMemo(
     () => ({
-      /** Start of the local day (ms), as `useToday` gives it. */
+      /** Start of the family's day (ms, wall time), as `useToday` gives it. */
       today,
+      /** The family's zone, or undefined for this device's (useFamilyDisplayZone). */
+      zone,
       eventWindow: { startDate, endDate },
       events: eventRows,
       eventsLoading,
@@ -68,7 +72,7 @@ export function useHomeData(needs?: Partial<HomeDataNeeds>) {
       birthdaysError,
     }),
     [
-      today, startDate, endDate,
+      today, zone, startDate, endDate,
       eventRows, eventsLoading, eventsError,
       todoRows, todosLoading, todosError,
       peopleRows, peopleLoading, peopleError,

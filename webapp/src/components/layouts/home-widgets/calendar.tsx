@@ -25,6 +25,7 @@ import {
 } from "@/lib/calendar-markers";
 import { schoolBreaks } from "@/lib/calendar-school-breaks";
 import { toLocalDateKey } from "@/lib/local-date";
+import { familyNow } from "@/lib/family-wall-time";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard } from "./frame";
@@ -54,9 +55,10 @@ export function CalendarHomeWidget({ editing }: HomeWidgetProps) {
   const fromKey = toLocalDateKey(first);
   const toKey = toLocalDateKey(last);
 
+  // The family's wall time throughout (#700): `first` is the family's today.
   const events: CalendarEvent[] = useMemo(
-    () => eventsOverlapping(home.events, first, last).map((row) => toCalendarEvent(row, home.people, undefined)),
-    [home.events, home.people, first, last],
+    () => eventsOverlapping(home.events, first, last, home.zone).map((row) => toCalendarEvent(row, home.people, home.zone)),
+    [home.events, home.people, home.zone, first, last],
   );
 
   // The page's markers, behind the same family-wide switches.
@@ -75,13 +77,13 @@ export function CalendarHomeWidget({ editing }: HomeWidgetProps) {
   });
   const taskMarkers = useMemo(() => {
     if (!showTasks) return undefined;
-    const occurrences = taskOccurrencesIn(home.todos ?? [], home.people ?? [], [[first, last]], TASK_UNASSIGNED_COLOR, new Date(), history);
+    const occurrences = taskOccurrencesIn(home.todos ?? [], home.people ?? [], [[first, last]], TASK_UNASSIGNED_COLOR, familyNow(home.zone), history);
     return taskDotsByDay(
       occurrences.map((o) => ({ dayKey: toLocalDateKey(o.date), personId: o.personId ?? null, status: o.status })),
       home.people ?? [],
       TASK_UNASSIGNED_COLOR,
     );
-  }, [showTasks, home.todos, home.people, first, last, history]);
+  }, [showTasks, home.todos, home.people, home.zone, first, last, history]);
 
   const openDay = useCallback((day: Date) => router.push(`/calendar?date=${format(day, "yyyy-MM-dd")}`), [router]);
   const openEvent = useCallback(
@@ -112,6 +114,7 @@ export function CalendarHomeWidget({ editing }: HomeWidgetProps) {
             holidayMarkers={holidayMarkers}
             schoolBreaks={breaks}
             taskMarkers={taskMarkers}
+            now={familyNow(home.zone)}
           />
         </TooltipProvider>
       )}

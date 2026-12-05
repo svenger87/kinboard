@@ -139,7 +139,8 @@ test.describe("the 12/24-hour setting", () => {
     const effectBody = source.slice(source.indexOf("useEffect("));
 
     expect(effectBody).toMatch(/prevValues\.current = \{[^}]*\};\s*\n\s*tick\(\);/);
-    expect(source).toContain("[updateInterval, use24Hour]");
+    // The family's zone too (#700): a zone arriving late redraws at once as well.
+    expect(source).toContain("[updateInterval, use24Hour, zone]");
   });
 });
 

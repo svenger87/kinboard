@@ -98,35 +98,38 @@ const SCREENS = [
   "components/calendar/month-view.tsx",
   "lib/calendar-event.ts",
   "lib/calendar-layout.ts",
+  // Home, the screensaver and the widgets.
+  "components/layouts/home-widgets/calendar.tsx",
+  "components/layouts/home-widgets/family-members.tsx",
+  "components/layouts/home-widgets/today-strip.tsx",
+  "components/layouts/home-widgets/upcoming-events.tsx",
+  "components/layouts/home-widgets/waste-collection.tsx",
+  "components/layouts/home-widgets/week-overview.tsx",
+  "components/layouts/home-widgets/birthday.tsx",
+  "components/layouts/home-widgets/tasks.tsx",
+  "components/layouts/home-widgets/holidays.tsx",
+  "components/widgets/today-strip.tsx",
+  "components/widgets/upcoming-events.tsx",
+  "components/widgets/week-overview-widget.tsx",
+  "components/widgets/waste-collection-widget.tsx",
+  "components/widgets/family-members.tsx",
+  "components/screensaver-rows.tsx",
+  "hooks/use-home-data.ts",
+  "hooks/use-screensaver-data.ts",
+  "hooks/use-school-days.ts",
+  "hooks/use-today.ts",
+  "hooks/use-clock.ts",
+  "lib/home-data.ts",
+  "lib/holiday-entries.ts",
 ];
 
 /**
- * Event readers not yet on the family's clock: Home, the screensaver and the
- * widgets follow in the next change of #700. Each still draws in the
- * device's zone, as before.
+ * Event readers not on the family's clock, each with why. Each still draws in
+ * the device's zone, as before.
  */
 const PENDING: Record<string, string> = {
-  "components/layouts/home-widgets/calendar.tsx": "Home's Calendar: next change",
-  "components/layouts/home-widgets/family-members.tsx": "Home: next change",
-  "components/layouts/home-widgets/today-strip.tsx": "Home: next change",
-  "components/layouts/home-widgets/upcoming-events.tsx": "Home: next change",
-  "components/layouts/home-widgets/waste-collection.tsx": "Home: next change",
-  "components/layouts/home-widgets/week-overview.tsx": "Home: next change",
-  "components/layouts/home-widgets/birthday.tsx": "Home: next change",
-  "components/layouts/home-widgets/tasks.tsx": "Home: next change",
-  "components/layouts/home-widgets/holidays.tsx": "Home: next change",
-  "components/widgets/today-strip.tsx": "Home: next change",
-  "components/widgets/upcoming-events.tsx": "Home: next change",
-  "components/widgets/week-overview-widget.tsx": "Home: next change",
-  "components/widgets/waste-collection-widget.tsx": "Home: next change",
-  "components/widgets/family-members.tsx": "Home: next change",
-  "hooks/use-home-data.ts": "Home: next change",
-  "hooks/use-screensaver-data.ts": "the screensaver: next change",
-  "hooks/use-school-days.ts": "school days: next change",
-  "lib/home-data.ts": "Home: next change",
-  "lib/holiday-entries.ts": "the holiday list's first day: next change",
-  "app/dev/home-lists/page.tsx": "a development page for Home",
-  "app/dev/home-rest-widgets/page.tsx": "a development page for Home",
+  "app/dev/home-lists/page.tsx": "a development page for Home, with fixed sample data",
+  "app/dev/home-rest-widgets/page.tsx": "a development page for Home, with fixed sample data",
 };
 
 /** file → line patterns allowed there, each with why. */
@@ -150,40 +153,22 @@ const ALLOWED: Record<string, { pattern: RegExp; why: string }[]> = {
   "components/calendar/week-view.tsx": [
     { pattern: /const now = nowProp \?\? new Date\(\);/, why: "the device's clock only where no family clock is passed" },
   ],
+  "hooks/use-clock.ts": [
+    { pattern: /const instant = new Date\(\);/, why: "the moment itself, turned into the family's wall time on the next line" },
+    { pattern: /- \(Date\.now\(\) % (1000|60000)\)/, why: "when to tick next: a duration, the same in every zone" },
+  ],
+  "hooks/use-screensaver-data.ts": [
+    { pattern: /now: Date = new Date\(\)\): (Date|number) \{/, why: "a default only; the screensaver passes the family's today" },
+    { pattern: /start: new Date\(e\.start_at\),/, why: "minutes until the next start, measured against the clock's instant: the same in every zone" },
+  ],
+  "components/widgets/today-strip.tsx": [
+    { pattern: /useState\(\(\) => new Date\(\)\)|setNow\(new Date\(\)\)/, why: "the moment, turned into the family's wall time where it is shown" },
+  ],
+  "components/screensaver-rows.tsx": [
+    { pattern: /const now = new Date\(\);/, why: "how long ago a news item was published: a duration" },
+  ],
   "components/calendar/month-view.tsx": [
     { pattern: /const now = nowProp \?\? new Date\(\);/, why: "the device's clock only where no family clock is passed" },
-  ],
-  "components/layouts/home-widgets/calendar.tsx": [
-    { pattern: /toCalendarEvent\(row, home\.people, undefined\)/, why: "pending: Home follows in the next change" },
-  ],
-  "components/layouts/home-widgets/upcoming-events.tsx": [
-    { pattern: /eventLocalRange\(event, undefined\)/, why: "pending: Home follows in the next change" },
-  ],
-  "components/widgets/upcoming-events.tsx": [
-    { pattern: /eventLocalRange\(event, undefined\)/, why: "pending: Home follows in the next change" },
-  ],
-  "components/widgets/family-members.tsx": [
-    { pattern: /eventLocalRange\(e, undefined\)/, why: "pending: Home follows in the next change" },
-    { pattern: /formatDay\(new Date\(event\.start_at\)/, why: "pending: Home follows in the next change" },
-  ],
-  "lib/home-data.ts": [{ pattern: /eventLocalRange\(event, undefined\)/, why: "pending: Home follows in the next change" }],
-  "lib/holiday-entries.ts": [{ pattern: /eventLocalFirstDay\(event, undefined\)/, why: "pending: the next change" }],
-  "hooks/use-screensaver-data.ts": [
-    { pattern: /eventLocalRange\(event, undefined\)/, why: "pending: the screensaver follows in the next change" },
-    { pattern: /start: new Date\(e\.start_at\),/, why: "pending: the screensaver follows in the next change" },
-  ],
-  "hooks/use-school-days.ts": [{ pattern: /const timeZone = Intl\.DateTimeFormat\(\)\.resolvedOptions\(\)\.timeZone;/, why: "pending: the next change" }],
-  "components/widgets/today-strip.tsx": [
-    { pattern: /new Date\(e\.(start_at|end_at)\)/, why: "pending: Home follows in the next change" },
-  ],
-  "components/layouts/home-widgets/today-strip.tsx": [
-    { pattern: /new Date\(e\.(start_at|end_at)/, why: "pending: Home follows in the next change" },
-  ],
-  "components/widgets/week-overview-widget.tsx": [
-    { pattern: /new Date\(e\.(start_at|end_at)\)/, why: "pending: Home follows in the next change" },
-  ],
-  "components/widgets/waste-collection-widget.tsx": [
-    { pattern: /new Date\(event\.start_at\)/, why: "pending: Home follows in the next change" },
   ],
 };
 

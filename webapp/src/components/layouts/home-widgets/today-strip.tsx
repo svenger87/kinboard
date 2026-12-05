@@ -2,7 +2,8 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { endOfDay, isAfter } from "date-fns";
+import { endOfDay } from "date-fns";
+import { toFamilyWall } from "@/lib/family-wall-time";
 import { useTranslations } from "next-intl";
 import { AlertCircle, ChevronRight } from "lucide-react";
 import { TodayStripPill } from "@/components/today-strip-pill";
@@ -22,30 +23,31 @@ function HomeTodayStripFace({ editing, now }: HomeWidgetProps & { now: ClockNow 
   const t = useTranslations("todayStrip");
   const tEvents = useTranslations("upcomingEvents");
   const { formatTime } = useTimeFormat();
-  const { events, eventsLoading, eventsError, people, today } = useHomeDataContext();
+  const { events, eventsLoading, eventsError, people, today, zone } = useHomeDataContext();
 
   // Today's timed events that have not ended, as the built-in strip lists
-  // them, cut from Home's shared window. "Not ended" follows the shared
-  // clock's minute: no timer of its own.
-  const minute = Math.floor(now.date.getTime() / 60_000) * 60_000;
+  // them, cut from Home's shared window -- the family's today, and each start
+  // at the family's clock (#700). "Not ended" follows the shared clock's
+  // minute: no timer of its own; instants, so the same in every zone.
+  const minute = Math.floor(now.instant.getTime() / 60_000) * 60_000;
   const pills = useMemo(() => {
     const start = new Date(today);
-    return eventsOverlapping(events, start, endOfDay(start))
+    return eventsOverlapping(events, start, endOfDay(start), zone)
       .filter((e) => !e.calendar?.is_waste_collection)
-      .filter((e) => isAfter(new Date(e.end_at ?? e.start_at), minute))
+      .filter((e) => Date.parse(e.end_at ?? e.start_at) > minute)
       .filter((e) => !e.all_day)
-      .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
+      .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))
       .map((e) => {
         const personId = e.person_id || e.calendar?.person_id;
         const person = personId ? people?.find((p) => p.id === personId) : undefined;
         return {
           id: e.id,
-          time: formatTime(new Date(e.start_at)),
+          time: formatTime(toFamilyWall(e.start_at, zone)),
           title: e.title,
           color: person?.color || e.calendar?.color || "hsl(var(--primary))",
         };
       });
-  }, [events, people, today, formatTime, minute]);
+  }, [events, people, today, zone, formatTime, minute]);
 
   const root = useRef<HTMLDivElement>(null);
   const measuring = useRef<HTMLDivElement>(null);

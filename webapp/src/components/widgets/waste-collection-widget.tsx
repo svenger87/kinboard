@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { Trash2, Recycle, Newspaper, Leaf, Package, ChevronRight } from "lucide-react";
-import { format, isToday, isTomorrow, differenceInCalendarDays } from "date-fns";
+import { format, differenceInCalendarDays } from "date-fns";
+import { eventLocalRange } from "@/lib/all-day";
 import { personText, personTint } from "@/lib/person-color";
 import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -41,7 +42,7 @@ export const WASTE_PRESENTATION: Record<WasteTypeId, { icon: LucideIcon; color: 
  * entry per bin type, today's or later. `today` is a `useToday()` value.
  * Shared by the Home card and Home's waste collection box.
  */
-export function wasteCollections(events: readonly Event[] | null | undefined, today: number) {
+export function wasteCollections(events: readonly Event[] | null | undefined, today: number, zone: string | undefined) {
   if (!events) return [];
 
   const results: {
@@ -56,7 +57,8 @@ export function wasteCollections(events: readonly Event[] | null | undefined, to
     const wasteType = detectWasteType(event.title);
     if (!wasteType) continue;
 
-    const date = new Date(event.start_at);
+    // On the family's clock (#700); an all-day collection on its own date.
+    const date = eventLocalRange(event, zone).start;
     const daysUntil = differenceInCalendarDays(date, today);
 
     // Only show future or today events
@@ -98,9 +100,11 @@ export function useWasteDayLabel() {
   const t = useTranslations("wasteCollectionWidget");
   const dateLocale = useDateFnsLocale();
   const intlLocale = useIntlLocale();
+  // `daysUntil` counts the family's days (wasteCollections), so it says
+  // today and tomorrow, not this device's calendar.
   return (date: Date, daysUntil: number) => {
-    if (isToday(date)) return t("today");
-    if (isTomorrow(date)) return t("tomorrow");
+    if (daysUntil === 0) return t("today");
+    if (daysUntil === 1) return t("tomorrow");
     if (daysUntil <= 6) return format(date, "EEEE", { locale: dateLocale });
     return formatDay(date, intlLocale, "weekdayDayMonth");
   };
@@ -141,10 +145,10 @@ export function WasteCollectionWidget({
   // Look ahead 14 days for waste collection events: Home's shared events
   // window, the Events widget's request rather than one of its own. `today`
   // re-renders at midnight, so the window and daysUntil follow the day.
-  const { today, data: events, isLoading, isError } = useHomeEvents();
+  const { today, zone, data: events, isLoading, isError } = useHomeEvents();
 
   // Filter and transform waste collection events
-  const wasteEvents = useMemo(() => wasteCollections(events, today).slice(0, maxItems), [events, maxItems, today]);
+  const wasteEvents = useMemo(() => wasteCollections(events, today, zone).slice(0, maxItems), [events, maxItems, today, zone]);
 
   if (isLoading) {
     return <WasteCollectionSkeleton />;

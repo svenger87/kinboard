@@ -36,7 +36,8 @@ test("switched on, it follows the family's bedtime on the family's clock", () =>
 test("at night the screensaver draws the clock alone, and stops the photos", () => {
   const saver = readFileSync("src/components/screensaver.tsx", "utf8");
   const hook = readFileSync("src/hooks/use-screensaver-data.ts", "utf8");
-  expect(hook).toContain("const nightNow = isScreensaverNight(screensaverSettings.night, date, familyTimeZone, bedtime);");
+  // The clock's instant (#700): `date` is the family's wall time, for showing.
+  expect(hook).toContain("const nightNow = isScreensaverNight(screensaverSettings.night, instant, familyTimeZone, bedtime);");
   expect(hook).toContain("if (!cache || nightNow || photoList.length <= 1 || !current) return;");
   // The night branch returns before the photo, the news, the events and the festival visitor.
   const night = saver.indexOf('data-testid="screensaver-night"');
