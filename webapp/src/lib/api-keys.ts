@@ -29,7 +29,7 @@ import {
 export type KeyLoader = (familyId: string, name: ApiKeyName) => Promise<Record<string, unknown> | null>;
 
 export const loadFamilyKey: KeyLoader = async (familyId, name) => {
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("integration_secrets")
     .select("value")
     .eq("family_id", familyId)
@@ -94,7 +94,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type DeviceFamilyLoader = (deviceId: string) => Promise<string | null>;
 
 const loadDeviceFamily: DeviceFamilyLoader = async (deviceId) => {
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("devices")
     .select("family_id")
     .eq("id", deviceId)
@@ -148,7 +148,7 @@ let familyTokensKnown: { any: boolean; at: number } | null = null;
 /** Whether any family has a presence token of its own. Throws when the read fails and nothing is remembered. */
 async function anyFamilyPresenceToken(now: number = Date.now()): Promise<boolean> {
   if (familyTokensKnown && now - familyTokensKnown.at < PRESENCE_TOKENS_TTL_MS) return familyTokensKnown.any;
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("integration_secrets")
     .select("family_id")
     .eq("key", "presence_sensor")

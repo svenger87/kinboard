@@ -32,15 +32,20 @@ import {
   type RewardRedemptionNow,
   type SubmitDeps,
 } from "@/lib/home/action-requests";
+import { asJson } from "@/lib/db/json";
 
 const TABLE = "assistant_action_requests";
 const MAX_PENDING = 20;
 
-const db = () => createAdminClient() as any;
+const db = () => createAdminClient();
 
 export const liveActionStore: ActionRequestStore = {
   async insert(row) {
-    const { data, error } = await db().from(TABLE).insert(row).select("*").single();
+    const { data, error } = await db()
+      .from(TABLE)
+      .insert({ ...row, data: asJson(row.data), result: asJson(row.result) })
+      .select("*")
+      .single();
     if (error || !data) throw new Error(`Failed to store the action request: ${error?.message ?? "no row"}`);
     return data as ActionRequestRow;
   },
@@ -64,7 +69,13 @@ export const liveActionStore: ActionRequestStore = {
   },
 
   async transition(id, familyId, from, patch, unexpiredAt) {
-    let query = db().from(TABLE).update(patch).eq("id", id).eq("family_id", familyId).eq("status", from);
+    const { result, ...rest } = patch;
+    let query = db()
+      .from(TABLE)
+      .update(result === undefined ? rest : { ...rest, result: asJson(result) })
+      .eq("id", id)
+      .eq("family_id", familyId)
+      .eq("status", from);
     if (unexpiredAt) query = query.gt("expires_at", unexpiredAt);
     const { data, error } = await query.select("*");
     if (error) throw new Error(`Failed to update the action request: ${error.message}`);

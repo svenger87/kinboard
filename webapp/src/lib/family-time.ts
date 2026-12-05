@@ -19,7 +19,7 @@ export async function familyTimeZone(
   familyId: string,
   db: ReturnType<typeof createAdminClient> = createAdminClient(),
 ): Promise<string> {
-  const { data } = await (db as any)
+  const { data } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
@@ -88,7 +88,7 @@ export async function familyHolidayRegion(
   familyId: string,
   db: ReturnType<typeof createAdminClient> = createAdminClient(),
 ): Promise<HolidayRegionSetting | null> {
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)

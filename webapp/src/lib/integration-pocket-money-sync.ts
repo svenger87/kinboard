@@ -35,6 +35,7 @@
 
 import { createAdminClient } from "@/lib/db/server";
 import { familyDateKey } from "@/lib/family-time";
+import { asJson } from "@/lib/db/json";
 
 // ── the wire shape ───────────────────────────────────────────────────────────
 
@@ -249,10 +250,10 @@ export function liveLedgerSyncDeps(timeZone: (familyId: string) => Promise<strin
   return {
     timeZone,
     async apply(args) {
-      const { data, error } = await (createAdminClient() as any).rpc("ledger_sync_apply", {
+      const { data, error } = await createAdminClient().rpc("ledger_sync_apply", {
         p_family_id: args.familyId,
         p_time_zone: args.timeZone,
-        p_accounts: args.accounts,
+        p_accounts: asJson(args.accounts),
         p_dry_run: args.dryRun,
         p_allow_mass_delete: args.allowMassDelete,
         p_token_id: args.tokenId,

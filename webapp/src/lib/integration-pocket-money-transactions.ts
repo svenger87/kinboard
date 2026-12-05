@@ -41,7 +41,7 @@ import { lookupChild, type ChildLookup } from "@/lib/pocket-money/children";
 import { familyDateKey, familyTimeZone } from "@/lib/family-time";
 import { zonedWallTimeToUtc } from "@/lib/integration-event-input";
 
-const db = () => createAdminClient() as any;
+const db = () => createAdminClient();
 
 // ── the wire shape ───────────────────────────────────────────────────────────
 

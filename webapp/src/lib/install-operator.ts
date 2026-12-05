@@ -13,7 +13,7 @@ import { env } from "@/lib/env";
  */
 
 async function readKey(key: string): Promise<string | null> {
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("instance_settings")
     .select("value")
     .eq("key", key)
@@ -23,14 +23,14 @@ async function readKey(key: string): Promise<string | null> {
 }
 
 async function writeKey(key: string, value: string): Promise<void> {
-  const { error } = await (createAdminClient() as any)
+  const { error } = await createAdminClient()
     .from("instance_settings")
     .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: "key" });
   if (error) throw new Error(error.message);
 }
 
 export async function isInstallOperator(familyId: string): Promise<boolean> {
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const { count, error } = await db.from("families").select("id", { head: true, count: "exact" });
   if (error) throw new Error(error.message);
   let recorded = await readKey(UPDATE_OPERATOR_KEY);

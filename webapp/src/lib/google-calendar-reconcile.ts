@@ -124,7 +124,7 @@ export async function reconcileGoogleCalendars(
   if (!enabledCalendars.every((id) => typeof id === "string")) return result;
   const enabledIds = enabledCalendars as string[];
 
-  const { data: rows, error } = await (db as any)
+  const { data: rows, error } = await db
     .from("calendars")
     .select("id, google_calendar_id, sync_enabled")
     .eq("family_id", familyId)
@@ -136,7 +136,7 @@ export async function reconcileGoogleCalendars(
   if (off.length > 0) {
     // Off first, so the calendar leaves every screen even if the event delete
     // below fails; the next run deletes them.
-    const { error: offError } = await (db as any)
+    const { error: offError } = await db
       .from("calendars")
       .update({ sync_enabled: false })
       .eq("family_id", familyId)
@@ -150,7 +150,7 @@ export async function reconcileGoogleCalendars(
     // stays, hidden with its calendar by VISIBLE_CALENDARS, and is back when
     // the calendar is ticked again: the sync's own prune also only ever
     // touches events that have a google_event_id.
-    const { data: gone, error: deleteError } = await (db as any)
+    const { data: gone, error: deleteError } = await db
       .from("events")
       .delete()
       .in("calendar_id", off)
@@ -161,7 +161,7 @@ export async function reconcileGoogleCalendars(
   }
 
   if (on.length > 0) {
-    const { error: onError } = await (db as any)
+    const { error: onError } = await db
       .from("calendars")
       .update({ sync_enabled: true })
       .eq("family_id", familyId)

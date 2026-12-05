@@ -285,7 +285,7 @@ export interface AllFamiliesDeps {
 
 const liveAllFamiliesDeps: AllFamiliesDeps = {
   async listFamilyIds() {
-    const { data, error } = await (createAdminClient() as any).from("families").select("id");
+    const { data, error } = await createAdminClient().from("families").select("id");
     // Unreadable is not "no families": a board that silently stopped thinking
     // looks exactly like a quiet day, so the run fails instead.
     if (error) throw new Error(`Could not read families: ${error.message ?? error}`);

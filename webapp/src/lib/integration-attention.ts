@@ -119,7 +119,7 @@ export async function listAttentionItems(
   db: AttentionDb = createAdminClient(),
 ): Promise<{ locale: Locale; items: AttentionView[] }> {
   const locale = await familyLanguage(familyId, db);
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("attention_items")
     .select("item_key, rule_id, title, detail, message_key, params, priority, first_seen_at")
     .eq("family_id", familyId)
