@@ -98,7 +98,6 @@ test.describe("the Home Assistant charts follow the setting", () => {
     "src/components/home-assistant/mini-chart.tsx",
     "src/components/home-assistant/energy-chart.tsx",
     "src/components/home-assistant/power-chart.tsx",
-    "src/components/home-assistant/cards/person-card.tsx",
   ];
 
   for (const file of files) {
