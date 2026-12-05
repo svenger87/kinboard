@@ -1,3 +1,4 @@
+import { type Stats } from "node:fs";
 import { lstat, readdir, readFile, rename, rmdir, unlink, utimes, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
@@ -24,38 +25,51 @@ import { isReferenced, referenceAnswer, type ReferenceAnswer } from "@/lib/files
  * (STATE_FILE, with the time it was first seen). A later run removes it if
  * it is still unreferenced at least CANDIDATE_WAIT_MS after that, and its
  * inode has not changed for SWEEP_GRACE_MS; one that a row names again in
- * between leaves the list. So a picture is never removed the night its last
+ * between leaves the list. Besides the nightly run, a frequent pass that
+ * removes nothing (`remove: false`, every quarter of an hour with the task
+ * days) checks the list, so a row that names a file again for a while --
+ * an undo, an offline replay -- restarts that file's wait even when it lets
+ * go again before night. Only a reference that comes and goes between two
+ * such passes is not seen. So a picture is never removed the night its last
  * row let go: an edit dialog still open on another screen, the shopping
  * list's offline queue replaying a create, or an undo writing the old URL
  * back all have a day.
  *
  * Which files are never removed by the sweep:
- *  - any file whose mtime is older than the moment the sweep first recorded
- *    its state on this install (`recorded_at`): those predate the rule,
- *    whenever they arrived in the folder -- a files folder copied in after a
- *    server move, or restored from a backup, keeps its dates and is left
- *    alone. The first run, and any run that finds no state file, only
- *    records; a run that finds no files at all records nothing, so an empty
- *    folder cannot be "recorded" before the real one is copied in. Deleting
- *    the state file therefore only makes the sweep more cautious;
+ *  - any file in the folder of a family the database does not hold (by the
+ *    folder's name, migrations/123_stored_file_family_ids.sql): files
+ *    copied in for another server's family, a deleted family's leftovers,
+ *    the old family id a JSON restore's rows still point at. A file in an
+ *    existing family's folder is the sweep's whatever its age, so pictures
+ *    left over from before the sweep go too, by the same two runs;
  *  - anything outside `<FILES_DIR>/<bucket>/<family id>/…` of the app's own
  *    buckets (a bucket's top level, the restore's staging folder);
  *  - a symbolic link (never followed either), and any name that does not
  *    come back unchanged from objectFile, which refuses `..` and the rest;
  *  - a file whose inode changed in the last SWEEP_GRACE_MS: an upload is
  *    stored before its row is written, a restore links a file in (which
- *    moves ctime, not mtime) before it inserts the rows, and keep-image
- *    claims a cached copy (claimStoredFile) before it points a row at it.
- *    The claim and the sweep's last check-then-unlink take the same lock.
+ *    moves ctime, not mtime) before it inserts the rows, a files folder
+ *    copied in gets new ctimes, and keep-image claims a cached copy
+ *    (claimStoredFile) before it points a row at it. The claim and the
+ *    sweep's last check-then-unlink take the same lock.
+ * The first run, and any run that finds no state file, only records; a run
+ * that finds no files at all records nothing.
  *
  * Refusals: the run removes nothing, and says what it would have removed,
- * when the database holds no family, when no row names any file while files
- * exist (an empty or wrong database, or one mid-restore), or when more files
- * are due than a run may remove (removalLimit). Files are listed first and
- * the references read after, so a row written meanwhile is in the answer.
- * Each removal stands on its own, and the state file is replaced atomically,
- * so a run that stops halfway is finished by the next one, and a second run
- * finds nothing more to do.
+ * when the database holds no family; when no row names any file while files
+ * exist (an empty or wrong database, or one mid-restore); when the clock
+ * reads earlier than the last run, a first-seen time or the newest file
+ * (clockRefusal); when more files are due than a run may remove
+ * (removalLimit); and when more than half of all files are due, which is
+ * what a database restored from an older dump looks like on a small
+ * install. Up to TINY_INSTALL files in all, that last rule lets one file go
+ * a run instead, so a household with two or three pictures is still tidied.
+ * FILES_SWEEP_MAX_REMOVALS lets one named night past the last two
+ * (removalOverride). Files are listed first and the references read after,
+ * so a row written meanwhile is in the answer. Each removal stands on its
+ * own, and the state file is replaced atomically, so a run that stops
+ * halfway is finished by the next one, and a second run finds nothing more
+ * to do.
  *
  * A family's deletion removes its files at once, by the same reference rule
  * but without the wait (removeFamilyFiles).
@@ -79,14 +93,22 @@ export const STATE_FILE = ".file-sweep-state.json";
 export const MAX_REMOVALS = 200;
 /** ...and up to this many whatever the share. */
 export const SMALL_REMOVALS = 20;
+/**
+ * At most this many files in all: a run removes one at a time, however
+ * large a share that is, instead of refusing. More files than this and a
+ * run where more than half of them are due removes nothing.
+ */
+export const TINY_INSTALL = 3;
+/** How far the clock may read behind a recorded time before a run refuses. */
+export const CLOCK_SLACK_MS = 5 * 60_000;
 
 /**
  * How many files one run may remove: never more than MAX_REMOVALS, and more
  * than SMALL_REMOVALS only while it is at most a quarter of the files. A
  * database that answers short (a wrong volume, a half-finished restore) makes
  * most files look unreferenced at once; a household tidying up removes a few
- * pictures at a time. `override` (FILES_SWEEP_MAX_REMOVALS) replaces both
- * for an operator who has checked the refusal's list.
+ * pictures at a time. `override` (FILES_SWEEP_MAX_REMOVALS, removalOverride)
+ * replaces both for an operator who has checked the refusal's list.
  */
 export function removalLimit(files: number, override?: number): number {
   if (override !== undefined && Number.isInteger(override) && override >= 0) return override;
@@ -234,8 +256,10 @@ export async function claimStoredFile(bucket: Bucket, key: string, root: string)
 // ---------------------------------------------------------------------------
 
 export interface SweepState {
-  /** When the sweep first recorded here; files with an older mtime are never its to remove. */
+  /** When the sweep first recorded here. */
   recordedAt: number;
+  /** When a run last wrote this state: a later run whose clock reads earlier refuses. */
+  lastRun: number;
   /** Unreferenced files, and when a run first found them so. */
   candidates: Record<string, number>;
 }
@@ -249,16 +273,19 @@ export async function readState(root: string): Promise<SweepState | null> {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
   }
-  const parsed = JSON.parse(text) as { recorded_at?: unknown; candidates?: unknown };
+  const parsed = JSON.parse(text) as { recorded_at?: unknown; last_run?: unknown; candidates?: unknown };
   const recordedAt = typeof parsed.recorded_at === "string" ? Date.parse(parsed.recorded_at) : NaN;
+  // A state from before last_run was written: its recorded_at stands in.
+  const lastRun = parsed.last_run === undefined ? recordedAt
+    : typeof parsed.last_run === "string" ? Date.parse(parsed.last_run) : NaN;
   const c = parsed.candidates;
-  if (!Number.isFinite(recordedAt) || !c || typeof c !== "object" || Array.isArray(c) ||
+  if (!Number.isFinite(recordedAt) || !Number.isFinite(lastRun) || !c || typeof c !== "object" || Array.isArray(c) ||
       Object.values(c).some((t) => typeof t !== "string" || !Number.isFinite(Date.parse(t)))) {
     throw new Error(`${STATE_FILE} is not a file sweep state`);
   }
   const candidates: Record<string, number> = {};
   for (const [name, t] of Object.entries(c as Record<string, string>)) candidates[name] = Date.parse(t);
-  return { recordedAt, candidates };
+  return { recordedAt, lastRun, candidates };
 }
 
 async function writeState(root: string, state: SweepState): Promise<void> {
@@ -266,10 +293,11 @@ async function writeState(root: string, state: SweepState): Promise<void> {
   const tmp = `${target}.${randomBytes(6).toString("hex")}.tmp`;
   const body = {
     note:
-      "The nightly file sweep's state. Files older than recorded_at are never removed by it; " +
-      "candidates are unreferenced files and when they were first found so. Deleting this file " +
-      "makes the next run only record, and protects every file there is at that moment.",
+      "The file sweep's state. candidates are unreferenced files and when they were first found so; " +
+      "last_run is when a run last wrote this. Deleting this file makes the next run only record, " +
+      "and restarts every file's wait.",
     recorded_at: new Date(state.recordedAt).toISOString(),
+    last_run: new Date(state.lastRun).toISOString(),
     candidates: Object.fromEntries(
       Object.entries(state.candidates).sort(([a], [b]) => a.localeCompare(b)).map(([k, t]) => [k, new Date(t).toISOString()]),
     ),
@@ -284,6 +312,61 @@ async function answer(fetchReferences: () => Promise<unknown>): Promise<Referenc
   return a;
 }
 
+/**
+ * Why the clock cannot be trusted this run, or null. Every wait is measured
+ * on it: a clock that reads early (no time sync yet after a reboot, a dead
+ * RTC) would write first-seen times in the past, and the next correct run
+ * would find them a day old at once; one that read late before leaves
+ * first-seen times in the future. Each check allows CLOCK_SLACK_MS.
+ */
+export function clockRefusal(
+  now: number,
+  state: SweepState | null,
+  newest: { name: string; time: number } | null,
+): string | null {
+  const at = (t: number) => new Date(t).toISOString();
+  if (state && now + CLOCK_SLACK_MS < state.lastRun) {
+    return `the clock (${at(now)}) is behind the sweep's last run (${at(state.lastRun)})`;
+  }
+  if (state && now + CLOCK_SLACK_MS < state.recordedAt) {
+    return `the clock (${at(now)}) is behind the sweep's first record (${at(state.recordedAt)})`;
+  }
+  if (state) {
+    for (const [name, t] of Object.entries(state.candidates)) {
+      if (t > now + CLOCK_SLACK_MS) return `the clock (${at(now)}) is behind the time ${name} was first seen (${at(t)})`;
+    }
+  }
+  if (newest && newest.time > now + CLOCK_SLACK_MS) {
+    return `the clock (${at(now)}) is behind the newest file's date (${newest.name}, ${at(newest.time)})`;
+  }
+  return null;
+}
+
+/**
+ * FILES_SWEEP_MAX_REMOVALS, which lets one refused night through: it must
+ * name the night it is for, as `<count>@<YYYY-MM-DD>` (the server's date of
+ * that run), and is ignored on any other date. So a value left behind in a
+ * template or an env file cannot switch the limits off for good. `note` is
+ * what to log, on every run while the variable is set at all.
+ */
+export function removalOverride(value: string | undefined, now: number): { maxRemovals?: number; note: string | null } {
+  const raw = value?.trim();
+  if (!raw) return { note: null };
+  const d = new Date(now);
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const m = /^(\d{1,6})@(\d{4}-\d{2}-\d{2})$/.exec(raw);
+  if (!m) {
+    return { note: `FILES_SWEEP_MAX_REMOVALS="${raw}" is ignored: it must name the night it is for, as <count>@${today}` };
+  }
+  if (m[2] !== today) {
+    return { note: `FILES_SWEEP_MAX_REMOVALS is set for ${m[2]}, not today (${today}): ignored. Remove it.` };
+  }
+  return {
+    maxRemovals: Number(m[1]),
+    note: `FILES_SWEEP_MAX_REMOVALS lets up to ${m[1]} file(s) go tonight, past the usual limits. Remove it afterwards.`,
+  };
+}
+
 export interface SweepResult {
   /** Files under family folders. */
   files: number;
@@ -292,8 +375,8 @@ export interface SweepResult {
   waiting: number;
   /** Due, but the inode changed within the grace period. */
   recent: number;
-  /** Unreferenced, but older than the sweep's first record here: left alone. */
-  fromBefore: number;
+  /** Unreferenced, but in the folder of a family the database does not hold: left alone. */
+  noFamily: number;
   /** This run only recorded (no state yet). */
   recording: boolean;
   /** Why this run removed nothing although files were due; null when it did not refuse. */
@@ -302,20 +385,40 @@ export interface SweepResult {
   wouldRemove: string[];
 }
 
+/**
+ * One run of the sweep. `remove: false` is the frequent pass: it brings the
+ * candidates up to date (a file a row names again leaves the list, a newly
+ * unreferenced one is written down) and removes nothing.
+ */
 export async function sweepStoredFiles(options: {
   root: string;
   fetchReferences: () => Promise<unknown>;
   now?: number;
   maxRemovals?: number;
+  remove?: boolean;
+}): Promise<SweepResult> {
+  // One run at a time per folder, the frequent pass included: two runs
+  // writing the state from the same read would undo each other's news.
+  return withFileLock(path.join(options.root, STATE_FILE), () => sweepOnce(options));
+}
+
+async function sweepOnce(options: {
+  root: string;
+  fetchReferences: () => Promise<unknown>;
+  now?: number;
+  maxRemovals?: number;
+  remove?: boolean;
 }): Promise<SweepResult> {
   const { root, fetchReferences } = options;
   const now = options.now ?? Date.now();
+  const remove = options.remove ?? true;
 
   const files = await listStoredFiles(root);
   const state = await readState(root);
-  const { families, refs } = await answer(fetchReferences);
+  const { families, familyIds, refs } = await answer(fetchReferences);
+  if (!familyIds) throw new Error("the database did not list its families (migration 123); nothing removed");
   const result: SweepResult = {
-    files: files.length, removed: 0, waiting: 0, recent: 0, fromBefore: 0, recording: false, refused: null, wouldRemove: [],
+    files: files.length, removed: 0, waiting: 0, recent: 0, noFamily: 0, recording: false, refused: null, wouldRemove: [],
   };
   const sample = (list: StoredFile[]) => list.slice(0, 20).map(nameOf);
 
@@ -326,10 +429,25 @@ export async function sweepStoredFiles(options: {
     return { ...result, refused: "no row names any stored file", wouldRemove: sample(files) };
   }
 
+  const stats = new Map<StoredFile, Stats>();
+  let newest: { name: string; time: number } | null = null;
+  for (const f of files) {
+    try {
+      const s = await lstat(f.file);
+      stats.set(f, s);
+      const time = Math.max(s.mtimeMs, s.ctimeMs);
+      if (!newest || time > newest.time) newest = { name: nameOf(f), time };
+    } catch {
+      // Gone since the listing.
+    }
+  }
+  const clock = clockRefusal(now, state, newest);
+  if (clock) return { ...result, refused: clock };
+
   if (!state) {
-    // Nothing to protect yet: record nothing, or the record would cover an
+    // Nothing to wait from yet: record nothing, or the record would cover an
     // empty folder and not the files copied in after it.
-    if (files.length > 0) await writeState(root, { recordedAt: now, candidates: {} });
+    if (files.length > 0) await writeState(root, { recordedAt: now, lastRun: now, candidates: {} });
     return { ...result, recording: true };
   }
 
@@ -337,32 +455,39 @@ export async function sweepStoredFiles(options: {
   const due: StoredFile[] = [];
   for (const f of files) {
     if (isReferenced(f.bucket, f.key, refs)) continue;
-    let stats;
-    try {
-      stats = await lstat(f.file);
-    } catch {
-      continue;
-    }
-    if (stats.mtimeMs < state.recordedAt) {
-      result.fromBefore++;
+    if (!stats.has(f)) continue;
+    // Only ever a file in the folder of a family this database holds: a
+    // folder copied in for another (another server's family, a deleted one,
+    // a JSON restore's old id) is never the sweep's.
+    if (!familyIds.has(f.key.slice(0, f.key.indexOf("/")).toLowerCase())) {
+      result.noFamily++;
       continue;
     }
     const name = nameOf(f);
     const firstSeen = state.candidates[name] ?? now;
     candidates[name] = firstSeen;
-    if (now - firstSeen >= CANDIDATE_WAIT_MS) due.push(f);
+    if (remove && now - firstSeen >= CANDIDATE_WAIT_MS) due.push(f);
     else result.waiting++;
   }
 
-  const limit = removalLimit(files.length, options.maxRemovals);
+  const refuse = async (why: string) => {
+    await writeState(root, { recordedAt: state.recordedAt, lastRun: now, candidates });
+    return { ...result, waiting: result.waiting + due.length, refused: why, wouldRemove: sample(due) };
+  };
+  const override = options.maxRemovals;
+  const limit = removalLimit(files.length, override);
   if (due.length > limit) {
-    await writeState(root, { recordedAt: state.recordedAt, candidates });
-    return {
-      ...result,
-      waiting: result.waiting + due.length,
-      refused: `${due.length} files are due, more than one run may remove (${limit} of ${files.length})`,
-      wouldRemove: sample(due),
-    };
+    return refuse(`${due.length} files are due, more than one run may remove (${limit} of ${files.length})`);
+  }
+  if (override === undefined && due.length * 2 > files.length) {
+    if (files.length > TINY_INSTALL) {
+      return refuse(`${due.length} of ${files.length} files are due, more than half of them`);
+    }
+    // A handful of files: one a run, the longest waiting first, so a
+    // household that removes most of its few pictures is still tidied.
+    due.sort((a, b) => candidates[nameOf(a)] - candidates[nameOf(b)]);
+    result.waiting += due.length - 1;
+    due.splice(1);
   }
 
   for (const f of due) {
@@ -375,7 +500,7 @@ export async function sweepStoredFiles(options: {
     }
   }
   // Candidates a row names again, or that are gone, are not carried over.
-  await writeState(root, { recordedAt: state.recordedAt, candidates });
+  await writeState(root, { recordedAt: state.recordedAt, lastRun: now, candidates });
   return result;
 }
 
@@ -405,8 +530,8 @@ export interface FamilyFilesResult {
  * names, at once, then the folders it emptied. Call it only once the
  * family's rows are gone.
  *
- * Unlike the nightly sweep: no day's wait, no record of files from before,
- * no cap and no refusal for an empty database. No row of a family that no
+ * Unlike the nightly sweep: no day's wait, no cap and no refusal for an
+ * empty database. No row of a family that no
  * longer exists can be about to name a file, deleting the family is the
  * household asking for exactly this, and the database that answers is the
  * one that has just deleted the family (it may rightly hold no family any

@@ -6,11 +6,14 @@ import path from "node:path";
 import { isReferenced, referenceAnswer, referenceSet } from "../src/lib/files/references";
 import {
   CANDIDATE_WAIT_MS,
+  CLOCK_SLACK_MS,
   STATE_FILE,
   SWEEP_GRACE_MS,
   claimStoredFile,
+  clockRefusal,
   listStoredFiles,
   removalLimit,
+  removalOverride,
   removeFamilyFiles,
   removeStoredFile,
   sweepStoredFiles,
@@ -29,8 +32,11 @@ const LATER = Date.now() + 2 * SWEEP_GRACE_MS;
 const LONG_AGO = Date.now() - 400 * 24 * HOUR;
 
 let root: string;
+/** The families whose folders put() made: the database "holds" them unless a test says otherwise. */
+let known: Set<string>;
 test.beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), "file-sweep-"));
+  known = new Set();
 });
 test.afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -38,6 +44,7 @@ function put(bucket: string, key: string): string {
   const file = path.join(root, bucket, ...key.split("/"));
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, "x");
+  known.add(key.split("/")[0]);
   return file;
 }
 
@@ -49,7 +56,14 @@ function recordedLongAgo(candidates: Record<string, number> = {}): void {
   }));
 }
 
-const answerOf = (references: string[], families = 1) => async () => ({ families, references });
+const SOME_FAMILY = randomUUID();
+/** The database's answer: `references`, and the families put() made (or none, or all but `absent`). */
+const answerOf = (references: string[], families?: 0 | { absent: string[] }) => async () => {
+  const ids = families === 0 ? []
+    : [...known].filter((id) => !(families && families.absent.includes(id)));
+  if (families !== 0 && ids.length === 0) ids.push(SOME_FAMILY);
+  return { families: ids.length, family_ids: ids, references };
+};
 const state = () => JSON.parse(readFileSync(path.join(root, STATE_FILE), "utf8"));
 
 /** Two nightly runs, a day apart: the first writes the file down, the second may remove it. */
@@ -208,28 +222,43 @@ test.describe("the nightly sweep", () => {
     expect(await sweepStoredFiles({ root, fetchReferences: answerOf([]), now: LATER })).toMatchObject({ recording: true, removed: 0 });
     expect(existsSync(path.join(root, STATE_FILE)), "an empty folder is not recorded").toBe(false);
 
-    // The files folder arrives after that night (a server move): fresh dates.
     const fam = randomUUID();
-    const late = put("family-photos", `${fam}/p.jpg`);
-    expect(await sweepStoredFiles({ root, fetchReferences: answerOf(["recipe-images/x/y"]), now: LATER })).toMatchObject({ recording: true, removed: 0 });
-    expect(existsSync(path.join(root, STATE_FILE))).toBe(true);
-    // Recorded with the run's time: the file is older than that, and stays.
-    const nights = await twoNights(answerOf(["recipe-images/x/y"]), LATER + HOUR);
-    expect(nights).toMatchObject({ removed: 0, fromBefore: 1 });
-    expect(existsSync(late)).toBe(true);
+    const file = put("family-photos", `${fam}/p.jpg`);
+    expect(await sweepStoredFiles({ root, fetchReferences: answerOf(["recipe-images/x/y"]), now: LATER })).toMatchObject({ recording: true, removed: 0, waiting: 0 });
+    expect(state().candidates, "the recording run writes no file down").toEqual({});
+    expect(existsSync(file)).toBe(true);
   });
 
-  test("files dated before the record are left alone whenever they arrived", async () => {
+  test("an old file in an existing family's folder goes like any other; a folder of no family here is never touched", async () => {
     recordedLongAgo();
     const fam = randomUUID();
-    const copied = put("recipe-images", `${fam}/copied-in.webp`);
-    // A copy that kept its date (cp -a, rsync -a, tar) from before the record.
-    const old = new Date(LONG_AGO - 24 * HOUR);
-    utimesSync(copied, old, old);
-    const fresh = put("recipe-images", `${fam}/fresh.webp`);
-    const r = await twoNights(answerOf(["recipe-images/x/y"]));
-    expect(r).toMatchObject({ removed: 1, fromBefore: 1 });
-    expect([existsSync(copied), existsSync(fresh)]).toEqual([true, false]);
+    const stranger = randomUUID();
+    // A picture from long before the sweep's first run (cp -a, rsync -a, tar keep dates).
+    const old = put("recipe-images", `${fam}/left-over.webp`);
+    const long = new Date(LONG_AGO - 24 * HOUR);
+    utimesSync(old, long, long);
+    put("recipe-images", `${fam}/live.webp`);
+    put("recipe-images", `${fam}/live-2.webp`);
+    // Another server's family copied in, old dates and new: not this database's.
+    const theirsOld = put("family-photos", `${stranger}/old.jpg`);
+    utimesSync(theirsOld, long, long);
+    const theirsNew = put("recipe-images", `${stranger}/new.webp`);
+    const refs = answerOf([`recipe-images/${fam}/live.webp`, `recipe-images/${fam}/live-2.webp`], { absent: [stranger] });
+    const r = await twoNights(refs);
+    expect(r).toMatchObject({ removed: 1, noFamily: 2, refused: null });
+    expect([existsSync(old), existsSync(theirsOld), existsSync(theirsNew)]).toEqual([false, true, true]);
+    expect(Object.keys(state().candidates), "never even written down").toEqual([]);
+  });
+
+  test("without the database's list of families, nothing is removed", async () => {
+    recordedLongAgo();
+    const file = put("recipe-images", `${randomUUID()}/a.webp`);
+    // A database with 122 but not 123.
+    const old = async () => ({ families: 1, references: ["recipe-images/x/y"] });
+    await expect(twoNights(old)).rejects.toThrow(/did not list its families/);
+    // A list that does not match the count is no answer.
+    await expect(twoNights(async () => ({ families: 2, family_ids: [SOME_FAMILY], references: ["recipe-images/x/y"] }))).rejects.toThrow(/nothing removed/);
+    expect(existsSync(file)).toBe(true);
   });
 
   test("an unreferenced file is written down first and removed only a day later", async () => {
@@ -276,7 +305,8 @@ test.describe("the nightly sweep", () => {
     await sweepStoredFiles({ root, fetchReferences: answerOf(["recipe-images/x/y"]), now: LATER });
     rmSync(path.join(root, STATE_FILE));
     expect(await sweepStoredFiles({ root, fetchReferences: answerOf(["recipe-images/x/y"]), now: LATER + CANDIDATE_WAIT_MS })).toMatchObject({ recording: true, removed: 0 });
-    expect(await twoNights(answerOf(["recipe-images/x/y"]), LATER + 2 * CANDIDATE_WAIT_MS)).toMatchObject({ removed: 0, fromBefore: 1 });
+    // The wait starts over: written down again, not removed on first sight.
+    expect(await sweepStoredFiles({ root, fetchReferences: answerOf(["recipe-images/x/y"]), now: LATER + 2 * CANDIDATE_WAIT_MS })).toMatchObject({ removed: 0, waiting: 1 });
     expect(existsSync(file)).toBe(true);
   });
 
@@ -328,6 +358,193 @@ test.describe("the nightly sweep", () => {
     writeFileSync(path.join(root, STATE_FILE), "{ not json");
     await expect(twoNights(answerOf(["recipe-images/x/y"]))).rejects.toThrow();
     expect(existsSync(file)).toBe(true);
+  });
+});
+
+test.describe("the frequent pass", () => {
+  test("removes nothing, writes new candidates down and drops one a row names again", async () => {
+    recordedLongAgo();
+    const fam = randomUUID();
+    const name = `recipe-images/${fam}/a.webp`;
+    const file = put("recipe-images", `${fam}/a.webp`);
+    put("recipe-images", `${fam}/live.webp`);
+    put("recipe-images", `${fam}/live-2.webp`);
+    const live = [`recipe-images/${fam}/live.webp`, `recipe-images/${fam}/live-2.webp`];
+    const released = answerOf(live);
+    // Long overdue, but this pass never removes.
+    recordedLongAgo({ [name]: LATER - 10 * CANDIDATE_WAIT_MS });
+    expect(await sweepStoredFiles({ root, fetchReferences: released, now: LATER, remove: false })).toMatchObject({ removed: 0, waiting: 1 });
+    expect(existsSync(file)).toBe(true);
+    // Released, named again for an hour in the afternoon, released again before night.
+    await sweepStoredFiles({ root, fetchReferences: answerOf([...live, name]), now: LATER + HOUR, remove: false });
+    expect(state().candidates).toEqual({});
+    await sweepStoredFiles({ root, fetchReferences: released, now: LATER + 2 * HOUR, remove: false });
+    // The night: the file's day starts at the pass that saw it released again.
+    expect(await sweepStoredFiles({ root, fetchReferences: released, now: LATER + 3 * HOUR })).toMatchObject({ removed: 0, waiting: 1 });
+    expect(existsSync(file)).toBe(true);
+    expect(await sweepStoredFiles({ root, fetchReferences: released, now: LATER + 2 * HOUR + CANDIDATE_WAIT_MS })).toMatchObject({ removed: 1 });
+  });
+
+  test("runs one at a time with the nightly run", async () => {
+    recordedLongAgo();
+    const fam = randomUUID();
+    put("recipe-images", `${fam}/a.webp`);
+    let release!: () => void;
+    let asked = 0;
+    const slow = async () => {
+      asked++;
+      await new Promise<void>((r) => (release = r));
+      return { families: 1, family_ids: [fam], references: ["recipe-images/x/y"] };
+    };
+    const first = sweepStoredFiles({ root, fetchReferences: slow, now: LATER, remove: false });
+    const second = sweepStoredFiles({ root, fetchReferences: answerOf(["recipe-images/x/y"]), now: LATER + HOUR });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(existsSync(path.join(root, STATE_FILE)) && Object.keys(state().candidates).length, "the second waits for the first").toBe(0);
+    expect(asked).toBe(1);
+    release();
+    await Promise.all([first, second]);
+    // The first wrote the file down at LATER; the second carried that over.
+    expect(Object.values(state().candidates)).toEqual([new Date(LATER).toISOString()]);
+  });
+
+  test("the task-days job runs it", () => {
+    const route = readFileSync(path.join(__dirname, "../src/app/api/cron/close-task-days/route.ts"), "utf8");
+    expect(route).toMatch(/await recordFileCandidates\(\)/);
+  });
+});
+
+test.describe("the clock", () => {
+  /** A real file is dated by the real clock: a run that thinks it is earlier must not trust itself. */
+  const NOW = Date.now();
+  const DAY = 24 * HOUR;
+
+  test("refuses when it reads earlier than the last run, a first-seen time or the newest file", () => {
+    const st = { recordedAt: NOW - 10 * DAY, lastRun: NOW - DAY, candidates: {} };
+    expect(clockRefusal(NOW, st, null)).toBeNull();
+    expect(clockRefusal(NOW - DAY - CLOCK_SLACK_MS - 1, st, null)).toMatch(/behind the sweep's last run/);
+    expect(clockRefusal(NOW - DAY - CLOCK_SLACK_MS, st, null)).toBeNull();
+    expect(clockRefusal(NOW, { ...st, recordedAt: NOW + DAY }, null)).toMatch(/behind the sweep's first record/);
+    expect(clockRefusal(NOW, { ...st, candidates: { "recipe-images/f/a": NOW + DAY } }, null)).toMatch(/recipe-images\/f\/a was first seen/);
+    expect(clockRefusal(NOW, null, { name: "recipe-images/f/b", time: NOW + DAY })).toMatch(/newest file's date \(recipe-images\/f\/b/);
+    expect(clockRefusal(NOW, null, { name: "recipe-images/f/b", time: NOW + CLOCK_SLACK_MS })).toBeNull();
+  });
+
+  test("a recording run with the clock days behind records nothing", async () => {
+    const fam = randomUUID();
+    put("recipe-images", `${fam}/keep.webp`);
+    const pre = put("recipe-images", `${fam}/pre-existing.webp`);
+    const refs = answerOf([`recipe-images/${fam}/keep.webp`]);
+    const r = await sweepStoredFiles({ root, fetchReferences: refs, now: NOW - 5 * DAY });
+    expect(r).toMatchObject({ recording: false, refused: expect.stringMatching(/newest file's date/) });
+    expect(existsSync(path.join(root, STATE_FILE))).toBe(false);
+    // With the clock right again: record, write down, and only then remove.
+    expect(await sweepStoredFiles({ root, fetchReferences: refs, now: NOW + 2 * DAY })).toMatchObject({ recording: true });
+    expect(await sweepStoredFiles({ root, fetchReferences: refs, now: NOW + 2 * DAY + HOUR })).toMatchObject({ removed: 0, waiting: 1 });
+    expect(existsSync(pre)).toBe(true);
+  });
+
+  test("one run with the clock behind cannot shorten a file's wait", async () => {
+    const fam = randomUUID();
+    put("recipe-images", `${fam}/keep.webp`);
+    put("recipe-images", `${fam}/keep-2.webp`);
+    const refs = answerOf([`recipe-images/${fam}/keep.webp`, `recipe-images/${fam}/keep-2.webp`]);
+    // An honest record, then nights at the right time, the last one just now.
+    recordedLongAgo();
+    await sweepStoredFiles({ root, fetchReferences: refs, now: NOW + 2 * DAY });
+    const f = put("recipe-images", `${fam}/released-minutes-ago.webp`);
+    // The clock reads two days early (no time sync yet after a reboot).
+    const wrong = await sweepStoredFiles({ root, fetchReferences: refs, now: NOW });
+    expect(wrong.refused).toMatch(/behind the sweep's last run/);
+    expect(state().candidates, "nothing written with the wrong time").toEqual({});
+    // Fixed, the same night: the file is first seen now, not two days ago.
+    expect(await sweepStoredFiles({ root, fetchReferences: refs, now: NOW + 2 * DAY + HOUR })).toMatchObject({ removed: 0, waiting: 1 });
+    expect(existsSync(f)).toBe(true);
+  });
+
+  test("a clock that read late before refuses until it has caught up", async () => {
+    const fam = randomUUID();
+    put("recipe-images", `${fam}/keep.webp`);
+    put("recipe-images", `${fam}/keep-2.webp`);
+    const f = put("recipe-images", `${fam}/a.webp`);
+    const refs = answerOf([`recipe-images/${fam}/keep.webp`, `recipe-images/${fam}/keep-2.webp`]);
+    recordedLongAgo({ [`recipe-images/${fam}/a.webp`]: LATER + 5 * DAY });
+    expect((await twoNights(refs)).refused).toMatch(/a\.webp was first seen/);
+    expect(existsSync(f)).toBe(true);
+  });
+});
+
+test.describe("more than half of all files", () => {
+  test("a populated but wrong database on a small install removes nothing", async () => {
+    recordedLongAgo();
+    const fam = randomUUID();
+    const files = Array.from({ length: 10 }, (_, i) => put("recipe-images", `${fam}/f${i}.webp`));
+    put("recipe-images", `${fam}/keep.webp`);
+    const r = await twoNights(answerOf([`recipe-images/${fam}/keep.webp`]));
+    expect(r).toMatchObject({ removed: 0, refused: expect.stringMatching(/10 of 11 files are due, more than half/) });
+    expect(files.every((f) => existsSync(f))).toBe(true);
+  });
+
+  test("half is allowed; four files with three due are refused", async () => {
+    recordedLongAgo();
+    const fam = randomUUID();
+    const live = [0, 1].map((i) => put("recipe-images", `${fam}/live${i}.webp`));
+    const gone = [0, 1].map((i) => put("recipe-images", `${fam}/gone${i}.webp`));
+    const refs = answerOf(live.map((_, i) => `recipe-images/${fam}/live${i}.webp`));
+    expect(await twoNights(refs)).toMatchObject({ removed: 2, refused: null });
+    expect(gone.some((f) => existsSync(f))).toBe(false);
+
+    rmSync(root, { recursive: true, force: true });
+    mkdirSync(root);
+    recordedLongAgo();
+    put("recipe-images", `${fam}/live0.webp`);
+    const three = [0, 1, 2].map((i) => put("recipe-images", `${fam}/gone${i}.webp`));
+    const r = await twoNights(answerOf([`recipe-images/${fam}/live0.webp`]));
+    expect(r).toMatchObject({ removed: 0, refused: expect.stringMatching(/3 of 4 files are due/) });
+    expect(three.every((f) => existsSync(f))).toBe(true);
+  });
+
+  test("three files or fewer: one a night, the longest waiting first, until done", async () => {
+    recordedLongAgo();
+    const fam = randomUUID();
+    put("recipe-images", `${fam}/live.webp`);
+    const first = put("recipe-images", `${fam}/first.webp`);
+    const refs = answerOf([`recipe-images/${fam}/live.webp`]);
+    await sweepStoredFiles({ root, fetchReferences: refs, now: LATER });
+    const second = put("recipe-images", `${fam}/second.webp`);
+    // Night 2: both due by now (the second written down a little later), 2 of 3 files.
+    await sweepStoredFiles({ root, fetchReferences: refs, now: LATER + HOUR });
+    const n2 = await sweepStoredFiles({ root, fetchReferences: refs, now: LATER + HOUR + CANDIDATE_WAIT_MS });
+    expect(n2).toMatchObject({ removed: 1, waiting: 1, refused: null });
+    expect([existsSync(first), existsSync(second)]).toEqual([false, true]);
+    // Night 3: 1 of 2, half: it goes.
+    expect(await sweepStoredFiles({ root, fetchReferences: refs, now: LATER + HOUR + 2 * CANDIDATE_WAIT_MS })).toMatchObject({ removed: 1 });
+    expect(existsSync(second)).toBe(false);
+  });
+
+  test("two pictures, one deleted: it goes", async () => {
+    recordedLongAgo();
+    const fam = randomUUID();
+    put("family-photos", `${fam}/kept.jpg`);
+    const deleted = put("family-photos", `${fam}/deleted.jpg`);
+    expect(await twoNights(answerOf([`family-photos/${fam}/kept.jpg`]))).toMatchObject({ removed: 1 });
+    expect(existsSync(deleted)).toBe(false);
+  });
+});
+
+test.describe("FILES_SWEEP_MAX_REMOVALS", () => {
+  const at = new Date(2026, 11, 6, 3, 30).getTime();
+
+  test("applies only on the night it names, and is logged whenever set", () => {
+    expect(removalOverride(undefined, at)).toEqual({ note: null });
+    expect(removalOverride("  ", at)).toEqual({ note: null });
+    expect(removalOverride("300@2026-12-06", at)).toMatchObject({ maxRemovals: 300, note: expect.stringMatching(/up to 300/) });
+    expect(removalOverride("300@2026-12-05", at).note).toMatch(/set for 2026-12-05, not today/);
+    expect(removalOverride("300@2026-12-05", at).maxRemovals).toBeUndefined();
+    expect(removalOverride("300@2026-12-07", at).maxRemovals).toBeUndefined();
+    // The old form, a bare number, no longer does anything.
+    expect(removalOverride("300", at).note).toMatch(/must name the night/);
+    expect(removalOverride("300", at).maxRemovals).toBeUndefined();
+    expect(removalOverride("-1@2026-12-06", at).maxRemovals).toBeUndefined();
   });
 });
 
