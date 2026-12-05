@@ -3,7 +3,6 @@
 import {
   DoorOpen,
   DoorClosed,
-  Activity,
   Eye,
   EyeOff,
   Droplets,

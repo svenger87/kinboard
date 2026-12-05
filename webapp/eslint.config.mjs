@@ -19,7 +19,6 @@ const config = [
   {
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
-      "@typescript-eslint/no-unused-vars": "off",
       "@typescript-eslint/no-empty-object-type": "off",
       "prefer-const": "error",
       // Tiedenwerk intentionally uses <img> for many surfaces:
@@ -109,6 +108,18 @@ const config = [
           message:
             "navigator.clipboard is missing on a plain-http LAN address and throws. Use copyText from @/lib/clipboard, which falls back and says whether it copied.",
         },
+      ],
+    },
+  },
+  // Unused bindings: an unused import or variable is usually dead code or a
+  // forgotten use. A leading underscore marks one that is unused on purpose
+  // (a positional argument, a destructured rest, an ignored catch).
+  {
+    files: ["**/*.ts", "**/*.tsx"],
+    rules: {
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
       ],
     },
   },

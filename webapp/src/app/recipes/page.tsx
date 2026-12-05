@@ -72,7 +72,7 @@ import {
   recipeQueryKeys,
 } from "@/hooks";
 import { formatRecipeTime } from "@/lib/recipe-time";
-import type { Recipe, RecipeWithIngredients, RecipeTag } from "@/types/database";
+import type { Recipe, RecipeWithIngredients } from "@/types/database";
 
 // Type for recipe card that accepts either Recipe or RecipeWithIngredients
 type RecipeCardData = Recipe & { ingredients?: RecipeWithIngredients["ingredients"] };
@@ -528,7 +528,6 @@ export default function RecipesPage() {
                             is_favorite: !recipe.is_favorite,
                           })
                         }
-                        onDelete={() => setDeleteRecipeId(recipe.id)}
                       />
                     ))}
                   </div>
@@ -599,12 +598,10 @@ function RecipeCard({
   recipe,
   formatTime,
   onToggleFavorite,
-  onDelete,
 }: {
   recipe: RecipeCardData;
   formatTime: (minutes: number | null) => string | null;
   onToggleFavorite: () => void;
-  onDelete: () => void;
 }) {
   const t = useTranslations("recipes");
   const difficulty = DIFFICULTY_COLORS[recipe.difficulty || ""] || DIFFICULTY_COLORS.einfach;

@@ -32,7 +32,6 @@ export function MediaPlayerCard({ card, entity }: MediaPlayerCardProps) {
   const {
     play,
     pause,
-    stop,
     next,
     previous,
     setVolume,
@@ -46,7 +45,6 @@ export function MediaPlayerCard({ card, entity }: MediaPlayerCardProps) {
   const isOff = entity.state === "off" || entity.state === "standby";
   const isPlaying = entity.state === "playing";
   const isPaused = entity.state === "paused";
-  const isIdle = entity.state === "idle";
 
   // Media attributes
   const mediaTitle = entity.attributes.media_title as string | undefined;

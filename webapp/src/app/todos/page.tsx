@@ -41,7 +41,6 @@ import type { Creature, Person } from "@/types/database";
 import { TodoDecorationFields, TodoEventsField } from "@/components/todo-decoration-fields";
 import { showUndoToast } from "@/lib/undo-toast";
 import { restoreFromBin } from "@/lib/recycle-bin";
-import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -144,12 +143,6 @@ import { pressable } from "@/lib/pressable";
 type Priority = "low" | "medium" | "high";
 // "custom" is the form's name for picked weekdays; it is stored as "days:MO,TU,...".
 type RecurrenceType = "once" | "daily" | "weekly" | "biweekly" | "monthly" | "custom";
-
-const PRIORITY_COLORS: Record<Priority, string> = {
-  low: "bg-priority-low",
-  medium: "bg-priority-medium",
-  high: "bg-priority-high",
-};
 
 const RECURRENCE_ICON_MAP: Record<RecurrenceType, LucideIcon | null> = {
   once: null,

@@ -151,7 +151,6 @@ export default function ShoppingPage() {
     refetch,
     isOnline,
     isSyncing,
-    hasPendingSync,
     createItem,
     updateItem,
     deleteItem,
@@ -226,7 +225,6 @@ export default function ShoppingPage() {
   // UI state
   const [showChecked, setShowChecked] = useState(true);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [editingItem, setEditingItem] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Image search dialog state
@@ -252,8 +250,6 @@ export default function ShoppingPage() {
       setShowSuggestions(true);
     }
   }, [catalogResults, inputValue]);
-
-  const isSaving = createItem.isPending || updateItem.isPending || deleteItem.isPending;
 
   // Parse input and update fields
   const handleInputChange = (value: string) => {

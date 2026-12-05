@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, useMemo } from "react";
 import Link from "next/link";
 import { addDays, isSameDay } from "date-fns";
 import { useTranslations } from "next-intl";
-import { Calendar, ChevronRight, type LucideIcon } from "lucide-react";
+import { Calendar, ChevronRight } from "lucide-react";
 import { ListBox } from "@/components/layouts/list-box";
 import { useHomeDataContext } from "@/components/layouts/home-data-context";
 import { useHolidayEntries } from "@/hooks";

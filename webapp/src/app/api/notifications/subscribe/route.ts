@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import type { PushSubscription, NotificationPreferences } from "@/types/database";
+import type { PushSubscription } from "@/types/database";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { getPublicVapidKey } from "@/lib/push-sender";
 import { KEY_CHANGED_ERROR, subscribeKeyVerdict, vapidKeyFingerprint } from "@/lib/push-key";

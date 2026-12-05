@@ -20,7 +20,6 @@ import { eventPushTarget } from "@/lib/local-calendars";
 import { storedRowIsStale } from "@/lib/stored-row";
 import { VISIBLE_CALENDARS } from "@/lib/google-calendar-reconcile";
 import type {
-  Database,
   Family,
   Device,
   Person,
@@ -2326,7 +2325,7 @@ export function useToggleGiftIdea() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, bought, birthday_id }: { id: string; bought: boolean; birthday_id: string }) => {
+    mutationFn: async ({ id, bought }: { id: string; bought: boolean; birthday_id: string }) => {
       const { data, error } = await (supabase as any)
         .from("birthday_gift_ideas")
         .update({ bought })
@@ -2350,7 +2349,7 @@ export function useDeleteGiftIdea() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, birthday_id }: { id: string; birthday_id: string }) => {
+    mutationFn: async ({ id }: { id: string; birthday_id: string }) => {
       const { error } = await (supabase as any)
         .from("birthday_gift_ideas")
         .delete()

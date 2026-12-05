@@ -3,7 +3,7 @@
 import { useCallback, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { ListBox } from "@/components/layouts/list-box";
 
 /**

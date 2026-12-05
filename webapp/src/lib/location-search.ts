@@ -212,14 +212,6 @@ export interface PlaceParts {
   country: string | null;
 }
 
-function firstNamed(candidates: (string | undefined)[]): string | null {
-  for (const candidate of candidates) {
-    const name = typeof candidate === "string" ? candidate.trim() : "";
-    if (name) return name;
-  }
-  return null;
-}
-
 /**
  * One name, where a service offered several. Nominatim, asked in
  * Chinese, fills some fields with every script variant it holds,

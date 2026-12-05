@@ -64,7 +64,6 @@ export function useUpdatePocketMoneyGoal() {
   return useMutation({
     mutationFn: async ({
       id,
-      accountId,
       update,
     }: {
       id: string;

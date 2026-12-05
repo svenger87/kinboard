@@ -233,7 +233,6 @@ export function useUpdateMealPlanEntry() {
 
   return useMutation({
     mutationFn: async ({
-      weekStart,
       update,
     }: {
       weekStart: string;
@@ -371,7 +370,6 @@ export function useDeleteMealPlanEntry() {
   return useMutation({
     mutationFn: async ({
       entryId,
-      weekStart,
     }: {
       entryId: string;
       weekStart: string;
@@ -558,12 +556,10 @@ export function usePostponeMeal() {
       entryId,
       currentDate,
       currentWeekStart,
-      keepMealType,
     }: {
       entryId: string;
       currentDate: string;
       currentWeekStart: string;
-      keepMealType?: boolean;
     }) => {
       const tomorrow = new Date(currentDate);
       tomorrow.setDate(tomorrow.getDate() + 1);

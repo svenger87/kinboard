@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { User, Calendar, CheckSquare, GraduationCap, X , AlertCircle, Gift} from "lucide-react";
+import { User, Calendar, CheckSquare, GraduationCap, AlertCircle, Gift } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { PersonAvatar } from "@/components/person-avatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";

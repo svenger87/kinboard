@@ -121,7 +121,6 @@ import { EmptyState } from "@/components/empty-state";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useSchedules, usePeople, useSubjects, useSetting, useKeyboardShortcuts, useSwipeNavigation } from "@/hooks";
-import type { Person, Subject } from "@/types/database";
 import { DEFAULT_PACK_ITEMS, type PackItemConfig } from "@/lib/schedule-pack-items";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { useSchoolBreaks } from "@/hooks/use-school-days";
@@ -138,9 +137,6 @@ interface TimeSlot {
   subject: string;
   room?: string;
 }
-
-// Day-of-week keys (Mon-Fri). Resolved through next-intl at render time.
-const DAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday"] as const;
 
 // Icon name to Lucide component mapping
 const ICON_MAP: Record<string, LucideIcon> = {

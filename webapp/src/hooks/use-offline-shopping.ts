@@ -19,7 +19,6 @@ import { useFamilyStore } from "@/stores/family-store";
 import { createClient } from "@/lib/db/client";
 import {
   saveLocalItem,
-  getLocalItems,
   removeLocalItem,
   removeQueueOperationsForLocalId,
   cacheQueryData,

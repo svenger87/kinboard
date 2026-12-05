@@ -21,11 +21,8 @@ export function PersonCard({ card, entity }: PersonCardProps) {
   const location = entity.state;
 
   // Person/device tracker attributes
-  const latitude = entity.attributes.latitude as number | undefined;
-  const longitude = entity.attributes.longitude as number | undefined;
   const gpsAccuracy = entity.attributes.gps_accuracy as number | undefined;
   const batteryLevel = entity.attributes.battery_level as number | undefined;
-  const sourceType = entity.attributes.source_type as string | undefined;
   const entityPicture = entity.attributes.entity_picture as string | undefined;
 
   // Format last changed time
