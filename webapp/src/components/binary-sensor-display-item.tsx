@@ -208,6 +208,7 @@ export function BinarySensorDisplayItem({
           className="p-2 rounded-lg"
           style={{ backgroundColor: colors.bg, color: colors.text }}
         >
+          {/* eslint-disable-next-line react-hooks/static-components -- getBinarySensorIcon() hands back one of a fixed set of module-level icons, never a new component */}
           <Icon className="size-4" />
         </div>
 

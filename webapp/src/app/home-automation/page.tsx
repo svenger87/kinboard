@@ -977,6 +977,7 @@ function RoomGroup({
               : undefined
           }
         >
+          {/* eslint-disable-next-line react-hooks/static-components -- iconFor() hands back one of a fixed set of module-level icons, never a new component */}
           <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />
         </span>
         <h2 className="font-display text-lg font-medium">{room ? room.name : unroomedLabel}</h2>

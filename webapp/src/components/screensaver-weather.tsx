@@ -74,6 +74,7 @@ export function ScreensaverWeather({
       data-slots={slots.length}
     >
       <Column label={t("forecastNow")} labelClass={small} strong>
+        {/* eslint-disable-next-line react-hooks/static-components -- screensaverWeatherIcon() hands back one of a fixed set of module-level icons, never a new component */}
         <NowIcon className={`${icon} panel-fg`} strokeWidth={1.75} />
         <span className={`font-sans font-light ${temp} panel-fg tabular-nums leading-none`}>{Math.round(weather.temp)}°</span>
         {/* The rain row stays level across the columns: "now" has no chance, only the slots do. */}
@@ -129,6 +130,7 @@ export function ScaledForecast({ weather, slots: maxSlots, fill = false }: { wea
       data-slots={slots.length}
     >
       <ScaledColumn label={t("forecastNow")} strong fill={fill}>
+        {/* eslint-disable-next-line react-hooks/static-components -- screensaverWeatherIcon() hands back one of a fixed set of module-level icons, never a new component */}
         <NowIcon className="size-[1.75em] panel-fg" strokeWidth={1.75} />
         <span className="font-sans font-light text-[1.5em] panel-fg tabular-nums leading-none">{Math.round(weather.temp)}°</span>
         <span className="text-[0.75em] leading-[1.25] invisible" aria-hidden="true">0%</span>
@@ -194,6 +196,7 @@ export function WeatherNowChip({ weather, scaled = false }: { weather: WeatherDa
       }
       data-testid={scaled ? undefined : "screensaver-weather"}
     >
+      {/* eslint-disable-next-line react-hooks/static-components -- screensaverWeatherIcon() hands back one of a fixed set of module-level icons, never a new component */}
       <NowIcon className={`${scaled ? "size-[1.75em]" : "size-7"} panel-fg`} strokeWidth={1.75} />
       <span className={`font-sans font-light ${scaled ? "text-[1.875em]" : "text-3xl"} panel-fg tabular-nums leading-none`}>
         {Math.round(weather.temp)}°

@@ -17,6 +17,34 @@ interface MiniChartProps {
   height?: number;
 }
 
+/**
+ * The chart's tooltip, declared once at module level so recharts gets the
+ * same component on every render (one declared inside the chart was a new
+ * type each time, remounted on every render).
+ */
+function MiniChartTooltip({ active, payload, unit, intlLocale, formatTime }: {
+  unit?: string;
+  intlLocale: string;
+  formatTime: (date: Date) => string;
+  active?: boolean;
+  payload?: Array<{ payload: { timestamp: number; value: number | string } }>;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+
+  const data = payload[0].payload;
+  const time = formatTime(new Date(data.timestamp));
+
+  return (
+    <div className="bg-popover border rounded px-2 py-1 text-xs shadow">
+      <span className="text-muted-foreground">{time}:</span>{" "}
+      <span className="font-medium">
+        {typeof data.value === "number" ? formatNumber(data.value, intlLocale, 1) : data.value}
+        {unit && ` ${unit}`}
+      </span>
+    </div>
+  );
+}
+
 export function MiniChart({
   history,
   color = "hsl(var(--energy-grid))",
@@ -39,27 +67,6 @@ export function MiniChart({
       value: point.state,
     }));
   }, [history]);
-
-  // Custom tooltip
-  const CustomTooltip = ({ active, payload }: {
-    active?: boolean;
-    payload?: Array<{ payload: { timestamp: number; value: number | string } }>;
-  }) => {
-    if (!active || !payload || payload.length === 0) return null;
-
-    const data = payload[0].payload;
-    const time = formatTime(new Date(data.timestamp));
-
-    return (
-      <div className="bg-popover border rounded px-2 py-1 text-xs shadow">
-        <span className="text-muted-foreground">{time}:</span>{" "}
-        <span className="font-medium">
-          {typeof data.value === "number" ? formatNumber(data.value, intlLocale, 1) : data.value}
-          {unit && ` ${unit}`}
-        </span>
-      </div>
-    );
-  };
 
   if (chartData.length === 0) {
     return (
@@ -85,7 +92,7 @@ export function MiniChart({
               <stop offset="95%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
-          {showTooltip && <Tooltip content={<CustomTooltip />} />}
+          {showTooltip && <Tooltip content={<MiniChartTooltip unit={unit} intlLocale={intlLocale} formatTime={formatTime} />} />}
           <Area
             type="monotone"
             dataKey="value"

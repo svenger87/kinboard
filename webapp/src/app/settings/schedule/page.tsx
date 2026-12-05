@@ -1202,6 +1202,7 @@ export default function ScheduleSettingsPage() {
                 {(() => {
                   const PreviewIcon = getSubjectIcon(newSubject.icon);
                   return (
+                    // eslint-disable-next-line react-hooks/static-components -- getSubjectIcon() hands back one of a fixed set of module-level icons, never a new component
                     <PreviewIcon
                       className="size-4"
                       style={{ color: newSubject.color }}

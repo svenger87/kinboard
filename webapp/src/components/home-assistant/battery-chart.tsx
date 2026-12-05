@@ -23,6 +23,33 @@ interface BatteryChartProps {
   period: "today" | "week" | "month" | "year";
 }
 
+/**
+ * The chart's tooltip, declared once at module level so recharts gets the
+ * same component on every render (one declared inside the chart was a new
+ * type each time, remounted on every render).
+ */
+function BatteryChartTooltip({ active, payload, label, period, intlLocale, formatTime }: {
+  period: string;
+  intlLocale: string;
+  formatTime: (date: Date) => string;
+  active?: boolean;
+  payload?: Array<{ value: number }>;
+  label?: number;
+}) {
+  if (!active || !payload?.[0] || !label) return null;
+  const date = new Date(label);
+  const timeStr = period === "today"
+    ? formatTime(date)
+    : `${date.toLocaleDateString(intlLocale, { weekday: "short", day: "2-digit", month: "2-digit" })} ${formatTime(date)}`;
+
+  return (
+    <div className="bg-popover border rounded-lg px-3 py-2 elev-md">
+      <p className="text-xs text-muted-foreground">{timeStr}</p>
+      <p className="text-sm font-medium">{Math.round(payload[0].value)}%</p>
+    </div>
+  );
+}
+
 export function BatteryChart({
   history,
   height = 120,
@@ -84,26 +111,6 @@ export function BatteryChart({
     return date.toLocaleDateString(intlLocale, { weekday: "short", day: "2-digit" });
   };
 
-  // Custom tooltip
-  const CustomTooltip = ({ active, payload, label }: {
-    active?: boolean;
-    payload?: Array<{ value: number }>;
-    label?: number;
-  }) => {
-    if (!active || !payload?.[0] || !label) return null;
-    const date = new Date(label);
-    const timeStr = period === "today"
-      ? formatTime(date)
-      : `${date.toLocaleDateString(intlLocale, { weekday: "short", day: "2-digit", month: "2-digit" })} ${formatTime(date)}`;
-
-    return (
-      <div className="bg-popover border rounded-lg px-3 py-2 elev-md">
-        <p className="text-xs text-muted-foreground">{timeStr}</p>
-        <p className="text-sm font-medium">{Math.round(payload[0].value)}%</p>
-      </div>
-    );
-  };
-
   if (chartData.length === 0) {
     return (
       <div className={cn("flex items-center justify-center text-muted-foreground text-sm", className)} style={{ height }}>
@@ -159,7 +166,7 @@ export function BatteryChart({
             width={44}
           />
 
-          <Tooltip content={<CustomTooltip />} />
+          <Tooltip content={<BatteryChartTooltip period={period} intlLocale={intlLocale} formatTime={formatTime} />} />
 
           <ReferenceLine y={20} stroke="hsl(var(--destructive))" strokeDasharray="3 3" strokeOpacity={0.5} />
           <ReferenceLine y={80} stroke="hsl(var(--energy-battery))" strokeDasharray="3 3" strokeOpacity={0.5} />

@@ -198,6 +198,7 @@ export function Weather({ className = "" }: WeatherProps) {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span className="cursor-help shrink-0">
+                    {/* eslint-disable-next-line react-hooks/static-components -- weatherIcon() hands back one of a fixed set of module-level icons, never a new component */}
                     <WeatherIcon className="size-10 text-primary" strokeWidth={1.75} aria-hidden="true" />
                   </span>
                 </TooltipTrigger>

@@ -81,6 +81,7 @@ export function HomeWeatherWidget({ box, editing }: HomeWidgetProps) {
                 className="flex w-fit shrink-0 items-center gap-[0.3em]"
                 style={size !== null ? { fontSize: size } : { visibility: "hidden" }}
               >
+                {/* eslint-disable-next-line react-hooks/static-components -- weatherIcon() hands back one of a fixed set of module-level icons, never a new component */}
                 <Icon className="size-[0.9em] shrink-0 text-primary" strokeWidth={1.5} aria-hidden="true" />
                 <div className="flex flex-col">
                   <span className="font-display font-light leading-none tracking-tight tabular-nums">{weather.temp}°</span>
