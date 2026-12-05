@@ -1250,6 +1250,9 @@ export default function TodosPage() {
                               const isOverdue = effectiveDue && !task.completed && effectiveDue < now;
                               const isRecurring = task.recurrence && task.recurrence !== "once";
                               const isDue = isRecurringTaskDue(task, new Date(), timeZone);
+                              // Plain repeating, not come round yet: a tick counts as done, and its
+                              // points come once per repeat (migrations/117_todo_plain_tick.sql).
+                              const notDue = Boolean(isRecurring) && !isScheduled(task) && !isDue;
                               const priority = (task.priority as Priority) || "medium";
                               const itemIndex = globalIndex++;
 
@@ -1287,7 +1290,7 @@ export default function TodosPage() {
                                       </button>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                      {turnDone ? t("toggleTooltipUndo") : isRecurring ? t("toggleTooltipRecurring") : t("toggleTooltip")}
+                                      {turnDone ? t("toggleTooltipUndo") : notDue ? t("toggleTooltipNotDue") : isRecurring ? t("toggleTooltipRecurring") : t("toggleTooltip")}
                                     </TooltipContent>
                                   </Tooltip>
 

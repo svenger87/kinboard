@@ -815,6 +815,7 @@
     "recentDays": "Les derniers jours prévus",
     "noTurnOpen": "Les tours de cette tâche n'ont pas encore commencé",
     "toggleTooltipUndo": "Fait pour ce tour — touchez pour annuler",
+    "toggleTooltipNotDue": "Pas encore due — la cocher la compte comme faite ; ses points ne viennent qu'une fois par période",
     "turnsBetween": "À tour de rôle : {names}",
     "creatureAria": "Créature de {name}",
     "pointsTitle": "{balance} à dépenser, {earned} gagnés au total"

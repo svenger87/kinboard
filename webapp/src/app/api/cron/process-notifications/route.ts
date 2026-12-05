@@ -6,6 +6,7 @@ import { getPushTranslator } from "@/lib/notifications/messages";
 import { getFamilyFormat } from "@/lib/family-locale";
 import { recordHeartbeat } from "@/lib/heartbeat";
 import { endedCameraPushes } from "@/lib/camera-takeover";
+import { stalePushes as staleTimerPushes, type TimerPushCheck } from "@/lib/timers";
 import { desktopOutbox } from "@/lib/notifications/desktop-outbox";
 import { databaseInbox, retentionCutoff } from "@/lib/notifications/inbox";
 import type { PushSubscription } from "@/types/database";
@@ -97,6 +98,24 @@ async function dropStaleEventReminders(
     kept: pending.filter((n) => !stale.has(n.id)),
     stale: [...stale],
   };
+}
+
+/**
+ * The timers the queued timer pushes are for, as they are now; null when the
+ * read failed, so every push is kept (lib/timers.ts stalePushes).
+ */
+async function readTimersFor(supabase: any, pending: ScheduledNotification[]): Promise<TimerPushCheck[] | null> {
+  const ids = [...new Set(pending.filter((n) => n.notification_type === "timer" && n.related_entity_id).map((n) => n.related_entity_id as string))];
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase
+    .from("timers")
+    .select("id, started_at, duration_seconds, paused_at, paused_seconds, dismissed_at")
+    .in("id", ids);
+  if (error) {
+    console.error("[process-notifications] Could not verify timers, sending anyway:", error);
+    return null;
+  }
+  return (data ?? []) as TimerPushCheck[];
 }
 
 // How long a delivered notification is kept, and how often we bother looking.
@@ -234,8 +253,13 @@ export async function POST(request: NextRequest) {
   // takeover it announces has ended that is no longer true, so a tick that
   // runs late — or a worker that was down for a while — drops it instead.
   const endedCameras = endedCameraPushes(current, new Date());
-  const pending = current.filter((n) => !endedCameras.includes(n.id));
-  const stale = [...staleReminders, ...endedCameras];
+  // A timer push is a snapshot of the timer's end when it was queued; two
+  // screens pausing, resuming or dismissing at once could leave one queued
+  // for a timer that is dismissed, paused or now ends later. Read the
+  // timers again and send only what still holds (lib/timers.ts).
+  const staleTimers = staleTimerPushes(current, await readTimersFor(supabase, current));
+  const pending = current.filter((n) => !endedCameras.includes(n.id) && !staleTimers.includes(n.id));
+  const stale = [...staleReminders, ...endedCameras, ...staleTimers];
 
   if (stale.length > 0) {
     // Marked processed rather than deleted: the row is the record that a
@@ -250,7 +274,8 @@ export async function POST(request: NextRequest) {
     } else {
       console.log(
         `[process-notifications] Retired ${staleReminders.length} reminder(s) for events that were deleted or moved` +
-          (endedCameras.length > 0 ? ` and ${endedCameras.length} camera push(es) whose takeover had ended` : ""),
+          (endedCameras.length > 0 ? ` and ${endedCameras.length} camera push(es) whose takeover had ended` : "") +
+          (staleTimers.length > 0 ? ` and ${staleTimers.length} timer push(es) whose timer was dismissed, paused or moved` : ""),
       );
     }
   }

@@ -15,6 +15,7 @@ import {
   timerView,
   pauseTimer,
   resumeTimer,
+  stalePushes,
   type TimerDb,
 } from "../src/lib/timers";
 import { API_ERROR_CODES } from "../src/lib/api-error";
@@ -38,7 +39,7 @@ const T = (n: number) => `aaaaaaaa-aaaa-aaaa-aaaa-${String(n).padStart(12, "0")}
 const NOW = new Date("2026-10-01T12:00:00.000Z");
 
 type Row = Record<string, unknown>;
-type Filter = [op: "eq" | "is", column: string, value: unknown];
+type Filter = [op: "eq" | "is" | "gt" | "lt", column: string, value: unknown];
 
 function fakeDb(tables: Record<string, Row[]>) {
   const writes: Array<{ table: string; op: "insert" | "update" | "delete"; filters: Filter[]; payload?: Row }> = [];
@@ -46,7 +47,11 @@ function fakeDb(tables: Record<string, Row[]>) {
   let nextId = 900;
 
   const matches = (filters: Filter[]) => (row: Row) =>
-    filters.every(([op, column, value]) => (op === "is" ? (row[column] ?? null) === value : row[column] === value));
+    filters.every(([op, column, value]) =>
+      op === "is" ? (row[column] ?? null) === value
+      : op === "gt" ? String(row[column]) > String(value)
+      : op === "lt" ? String(row[column]) < String(value)
+      : row[column] === value);
 
   const db = {
     from(table: string) {
@@ -75,6 +80,8 @@ function fakeDb(tables: Record<string, Row[]>) {
         select(_columns?: string, options?: { head?: boolean }) { head = Boolean(options?.head); return chain; },
         eq(column: string, value: unknown) { filters.push(["eq", column, value]); return chain; },
         is(column: string, value: unknown) { filters.push(["is", column, value]); return chain; },
+        gt(column: string, value: unknown) { filters.push(["gt", column, value]); return chain; },
+        lt(column: string, value: unknown) { filters.push(["lt", column, value]); return chain; },
         order() { return chain; },
         update(values: Row) { mode = "update"; patch = values; return chain; },
         delete() { mode = "delete"; return chain; },
@@ -365,22 +372,80 @@ test.describe("routes", () => {
   });
 });
 
+test.describe("the sender checks a timer push before it goes", () => {
+  // T1 started 11:55 for ten minutes: due 12:05.
+  const base = { id: T(1), started_at: "2026-10-01T11:55:00.000Z", duration_seconds: 600, paused_at: null, paused_seconds: 0, dismissed_at: null };
+  const due = (id: string, at = "2026-10-01T12:05:00.000Z", type = "timer", timerId: string | null = T(1)) =>
+    ({ id, notification_type: type, related_entity_id: timerId, scheduled_for: at });
+
+  test("a push for a running timer that ends when it was queued for is sent", () => {
+    expect(stalePushes([due("a")], [base])).toEqual([]);
+    // The database keeps microseconds; the queue was written in milliseconds.
+    expect(stalePushes([due("a")], [{ ...base, started_at: "2026-10-01T11:55:00.000437Z" }])).toEqual([]);
+  });
+
+  test("dismissed, paused, gone or moved: dropped", () => {
+    expect(stalePushes([due("a")], [{ ...base, dismissed_at: "2026-10-01T12:01:00.000Z" }])).toEqual(["a"]);
+    expect(stalePushes([due("a")], [{ ...base, paused_at: "2026-10-01T12:01:00.000Z" }])).toEqual(["a"]);
+    expect(stalePushes([due("a")], [])).toEqual(["a"]);
+    // Paused a minute and resumed: it ends 12:06 now, and the resume queued that push.
+    const moved = { ...base, paused_seconds: 60 };
+    expect(stalePushes([due("a"), due("b", "2026-10-01T12:06:00.000Z")], [moved])).toEqual(["a"]);
+  });
+
+  test("two pushes for the same end, as a resume within the second leaves: one is sent", () => {
+    expect(stalePushes([due("a"), due("b")], [base])).toEqual(["b"]);
+  });
+
+  test("a failed read keeps every push, and other kinds of push are not looked at", () => {
+    expect(stalePushes([due("a")], null)).toEqual([]);
+    expect(stalePushes([due("c", "2026-10-01T12:05:00.000Z", "calendar_reminder", null)], [])).toEqual([]);
+  });
+
+  test("the cron drops what the check says, before grouping", () => {
+    const route = codeOnly(readFileSync(join(process.cwd(), "src/app/api/cron/process-notifications/route.ts"), "utf8"));
+    expect(route).toContain("staleTimerPushes(current, await readTimersFor(supabase, current))");
+    expect(route).toContain("!staleTimers.includes(n.id)");
+    expect(route).toMatch(/\.from\("timers"\)\s*\.select\("id, started_at, duration_seconds, paused_at, paused_seconds, dismissed_at"\)/);
+  });
+
+  test("a pause deletes only the push for the end it had, so it cannot take a resume's", async () => {
+    // T1 ends 12:05. A resume on another screen, a step ahead of this pause's
+    // delete, has already queued its push for a later end.
+    const f = fakeDb({
+      timers: [timer(1, OURS)],
+      scheduled_notifications: [
+        { family_id: OURS, related_entity_type: "timer", related_entity_id: T(1), scheduled_for: "2026-10-01T12:05:00.000Z" },
+        { family_id: OURS, related_entity_type: "timer", related_entity_id: T(1), scheduled_for: "2026-10-01T12:06:30.000Z" },
+      ],
+    });
+    await pauseTimer(f.db, OURS, T(1), NOW);
+    expect(f.tables.scheduled_notifications.map((r) => r.scheduled_for)).toEqual(["2026-10-01T12:06:30.000Z"]);
+  });
+});
+
 test.describe("pausing", () => {
-  const push = (n: number, family = OURS): Row => ({ family_id: family, related_entity_type: "timer", related_entity_id: T(n) });
+  // Queued for the end timer(n) has: 12:05.
+  const push = (n: number, family = OURS): Row => ({
+    family_id: family, related_entity_type: "timer", related_entity_id: T(n), scheduled_for: "2026-10-01T12:05:00.000Z",
+  });
   const later = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
 
-  test("pause stops the clock and cancels the push; resume adds the pause and queues the push at the new end", async () => {
+  test("pause stops the clock and cancels its push; resume adds the pause and queues the push at the new end", async () => {
     // T1: ten minutes from 11:55, due 12:05. Paused at 12:00 with five minutes left.
     const f = fakeDb({ timers: [timer(1, OURS)], scheduled_notifications: [push(1), push(2)] });
     const paused = await pauseTimer(f.db, OURS, T(1), NOW);
     expect(paused).toMatchObject({ error: null, timer: { id: T(1), paused_at: NOW.toISOString() } });
+    // Only T1's push, for the end it had, is cancelled.
     expect(f.tables.scheduled_notifications.map((r) => r.related_entity_id)).toEqual([T(2)]);
     expect(timerView(f.tables.timers[0] as never, later(600))).toMatchObject({ state: "paused", remaining_seconds: 300, ends_at: null });
 
     // Resumed 90 seconds later: due 12:06:30, and the push with it.
     const resumed = await resumeTimer(f.db, OURS, T(1), later(90));
     expect(resumed).toMatchObject({ error: null, timer: { paused_at: null, paused_seconds: 90 } });
-    expect(f.tables.scheduled_notifications.find((r) => r.related_entity_id === T(1))).toMatchObject({
+    const queued = f.tables.scheduled_notifications.filter((r) => r.related_entity_id === T(1));
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({
       family_id: OURS, notification_type: "timer", related_entity_type: "timer", scheduled_for: "2026-10-01T12:06:30.000Z",
     });
     expect(timerView(f.tables.timers[0] as never, later(90))).toMatchObject({
@@ -433,7 +498,11 @@ test.describe("pausing", () => {
       ["eq", "id", T(1)], ["eq", "family_id", OURS], ["eq", "paused_at", NOW.toISOString()], ["is", "dismissed_at", null],
     ]));
     expect(f.tables.timers[0]).toMatchObject({ paused_at: null, paused_seconds: 60 });
-    expect(f.tables.scheduled_notifications.filter((r) => r.related_entity_id === T(1))).toHaveLength(1);
+    // The pause cancelled the push for 12:05; the resume queued one for its new end, which the sender keeps.
+    const queued = f.tables.scheduled_notifications.filter((r) => r.related_entity_id === T(1));
+    expect(queued.map((r) => r.scheduled_for)).toEqual(["2026-10-01T12:06:00.000Z"]);
+    const rows = queued.map((r, i) => ({ id: `n${i}`, notification_type: "timer", related_entity_id: T(1), scheduled_for: String(r.scheduled_for) }));
+    expect(stalePushes(rows, f.tables.timers as never)).toEqual([]);
   });
 
   test("an assistant reads a paused timer as paused, with no end, after the ones counting down", async () => {

@@ -4094,6 +4094,12 @@ export type Database = {
         }
         Returns: boolean
       }
+      todo_last_award_day: {
+        Args: {
+          p_todo: string
+        }
+        Returns: string
+      }
       todo_log: {
         Args: {
           t: Database["public"]["Tables"]["todos"]["Row"]
@@ -4126,6 +4132,15 @@ export type Database = {
         }
         Returns: number
       }
+      todo_plain_pays: {
+        Args: {
+          p_recurrence: string
+          p_last_paid: string
+          p_week_paid: number
+          p_today: string
+        }
+        Returns: boolean
+      }
       todo_prev_due_day: {
         Args: {
           p_recurrence: string
@@ -4141,6 +4156,13 @@ export type Database = {
           p_day: string
         }
         Returns: string
+      }
+      todo_week_awards: {
+        Args: {
+          p_todo: string
+          p_day: string
+        }
+        Returns: number
       }
       todo_weekdays: {
         Args: {

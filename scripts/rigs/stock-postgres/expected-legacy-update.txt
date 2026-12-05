@@ -33,3 +33,13 @@
 # zone through family_time_zone()). events-all-day-days-db.spec.ts.
 > ^procacl\|public\.event_all_day_days\(p_start timestamp with time zone, p_end timestamp with time zone, p_zone text, OUT kind text, OUT starts_on date, OUT ends_on date\)\|service_role\|EXECUTE\|f\|f$
 > ^procacl\|public\.events_all_day_days\(\)\|service_role\|EXECUTE\|f\|t$
+# 117_todo_plain_tick.sql (#740): a plain repeating task pays its points once
+# 117_todo_plain_tick.sql (#765): a plain repeating task pays its points once
+# per repeat. The tick trigger (SECURITY DEFINER, as 083's record_todo_points
+# is, which it replaces with no change to its grants) and the pure pay rule
+# keep the default grants; the two helpers that read any task's awards are
+# the service role's only (todo-plain-tick-db.spec.ts). 118's index is not in
+# the dump.
+> ^procacl\|public\.todo_plain_tick\(\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|t$
+> ^procacl\|public\.todo_plain_pays\(p_recurrence text, p_last_paid date, p_week_paid integer, p_today date\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|f$
+> ^procacl\|public\.(todo_last_award_day\(p_todo uuid\)|todo_week_awards\(p_todo uuid, p_day date\))\|service_role\|EXECUTE\|f\|t$

@@ -815,6 +815,7 @@
     "recentDays": "最近的到期日",
     "noTurnOpen": "此任务的轮次尚未开始",
     "toggleTooltipUndo": "此轮已完成 — 点击撤回",
+    "toggleTooltipNotDue": "尚未到期 — 勾选即算完成；每个周期只计一次积分",
     "turnsBetween": "轮次：{names}",
     "creatureAria": "{name} 的伙伴",
     "pointsTitle": "还可消费 {balance}，总共已赚 {earned}"

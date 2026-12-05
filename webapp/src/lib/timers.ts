@@ -131,13 +131,20 @@ async function queueEndPush(db: TimerDb, familyId: string, timer: Timer) {
  * phone buzzes for something that no longer exists. `related_entity_type` and
  * `related_entity_id` are exactly the handle for it.
  */
-export async function cancelScheduledPush(db: TimerDb, familyId: string, timerId: string) {
-  const { error } = await db
+export async function cancelScheduledPush(db: TimerDb, familyId: string, timerId: string, endingAt?: number) {
+  let query = db
     .from("scheduled_notifications")
     .delete()
     .eq("family_id", familyId)
     .eq("related_entity_type", "timer")
     .eq("related_entity_id", timerId);
+  // Only the push queued for that end (stalePushes' second of slack).
+  if (endingAt !== undefined) {
+    query = query
+      .gt("scheduled_for", new Date(endingAt - 1000).toISOString())
+      .lt("scheduled_for", new Date(endingAt + 1000).toISOString());
+  }
+  const { error } = await query;
   if (error) console.error("[timers] could not cancel the push:", error);
 }
 
@@ -159,11 +166,16 @@ export async function dismissTimer(db: TimerDb, familyId: string, id: string) {
 
 /**
  * Pause a running timer: its clock stops at `paused_at` on every screen, and
- * its queued push is cancelled, since the end it announced has moved. Only a
- * running timer can be paused: the result is null for one that is missing,
- * dismissed, already paused or already ringing. The update only applies
- * while the row is still neither paused nor dismissed, so two screens
- * pausing at once pause it once.
+ * the push queued for the end it had is cancelled. Only a running timer can
+ * be paused: the result is null for one that is missing, dismissed, already
+ * paused or already ringing. The update only applies while the row is still
+ * neither paused nor dismissed, so two screens pausing at once pause it once.
+ *
+ * Only the push for that end goes: deleting every push of the timer raced
+ * with a resume on another screen, which queued its push for the new end
+ * before this delete -- a step behind -- took that one too, and the running
+ * timer rang without a push. Should a push outlive a pause anyway, the
+ * sender drops it (stalePushes below).
  */
 export async function pauseTimer(db: TimerDb, familyId: string, id: string, now = new Date()) {
   const { data: row, error } = await db.from("timers").select("*").eq("id", id).eq("family_id", familyId).maybeSingle();
@@ -180,7 +192,7 @@ export async function pauseTimer(db: TimerDb, familyId: string, id: string, now 
     .select()
     .maybeSingle();
   if (updateError || !data) return { timer: null, error: updateError };
-  await cancelScheduledPush(db, familyId, id);
+  await cancelScheduledPush(db, familyId, id, endsAt(row as Timer));
   return { timer: data as Timer, error: null };
 }
 
@@ -212,6 +224,46 @@ export async function resumeTimer(db: TimerDb, familyId: string, id: string, now
   if (updateError || !data) return { timer: null, error: updateError };
   await queueEndPush(db, familyId, data as Timer);
   return { timer: data as Timer, error: null };
+}
+
+/** What the sender needs of a timer to know whether its push still holds. */
+export type TimerPushCheck = Pick<Timer, "id" | "started_at" | "duration_seconds" | "paused_at" | "paused_seconds" | "dismissed_at">;
+
+/**
+ * The queued timer pushes to drop rather than send, by id: the timer is gone,
+ * dismissed or paused, or it no longer ends when the push was queued for (a
+ * pause and resume moved it; the resume queued a push of its own). Of the
+ * pushes still right for one timer, one is sent. Two screens pausing,
+ * resuming and dismissing the same timer at once could otherwise leave a
+ * push queued for a timer nobody is waiting on.
+ *
+ * `timers` is what the sender read just now, by the pushes' timer ids; a
+ * push whose timer it did not read could not be checked, and is kept only
+ * when `timers` is null (the read failed: sending one late is a smaller harm
+ * than never ringing).
+ */
+export function stalePushes<T extends { id: string; notification_type: string; related_entity_id: string | null; scheduled_for: string }>(
+  pending: readonly T[],
+  timers: readonly TimerPushCheck[] | null,
+): string[] {
+  if (timers === null) return [];
+  const byId = new Map(timers.map((timer) => [timer.id, timer]));
+  const stale: string[] = [];
+  const sent = new Set<string>();
+  for (const n of pending) {
+    if (n.notification_type !== "timer" || !n.related_entity_id) continue;
+    const timer = byId.get(n.related_entity_id);
+    const holds = timer && !timer.dismissed_at && !timer.paused_at
+      // Queued as new Date(endsAt).toISOString(); a second is plenty for
+      // the database's microseconds against JavaScript's milliseconds.
+      && Math.abs(endsAt(timer as Timer) - Date.parse(n.scheduled_for)) < 1000;
+    if (!holds || sent.has(n.related_entity_id)) {
+      stale.push(n.id);
+      continue;
+    }
+    sent.add(n.related_entity_id);
+  }
+  return stale;
 }
 
 /** Remove the row outright (the session route's DELETE). */

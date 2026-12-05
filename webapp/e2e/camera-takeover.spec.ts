@@ -363,7 +363,7 @@ test.describe("show_camera: the wiring", () => {
     const processor = read("src", "app", "api", "cron", "process-notifications", "route.ts");
     expect(processor).toMatch(/endedCameraPushes\(current, new Date\(\)\)/);
     // Retired with the stale reminders, so it is marked processed and never retried.
-    expect(processor).toMatch(/const stale = \[\.\.\.staleReminders, \.\.\.endedCameras\]/);
+    expect(processor).toMatch(/const stale = \[\.\.\.staleReminders, \.\.\.endedCameras[,\]]/);
   });
 
   test("the push opens that camera, in every language", () => {
