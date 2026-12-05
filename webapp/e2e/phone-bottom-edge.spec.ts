@@ -86,7 +86,11 @@ test("the Re-sync bar sits on the navigation at the top of the page and at its e
   await expect(page.getByRole("button", { name: "Re-sync", exact: true })).toBeVisible({ timeout: 30_000 });
 
   // On the navigation: its top edge, give or take the navigation's 1px border.
-  expect(Math.abs((await measure(page)).gap)).toBeLessThanOrEqual(1);
+  // Polled: the page fades in over 320ms, and while it does its wrapper has a
+  // transform, which makes it the box a `fixed` bar is placed in. Measured in
+  // that window (a production build gets there in time), the bar sat at the
+  // end of the page's content, 317px above the navigation, then on it.
+  await expect.poll(async () => Math.abs((await measure(page)).gap)).toBeLessThanOrEqual(1);
 
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(async () => Math.abs((await measure(page)).gap)).toBeLessThanOrEqual(1);

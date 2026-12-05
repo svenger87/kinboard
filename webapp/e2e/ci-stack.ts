@@ -97,7 +97,6 @@ export const BLOCKING_CHROMIUM: readonly string[] = [
  */
 export const NOT_ON_THE_CI_STACK: Readonly<Record<string, string>> = {
   "api-keys-ui.spec.ts": "needs a server started with keys in its own environment (KEYS_UI_ENV=1); CI's has none",
-  "calendar-selected-day.spec.ts": "needs investigation: its browser test fails on main's CI stack on an assertion ~7 s in, not reproduced yet, tracked in #711",
   "first-run-existing.spec.ts": "needs FIRST_RUN_EXISTING=1: a stack holding families of its own, not the seeded one",
   "first-run-flow.spec.ts": "empties the database it is given (FIRST_RUN_DB_CONTAINER): a throwaway stack only",
   "home-list-widgets-ui.spec.ts": "needs HOME_LISTS_CODE: a family seeded with long lists for every widget",
@@ -120,11 +119,6 @@ export interface Quarantined {
   readonly failure: string;
 }
 export const QUARANTINE: readonly Quarantined[] = [
-  {
-    spec: "phone-bottom-edge.spec.ts",
-    test: "the Re-sync bar sits on the navigation at the top of the page and at its end",
-    failure: "measures the gap between Settings -> Home Assistant's Re-sync bar and the navigation under it: on desktop in CI's production build 317px, 3 of 3 attempts (2026-12-05), while the screenshots show the bar on the navigation; tracked in #711",
-  },
   {
     spec: "festivals-ui.spec.ts",
     test: "no festival's dressing covers a card's content, at 1920px",

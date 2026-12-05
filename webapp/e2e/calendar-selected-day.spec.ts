@@ -24,8 +24,16 @@ test.describe("calendar selected day", () => {
     await page.goto("/calendar?date=2026-10-15");
 
     const panel = page.locator(".xl\\:col-span-1 h2");
-    const label = (year: number, month: number, day: number) =>
-      format(new Date(year, month - 1, day), "EEEE, d. MMMM", { locale: enUS });
+    // The heading is written the way the family's region writes a date
+    // (#688): "Thursday, October 15" in the US, "Thursday 15 October" in
+    // Britain. What this test is about is which day it names, not the order.
+    const spelled = (date: Date) => {
+      const weekday = format(date, "EEEE", { locale: enUS });
+      const monthName = format(date, "MMMM", { locale: enUS });
+      const day = date.getDate();
+      return `${weekday},? (?:${day} ${monthName}|${monthName} ${day})`;
+    };
+    const label = (year: number, month: number, day: number) => new RegExp(`^${spelled(new Date(year, month - 1, day))}$`);
     const next = page.getByRole("button", { name: "Next", exact: true });
     const previous = page.getByRole("button", { name: "Previous", exact: true });
     await expect(panel).toHaveText(label(2026, 10, 15));
@@ -46,6 +54,11 @@ test.describe("calendar selected day", () => {
     await page.getByRole("radio", { name: "Month", exact: true }).click();
     await expect(panel).toHaveText(label(2026, 10, 27));
     await page.getByRole("button", { name: "Today", exact: true }).click();
-    await expect(panel).toHaveText(format(new Date(), "EEEE, d. MMMM", { locale: enUS }));
+    // Today is the family's day, in its own time zone, which near midnight
+    // is not the runner's (CI's runner is on UTC): the day before, the day
+    // itself or the day after, any of which is far from October 27.
+    const now = new Date();
+    const around = [-1, 0, 1].map((d) => spelled(new Date(now.getFullYear(), now.getMonth(), now.getDate() + d)));
+    await expect(panel).toHaveText(new RegExp(`^(?:${around.join("|")})$`));
   });
 });
