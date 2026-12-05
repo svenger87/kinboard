@@ -4,6 +4,9 @@ import { PEER_HEADER, peerStamp } from "../src/lib/client-ip";
 import { proxy } from "../src/proxy";
 import { requireSession } from "../src/lib/require-session";
 import { CROSS_ORIGIN, crossOriginRefusal } from "../src/lib/request-origin";
+import { POST as restoreArchive } from "../src/app/api/import/archive/route";
+import { readFileSync } from "fs";
+import { join } from "path";
 
 /**
  * A state-changing request carrying the session cookie must come from a
@@ -197,5 +200,57 @@ test.describe("origins are compared whole: scheme, host and port", () => {
     const noProto = { host: "kb.example.com", "x-forwarded-for": WAN };
     expect(check("https://kb.example.com", noProto, PROXY)?.status).toBe(403);
     expect(check("https://kb.example.com", noProto, PROXY, { SITE_URL: "https://kb.example.com" })).toBeNull();
+  });
+});
+
+test.describe("a route the proxy's matcher leaves out makes both of the proxy's checks itself", () => {
+  const SRC = join(__dirname, "..", "src");
+  const proxySource = readFileSync(join(SRC, "proxy.ts"), "utf8");
+
+  // The matcher excludes API paths with a negative lookahead:
+  // "/api/((?!import/archive$).*)". Every path named there skips proxy.ts
+  // entirely, so its route has to refuse plain http from the internet and a
+  // cookie-carrying request from another origin on its own.
+  const excluded = [...proxySource.matchAll(/"\/api\/\(\(\?!([^)]+)\)\.\*\)"/g)]
+    .flatMap((m) => m[1].split("|"))
+    .map((p) => p.replace(/\$$/, ""));
+
+  test("the matcher still names the routes it leaves out", () => {
+    expect(excluded).toContain("import/archive");
+  });
+
+  for (const path of excluded) {
+    test(`/api/${path} checks the transport and the origin`, () => {
+      const route = readFileSync(join(SRC, "app", "api", ...path.split("/"), "route.ts"), "utf8");
+      expect(route, "transport check").toMatch(/insecureTransportRefusal\(/);
+      expect(route, "cross-origin check").toMatch(/crossOriginRefusal\(/);
+    });
+  }
+
+  test("the archive restore refuses a cookie-carrying upload from another page, and before it touches the body", async () => {
+    const request = new NextRequest("http://192.168.1.10:3000/api/import/archive", {
+      method: "POST",
+      headers: {
+        host: "192.168.1.10:3000",
+        origin: "http://192.168.1.10:8123",
+        "sec-fetch-site": "same-site",
+        cookie: "tiedenwerk_session=anything",
+        "content-type": "application/zip",
+      },
+      body: "not an archive",
+    });
+    const response = await restoreArchive(request);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error).toBe(CROSS_ORIGIN);
+
+    // Refused first: in the handler the check stands before the rate limit,
+    // the family count and anything that reads the upload.
+    const route = readFileSync(join(SRC, "app", "api", "import", "archive", "route.ts"), "utf8");
+    const handler = route.slice(route.indexOf("export async function POST"));
+    const check = handler.indexOf("crossOriginRefusal(");
+    expect(check).toBeGreaterThan(-1);
+    for (const later of ["hitAnonymousLimit(", "countFamilies(", "request.body"]) {
+      expect(handler.indexOf(later), later).toBeGreaterThan(check);
+    }
   });
 });
