@@ -28,7 +28,6 @@ const BASELINE: Record<string, number> = {
   "creatures/route.ts": 4,
   "cron/evaluate-attention/route.ts": 1,
   "devices/[id]/layout/route.ts": 4,
-  "devices/[id]/route.ts": 2,
   "export/route.ts": 2,
   "family/route.ts": 1,
   "import/route.ts": 3,
