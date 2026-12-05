@@ -38,8 +38,10 @@ import { asJson } from "@/lib/db/json";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { DEVICE_SELECT } from "@/lib/device-columns";
 import { RequestError } from "@/lib/user-error";
-import { toLocalDateKey } from "@/lib/local-date";
 import { overlapFilter } from "@/lib/all-day";
+import { familyDayKeyOf } from "@/lib/family-wall-time";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { isValidTimeZone } from "@/lib/integration-event-input";
 
 // ===================
 // HELPERS
@@ -1208,14 +1210,18 @@ export function useEvents(
   const supabase = createClient();
   const { family } = useFamilyStore();
   const holidaysOnly = options?.holidayCalendarsOnly ?? false;
+  // The range's days are the family's (#700): its zone, or this device's
+  // while the family has none (hooks/use-family-time.ts).
+  const { data: zoneSetting } = useSetting<unknown>(SETTINGS_KEYS.timezone, null);
+  const zone = isValidTimeZone(zoneSetting) ? zoneSetting : undefined;
 
   return useQuery({
     // Under ["events", familyId] either way, so realtime and every mutation
     // that invalidates events refetch this one too.
     queryKey: startDate && endDate
       ? holidaysOnly
-        ? [...queryKeys.eventsByDate(family?.id ?? "", startDate, endDate), "holiday-calendars"]
-        : queryKeys.eventsByDate(family?.id ?? "", startDate, endDate)
+        ? [...queryKeys.eventsByDate(family?.id ?? "", startDate, endDate), zone ?? "", "holiday-calendars"]
+        : [...queryKeys.eventsByDate(family?.id ?? "", startDate, endDate), zone ?? ""]
       : holidaysOnly
         ? [...queryKeys.events(family?.id ?? ""), "holiday-calendars"]
         : queryKeys.events(family?.id ?? ""),
@@ -1237,11 +1243,11 @@ export function useEvents(
       if (startDate && endDate) {
         // Include events that overlap the range (not just start within it):
         // a timed one by its instants, an all-day one by its dates (#733),
-        // the range's own local days -- its instants are the family's
-        // midnight, which need not be this screen's.
+        // the range's own days on the family's clock -- its instants are the
+        // family's midnight, which need not be this screen's.
         query = query.or(overlapFilter({
-          firstDay: toLocalDateKey(new Date(startDate)),
-          lastDay: toLocalDateKey(new Date(endDate)),
+          firstDay: familyDayKeyOf(startDate, zone),
+          lastDay: familyDayKeyOf(endDate, zone),
           start: startDate,
           end: endDate,
         }));

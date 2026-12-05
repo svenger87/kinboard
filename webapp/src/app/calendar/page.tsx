@@ -140,6 +140,9 @@ import {
   type CalendarDisplaySettings,
 } from "@/lib/calendar-markers";
 import { toLocalDateKey } from "@/lib/local-date";
+import { useFamilyTime } from "@/hooks/use-family-time";
+import { deviceTimeZone } from "@/lib/family-wall-time";
+import { zoneLabel } from "@/lib/time-zones";
 import { eventLocalRange } from "@/lib/all-day";
 import type { DayStatus } from "@/lib/todo-turns";
 import { useTodoHistory } from "@/hooks/use-todo-history";
@@ -210,6 +213,11 @@ export default function CalendarPage() {
   const intlLocale = useIntlLocale();
   const dateLocale = useDateFnsLocale();
 
+  // The family's clock (#700): every date and time on this page is the
+  // family's wall time, whatever this device's own zone.
+  const familyTime = useFamilyTime();
+  const familyZone = familyTime.zone;
+
   const searchParams = useSearchParams();
   const [currentDate, setCurrentDate] = useState(() => {
     const dateParam = searchParams.get("date");
@@ -217,7 +225,7 @@ export default function CalendarPage() {
       const parsed = parseISO(dateParam);
       if (!isNaN(parsed.getTime())) return parsed;
     }
-    return new Date();
+    return familyTime.now();
   });
   // ?event= deep-link — read once, consumed by the effect below once the
   // byId fetch resolves (guarded so it can't re-fire / loop).
@@ -283,6 +291,24 @@ export default function CalendarPage() {
     repeat: NO_REPEAT as RepeatValue,
   });
 
+  // The family's zone arrives after the first render; until a day is picked,
+  // the page opens on the family's today, not this device's.
+  useEffect(() => {
+    const today = familyTime.now();
+    if (!searchParams.get("date") && !selectedDate) {
+      setCurrentDate((prev) => (isSameDay(prev, today) ? prev : today));
+    }
+    // The new-event form's default day too, unless one was picked.
+    const deviceToday = new Date();
+    setNewEvent((prev) =>
+      isSameDay(prev.date, deviceToday) && isSameDay(prev.endDate, deviceToday) && !isSameDay(prev.date, today)
+        ? { ...prev, date: today, endDate: today }
+        : prev,
+    );
+    // Only when the zone changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [familyZone]);
+
   // Calculate date range based on view
   const dateRange = useMemo(() => {
     if (view === "month") {
@@ -303,8 +329,18 @@ export default function CalendarPage() {
     }
   }, [currentDate, view, weekStartsOn]);
 
+  // The range above is in the family's wall time; the events are asked for
+  // by the instants it names.
+  const fetchRange = useMemo(
+    () => ({
+      start: familyTime.fromWall(new Date(dateRange.start)).toISOString(),
+      end: familyTime.fromWall(new Date(dateRange.end)).toISOString(),
+    }),
+    [dateRange.start, dateRange.end, familyTime],
+  );
+
   // Fetch data from Supabase
-  const { data: eventsData, isLoading: loadingEvents, error: eventsError, refetch: refetchEvents } = useEvents(dateRange.start, dateRange.end);
+  const { data: eventsData, isLoading: loadingEvents, error: eventsError, refetch: refetchEvents } = useEvents(fetchRange.start, fetchRange.end);
   // Deep-link resolve: the linked event may fall outside the current view's
   // date range, so it's fetched by id directly.
   const { data: deepLinkEventData, isFetched: deepLinkFetched } = useEventById(eventParam ?? undefined);
@@ -370,7 +406,7 @@ export default function CalendarPage() {
       const panelDay = startOfDay(selectedDate ?? currentDate);
       ranges.push([panelDay, addDays(panelDay, 8)]);
     }
-    const events = taskOccurrencesIn(todos ?? [], people ?? [], ranges, TASK_UNASSIGNED_COLOR, new Date(), todoHistory).map((o): CalendarEvent => {
+    const events = taskOccurrencesIn(todos ?? [], people ?? [], ranges, TASK_UNASSIGNED_COLOR, familyTime.now(), todoHistory).map((o): CalendarEvent => {
       if (o.status) statuses.set(o.id, o.status);
       return {
       id: o.id,
@@ -383,7 +419,7 @@ export default function CalendarPage() {
       };
     });
     return { taskEvents: events, taskStatusById: statuses };
-  }, [showTaskMarkers, tasksAsEvents, todos, people, dateRange.start, dateRange.end, selectedDate, currentDate, t, todoHistory]);
+  }, [showTaskMarkers, tasksAsEvents, todos, people, dateRange.start, dateRange.end, selectedDate, currentDate, t, todoHistory, familyTime]);
   const { data: googleStatus } = useGoogleCalendarStatus();
   const updateSetting = useUpdateSetting<string>();
   const createEvent = useCreateEvent();
@@ -460,7 +496,10 @@ export default function CalendarPage() {
   // Maps a raw events-table row (+ joined calendar) to the display shape.
   // Shared by the events memo, the ?event= deep-link resolver, and search
   // results so they all agree on color/person fallbacks.
-  const toCalendarEvent = useCallback((event: EventWithCalendar): CalendarEvent => rowToCalendarEvent(event, people), [people]);
+  const toCalendarEvent = useCallback(
+    (event: EventWithCalendar): CalendarEvent => rowToCalendarEvent(event, people, familyZone),
+    [people, familyZone],
+  );
 
   // Transform events to display format
   const events: CalendarEvent[] = useMemo(() => {
@@ -586,7 +625,7 @@ export default function CalendarPage() {
     eventParamConsumedRef.current = true;
     if (deepLinkEventData) {
       isDeepLinkEventRef.current = true;
-      selectDate(eventLocalRange(deepLinkEventData).start);
+      selectDate(eventLocalRange(deepLinkEventData, familyZone).start);
       setSelectedEvent(toCalendarEvent(deepLinkEventData));
     } else {
       toast.error(t("eventNotFound"));
@@ -598,7 +637,7 @@ export default function CalendarPage() {
         window.history.replaceState({}, "", `${url.pathname}${url.search}`);
       }
     }
-  }, [eventParam, deepLinkFetched, deepLinkEventData, toCalendarEvent, t, selectDate]);
+  }, [eventParam, deepLinkFetched, deepLinkEventData, toCalendarEvent, t, selectDate, familyZone]);
 
   // Late-color resolution: if the deep-link dialog opened before `people`
   // finished loading, its color used the fallback. Once people settle,
@@ -619,12 +658,13 @@ export default function CalendarPage() {
     const [startHour, startMinute] = newEvent.startTime.split(":").map(Number);
     const [endHour, endMinute] = newEvent.endTime.split(":").map(Number);
 
-    const start = newEvent.allDay
+    // What was typed is the family's wall time; fromWall makes it the instant.
+    const start = familyTime.fromWall(newEvent.allDay
       ? startOfDay(newEvent.date)
-      : setMinutes(setHours(newEvent.date, startHour), startMinute);
-    const end = newEvent.allDay
+      : setMinutes(setHours(newEvent.date, startHour), startMinute));
+    const end = familyTime.fromWall(newEvent.allDay
       ? endOfDay(newEvent.endDate)
-      : setMinutes(setHours(newEvent.date, endHour), endMinute);
+      : setMinutes(setHours(newEvent.date, endHour), endMinute));
 
     // Validate end is after start
     if (end < start) {
@@ -651,7 +691,8 @@ export default function CalendarPage() {
           location: newEvent.location || null,
           person_id: newEvent.person_id || null,
           rule: formatRepeatRule(rule),
-          time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          // A series repeats on the family's clock, as its first event was typed.
+          time_zone: familyZone ?? deviceTimeZone(),
         });
       } else {
         await createEvent.mutateAsync({
@@ -673,8 +714,8 @@ export default function CalendarPage() {
       setAddDialogOpen(false);
       setNewEvent({
         title: "",
-        date: new Date(),
-        endDate: new Date(),
+        date: familyTime.now(),
+        endDate: familyTime.now(),
         startTime: "09:00",
         endTime: "10:00",
         allDay: false,
@@ -745,7 +786,7 @@ export default function CalendarPage() {
   const goToNext = () => selectDate(navigateCalendarDate(displayDate, view, 1));
 
   const goToToday = () => {
-    selectDate(new Date());
+    selectDate(familyTime.now());
   };
 
   const getPersonById = (id?: string) =>
@@ -773,7 +814,12 @@ export default function CalendarPage() {
             <PageHeader
               icon={CalendarIcon}
               title={t("title")}
-              subtitle={getSubtitle()}
+              subtitle={
+                // On a device whose own clock reads differently, say whose time this is.
+                familyZone && familyTime.deviceDiffers()
+                  ? `${getSubtitle()} · ${t("familyZoneHint", { zone: zoneLabel(familyZone) })}`
+                  : getSubtitle()
+              }
               backHref="/"
               className="mb-3"
               actions={
@@ -849,6 +895,7 @@ export default function CalendarPage() {
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0" align="start">
                               <Calendar
+                                today={familyTime.now()}
                                 mode="single"
                                 selected={newEvent.date}
                                 onSelect={(date) => {
@@ -876,6 +923,7 @@ export default function CalendarPage() {
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0" align="start">
                               <Calendar
+                                today={familyTime.now()}
                                 mode="single"
                                 selected={newEvent.endDate}
                                 onSelect={(date) =>
@@ -904,6 +952,7 @@ export default function CalendarPage() {
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0" align="start">
                               <Calendar
+                                today={familyTime.now()}
                                 mode="single"
                                 selected={newEvent.date}
                                 onSelect={(date) =>
@@ -1148,7 +1197,7 @@ export default function CalendarPage() {
                         className="flex items-center gap-3 w-full text-left px-3 py-2 rounded-lg hover:bg-accent/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <span className="text-xs text-muted-foreground tabular-nums w-16 shrink-0">
-                          {format(eventLocalRange(row).start, "d MMM", { locale: dateLocale })}
+                          {format(eventLocalRange(row, familyZone).start, "d MMM", { locale: dateLocale })}
                         </span>
                         {person && (
                           <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: person.color }} />
@@ -1220,6 +1269,7 @@ export default function CalendarPage() {
               ) : view === "month" ? (
                 <MonthView
                   currentDate={currentDate}
+                  now={familyTime.now()}
                   selectedDate={selectedDate}
                   events={visibleEvents}
                   onSelectDate={selectDate}
@@ -1231,6 +1281,7 @@ export default function CalendarPage() {
               ) : (
                 <WeekView
                   currentDate={currentDate}
+                  now={familyTime.now()}
                   selectedDate={selectedDate}
                   events={visibleEvents}
                   onSelectDate={selectDate}
@@ -1367,8 +1418,8 @@ export default function CalendarPage() {
                               );
                             })}
                             {/* Current time indicator */}
-                            {isSameDay(displayDate, new Date()) && (() => {
-                              const now = new Date();
+                            {isSameDay(displayDate, familyTime.now()) && (() => {
+                              const now = familyTime.now();
                               const nowHour = now.getHours() + now.getMinutes() / 60;
                               if (nowHour >= TIMELINE_START && nowHour <= TIMELINE_END) {
                                 const top = ((nowHour - TIMELINE_START) / TOTAL_HOURS) * 100;
@@ -1404,7 +1455,7 @@ export default function CalendarPage() {
                               const clampedEnd = Math.min(endHour || TIMELINE_END, TIMELINE_END);
                               const top = ((clampedStart - TIMELINE_START) / TOTAL_HOURS) * 100;
                               const height = Math.max(((clampedEnd - clampedStart) / TOTAL_HOURS) * 100, 3);
-                              const now = new Date();
+                              const now = familyTime.now();
                               const isOngoing = isWithinInterval(now, { start: event.start, end: event.end });
                               return (
                                 <button
@@ -1585,7 +1636,7 @@ export default function CalendarPage() {
                             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground/70">{t("detailsHeading")}</p>
                             {selectedDateEvents.filter(e => !e.allDay).map((event, index) => {
                               const person = getPersonById(event.person_id);
-                              const now = new Date();
+                              const now = familyTime.now();
                               const isOngoing = isWithinInterval(now, { start: event.start, end: event.end });
                               const isUpcomingSoon = !isOngoing && isBefore(now, event.start) && isSameDay(now, displayDate) && differenceInMinutes(event.start, now) <= 60;
                               const minutesUntil = isBefore(now, event.start) ? differenceInMinutes(event.start, now) : 0;
@@ -1713,6 +1764,7 @@ export default function CalendarPage() {
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start">
                           <Calendar
+                            today={familyTime.now()}
                             mode="single"
                             selected={editForm.startDate}
                             onSelect={(date) => {
@@ -1740,6 +1792,7 @@ export default function CalendarPage() {
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start">
                           <Calendar
+                            today={familyTime.now()}
                             mode="single"
                             selected={editForm.endDate}
                             onSelect={(date) =>
@@ -1768,6 +1821,7 @@ export default function CalendarPage() {
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start">
                           <Calendar
+                            today={familyTime.now()}
                             mode="single"
                             selected={editForm.startDate}
                             onSelect={(date) =>
@@ -1878,12 +1932,13 @@ export default function CalendarPage() {
                       const [startHour, startMinute] = editForm.startTime.split(":").map(Number);
                       const [endHour, endMinute] = editForm.endTime.split(":").map(Number);
 
-                      const start = editForm.allDay
+                      // The form holds the family's wall time (#700).
+                      const start = familyTime.fromWall(editForm.allDay
                         ? startOfDay(editForm.startDate)
-                        : setMinutes(setHours(editForm.startDate, startHour), startMinute);
-                      const end = editForm.allDay
+                        : setMinutes(setHours(editForm.startDate, startHour), startMinute));
+                      const end = familyTime.fromWall(editForm.allDay
                         ? endOfDay(editForm.endDate)
-                        : setMinutes(setHours(editForm.startDate, endHour), endMinute);
+                        : setMinutes(setHours(editForm.startDate, endHour), endMinute));
 
                       if (end < start) {
                         toast.error(t("toastDateOrder"));
@@ -1951,7 +2006,7 @@ export default function CalendarPage() {
                             // The dialog has no description field; the event's own goes along.
                             description: event.description ?? null,
                             rule: formatRepeatRule(rule),
-                            time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                            time_zone: familyZone ?? deviceTimeZone(),
                           });
                           await deleteEvent.mutateAsync(event.id);
                           finish();

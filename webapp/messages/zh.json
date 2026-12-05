@@ -4175,6 +4175,7 @@
     },
     "title": "日历",
     "newEventButton": "活动",
+    "familyZoneHint": "家庭时间：{zone}",
     "addDialogTitle": "新建活动",
     "editDialogTitle": "编辑活动",
     "fieldTitle": "标题",

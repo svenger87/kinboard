@@ -8,7 +8,6 @@ import {
   endOfWeek,
   eachDayOfInterval,
   isSameDay,
-  isToday,
   getHours,
   getMinutes,
   differenceInMinutes,
@@ -76,6 +75,11 @@ interface WeekViewProps {
    * follows the box's text size like every Home widget.
    */
   fit?: boolean;
+  /**
+   * Now on the family's clock (useFamilyTime, #700): which day is today and
+   * where the current-time line is. This device's own when absent.
+   */
+  now?: Date;
 }
 
 /**
@@ -132,6 +136,7 @@ export function WeekView({
   taskMarkers,
   firstDay,
   fit = false,
+  now: nowProp,
 }: WeekViewProps) {
   const look = fit ? FIT_LOOK : PAGE_LOOK;
   // All-day bars per day before "+n": two in a box, where the hours need the room.
@@ -234,7 +239,7 @@ export function WeekView({
   };
 
   // Current time indicator position (computed once per render, no deps needed)
-  const now = new Date();
+  const now = nowProp ?? new Date();
   const currentTimeTop = (() => {
     const hour = getHours(now);
     const minute = getMinutes(now);
@@ -248,7 +253,7 @@ export function WeekView({
       <div className={`${look.cols} shrink-0 border-b border-border/30 ${fit ? "pb-[0.3em] mb-[0.3em]" : "pb-2 mb-2"}`}>
         <div /> {/* Time column spacer */}
         {weekDays.map((day) => {
-          const isDayToday = isToday(day);
+          const isDayToday = isSameDay(day, now);
           const isSelected = selectedDate && isSameDay(day, selectedDate);
           const dayKey = toLocalDateKey(day);
           const holiday = holidayMarkers?.get(dayKey);
@@ -454,7 +459,7 @@ export function WeekView({
             // Events happening at the same time share the column's width
             // instead of covering each other.
             const placements = layoutDayEvents(dayEvents);
-            const isDayToday = isToday(day);
+            const isDayToday = isSameDay(day, now);
 
             return (
               <div

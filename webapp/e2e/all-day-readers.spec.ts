@@ -64,11 +64,11 @@ function* cases() {
 test("calendar views, day panel and Home: the event is drawn on its dates on this screen", () => {
   const wrong: string[] = [];
   for (const c of cases()) {
-    const ev = toCalendarEvent({ id: "e", calendar_id: "c", title: "x", ...c.row } as never, []);
+    const ev = toCalendarEvent({ id: "e", calendar_id: "c", title: "x", ...c.row } as never, [], undefined);
     if (toLocalDateKey(ev.start) !== c.first || toLocalDateKey(ev.end) !== c.last) {
       wrong.push(`${c.label}: ${toLocalDateKey(ev.start)}..${toLocalDateKey(ev.end)}`);
     }
-    if (eventLocalFirstDay(c.row) !== c.first) wrong.push(`${c.label}: first day ${eventLocalFirstDay(c.row)}`);
+    if (eventLocalFirstDay(c.row, undefined) !== c.first) wrong.push(`${c.label}: first day ${eventLocalFirstDay(c.row, undefined)}`);
     // Home's window cut: on each covered local day, not on the day after.
     const dayStart = (d: string) => new Date(`${d}T00:00:00`);
     const dayEnd = (d: string) => new Date(`${d}T23:59:59.999`);
@@ -81,7 +81,7 @@ test("calendar views, day panel and Home: the event is drawn on its dates on thi
 
 test("a timed event still reads its instants", () => {
   const timed = { all_day: false, starts_on: null, ends_on: null, start_at: "2026-12-05T09:00:00.000Z", end_at: "2026-12-05T10:00:00.000Z" };
-  expect(eventLocalRange(timed)).toEqual({ start: new Date(timed.start_at), end: new Date(timed.end_at) });
+  expect(eventLocalRange(timed, undefined)).toEqual({ start: new Date(timed.start_at), end: new Date(timed.end_at) });
   expect(allDayDays(timed, "Pacific/Tongatapu")).toBeNull();
 });
 

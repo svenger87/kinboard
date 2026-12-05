@@ -135,7 +135,7 @@ export function FamilyMembers({ className = "", events: givenEvents, variant = "
   // Filter to only show events that haven't ended yet
   const upcomingEvents = events?.filter((e) => {
     // An all-day event lasts to the end of its last date (#733).
-    const eventEnd = eventLocalRange(e).end;
+    const eventEnd = eventLocalRange(e, undefined).end;
     return isAfter(eventEnd, new Date());
   });
 

@@ -4175,6 +4175,7 @@
     },
     "title": "Calendrier",
     "newEventButton": "Événement",
+    "familyZoneHint": "Heure de la famille : {zone}",
     "addDialogTitle": "Nouvel événement",
     "editDialogTitle": "Modifier l'événement",
     "fieldTitle": "Titre",
