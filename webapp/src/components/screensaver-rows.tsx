@@ -188,6 +188,8 @@ export function EventRow({ event, when, scale }: { event: ScreensaverEvent; when
 
 /** One upcoming birthday, with the days to go. */
 export function BirthdayRow({ birthday, scale }: { birthday: ScreensaverBirthday; scale: RowScale }) {
+  // The family's today (#700): the age turned on its birthday, not the device's.
+  const today = useToday();
   const t = useTranslations("components.screensaver");
   const intlLocale = useIntlLocale();
   const box = scale === "box";
@@ -216,7 +218,7 @@ export function BirthdayRow({ birthday, scale }: { birthday: ScreensaverBirthday
         <p className={`panel-fg font-medium truncate ${pick(scale, "text-sm", "text-xl", "text-[1em] leading-[1.4]")}`}>
           {/* No birth year stored means no age to announce - see hasBirthYear. */}
           {hasBirthYear(birthday.date)
-            ? t("birthdayTurns", { name: birthday.name, age: calculateUpcomingAge(birthday.date) })
+            ? t("birthdayTurns", { name: birthday.name, age: calculateUpcomingAge(birthday.date, new Date(today)) })
             : birthday.name}
         </p>
         <p className={`panel-fg-50 ${pick(scale, "text-xs", "text-base", "text-[0.8em] leading-[1.5]")}`}>

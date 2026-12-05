@@ -9,8 +9,8 @@ import { familyToday, msUntilFamilyMidnight } from "@/lib/family-wall-time";
  * (lib/family-wall-time.ts) in ms, and a re-render of the consumer when that
  * day changes -- at the family's next midnight, and on tab/device wake
  * (`visibilitychange`/`focus`), since a sleeping kiosk or phone won't
- * reliably fire a midnight timer. Without a family zone (useFamilyDisplayZone)
- * it is this device's today, as it always was.
+ * reliably fire a midnight timer. The zone is useFamilyDisplayZone's: the
+ * family's, else the server's; this device's only while that loads.
  *
  * The one source of "today" for Home, the screensaver, the nav badge and the
  * widgets (#700): a tablet in another zone shows the family's day. Read it

@@ -36,13 +36,13 @@ export function getDaysUntilBirthday(date: Date, now: Date = new Date()): number
 }
 
 /** Current age in whole years. */
-export function getAge(date: Date): number {
-  return differenceInYears(startOfDay(new Date()), startOfDay(date));
+export function getAge(date: Date, now: Date = new Date()): number {
+  return differenceInYears(startOfDay(now), startOfDay(date));
 }
 
 /** Age the person turns on their next birthday. */
-export function getUpcomingAge(date: Date): number {
-  const nextBirthday = getNextBirthday(date);
+export function getUpcomingAge(date: Date, now: Date = new Date()): number {
+  const nextBirthday = getNextBirthday(date, now);
   return differenceInYears(nextBirthday, startOfDay(date));
 }
 
