@@ -47,7 +47,7 @@ export const dynamic = "force-dynamic";
  */
 
 async function readKey(key: string): Promise<string | null> {
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("instance_settings")
     .select("value")
     .eq("key", key)
@@ -57,7 +57,7 @@ async function readKey(key: string): Promise<string | null> {
 }
 
 async function readKeyWithTime(key: string): Promise<{ value: string; updatedAt: string } | null> {
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("instance_settings")
     .select("value, updated_at")
     .eq("key", key)
@@ -67,7 +67,7 @@ async function readKeyWithTime(key: string): Promise<{ value: string; updatedAt:
 }
 
 async function writeKey(key: string, value: string): Promise<void> {
-  const { error } = await (createAdminClient() as any)
+  const { error } = await createAdminClient()
     .from("instance_settings")
     .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: "key" });
   if (error) throw new Error(error.message);
@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
       const next = dismissUpdateStatus(current.value, new Date());
       if (next) {
         // Only the record that was read: a rollback recorded in between stays shown.
-        const { error } = await (createAdminClient() as any)
+        const { error } = await createAdminClient()
           .from("instance_settings")
           .update({ value: next })
           .eq("key", UPDATE_STATUS_KEY)

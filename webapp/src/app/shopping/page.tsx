@@ -508,7 +508,7 @@ export default function ShoppingPage() {
           onUndo: async () => {
             const supabase = createClient();
 
-            const { error } = await (supabase as any)
+            const { error } = await supabase
               .from("shopping_items")
               .insert(itemSnapshot);
             if (error) throw error;

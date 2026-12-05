@@ -314,7 +314,7 @@ export default function EinkaufenPage() {
               // the original id (Task C3 pattern).
               const supabase = createClient();
 
-              const { error } = await (supabase as any)
+              const { error } = await supabase
                 .from("shopping_items")
                 .insert(itemSnapshot);
               if (error) throw error;

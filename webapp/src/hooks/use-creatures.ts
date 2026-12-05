@@ -25,10 +25,10 @@ export function useCreatures() {
     queryKey: [CREATURES_KEY, familyId],
     enabled: Boolean(familyId),
     queryFn: async (): Promise<Creature[]> => {
-      const { data, error } = await (createClient() as any)
+      const { data, error } = await createClient()
         .from("creatures")
         .select("*")
-        .eq("family_id", familyId)
+        .eq("family_id", familyId!) // enabled only with a family
         .order("created_at", { ascending: true });
       if (error) throw error;
       return (data ?? []) as Creature[];

@@ -103,7 +103,7 @@ export async function GET(request: NextRequest) {
   const supabase = createAdminClient();
 
    
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("settings")
     .select("*")
     .eq("family_id", familyId)
@@ -253,7 +253,7 @@ export async function PUT(request: NextRequest) {
     }
   }
 
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("settings")
     .upsert(
       {
@@ -315,7 +315,7 @@ export async function DELETE(request: NextRequest) {
   const supabase = createAdminClient();
 
    
-  const { error } = await (supabase as any)
+  const { error } = await supabase
     .from("settings")
     .delete()
     .eq("family_id", family_id)

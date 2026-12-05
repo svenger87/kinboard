@@ -712,7 +712,7 @@ export default function CalendarPage() {
             // useDeleteEvent already deleted the Google-side copy before the
             // local delete — undo can only restore the local row, so the
             // Google link is nulled to avoid pointing at a deleted event.
-            const { error } = await (supabase as any)
+            const { error } = await supabase
               .from("events")
               .insert({ ...eventSnapshot, google_event_id: null });
             if (error) throw error;

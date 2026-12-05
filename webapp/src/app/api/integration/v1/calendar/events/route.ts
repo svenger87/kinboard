@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ error: person.error, code: "invalid_request" }, { status: 400 });
         }
       }
-      const { data: calendar, error: calendarError } = await (supabase as any)
+      const { data: calendar, error: calendarError } = await supabase
         .from("calendars")
         .select("id, google_calendar_id, ics_url, caldav_url, caldav_server_url, caldav_read_only")
         .eq("id", event.calendarId)
@@ -182,7 +182,7 @@ export async function POST(request: NextRequest) {
       if (!calendar || calendarWriteMode(calendar as WritableCalendar) === "read_only") {
         return NextResponse.json({ error: "No writable calendar with that ID", code: "not_found" }, { status: 404 });
       }
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("events")
         .insert({
           calendar_id: event.calendarId,
@@ -202,7 +202,8 @@ export async function POST(request: NextRequest) {
       const sync = await syncCreatedCalendarEvent(
         context.familyId,
         calendar as WritableCalendar,
-        data,
+        // all_day is nullable in the table; this insert just set it.
+        { ...data, all_day: data.all_day ?? event.allDay },
         event.allDayDates,
         timeZone,
       );
