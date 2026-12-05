@@ -241,7 +241,7 @@ export function useUpdateMealPlanEntry() {
       const { id, ...updates } = update;
 
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("meal_plan_entries")
         .update(updates)
         .eq("id", id)
@@ -375,7 +375,7 @@ export function useDeleteMealPlanEntry() {
       weekStart: string;
     }): Promise<void> => {
        
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from("meal_plan_entries")
         .delete()
         .eq("id", entryId);

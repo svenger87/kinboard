@@ -15,6 +15,8 @@ import type {
   RecipeWithIngredients,
   RecipeInstruction,
 } from "@/types/database";
+import { asJson } from "@/lib/db/json";
+import type { TableUpdate } from "@/types/database";
 
 // Query keys for recipes
 export const recipeQueryKeys = {
@@ -98,7 +100,7 @@ export function useRecipes(options?: { favorites?: boolean }) {
       : recipeQueryKeys.all(family?.id ?? ""),
     queryFn: async (): Promise<RecipeWithIngredients[]> => {
        
-      let query = (supabase as any)
+      let query = supabase
         .from("recipes")
         .select(
           `
@@ -136,7 +138,7 @@ export function useRecipe(recipeId: string | null) {
       if (!recipeId) return null;
 
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("recipes")
         .select(
           `
@@ -169,7 +171,7 @@ export function useRecipeSearch(query: string) {
       if (!query || query.length < 2) return [];
 
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("recipes")
         .select("*")
         .eq("family_id", requireFamilyId(family))
@@ -193,7 +195,7 @@ export function useRecipeTags() {
     queryKey: recipeQueryKeys.tags(family?.id ?? ""),
     queryFn: async (): Promise<RecipeTag[]> => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("recipe_tags")
         .select("*")
         .eq("family_id", requireFamilyId(family))
@@ -218,13 +220,13 @@ export function useCreateRecipe() {
 
       // Create the recipe
        
-      const { data: recipe, error: recipeError } = await (supabase as any)
+      const { data: recipe, error: recipeError } = await supabase
         .from("recipes")
         .insert({
           ...recipeData,
           family_id: requireFamilyId(family),
           // JSONB columns automatically serialize objects - don't stringify
-          instructions: recipeData.instructions,
+          instructions: asJson(recipeData.instructions),
         })
         .select()
         .single();
@@ -240,7 +242,7 @@ export function useCreateRecipe() {
         }));
 
          
-        const { error: ingredientsError } = await (supabase as any)
+        const { error: ingredientsError } = await supabase
           .from("recipe_ingredients")
           .insert(ingredientsWithRecipeId);
 
@@ -278,13 +280,17 @@ export function useUpdateRecipe() {
       const { id, ingredients, tags, ...updates } = input;
 
       // Prepare the update data
-      const updateData: Record<string, unknown> = { ...updates };
+      const { instructions, ...columns } = updates;
+      const updateData: TableUpdate<"recipes"> = {
+        ...columns,
+        ...(instructions !== undefined ? { instructions: asJson(instructions) } : {}),
+      };
       // JSONB columns automatically serialize objects - don't stringify
       updateData.updated_at = new Date().toISOString();
 
       // Update the recipe
        
-      const { data: recipe, error: recipeError } = await (supabase as any)
+      const { data: recipe, error: recipeError } = await supabase
         .from("recipes")
         .update(updateData)
         .eq("id", id)
@@ -298,7 +304,7 @@ export function useUpdateRecipe() {
       if (ingredients !== undefined) {
         // Delete existing ingredients
          
-        const { error: deleteError } = await (supabase as any)
+        const { error: deleteError } = await supabase
           .from("recipe_ingredients")
           .delete()
           .eq("recipe_id", id);
@@ -313,7 +319,7 @@ export function useUpdateRecipe() {
           }));
 
            
-          const { error: insertError } = await (supabase as any)
+          const { error: insertError } = await supabase
             .from("recipe_ingredients")
             .insert(ingredientsWithRecipeId);
           if (insertError) throw insertError;
@@ -358,7 +364,7 @@ export function useToggleRecipeFavorite() {
       is_favorite: boolean;
     }): Promise<Recipe> => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("recipes")
         .update({ is_favorite, updated_at: new Date().toISOString() })
         .eq("id", id)
@@ -389,7 +395,7 @@ export function useDeleteRecipe() {
   return useMutation({
     mutationFn: async (id: string): Promise<void> => {
        
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from("recipes")
         .delete()
         .eq("id", id)
@@ -423,7 +429,7 @@ export function useAddRecipeToShoppingList() {
     }): Promise<void> => {
       // Fetch the recipe with ingredients
        
-      const { data: recipe, error: recipeError } = await (supabase as any)
+      const { data: recipe, error: recipeError } = await supabase
         .from("recipes")
         .select(
           `
@@ -568,7 +574,7 @@ export function useImportRecipe() {
       };
       const recipe = await saveImportedRecipe<Recipe, ParsedIngredientRow>(parsed.ingredients ?? [], {
         insertRecipe: async () => {
-          const { data, error } = await (supabase as any)
+          const { data, error } = await supabase
             .from("recipes")
             .insert({
               family_id: familyId,
@@ -591,7 +597,7 @@ export function useImportRecipe() {
           return data as Recipe;
         },
         insertIngredients: async (recipeId, rows) => {
-          const { error } = await (supabase as any)
+          const { error } = await supabase
             .from("recipe_ingredients")
             .insert(
               rows.map((ing) => ({
@@ -609,7 +615,7 @@ export function useImportRecipe() {
         discardRecipe: async (recipeId) => {
           // A delete only moves a recipe to the recycle bin; the purge
           // removes it for good, which only works once it is in the bin.
-          const { error } = await (supabase as any)
+          const { error } = await supabase
             .from("recipes")
             .delete()
             .eq("id", recipeId)
@@ -671,7 +677,7 @@ export function useCreateRecipeTag() {
       color?: string;
     }): Promise<RecipeTag> => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("recipe_tags")
         .insert({
           family_id: requireFamilyId(family),
@@ -701,7 +707,7 @@ export function useDeleteRecipeTag() {
   return useMutation({
     mutationFn: async (id: string): Promise<void> => {
        
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from("recipe_tags")
         .delete()
         .eq("id", id)

@@ -54,7 +54,7 @@ export function useOfflineShoppingItems() {
     queryKeys.shoppingItems(familyId),
     async () => {
        
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("shopping_items")
         .select("*")
         .eq("family_id", requireFamilyId(family))

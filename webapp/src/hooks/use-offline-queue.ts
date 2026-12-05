@@ -25,6 +25,7 @@ import { useOnlineStatus } from "./use-online-status";
 import { useFamilyStore } from "@/stores/family-store";
 import { createClient } from "@/lib/db/client";
 import { queryKeys } from "./use-supabase-queries";
+import type { TableInsert, TableUpdate } from "@/types/database";
 
 interface UseOfflineQueueOptions {
   // Auto-sync when coming back online
@@ -140,10 +141,12 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
         switch (operation.type) {
           case "create": {
              
-            const { data, error } = await (supabase as any)
+            const { data, error } = await supabase
               .from(operation.table)
               .insert({
-                ...operation.data.payload,
+                // Queued by this hook's callers as a shopping_items row and
+                // read back from IndexedDB, so typed only as a record.
+                ...(operation.data.payload as TableInsert<"shopping_items">),
                 family_id: operation.familyId,
               })
               .select()
@@ -158,9 +161,9 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
               return { success: false, error: "No server ID for update" };
             }
              
-            const { error } = await (supabase as any)
+            const { error } = await supabase
               .from(operation.table)
-              .update(operation.data.payload)
+              .update(operation.data.payload as TableUpdate<"shopping_items">)
               .eq("id", operation.data.serverId);
 
             if (error) throw error;
@@ -172,7 +175,7 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
               return { success: false, error: "No server ID for delete" };
             }
              
-            const { error } = await (supabase as any)
+            const { error } = await supabase
               .from(operation.table)
               .delete()
               .eq("id", operation.data.serverId);
