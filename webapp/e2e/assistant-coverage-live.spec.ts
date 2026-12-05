@@ -573,9 +573,10 @@ test("pocket money: booking waits, the PIN approves it on the session route, bal
   expect(one(`SELECT count(*) FROM pocket_money_transactions WHERE account_id = '${ids.account}'`)).toBe("1");
   expect((await json(await integ("GET", `/actions/${requestId}`), 200)).action.status).toBe("done");
 
-  // The RFC-001 service books with no PIN, so an assistant token never reaches it.
-  const service = await json(await integ("POST", "/services/add_pocket_money", { person_id: ids.child, amount: 5 }), 403);
-  expect(service.code).toBe("forbidden");
+  // The RFC-001 service books with no PIN, so an assistant token never reaches it:
+  // it needs pocket_money:manage, which no assistant token carries.
+  const service = await json(await integ("POST", "/services/add_pocket_money", { person_id: ids.child, amount: 5 }), 401);
+  expect(service.code).toBe("not_authenticated");
   expect(one(`SELECT balance_cents FROM pocket_money_accounts WHERE id = '${ids.account}'`)).toBe("1250");
 
   // A child's withdrawal request may only name one of its own account's goals.

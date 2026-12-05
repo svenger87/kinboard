@@ -3357,10 +3357,24 @@ paths:
         not `404`, so the difference between a typo and an unbuilt feature is
         visible.
 
-        `add_pocket_money` books at once, so an assistant's (OAuth-issued)
-        token is refused with `403`: assistants ask at
-        `POST /pocket-money/bookings`, which a family member confirms with
-        the settings PIN. Tokens created in Settings are unaffected.
+        Each service needs one permission; a token without it gets the
+        usual `401`:
+
+        - `add_shopping_item`: `shopping:write`
+        - `create_task`: `tasks:write`
+        - `create_note`: `notes:write`
+        - `add_pocket_money`: `pocket_money:manage`
+        - `dismiss_attention`: `tasks:write`
+        - `show_camera`: `announcements:write`
+        - `refresh_integration`: `family:read`
+
+        `add_pocket_money` books at once, with no parent confirming it, so it
+        needs `pocket_money:manage` (until 1.52 it needed `tasks:write`),
+        which only a token created in Settings can carry. An assistant's
+        (OAuth-issued) token never carries it and is refused, and should
+        one reach the service anyway, the service answers `403`: assistants
+        ask at `POST /pocket-money/bookings`, which a family member confirms
+        with the settings PIN.
 
         `show_camera` puts a camera on the wall displays and pushes it to
         every phone. It needs `announcements:write`, like a message to the

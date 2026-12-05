@@ -166,11 +166,18 @@ export const SERVICES: Record<string, ServiceDef> = {
   },
 
   /**
-   * RFC-001's pocket-money service, for Home Assistant: books at once.
-   * Assistants (OAuth-issued tokens) are refused — lib/pocket-money/service.ts.
+   * RFC-001's pocket-money service, for Home Assistant: books at once, with
+   * no parent confirming it. So it needs `pocket_money:manage`, the scope the
+   * other direct-booking routes need, which only a token made by hand in
+   * Settings can carry. It used to need `tasks:write`, which let a token
+   * meant for the to-do list move money.
+   *
+   * Assistants (OAuth-issued tokens) are refused twice: the scope is dropped
+   * from their tokens (MANUAL_TOKEN_ONLY_SCOPES), and the service refuses
+   * them itself — lib/pocket-money/service.ts.
    */
   add_pocket_money: {
-    scope: "tasks:write",
+    scope: "pocket_money:manage",
     reserveKey: true,
     handle: ({ familyId, body, assistant, db, markExecuting }) =>
       addPocketMoneyService({ familyId, body, assistant }, db, markExecuting),

@@ -148,9 +148,18 @@ write at all.
 | `family:read` | every sensor and the calendar — the minimum |
 | `events:read` | Tiedenwerk events on the Home Assistant bus |
 | `shopping:write` | the shopping to-do list |
-| `tasks:write` | the task to-do list, and the `create_task`, `add_pocket_money` and `dismiss_attention` actions |
+| `tasks:write` | the task to-do list, and the `create_task` and `dismiss_attention` actions |
+| `pocket_money:manage` | the `add_pocket_money` action |
 | `notes:write` | creating notes |
 | `announcements:write` | a camera on the wall displays (`show_camera`, below) |
+
+`add_pocket_money` books money straight away, with no parent confirming it,
+so it needs the pocket-money permission `pocket_money:manage` rather than
+the tasks one. Before 1.52 it ran on `tasks:write`; a token made for that
+is refused for this one action (everything else it did keeps working)
+until you make a new token with `pocket_money:manage` ticked as well and
+reconfigure the integration in Home Assistant with it. Only a token made by
+hand can carry this permission; AI assistants are never offered it.
 
 Every other permission on that page exists for AI assistants connected
 through Tiedenwerk's built-in MCP endpoint — reading notes, writing the calendar,

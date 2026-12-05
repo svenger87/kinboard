@@ -10,6 +10,7 @@ import { DOORBELL_DOMAINS, DOORBELL_ENTITY_PATTERN } from "../src/lib/camera-tak
 import {
   DEFERRED_SERVICES,
   IMPLEMENTED_SERVICES,
+  SERVICES,
 } from "../src/app/api/integration/v1/services/[service]/route";
 
 /**
@@ -109,6 +110,17 @@ test.describe("the enums match the server's own lists", () => {
     const documented = spec.components.schemas.ServiceName.enum ?? [];
     const actual = [...IMPLEMENTED_SERVICES, ...DEFERRED_SERVICES];
     expect([...documented].sort()).toEqual([...actual].sort());
+  });
+
+  test("each service's permission is the one the server checks", () => {
+    // One route, so one x-required-scope cannot say it; the description
+    // lists them. add_pocket_money moved from tasks:write to
+    // pocket_money:manage, and a client reads that here.
+    const post = (spec.paths["/services/{service}"] as Record<string, unknown>).post as { description: string };
+    for (const [name, def] of Object.entries(SERVICES)) {
+      expect(post.description, name).toContain(`- \`${name}\`: \`${def.scope}\``);
+    }
+    expect(post.description.match(/^- `[a-z_]+`: `[a-z_:]+`$/gm) ?? []).toHaveLength(Object.keys(SERVICES).length);
   });
 
   test("the error codes the spec lists are the codes the server can send", () => {

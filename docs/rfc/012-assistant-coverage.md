@@ -96,6 +96,9 @@ but an OAuth-issued token gets 403 `forbidden` before anything is read;
 otherwise an assistant holding `tasks:write` could book with no PIN. The
 deciding fact is how the token was made, not the program presenting it. An
 amount that rounds to 0 cents is now that service's existing 400.
+(Since 2026-12-05 the service needs `pocket_money:manage` instead of
+`tasks:write` — RFC-027 §2.1 — which an assistant's token never carries; the
+403 stays as a second fence.)
 
 **Every balance change is atomic.** The session route, the service, an
 approved assistant request, an approved withdrawal request, the allowance

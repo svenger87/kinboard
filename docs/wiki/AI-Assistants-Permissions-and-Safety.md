@@ -33,7 +33,8 @@ a write permission does not include reading what it writes.
 
 Not on this list, and never offered to an assistant: **`pocket_money:manage`**,
 which books and reverses pocket money with nobody confirming each entry (an
-outside ledger kept in step, see [Pocket Money](Pocket-Money#keeping-a-ledger-from-another-app-in-step)).
+outside ledger kept in step, see [Pocket Money](Pocket-Money#keeping-a-ledger-from-another-app-in-step),
+and Home Assistant's `add_pocket_money` action).
 Only a token made by hand in Settings → Integrations can carry it; a token an
 assistant was given is refused even if its record somehow lists it.
 

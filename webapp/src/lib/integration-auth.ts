@@ -49,7 +49,8 @@ export type IntegrationScope = (typeof INTEGRATION_SCOPES)[number];
 /**
  * Scopes only a token made by hand in Settings → Integrations may use.
  *
- * `pocket_money:manage` books, reverses and mirrors pocket money directly,
+ * `pocket_money:manage` books, reverses and mirrors pocket money directly
+ * (and Home Assistant's `add_pocket_money` service books with it),
  * with no parent confirming each entry — the trust a household gives a
  * client it set up itself (an allowance ledger it runs), and never an
  * assistant. `pocket_money:write` keeps its meaning: it *asks* for a

@@ -28,6 +28,7 @@ import { amountToCents, bookPocketMoney, type BookingInput, type BookingResult, 
 import { lookupChild, type ChildLookup } from "../src/lib/pocket-money/children";
 import { addPocketMoneyService } from "../src/lib/pocket-money/service";
 import { SERVICES } from "../src/app/api/integration/v1/services/[service]/route";
+import { hashIntegrationToken, requireIntegrationAuth } from "../src/lib/integration-auth";
 import {
   parseBookingBody, requestPocketMoneyBooking, type BookingRequestDeps,
 } from "../src/lib/integration-pocket-money";
@@ -714,7 +715,32 @@ test.describe("services/add_pocket_money books at once for Home Assistant, and n
     const untouchable = new Proxy({}, { get() { throw new Error("the database was touched"); } });
     const res = await SERVICES.add_pocket_money.handle({ familyId: FAMILY, body: { person: "Enno", amount: 2.5 }, assistant: true, db: untouchable });
     expect(res).toMatchObject({ status: 403, response: { code: "forbidden" } });
-    expect(SERVICES.add_pocket_money.scope).toBe("tasks:write");
+  });
+
+  // It books with no parent confirming, so it needs the scope every other
+  // direct booking needs. A token made for the to-do list (`tasks:write`,
+  // which it used to need) must not move money.
+  test("needs pocket_money:manage: a tasks:write token is refused, an assistant's token even with the scope on its row", async () => {
+    const scope = SERVICES.add_pocket_money.scope;
+    expect(scope).toBe("pocket_money:manage");
+    const req = { headers: new Headers({ authorization: "Bearer kbi_example" }) } as unknown as Parameters<typeof requireIntegrationAuth>[0];
+    const tokenRow = (scopes: string[], oauthClientId: string | null) => async () => ({
+      id: "tok-1", family_id: FAMILY, name: "Home Assistant", scopes,
+      token_hash: hashIntegrationToken("kbi_example"),
+      expires_at: null, revoked_at: null, last_used_at: null, oauth_client_id: oauthClientId,
+    });
+
+    const tasksOnly = await requireIntegrationAuth(req, scope, tokenRow(["family:read", "tasks:write", "pocket_money:write"], null));
+    expect(tasksOnly.ok).toBe(false);
+    expect(!tasksOnly.ok && tasksOnly.response.status).toBe(401);
+    expect(!tasksOnly.ok && (await tasksOnly.response.json()).code).toBe("not_authenticated");
+
+    const handMade = await requireIntegrationAuth(req, scope, tokenRow(["family:read", "pocket_money:manage"], null));
+    expect(handMade.ok && handMade.context.assistant).toBe(false);
+
+    const assistant = await requireIntegrationAuth(req, scope, tokenRow(["tasks:write", "pocket_money:manage"], "https://claude.ai/meta"));
+    expect(assistant.ok).toBe(false);
+    expect(!assistant.ok && assistant.response.status).toBe(401);
   });
 
   test("a Home Assistant token books once: a deposit as manual_deposit, the note defaulting to Home Assistant", async () => {

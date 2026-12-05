@@ -9,8 +9,9 @@
  *
  * Not for assistants (RFC-012 §3): every booking an assistant asks for
  * waits for a family member's PIN, at POST /pocket-money/bookings. This
- * service books at once, so an OAuth-issued token is refused before
- * anything is read; tokens made by hand (Home Assistant) are unchanged.
+ * service books at once, so it needs `pocket_money:manage` (the services
+ * route), a scope an OAuth-issued token never carries; and should one get
+ * this far anyway, it is refused here before anything is read.
  *
  * Booked like a direct entry (POST /pocket-money/transactions): the amount
  * through amountToCents with the same ceiling, the person through
