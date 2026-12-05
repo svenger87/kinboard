@@ -89,7 +89,7 @@ test.describe("parseEventPatch: an all-day event", () => {
     expect(r).toEqual({
       ok: true,
       value: {
-        columns: { end_at: "2026-10-05T21:59:59.999Z" },
+        columns: { end_at: "2026-10-05T21:59:59.999Z", starts_on: "2026-10-03", ends_on: "2026-10-05" },
         allDayDates: { start: "2026-10-03", endExclusive: "2026-10-06" },
       },
     });
@@ -100,7 +100,7 @@ test.describe("parseEventPatch: an all-day event", () => {
     expect(r).toEqual({
       ok: true,
       value: {
-        columns: { start_at: "2026-10-03T22:00:00.000Z" },
+        columns: { start_at: "2026-10-03T22:00:00.000Z", starts_on: "2026-10-04", ends_on: "2026-10-04" },
         allDayDates: { start: "2026-10-04", endExclusive: "2026-10-05" },
       },
     });
@@ -121,7 +121,7 @@ test.describe("parseEventPatch: switching between all-day and timed needs both e
     expect(r).toEqual({
       ok: true,
       value: {
-        columns: { all_day: true, start_at: "2026-10-02T22:00:00.000Z", end_at: "2026-10-03T21:59:59.999Z" },
+        columns: { all_day: true, start_at: "2026-10-02T22:00:00.000Z", end_at: "2026-10-03T21:59:59.999Z", starts_on: "2026-10-03", ends_on: "2026-10-03" },
         allDayDates: { start: "2026-10-03", endExclusive: "2026-10-04" },
       },
     });

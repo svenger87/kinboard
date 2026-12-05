@@ -30,8 +30,14 @@ export function eventRowChanged(
   existing: Record<string, unknown>,
   next: Record<string, unknown>,
 ): boolean {
+  // An all-day event written with its dates is compared by them: the
+  // database derives start_at / end_at from them in the family's zone
+  // (migrations/121), so the sync's own placeholders never match the stored
+  // instants and would rewrite the row on every run (#733).
+  const byDates = next.all_day === true && typeof next.starts_on === "string" && typeof next.ends_on === "string";
   for (const [key, value] of Object.entries(next)) {
     if (key === "updated_at") continue;
+    if (byDates && (key === "start_at" || key === "end_at")) continue;
     const stored = existing[key] ?? null;
     const incoming = value ?? null;
     if (stored === incoming) continue;

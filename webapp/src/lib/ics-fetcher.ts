@@ -9,6 +9,9 @@ export interface IcsEvent {
   start_at: string;
   end_at: string;
   all_day: boolean;
+  /** All-day events: the first and last day (inclusive) as written in the feed (#733). */
+  starts_on?: string;
+  ends_on?: string;
 }
 
 export interface IcsFetchResult {
@@ -233,6 +236,7 @@ function expandToWindow(
         start_at: anchoredStart.toISOString(),
         end_at: anchoredEnd.toISOString(),
         all_day: isAllDay,
+        ...(isAllDay ? allDayDates(anchoredStart, anchoredEnd) : {}),
       });
     }
   }
@@ -289,6 +293,18 @@ function allDayEndAnchor(localExclusiveEnd: Date, startAnchor: Date): Date {
   return end < startAnchor ? startAnchor : end;
 }
 
+/**
+ * The feed's own dates of an all-day event, from the two anchors: 12:00 UTC
+ * of DTSTART's date and of the inclusive last day, so their UTC dates are the
+ * dates as written. These are what is stored (events.starts_on / ends_on);
+ * the anchors stay as start_at / end_at only until the database replaces
+ * them with the family's midnight (migrations/121). No zone is involved,
+ * which is why a family at UTC+13 gets the feed's day too.
+ */
+function allDayDates(startAnchor: Date, endAnchor: Date): { starts_on: string; ends_on: string } {
+  return { starts_on: startAnchor.toISOString().slice(0, 10), ends_on: endAnchor.toISOString().slice(0, 10) };
+}
+
 function mapInstance(instance: ical.EventInstance): IcsEvent | null {
   const start = instance.start instanceof Date
     ? instance.start
@@ -314,6 +330,7 @@ function mapInstance(instance: ical.EventInstance): IcsEvent | null {
     start_at: anchoredStart.toISOString(),
     end_at: anchoredEnd.toISOString(),
     all_day: instance.isFullDay,
+    ...(instance.isFullDay ? allDayDates(anchoredStart, anchoredEnd) : {}),
   };
 }
 

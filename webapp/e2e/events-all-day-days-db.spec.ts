@@ -12,6 +12,8 @@ import { parseEventInput, zonedWallTimeToUtc } from "../src/lib/integration-even
 import { occurrences, parseRepeatRule, dayFromKey } from "../src/lib/event-repeat";
 import { addDays } from "../src/lib/local-date";
 import { lastDayCovered, localDayString } from "../src/lib/school-day-rule";
+import { allDayColumns } from "../src/lib/all-day";
+import { eventRowChanged, syncedColumns } from "../src/lib/event-sync-write";
 
 /**
  * migrations/120_events_all_day_days.sql against a real database (#733): an
@@ -50,9 +52,11 @@ function psqlError(sql: string): string {
 let migrated = false;
 function applyMigration(force = false): void {
   if (migrated && !force) return;
+  // 121 replaces 120's trigger body, so it always comes after 120 again.
   const files = force
-    ? ["migrations/120_events_all_day_days.sql"]
-    : ["migrations/065_instance_settings.sql", "migrations/066_todo_turns.sql", "migrations/120_events_all_day_days.sql"];
+    ? ["migrations/120_events_all_day_days.sql", "migrations/121_events_all_day_times.sql"]
+    : ["migrations/065_instance_settings.sql", "migrations/066_todo_turns.sql",
+       "migrations/120_events_all_day_days.sql", "migrations/121_events_all_day_times.sql"];
   for (const file of files) {
     for (let attempt = 1; ; attempt++) {
       try {
@@ -318,12 +322,13 @@ test("an older image moving an event re-derives its days; a write that sets them
   psql(`UPDATE events SET title = 'renamed' WHERE id = '${id}';`);
   expect(daysOf([id]).get(id)).toMatchObject({ first: "2026-12-08", last: "2026-12-09" });
 
-  // A writer that sets the dates: kept, as given, and the timestamps are not touched here.
+  // A writer that sets the dates: kept, as given, and (121) the timestamps
+  // follow them -- Auckland's midnight in December is 11:00 UTC the day before.
   psql(`UPDATE events SET starts_on = '2026-12-20', ends_on = '2026-12-21' WHERE id = '${id}';`);
-  expect(daysOf([id]).get(id)).toMatchObject({ first: "2026-12-20", last: "2026-12-21", start: moved.start });
+  expect(daysOf([id]).get(id)).toMatchObject({ first: "2026-12-20", last: "2026-12-21", start: "2026-12-19T11:00:00.000Z" });
   const given = psql(`INSERT INTO events (calendar_id, title, start_at, end_at, all_day, starts_on, ends_on)
     VALUES ('${calendar}', 'given', '2026-12-04T12:00:00Z', '2026-12-04T12:00:00Z', true, '2026-12-04', '2026-12-04') RETURNING id;`);
-  expect(daysOf([given]).get(given)).toMatchObject({ first: "2026-12-04", last: "2026-12-04", start: "2026-12-04T12:00:00.000Z" });
+  expect(daysOf([given]).get(given)).toMatchObject({ first: "2026-12-04", last: "2026-12-04", start: "2026-12-03T11:00:00.000Z" });
 });
 
 test("timed events carry no dates and keep their times", () => {
@@ -377,4 +382,70 @@ test("documented: a pre-anchor import written on a UTC+12 server reads one day e
   expect([start, end]).toEqual(["2026-07-04T12:00:00.000Z", "2026-07-05T12:00:00.000Z"]);
   const id = psql(`INSERT INTO events (calendar_id, title, start_at, end_at, all_day) VALUES ('${calendar}', 'legacy +12', '${start}', '${end}', true) RETURNING id;`);
   expect(daysOf([id]).get(id)).toMatchObject({ first: "2026-07-04", last: "2026-07-05" });
+});
+
+// ── 121: the timestamps follow the dates ───────────────────────────────────
+
+test("written with its dates, an all-day row's timestamps are the family's midnight to the end of the last day -- the same instants as lib/all-day.ts", () => {
+  // The writers send placeholders (any zone); the database sets the rule.
+  const rows = cases().map((r) => ({ ...r, placeholder: allDayColumns(r.first, r.last, "UTC") }));
+  const values = rows.map((r) =>
+    `('${calendarIn(r.zone)}', ${sqlText(r.label)}, '${r.placeholder.start_at}', '${r.placeholder.end_at}', true, '${r.first}', '${r.last}')`).join(",\n");
+  const ids = psql(`INSERT INTO events (calendar_id, title, start_at, end_at, all_day, starts_on, ends_on) VALUES ${values} RETURNING id;`).split("\n");
+  expect(wrongDays(rows, ids)).toEqual([]);
+  const stored = new Map(psql(`SELECT id, to_char(start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), to_char(end_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+    FROM events WHERE id IN (${ids.map((id) => `'${id}'`).join(",")});`).split("\n").map((l) => { const [id, a, b] = l.split("|"); return [id, `${a}|${b}`]; }));
+  const disagree = rows.flatMap((r, i) => {
+    const ts = allDayColumns(r.first, r.last, r.zone);
+    return stored.get(ids[i]) === `${ts.start_at}|${ts.end_at}` ? [] : [`${r.label}: db ${stored.get(ids[i])}, ts ${ts.start_at}|${ts.end_at}`];
+  });
+  expect(disagree).toEqual([]);
+});
+
+test("a midnight the zone skips starts the day at its first instant, as zonedWallTimeToUtc does", () => {
+  // Chile moves from 00:00 to 01:00 on 2026-09-06.
+  const calendar = calendarIn("America/Santiago");
+  const id = psql(`INSERT INTO events (calendar_id, title, start_at, end_at, all_day, starts_on, ends_on)
+    VALUES ('${calendar}', 'skipped midnight', now(), now(), true, '2026-09-06', '2026-09-06') RETURNING id;`);
+  const ts = allDayColumns("2026-09-06", "2026-09-06", "America/Santiago");
+  expect(daysOf([id]).get(id)).toMatchObject({ first: "2026-09-06", last: "2026-09-06", start: ts.start_at });
+  expect(ts.start_at).toBe("2026-09-06T04:00:00.000Z");
+});
+
+test("a family that changes its zone keeps its days; each event's timestamps follow on its next write", () => {
+  const calendar = calendarIn("Europe/London");
+  const family = psql(`SELECT family_id FROM calendars WHERE id = '${calendar}';`);
+  const row = allDayColumns("2026-12-05", "2026-12-05", "Europe/London");
+  const id = psql(`INSERT INTO events (calendar_id, title, start_at, end_at, all_day, starts_on, ends_on)
+    VALUES ('${calendar}', 'moves zone', '${row.start_at}', '${row.end_at}', true, '2026-12-05', '2026-12-05') RETURNING id;`);
+  expect(daysOf([id]).get(id)).toMatchObject({ start: "2026-12-05T00:00:00.000Z" });
+  psql(`UPDATE settings SET value = '"Pacific/Tongatapu"' WHERE family_id = '${family}' AND key = 'timezone';`);
+  try {
+    // Untouched rows keep their instants until they are written.
+    expect(daysOf([id]).get(id)).toMatchObject({ first: "2026-12-05", last: "2026-12-05", start: "2026-12-05T00:00:00.000Z" });
+    psql(`UPDATE events SET title = 'renamed' WHERE id = '${id}';`);
+    expect(daysOf([id]).get(id)).toMatchObject({ first: "2026-12-05", last: "2026-12-05", start: "2026-12-04T11:00:00.000Z" });
+  } finally {
+    psql(`UPDATE settings SET value = '"Europe/London"' WHERE family_id = '${family}' AND key = 'timezone';`);
+  }
+});
+
+test("a sync that writes the same event again finds nothing to change", () => {
+  // As lib/ics-sync.ts builds it: the feed's dates and its 12:00 UTC anchors,
+  // which the database replaces with the family's midnight.
+  const calendar = calendarIn("Pacific/Apia");
+  const ics = icsRow("2026-12-05", "2026-12-06");
+  const eventData = {
+    calendar_id: calendar, google_event_id: "ics:all-day-days-sync", title: "synced",
+    start_at: ics.start, end_at: ics.end, all_day: true, starts_on: "2026-12-05", ends_on: "2026-12-06",
+  };
+  psql(`INSERT INTO events (calendar_id, google_event_id, title, start_at, end_at, all_day, starts_on, ends_on)
+    VALUES ('${calendar}', '${eventData.google_event_id}', 'synced', '${ics.start}', '${ics.end}', true, '2026-12-05', '2026-12-06');`);
+  const columns = syncedColumns(eventData).split(", ");
+  const line = psql(`SELECT json_build_object(${columns.map((c) => `'${c}', ${c}`).join(", ")}) FROM events
+    WHERE calendar_id = '${calendar}' AND google_event_id = '${eventData.google_event_id}';`);
+  const existing = JSON.parse(line) as Record<string, unknown>;
+  expect(existing.start_at).not.toBe(ics.start); // the database moved the instants
+  expect(eventRowChanged(existing, eventData)).toBe(false);
+  expect(eventRowChanged(existing, { ...eventData, ends_on: "2026-12-07" })).toBe(true);
 });

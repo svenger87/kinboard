@@ -1291,6 +1291,9 @@ export function useCreateEvent() {
       start_at: string;
       end_at: string;
       all_day?: boolean;
+      /** An all-day event's first and last day (#733). */
+      starts_on?: string;
+      ends_on?: string;
       person_id?: string | null;
     }) => {
        
