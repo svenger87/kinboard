@@ -1,6 +1,6 @@
 "use client";
 
-import type { MouseEvent, ReactNode } from "react";
+import { useRef, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
@@ -53,6 +53,49 @@ export interface ConfirmDialogProps {
   body?: ReactNode;
   confirmTestId?: string;
   contentTestId?: string;
+  /**
+   * Where focus goes back to when the dialog closes, for a dialog whose
+   * opener is gone by the time it opens (a step in another dialog). Without
+   * it, focus goes back to whatever had it when the dialog opened.
+   */
+  returnFocusTo?: RefObject<HTMLElement | null>;
+}
+
+function canTakeFocus(el: HTMLElement | null | undefined): el is HTMLElement {
+  return !!el && el.isConnected && !el.matches(":disabled") && el.getClientRects().length > 0;
+}
+
+/** The page's main landmark, made focusable the way the skip link needs it. */
+function mainLandmark(): HTMLElement | null {
+  const main = document.getElementById("main-content") ?? document.querySelector("main");
+  if (main && !main.hasAttribute("tabindex")) main.setAttribute("tabindex", "-1");
+  return main;
+}
+
+/**
+ * Puts focus back after the dialog closes. Radix only does this for a
+ * dialog with its own trigger; every dialog opened from state (a menu item,
+ * a row's button, another dialog) left focus on <body>, so the next Tab
+ * started from the top of the page and a screen reader lost its place.
+ *
+ * In order: the given element, the control that had focus when the dialog
+ * opened, the menu button of a menu item that opened it, and the main
+ * landmark. A confirmed delete usually takes its own button with it a moment
+ * later; when that happens while it holds focus, focus moves on to the main
+ * landmark rather than falling to <body>.
+ */
+function restoreFocus(candidates: Array<HTMLElement | null | undefined>) {
+  const target = candidates.find(canTakeFocus) ?? mainLandmark();
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  if (target.tagName === "MAIN") return;
+  const watch = new MutationObserver(() => {
+    if (target.isConnected) return;
+    watch.disconnect();
+    if (!document.activeElement || document.activeElement === document.body) mainLandmark()?.focus({ preventScroll: true });
+  });
+  watch.observe(document.body, { childList: true, subtree: true });
+  window.setTimeout(() => watch.disconnect(), 10_000);
 }
 
 /**
@@ -87,13 +130,32 @@ export function ConfirmDialog({
   body,
   confirmTestId,
   contentTestId,
+  returnFocusTo,
 }: ConfirmDialogProps) {
   const t = useTranslations("common");
+  const opener = useRef<HTMLElement | null>(null);
+  const menuButton = useRef<HTMLElement | null>(null);
   const textOnly = typeof description === "string";
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       {children ? <AlertDialogTrigger asChild>{children}</AlertDialogTrigger> : null}
-      <AlertDialogContent data-testid={contentTestId}>
+      <AlertDialogContent
+        data-testid={contentTestId}
+        onOpenAutoFocus={() => {
+          // Runs before focus moves in: what has it now is what opened us.
+          const active = document.activeElement;
+          opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+          const menu = opener.current?.closest<HTMLElement>("[role=menu]");
+          menuButton.current = menu?.id ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(menu.id)}"]`) : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          // A dialog with its own trigger: Radix already returns focus to it
+          // (and a mouse click in Safari never focused it to remember).
+          if (children && !returnFocusTo) return;
+          event.preventDefault();
+          restoreFocus([returnFocusTo?.current, opener.current, menuButton.current]);
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {textOnly ? (

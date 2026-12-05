@@ -535,6 +535,13 @@ body[data-font-style-cjk="zcool-kuaile"] {
     @apply outline-none ring-2 ring-month-primary ring-offset-2 ring-offset-background;
   }
 
+  /* The main landmark takes focus from the skip link and when a dialog's
+     opener is gone (components/confirm-dialog.tsx); it is not a control,
+     so no ring around the whole page. */
+  main[tabindex="-1"]:focus-visible {
+    @apply ring-0;
+  }
+
   /* Cards and interactive containers */
   [role="listitem"]:focus-visible {
     @apply ring-2 ring-month-primary ring-offset-2 ring-offset-background;

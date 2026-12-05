@@ -183,6 +183,9 @@ export default function SettingsPage() {
   const menuVisibility = useMemo(() => ({ pluginEnabled }), [pluginEnabled]);
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const pinDigitsRef = useRef<PinDigitsHandle>(null);
+  // The join-code confirmation opens from the TTL picker, which is gone by
+  // then; focus goes back to the button that started it.
+  const regenButtonRef = useRef<HTMLButtonElement>(null);
   const dateLocale = useDateFnsLocale();
   const regenerateJoinCode = useRegenerateJoinCode();
   const renameFamily = useRenameFamily();
@@ -587,6 +590,7 @@ export default function SettingsPage() {
           </Button>
           {/* Regenerate trigger — opens the TTL picker */}
           <Button
+            ref={regenButtonRef}
             variant="outline"
             size="icon"
             title={t("regenerateCode")}
@@ -1121,6 +1125,7 @@ export default function SettingsPage() {
       title={t("regenerateCode")}
       description={t("regenerateConfirm")}
       confirmLabel={t("regenerateCode")}
+      returnFocusTo={regenButtonRef}
       onConfirm={() => {
         setRegenConfirmOpen(false);
         regenerateJoinCode.mutate(
