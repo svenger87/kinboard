@@ -21,8 +21,6 @@ import { views } from "./helpers/route-source";
  * never hides a new cast behind an old allowance.
  */
 const BASELINE: Record<string, number> = {
-  "app/api/caldav/events/route.ts": 6,
-  "app/api/integration/v1/family/summary/route.ts": 12,
   "app/api/integration/v1/lists/[list]/[item]/route.ts": 5,
   "app/api/integration/v1/lists/[list]/route.ts": 1,
   "app/api/recycle-bin/route.ts": 4,
@@ -32,9 +30,6 @@ const BASELINE: Record<string, number> = {
   "hooks/use-point-rewards.ts": 5,
   "hooks/use-recipes.ts": 17,
   "hooks/use-supabase-queries.ts": 38,
-  "lib/caldav-sync.ts": 8,
-  "lib/calendar-write-through.ts": 3,
-  "lib/ics-sync.ts": 7,
   "lib/push-sender.ts": 1,
 };
 

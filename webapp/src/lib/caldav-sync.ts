@@ -17,6 +17,7 @@ import {
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 import { eventRowChanged, syncedColumns } from "@/lib/event-sync-write";
 import { caldavCtagUnchanged } from "@/lib/calendar-full-read";
+import { jsonObject } from "@/lib/db/json";
 
 /**
  * Per-calendar CalDAV sync. Shared by:
@@ -72,7 +73,7 @@ export async function syncCaldavCalendar(
     // Persisted so the settings UI can explain a stale calendar. Expired
     // app passwords are the common case and are otherwise invisible —
     // the calendar just quietly stops updating.
-    await (supabase as any)
+    await supabase
       .from("calendars")
       .update({ caldav_last_error: message })
       .eq("id", calendarId);
@@ -121,7 +122,7 @@ export async function syncCaldavCalendar(
   }
 
   if (caldavCtagUnchanged(calendar.caldav_ctag, ctag, calendar.last_full_sync_at, Date.now())) {
-    await (supabase as any)
+    await supabase
       .from("calendars")
       .update({ last_synced_at: now, caldav_last_error: null })
       .eq("id", calendarId);
@@ -180,12 +181,15 @@ export async function syncCaldavCalendar(
       updated_at: now,
     };
 
-    const { data: existing } = await (supabase as any)
+    const { data: found } = await supabase
       .from("events")
       .select(syncedColumns(eventData))
       .eq("calendar_id", calendarId)
       .eq("google_event_id", externalId)
       .maybeSingle();
+    // syncedColumns() picks the columns at run time, which a typed select
+    // cannot parse: the row holds those columns, id among them.
+    const existing = found as unknown as ({ id: string } & Record<string, unknown>) | null;
 
     if (existing && !eventRowChanged(existing, eventData)) {
       // Identical: nothing written, nothing for open screens to refetch.
@@ -202,20 +206,21 @@ export async function syncCaldavCalendar(
   // aged out of the sync window. Scoped to the `caldav:` prefix so a
   // local-only event someone added to this calendar (or one whose PUT
   // failed and never got an external id) is never collateral damage.
-  const { data: existingCaldavEvents } = await (supabase as any)
+  const { data: existingCaldavEvents } = await supabase
     .from("events")
     .select("id, google_event_id")
     .eq("calendar_id", calendarId)
     .like("google_event_id", `${CALDAV_ID_PREFIX}%`);
 
   for (const row of existingCaldavEvents ?? []) {
-    if (!freshIds.has(row.google_event_id)) {
+    // The prefix filter only returns rows that have an external id.
+    if (!freshIds.has(row.google_event_id!)) {
       await supabase.from("events").delete().eq("id", row.id);
       deleted++;
     }
   }
 
-  await (supabase as any)
+  await supabase
     .from("calendars")
     .update({
       caldav_ctag: ctag,
@@ -250,13 +255,15 @@ const CALDAV_COLUMNS =
  */
 export async function getMappingRules(familyId: string): Promise<PersonMappingRule[]> {
   const supabase = createAdminClient();
-  const { data } = await (supabase as any)
+  const { data } = await supabase
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
     .eq("key", "google_calendar")
     .maybeSingle();
-  return data?.value?.mapping_rules ?? [];
+  // The Google settings page writes mapping_rules as PersonMappingRule[];
+  // read back unvalidated, as before.
+  return (jsonObject(data?.value)?.mapping_rules ?? []) as unknown as PersonMappingRule[];
 }
 
 /**
@@ -272,7 +279,7 @@ export async function getFamilyPeople(familyId: string): Promise<PersonNameCandi
 export async function syncFamilyCaldavCalendars(familyId: string) {
   const supabase = createAdminClient();
 
-  const { data: calendars, error } = await (supabase as any)
+  const { data: calendars, error } = await supabase
     .from("calendars")
     .select(CALDAV_COLUMNS)
     .eq("family_id", familyId)
@@ -302,7 +309,7 @@ export async function syncFamilyCaldavCalendars(familyId: string) {
 export async function syncAllCaldavCalendars() {
   const supabase = createAdminClient();
 
-  const { data: calendars, error } = await (supabase as any)
+  const { data: calendars, error } = await supabase
     .from("calendars")
     .select(CALDAV_COLUMNS)
     .not("caldav_url", "is", null);

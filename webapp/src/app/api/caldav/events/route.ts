@@ -97,7 +97,7 @@ async function loadCalendar(
 ): Promise<CalendarContext | NextResponse> {
   const supabase = createAdminClient();
 
-  const { data } = await (supabase as any)
+  const { data } = await supabase
     .from("calendars")
     .select("id, family_id, caldav_url, caldav_server_url, caldav_read_only")
     .eq("id", calendarId)
@@ -171,7 +171,7 @@ async function createOnServer(
   if (ctx instanceof NextResponse) return ctx;
 
   const supabase = createAdminClient();
-  const { data: row } = await (supabase as any)
+  const { data: row } = await supabase
     .from("events")
     .select(EVENT_COLUMNS)
     .eq("id", eventId)
@@ -189,7 +189,7 @@ async function createOnServer(
     const client = await connect(ctx);
     const { href, etag } = await createCaldavEvent(client, ctx.caldavUrl, uid, iCalString);
 
-    await (supabase as any)
+    await supabase
       .from("events")
       .update({
         google_event_id: caldavExternalId(uid),
@@ -253,7 +253,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const supabase = createAdminClient();
-  const { data: row } = await (supabase as any)
+  const { data: row } = await supabase
     .from("events")
     .select(EVENT_COLUMNS)
     .eq("id", eventId)
@@ -296,7 +296,7 @@ export async function PATCH(request: NextRequest) {
       row.caldav_etag,
     );
 
-    await (supabase as any)
+    await supabase
       .from("events")
       .update({ caldav_etag: etag })
       .eq("id", eventId);
@@ -330,7 +330,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   const supabase = createAdminClient();
-  const { data: row } = await (supabase as any)
+  const { data: row } = await supabase
     .from("events")
     .select("id, calendar_id, google_event_id, caldav_href, caldav_etag")
     .eq("id", eventId)

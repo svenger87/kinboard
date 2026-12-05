@@ -230,7 +230,7 @@ export async function GET(request: NextRequest) {
         // Not an unticked Google calendar (lib/google-calendar-reconcile.ts).
         supabase.from("calendars").select("id").eq("family_id", familyId).or(VISIBLE_CALENDARS),
 
-        (supabase as any)
+        supabase
           .from("shopping_items")
           .select("id", { count: "exact", head: true })
           .eq("family_id", familyId)
@@ -241,14 +241,14 @@ export async function GET(request: NextRequest) {
           // that is obviously broken.
           .not("checked", "is", true),
 
-        (supabase as any)
+        supabase
           .from("todos")
           .select("id, due_date")
           .eq("family_id", familyId)
           .eq("completed", false)
           .is("deleted_at", null),
 
-        (supabase as any)
+        supabase
           .from("meal_plan_entries")
           .select("recipe_id, note, meal_type, recipes(title), meal_plans!inner(family_id)")
           .eq("meal_plans.family_id", familyId)
@@ -265,26 +265,26 @@ export async function GET(request: NextRequest) {
             return null;
           }),
 
-        (supabase as any)
+        supabase
           .from("birthdays")
           .select("name, date, year_known")
           .eq("family_id", familyId)
           .is("deleted_at", null),
 
-        (supabase as any)
+        supabase
           .from("people")
           .select("id, name")
           .eq("family_id", familyId)
           .is("deleted_at", null),
 
-        (supabase as any)
+        supabase
           .from("meal_plan_entries")
           .select("recipe_id, note, recipes(title), meal_plans!inner(family_id)")
           .eq("meal_plans.family_id", familyId)
           .eq("date", tomorrow)
           .is("deleted_at", null),
 
-        (supabase as any)
+        supabase
           .from("pocket_money_accounts")
           .select("person_id, balance_cents, currency, people!inner(deleted_at)")
           .eq("family_id", familyId)
@@ -294,7 +294,7 @@ export async function GET(request: NextRequest) {
         // Bin collections live in an ordinary calendar flagged
         // is_waste_collection, so they are events like any other and need the
         // same family-through-calendar join.
-        (supabase as any)
+        supabase
           .from("calendars")
           .select("id")
           .eq("family_id", familyId)
@@ -305,14 +305,14 @@ export async function GET(request: NextRequest) {
         // no family_id or person_id column on pocket_money_goals. Filtering on
         // either returned nothing at all rather than failing — the rows came
         // back empty and looked like "this family has no goals".
-        (supabase as any)
+        supabase
           .from("pocket_money_goals")
           .select("name, target_amount_cents, status, account_id, pocket_money_accounts!inner(family_id, person_id)")
           .eq("pocket_money_accounts.family_id", familyId)
           .eq("status", "active")
           .is("deleted_at", null),
 
-        (supabase as any)
+        supabase
           .from("attention_items")
           .select(ATTENTION_COLUMNS)
           .eq("family_id", familyId)
@@ -356,7 +356,7 @@ export async function GET(request: NextRequest) {
         // left next_family_event empty whenever nothing further was due today.
         const horizon = new Date(startOfToday.getTime() + 14 * 24 * 60 * 60 * 1000);
 
-        const { data: events } = await (supabase as any)
+        const { data: events } = await supabase
           .from("events")
           .select("id, title, start_at, end_at, all_day, starts_on, ends_on, location, person_id")
           .in("calendar_id", calendarIds)
@@ -530,7 +530,7 @@ export async function GET(request: NextRequest) {
         // From the start of today, not from `now`: a collection at 06:00 is
         // still today's collection at 09:00, and a household that has not yet
         // put the bin out should not be told the next one is next week.
-        const { data: wasteRows } = await (supabase as any)
+        const { data: wasteRows } = await supabase
           .from("events")
           .select("title, start_at, end_at, all_day, starts_on, ends_on")
           .in("calendar_id", wasteCalendarIds)
