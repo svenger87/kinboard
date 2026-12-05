@@ -63,6 +63,9 @@ export default function JoinPage() {
   const [deviceName, setDeviceName] = useState("");
   const [error, setError] = useState("");
   const [restoring, setRestoring] = useState(false);
+  // A backup archive's upload: the share sent so far (0..1), then null while
+  // the server restores it.
+  const [restoreSent, setRestoreSent] = useState<number | null>(null);
   const restoreInputRef = useRef<HTMLInputElement>(null);
 
   // Surfaces the demo family's join code on public-demo deployments
@@ -186,39 +189,73 @@ export default function JoinPage() {
   // locale exactly like handleCreate does for a brand-new family.
   const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || restoring) return;
     setRestoring(true);
     try {
-      const text = await file.text();
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        throw new Error("Backup file is not valid JSON");
+      // A backup archive (.zip, Download backup since #698) goes up as it
+      // is, streamed, with its progress shown; a .json backup from before
+      // goes the way it always went.
+      const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+      const isArchive = head[0] === 0x50 && head[1] === 0x4b; // "PK"
+      let status: number;
+      let answer: string;
+      if (isArchive) {
+        setRestoreSent(0);
+        ({ status, answer } = await new Promise<{ status: number; answer: string }>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", "/api/import/archive");
+          xhr.setRequestHeader("Content-Type", "application/zip");
+          xhr.upload.onprogress = (ev) => {
+            if (ev.lengthComputable) setRestoreSent(ev.loaded / ev.total);
+          };
+          xhr.upload.onload = () => setRestoreSent(null);
+          // Node gives a whole request five minutes; a slower upload is cut
+          // off with a 408 or a dropped connection.
+          const tooSlow = "The upload took longer than the server allows (five minutes). Restore from a device on the same network as the server.";
+          xhr.onload = () =>
+            resolve({ status: xhr.status, answer: xhr.status === 408 ? JSON.stringify({ message: tooSlow }) : xhr.responseText });
+          xhr.onerror = () => reject(new Error(`The connection broke off while the backup was uploading. ${tooSlow}`));
+          xhr.send(file);
+        }));
+      } else {
+        const text = await file.text();
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          throw new Error("Backup file is not valid JSON");
+        }
+        const res = await fetch("/api/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(parsed),
+        });
+        status = res.status;
+        answer = await res.text();
       }
-
-      const res = await fetch("/api/import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed),
-      });
-      if (!res.ok) {
+      const body = (() => {
+        try {
+          return JSON.parse(answer) as Record<string, unknown>;
+        } catch {
+          return null;
+        }
+      })();
+      if (status < 200 || status >= 300) {
         // The server says what was wrong (an old format, a table that
         // wouldn't insert, the size, too many attempts); without it the only
         // message was "is this a Tiedenwerk backup file?" for every failure,
         // which left a family that had just lost its data guessing (#458).
-        const body = (await res.json().catch(() => null)) as { error?: string; message?: string; table?: string } | null;
         // A refusal (no new families here, plain http from the internet)
         // carries a sentence for a person in `message`; prefer it to the code.
         const reason = [body?.message ?? body?.error, body?.table && `(${body.table})`].filter(Boolean).join(" ");
-        throw new RestoreError(reason || `HTTP ${res.status}`);
+        throw new RestoreError(reason || `HTTP ${status}`);
       }
-      const result: {
+      const result = body as unknown as {
         family_id: string;
         join_code: string;
         name: string;
         warnings: string[];
-      } = await res.json();
+      };
 
       await joinFamily.mutateAsync({
         joinCode: result.join_code,
@@ -239,6 +276,7 @@ export default function JoinPage() {
       });
     } finally {
       setRestoring(false);
+      setRestoreSent(null);
       // Reset so the same file can be re-selected after a failed attempt
       // (browsers don't re-fire onChange for an unchanged input value).
       e.target.value = "";
@@ -638,7 +676,7 @@ export default function JoinPage() {
               <input
                 ref={restoreInputRef}
                 type="file"
-                accept="application/json"
+                accept=".zip,.json,application/zip,application/json"
                 className="hidden"
                 onChange={handleRestoreFile}
               />
@@ -657,6 +695,13 @@ export default function JoinPage() {
                 )}
                 {t("restoreButton")}
               </Button>
+              {restoring && (
+                <p className="mt-2 text-xs text-muted-foreground" role="status" aria-live="polite">
+                  {restoreSent !== null
+                    ? t("restoreUploading", { percent: Math.floor(restoreSent * 100) })
+                    : t("restoreWorking")}
+                </p>
+              )}
             </div>
           )}
 

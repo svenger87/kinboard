@@ -12,6 +12,10 @@ import { createSeries } from "../src/lib/event-series";
 import { POST as createFamily } from "../src/app/api/session/create/route";
 import { GET as exportBackup } from "../src/app/api/export/route";
 import { POST as importBackup } from "../src/app/api/import/route";
+import { GET as exportArchive } from "../src/app/api/export/archive/route";
+import { POST as importArchive } from "../src/app/api/import/archive/route";
+import { crc32 } from "node:zlib";
+import { readZip, zipChunks, type ZipSource } from "../src/lib/backup/zip";
 
 /**
  * A backup of a family with a repeating event and a task with turns, made
@@ -54,6 +58,7 @@ allowNewFamilies();
 const STAMP = Date.now();
 const NAME = `claude-backup-${STAMP}`;
 const RESTORED_DEVICE = `${NAME}-restored`;
+const OTHER_DEVICE = `${NAME}-other`;
 const made: string[] = [];
 const photoKeys: string[] = [];
 const ROOT = filesRoot();
@@ -86,7 +91,21 @@ function req(path: string, init: { method?: string; body?: unknown; cookie?: str
   });
 }
 
+// The restore meter (twelve a minute for the server) is in-process and
+// counts on Date.now; this spec restores more often than that, so each
+// restore happens a minute after the one before.
+const realNow = Date.now;
+let clockShift = 0;
+function aMinuteLater() {
+  clockShift += 61_000;
+  Date.now = () => realNow() + clockShift;
+}
+test.afterAll(() => {
+  Date.now = realNow;
+});
+
 async function restore(payload: unknown, cookie?: string) {
+  aMinuteLater();
   const res = await importBackup(req("/api/import", { method: "POST", body: payload, cookie }));
   const json = await res.json();
   if (json.family_id) made.push(json.family_id);
@@ -230,6 +249,7 @@ test.afterAll(async () => {
   } finally {
     await db.from("devices").delete().eq("hardware_id", NAME);
     await db.from("devices").delete().eq("hardware_id", RESTORED_DEVICE);
+    await db.from("devices").delete().eq("hardware_id", OTHER_DEVICE);
   }
 });
 
@@ -375,4 +395,192 @@ test("a backup made before these tables were exported restores without them", as
   expect(await rows("todos", "family_id", json.family_id)).toHaveLength(1);
   // As before: the restored task's "created" entry stays when the backup has no log.
   expect((await rows("todo_events", "family_id", json.family_id, "kind")).map((e) => e.kind)).toEqual(["created"]);
+});
+
+// ---------------------------------------------------------------- the archive
+
+async function archiveBytes(cookie: string): Promise<Buffer> {
+  const res = await exportArchive(req(`/api/export/archive?family_id=${source.id}`, { cookie }));
+  expect(res.status).toBe(200);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  expect(bytes.length).toBe(Number(res.headers.get("content-length")));
+  return bytes;
+}
+
+async function restoreArchive(bytes: Buffer, cookie?: string) {
+  aMinuteLater();
+  const res = await importArchive(
+    new NextRequest("http://localhost:3000/api/import/archive", {
+      method: "POST",
+      body: new ReadableStream({
+        start(c) {
+          for (let i = 0; i < bytes.length; i += 65536) c.enqueue(new Uint8Array(bytes.subarray(i, i + 65536)));
+          c.close();
+        },
+      }),
+      // Node's fetch needs it for a streamed body.
+      ...({ duplex: "half" } as Record<string, unknown>),
+      headers: { "content-type": "application/zip", ...lanPeer("10.95"), ...(cookie ? { cookie: `${SESSION_COOKIE}=${cookie}` } : {}) },
+    }),
+  );
+  const json = await res.json();
+  if (json.family_id) made.push(json.family_id);
+  return { status: res.status, json };
+}
+
+async function familiesNamed(name: string) {
+  return (await rows("families", "name", name, "id")).length;
+}
+
+test("the archive carries every file, and a restore from it brings each back byte for byte", async () => {
+  test.skip(!ROOT, "needs FILES_DIR for the photo files");
+  const bytes = await archiveBytes(source.cookie);
+  const { status, json } = await restoreArchive(bytes, source.cookie);
+  expect(status, JSON.stringify(json)).toBe(200);
+  expect(json.warnings).toEqual([]);
+  expect(json.files_restored).toBe(4); // two photos, two thumbnails
+  const photos = await rows("family_photos", "family_id", json.family_id, "storage_path, thumbnail_path, content_sha256");
+  expect(photos).toHaveLength(2);
+  for (const photo of photos) {
+    const original = backup.data.family_photos.find((p: any) => p.content_sha256 === photo.content_sha256);
+    expect(await sha256(photo.storage_path)).toBe(await sha256(original.storage_path));
+    expect(await sha256(photo.thumbnail_path)).toBe(await sha256(original.thumbnail_path));
+  }
+});
+
+test("restored from the archive, the photos need no access to the old family's files", async () => {
+  test.skip(!ROOT, "needs FILES_DIR for the photo files");
+  // Signed in to another family of this server (the old one still exists):
+  // the plain JSON backup would leave the photos out; the archive has them.
+  const [device] = await insert("devices", { family_id: made.at(-1), name: OTHER_DEVICE, hardware_id: OTHER_DEVICE });
+  const other = await createSession({ familyId: made.at(-1)!, deviceId: device.id });
+  const { status, json } = await restoreArchive(await archiveBytes(source.cookie), other);
+  expect(status, JSON.stringify(json)).toBe(200);
+  expect(json.warnings).toEqual([]);
+  expect(await rows("family_photos", "family_id", json.family_id)).toHaveLength(2);
+});
+
+test("on a server with a family, an archive needs a signed-in device", async () => {
+  const { status, json } = await restoreArchive(await archiveBytes(source.cookie));
+  expect(status).toBe(401);
+  expect(json.error).toBe("sign_in_required");
+});
+
+test("a cut-off, changed, padded or escaping archive is refused, and leaves nothing behind", async () => {
+  test.skip(!ROOT, "needs FILES_DIR for the photo files");
+  const bytes = await archiveBytes(source.cookie);
+  const before = await familiesNamed(NAME);
+  const filesBefore = (await rows("family_photos", "storage_path", backup.data.family_photos[0].storage_path)).length;
+
+  // Cut off half way, as a broken download.
+  const cut = await restoreArchive(bytes.subarray(0, Math.floor(bytes.length / 2)), source.cookie);
+  expect(cut.status).toBe(400);
+  expect(cut.json.error).toMatch(/incomplete|ends in the middle/);
+
+  // One byte of a photo changed: the entry's checksum no longer holds.
+  const changed = Buffer.from(bytes);
+  changed[200] ^= 0xff;
+  const tampered = await restoreArchive(changed, source.cookie);
+  expect(tampered.status).toBe(400);
+  expect(tampered.json.error).toMatch(/damaged/);
+
+  // A file the document does not list, with a checksum of its own that holds.
+  const parts: Uint8Array[] = [];
+  const extra = Buffer.from("not in the list");
+  const docStart = bytes.indexOf(Buffer.from('{"format"'));
+  const docEnd = bytes.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]), docStart);
+  const doc = bytes.subarray(docStart, docEnd);
+  for await (const c of zipChunks([
+    { name: `files/family-photos/${source.id}/sneaked.jpg`, size: extra.length, crc: async () => crc32(extra), body: async function* () { yield extra; } },
+    { name: "tiedenwerk-backup.json", size: doc.length, crc: async () => crc32(doc), body: async function* () { yield doc; } },
+  ])) parts.push(c);
+  const padded = await restoreArchive(Buffer.concat(parts), source.cookie);
+  expect(padded.status).toBe(400);
+  expect(padded.json.error).toMatch(/not listed/);
+
+  // A path out of its folder.
+  const escape: Uint8Array[] = [];
+  for await (const c of zipChunks([
+    { name: "files/family-photos/../../../etc/escaped", size: extra.length, crc: async () => crc32(extra), body: async function* () { yield extra; } },
+    { name: "tiedenwerk-backup.json", size: doc.length, crc: async () => crc32(doc), body: async function* () { yield doc; } },
+  ])) escape.push(c);
+  const escaped = await restoreArchive(Buffer.concat(escape), source.cookie);
+  expect(escaped.status).toBe(400);
+  expect(escaped.json.error).toMatch(/no place in a backup/);
+
+  // Nothing was made: no family, no file, no staging folder left.
+  expect(await familiesNamed(NAME)).toBe(before);
+  expect((await rows("family_photos", "storage_path", backup.data.family_photos[0].storage_path)).length).toBe(filesBefore);
+  const { readdir } = await import("node:fs/promises");
+  expect(await readdir(join(ROOT!, ".restore")).catch(() => [])).toEqual([]);
+});
+
+// ------------------------------------------------- only the family's own files
+
+async function entries(bytes: Buffer): Promise<Map<string, Buffer>> {
+  const out = new Map<string, Buffer>();
+  const stream = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array(bytes)); c.close(); } });
+  for await (const e of readZip(stream, { maxEntryBytes: 2 ** 30, maxEntries: 1e6, maxTotalBytes: 2 ** 40 })) {
+    const parts: Buffer[] = [];
+    for await (const c of e.body) parts.push(c);
+    out.set(e.name, Buffer.concat(parts));
+  }
+  return out;
+}
+
+async function zipOf(files: Map<string, Buffer>): Promise<Buffer> {
+  const sources: ZipSource[] = [...files].map(([name, b]) => ({ name, size: b.length, crc: async () => crc32(b), body: async function* () { yield b; } }));
+  const parts: Uint8Array[] = [];
+  for await (const c of zipChunks(sources)) parts.push(c);
+  return Buffer.concat(parts);
+}
+
+test("the archive packs only the family's own files, whatever a picture's address names", async () => {
+  test.skip(!ROOT, "needs FILES_DIR for the photo files");
+  // Another family's files, and the family's own person pointing at them.
+  const other = crypto.randomUUID();
+  const theirs = [`${other}/secret.jpg`, `${other}/private.jpg`];
+  await putObject("recipe-images", theirs[0], Buffer.from("not yours"));
+  await putObject("family-photos", theirs[1], Buffer.from("not yours either"));
+  const [person] = await rows("people", "family_id", source.id, "id, avatar_url");
+  try {
+    for (const [bucket, key] of [["recipe-images", theirs[0]], ["family-photos", theirs[1]]]) {
+      await db.from("people").update({ avatar_url: `/storage/v1/object/public/${bucket}/${key}` }).eq("id", person.id);
+      const files = await entries(await archiveBytes(source.cookie));
+      const doc = JSON.parse(files.get("tiedenwerk-backup.json")!.toString());
+      expect([...files.keys()].filter((n) => n.includes(other)), bucket).toEqual([]);
+      expect(doc.storage.foreign_count, bucket).toBe(1);
+      expect(doc.storage.objects.some((o: any) => o.path === key), bucket).toBe(false);
+    }
+  } finally {
+    await db.from("people").update({ avatar_url: person.avatar_url }).eq("id", person.id);
+    await removeObjects("recipe-images", [theirs[0]]);
+    await removeObjects("family-photos", [theirs[1]]);
+    for (const b of ["recipe-images", "family-photos"]) await rmdir(join(ROOT!, b, other)).catch(() => {});
+  }
+});
+
+test("a file under another family's key in a hand-made archive is not placed", async () => {
+  test.skip(!ROOT, "needs FILES_DIR for the photo files");
+  const files = await entries(await archiveBytes(source.cookie));
+  const doc = JSON.parse(files.get("tiedenwerk-backup.json")!.toString());
+  const other = crypto.randomUUID();
+  const key = `${other}/planted.jpg`;
+  const bytes = Buffer.from("planted");
+  const [person] = doc.data.people;
+  person.avatar_url = `/storage/v1/object/public/recipe-images/${key}`;
+  doc.storage.objects.push({ table: "people", row_id: person.id, bucket: "recipe-images", path: key, column: "avatar_url" });
+  doc.storage.files.push({ bucket: "recipe-images", path: key, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") });
+  files.delete("tiedenwerk-backup.json");
+  files.set(`files/recipe-images/${key}`, bytes);
+  files.set("tiedenwerk-backup.json", Buffer.from(JSON.stringify(doc)));
+  try {
+    const { status, json } = await restoreArchive(await zipOf(files), source.cookie);
+    expect(status, JSON.stringify(json)).toBe(200);
+    expect(json.warnings).toEqual([expect.stringContaining("left out 1 picture(s)")]);
+    expect(objectFile("recipe-images", key, ROOT!) && (await readFile(objectFile("recipe-images", key, ROOT!)!).catch(() => null))).toBeNull();
+  } finally {
+    await removeObjects("recipe-images", [key]);
+    await rmdir(join(ROOT!, "recipe-images", other)).catch(() => {});
+  }
 });

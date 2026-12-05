@@ -7,6 +7,18 @@ The releases below are the exceptions.
 
 ---
 
+## Family backups are now a .zip with the photos in it
+
+**Download backup** (Settings → Data & safety) now saves one `.zip` that holds
+the photos and the other uploaded pictures as well, so it can be as large as
+your photo library. Older `.json` backups still restore. If Tiedenwerk sits
+behind a reverse proxy, restoring a large backup through it may need its
+upload limit raised (nginx's `client_max_body_size`, Traefik's
+`readTimeout`); Cloudflare takes at most 100 MB per upload. See
+[Restoring a family backup](docs/wiki/Self-hosting.md#behind-a-reverse-proxy).
+
+---
+
 ## Kinboard is now Tiedenwerk — what you need to do
 
 **For most families: nothing.** Your data, devices, photos, calendars and

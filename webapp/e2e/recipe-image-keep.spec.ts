@@ -205,10 +205,29 @@ test("the export writes source addresses back before it counts stored files", ()
   const route = readFileSync(join(__dirname, "..", "src", "app", "api", "export", "route.ts"), "utf8");
   const back = route.indexOf("recipes = withSourceAddresses(recipes, keptSources);");
   expect(back).toBeGreaterThan(-1);
-  expect(route.indexOf("const storageObjects = collectStorageObjects({")).toBeGreaterThan(back);
+  // The one call (the definition is `function collectStorageObjects(`).
+  const calls = [...route.matchAll(/= collectStorageObjects\(/g)].map((m) => m.index!);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toBeGreaterThan(back);
   for (const table of ["shopping_items", "item_catalog", "pocket_money_goals"]) {
-    expect(route).toContain(`${table} = withSourceAddresses(${table}, keptSources);`);
+    const at = route.indexOf(`${table} = withSourceAddresses(${table}, keptSources);`);
+    expect(at, table).toBeGreaterThan(-1);
+    expect(calls[0], table).toBeGreaterThan(at);
   }
+});
+
+test("the backup archive packs only what that export listed, so a kept picture travels as its address", () => {
+  // Download backup (#698) builds on GET /api/export: it packs the files in
+  // the document's storage.objects, collected after the write-back above, so
+  // a picture kept from the web is in the archive as its web address, not as
+  // the local copy. It must not collect files of its own from the rows.
+  const archive = readFileSync(join(__dirname, "..", "src", "app", "api", "export", "archive", "route.ts"), "utf8");
+  expect(archive).toContain('import { GET as exportDocument } from "../route";');
+  const exported = archive.indexOf("await exportDocument(request)");
+  const packed = archive.indexOf("for (const o of doc.storage?.objects ?? [])");
+  expect(exported).toBeGreaterThan(-1);
+  expect(packed).toBeGreaterThan(exported);
+  expect(archive).not.toMatch(/collectStorageObjects|withSourceAddresses|image_url|kept_images/);
 });
 
 test("the table of sources is the server's alone", () => {

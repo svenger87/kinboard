@@ -47,6 +47,8 @@ const SIGN_IN_PATHS = [
   "/api/setup/instance",
   "/api/setup/state",
   "/api/import",
+  // Outside the proxy (it streams); checks this itself, the list says so.
+  "/api/import/archive",
 ];
 
 export function isGuardedPath(pathname: string): boolean {

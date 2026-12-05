@@ -17,6 +17,7 @@ import { requestIsSecure } from "../src/lib/session-cookie";
 import { publicOrigin } from "../src/lib/oauth/origin";
 import { proxy } from "../src/proxy";
 import {
+  isGuardedPath,
   isInsecureWan,
   INSECURE_TRANSPORT,
   INSECURE_TRANSPORT_WIKI,
@@ -450,6 +451,16 @@ test.describe("the proxy runs for every API path", () => {
     for (const p of ["/api/integration/v1/recipes/x.png", "/api/mcp/a.svg", "/api/session/join", "/api/health"]) {
       expect(matches(p), p).toBe(true);
     }
+  });
+
+  test("except the archive restore, which streams and checks transport itself", () => {
+    // Next buffers a body for the proxy and cuts it off past 26 MB.
+    expect(matches("/api/import/archive")).toBe(false);
+    expect(matches("/api/import")).toBe(true);
+    expect(matches("/api/import/archive/x")).toBe(true);
+    expect(isGuardedPath("/api/import/archive")).toBe(true);
+    const route = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "src", "app", "api", "import", "archive", "route.ts"), "utf8") as string;
+    expect(route).toContain("insecureTransportRefusal({ headers: request.headers, pathname: request.nextUrl.pathname })");
   });
 
   test("static files still skip it", () => {

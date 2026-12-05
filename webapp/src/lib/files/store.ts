@@ -1,5 +1,5 @@
-import { createReadStream, type Stats } from "node:fs";
-import { link, mkdir, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { constants, createReadStream, type Stats } from "node:fs";
+import { copyFile, link, mkdir, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -104,6 +104,31 @@ export async function putObject(bucket: Bucket, key: string, data: Uint8Array): 
   } finally {
     await unlink(tmp).catch(() => {});
   }
+}
+
+/**
+ * Store a file that is already on this disk (a restore's staged copy, or
+ * another family's object being carried over) as a new object: hard-linked,
+ * or copied where the disk can't link. Never overwrites: "exists" when the
+ * key is taken, and the existing file is left exactly as it was.
+ */
+export async function placeObject(bucket: Bucket, key: string, source: string): Promise<"placed" | "exists"> {
+  const file = requireFile(bucket, key);
+  await mkdir(path.dirname(file), { recursive: true });
+  try {
+    await link(source, file);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "EEXIST") return "exists";
+    if (code !== "EXDEV" && code !== "EPERM" && code !== "ENOTSUP" && code !== "EMLINK") throw err;
+    try {
+      await copyFile(source, file, constants.COPYFILE_EXCL);
+    } catch (copyErr) {
+      if ((copyErr as NodeJS.ErrnoException).code === "EEXIST") return "exists";
+      throw copyErr;
+    }
+  }
+  return "placed";
 }
 
 /** Remove objects. A key that is already gone is not an error. */

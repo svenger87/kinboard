@@ -77,14 +77,20 @@ export const config = {
     // Every API path, whatever it ends in: the transport check
     // (lib/transport-guard.ts) must not be skipped by a path like
     // /api/integration/v1/recipes/x.png. The entry below would.
-    "/api/:path*",
+    //
+    // Except /api/import/archive, a backup archive's restore: Next buffers a
+    // request body for the proxy, up to proxyClientMaxBodySize, and cuts off
+    // the rest, and an archive is gigabytes. The route streams it and does the
+    // transport check itself.
+    "/api/((?!import/archive$).*)",
     /*
      * Match all request paths except:
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      * - public folder files
+     * - the archive restore above
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/import/archive$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
