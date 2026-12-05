@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { dbContainer } from "./whole-database";
+import { acquireWholeDatabase, dbContainer, releaseWholeDatabase } from "./whole-database";
 
 /**
  * Removing a screen and switching it to a wall screen are the server's
@@ -17,6 +17,19 @@ import { dbContainer } from "./whole-database";
 
 test.skip(!process.env.FAMILY_CODE, "needs FAMILY_CODE: a running stack");
 test.describe.configure({ mode: "serial" });
+
+// The privileges are the whole database's, not this file's: another spec
+// re-running 106_device_identifier_columns.sql (device-owner-db.spec.ts)
+// grants DELETE and UPDATE (is_kiosk) back until it has re-run 116 too. So
+// every test holds the whole-database lock, and applies 116 itself first, as
+// migrate.sh would after 106: what it asserts is the state 116 leaves,
+// whichever spec ran before it.
+const MIGRATION = readFileSync(join(process.cwd(), "docker", "migrations", "116_device_removal_server_only.sql"), "utf8");
+test.beforeEach(acquireWholeDatabase);
+test.beforeEach(() => {
+  psql(MIGRATION);
+});
+test.afterEach(releaseWholeDatabase);
 
 const FAMILY = "c1a0de00-0116-4000-8000-00000000f001";
 const KITCHEN = "c1a0de00-0116-4000-8000-00000000a001";
@@ -108,7 +121,7 @@ test("a family token still writes its heartbeat, a rename and the sensor switch"
 });
 
 test("the migration runs again and changes nothing", () => {
-  const file = readFileSync(join(process.cwd(), "docker", "migrations", "116_device_removal_server_only.sql"), "utf8");
+  const file = MIGRATION;
   const grants = () => psql(`SELECT string_agg(grantee || ':' || privilege_type || ':' || column_name, ',' ORDER BY grantee, privilege_type, column_name)
     FROM information_schema.column_privileges WHERE table_name = 'devices' AND grantee IN ('anon', 'authenticated')`)
     + "|" + psql(`SELECT has_table_privilege('authenticated', 'public.devices', 'DELETE')`);
