@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { handlersCallingUnconditionally, handlersWhere, views, type Region, type Views } from "./helpers/route-source";
+import { RouteAuthOrder, type Mechanism } from "./helpers/route-auth-order";
 
 /**
  * Every API route that reaches past Row-Level Security must check the session.
@@ -52,6 +53,18 @@ const PRIVILEGED = [
 ];
 
 /**
+ * How a route (or one handler) that is not behind a boundary is protected:
+ * `by` says it in words; `checks` names the calls that are its own check, so
+ * the order scan below holds them to the same rule as requireSession (before
+ * anything is read, fetched or answered); `before` the calls allowed ahead of
+ * that check (reading the credential it compares against, a gate that only
+ * refuses); `publicAnswer` that answering is public, and only reading or
+ * fetching must wait. No `checks` and no `publicAnswer`: public, and the
+ * reason is the whole argument.
+ */
+type Protection = Mechanism & { by: string; reason: string };
+
+/**
  * Routes that are privileged AND deliberately reachable without a session.
  *
  * Each entry is a decision, not an exemption to be granted for convenience —
@@ -59,15 +72,15 @@ const PRIVILEGED = [
  * this. The reason is written next to it so the next person can disagree with
  * the argument rather than guess at it.
  */
-const PUBLIC_BY_DESIGN: Record<string, string> = {
+const PUBLIC_BY_DESIGN: Record<string, Protection> = {
   // Docker's healthcheck, which has no cookie jar. Returns {status, version,
   // db} and nothing family-shaped; the DB touch is a bounded count(*).
-  "health/route.ts": "container healthcheck, no family data in the response",
+  "health/route.ts": { by: "nothing for the plain check; ?deep=1 compares CRON_SECRET in the handler", reason: "container healthcheck, no family data in the response" },
 
   // The two routes that mint sessions. Requiring one would be circular.
   // Both are rate-limited (lib/rate-limit) because they write rows.
-  "session/join/route.ts": "issues the session; validates the join code itself",
-  "session/create/route.ts": "issues the first session for a new family",
+  "session/join/route.ts": { by: "the join code, looked up in the handler: the lookup is the check", reason: "issues the session; validates the join code itself" },
+  "session/create/route.ts": { by: "nothing: a new family only where new families are allowed, rate-limited", reason: "issues the first session for a new family" },
 
   // The quick-rejoin pair, for the same circular reason as the two above: they
   // run on /join, before a session can exist.
@@ -75,29 +88,29 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   // `recognize` only looks up the device's saved random hardware ID; a
   // guessable browser fingerprint cannot enumerate households or mint a
   // session through `resume`. Both are rate limited.
-  "session/recognize/route.ts": "runs before a session exists; returns names only, no join code",
-  "session/resume/route.ts": "issues the session it is asked for; requiring one would be circular",
+  "session/recognize/route.ts": { by: "the device's saved random hardware id, looked up: the lookup is the check", reason: "runs before a session exists; returns names only, no join code" },
+  "session/resume/route.ts": { by: "the device's hardware id and family, compared in the handler", reason: "issues the session it is asked for; requiring one would be circular" },
 
   // Restore-from-backup on a fresh install: the browser has no session yet and
   // cannot get one, because the family it would belong to is what this route
   // creates. It reads nothing and writes only into a brand-new family with
   // freshly generated ids, so it grants no more than session/create does.
   // Rate-limited for the same reason.
-  "import/route.ts": "creates a new family; a fresh install has no session yet",
-  "import/archive/route.ts": "restores a family from a backup archive: on a fresh install there is no session yet; once a family exists it requires one itself",
+  "import/route.ts": { by: "nothing: it writes only into a brand-new family", reason: "creates a new family; a fresh install has no session yet" },
+  "import/archive/route.ts": { by: "verifySession, once a family exists", reason: "restores a family from a backup archive: on a fresh install there is no session yet; once a family exists it requires one itself" },
 
   // A single boolean — "does any family exist here?" — asked by /join to tell
   // a fresh install from one with families, before any session can exist.
-  "setup/status/route.ts": "one boolean, needed before a session can exist",
+  "setup/status/route.ts": { by: "nothing: public", reason: "one boolean, needed before a session can exist" },
 
   // OAuth for assistants (RFC-010). The assistant's browser tab has no
   // session yet; this only validates and parks a 10-minute pending request.
   // Approval happens in /api/oauth/consent, behind requireSession.
-  "oauth/authorize/route.ts": "validates and parks a pending request; grants nothing",
+  "oauth/authorize/route.ts": { by: "nothing: it validates and parks a request", reason: "validates and parks a pending request; grants nothing" },
   // RFC 7591 registration is anonymous by definition.
-  "oauth/register/route.ts": "rate-limited, writes one bounded row describing a client",
+  "oauth/register/route.ts": { by: "nothing: public by RFC 7591, rate-limited", reason: "rate-limited, writes one bounded row describing a client" },
   // The credential is in the body: code + PKCE verifier, or a refresh token.
-  "oauth/token/route.ts": "OAuth token endpoint; authenticates by code+verifier or refresh token",
+  "oauth/token/route.ts": { by: "the code and PKCE verifier, or the refresh token, checked by the OAuth store", reason: "OAuth token endpoint; authenticates by code+verifier or refresh token" },
 };
 
 /**
@@ -159,15 +172,15 @@ function regionGuarded(v: Views, r: Region): boolean {
  * of what they do needs no session, or is checked by a credential of its own.
  * Keyed `route#METHOD`, a decision with its argument, like PUBLIC_HANDLERS.
  */
-const CONDITIONAL_GUARD_BY_DESIGN: Record<string, string> = {
+const CONDITIONAL_GUARD_BY_DESIGN: Record<string, Protection> = {
   // The language switcher on /join sets a cookie before anyone has a session;
   // writing the family's stored language happens only inside the branch that
   // requires the session and matches its family.
-  "locale/route.ts#POST": "the cookie half is public by design; the family write sits inside the session branch",
+  "locale/route.ts#POST": { by: "requireSession, on the branch that writes the family's language", checks: ["requireSession"], publicAnswer: true, reason: "the cookie half is public by design; the family write sits inside the session branch" },
   // The desktop app's radar reports with the dashboard's session; the
   // presence sensor with a bearer token compared in constant time. A request
   // takes exactly one of the two paths, and each is checked.
-  "presence/route.ts#POST": "session cookie path or the sensor's bearer token; each is checked",
+  "presence/route.ts#POST": { by: "requireSession on the cookie path, tokensMatch on the token path", checks: ["requireSession", "tokensMatch"], before: ["presenceSensorToken"], reason: "session cookie path or the sensor's bearer token; each is checked" },
 };
 
 /**
@@ -191,11 +204,11 @@ function guardedHandlers(source: string, rel = ""): Array<{ method: string; ok: 
  * a handler added beside it later. Same rule as PUBLIC_BY_DESIGN: a decision
  * with its argument written down.
  */
-const PUBLIC_HANDLERS: Record<string, string> = {
+const PUBLIC_HANDLERS: Record<string, Protection> = {
   // The subscribe link calendar apps poll. They keep no cookie; the link's
   // own 24-byte token, compared in constant time, is the credential. The
   // POST beside it, which rotates that token, is behind requireSession.
-  "calendar/feed/route.ts#GET": "calendar subscription; authenticates by the family's random feed token",
+  "calendar/feed/route.ts#GET": { by: "the feed token, compared with timingSafeTokenEqual", checks: ["timingSafeTokenEqual"], before: ["getStoredSecrets"], reason: "calendar subscription; authenticates by the family's random feed token" },
 };
 
 function guarded(source: string, rel = ""): boolean {
@@ -537,7 +550,7 @@ test("the allowlist is the only thing keeping those routes out of the scan", () 
  * an outbound route, and must be behind one of the boundaries above or be
  * listed here with the reason it may answer anyone.
  */
-const PUBLIC_FIXED_HOST_FETCH: Record<string, string> = {
+const PUBLIC_FIXED_HOST_FETCH: Record<string, Protection> = {
   // Each of these builds its URL from a compiled-in host; the request decides
   // at most a path segment or a query value on that host, never where the
   // request goes, and none spends a key or quota of the household's.
@@ -549,10 +562,10 @@ const PUBLIC_FIXED_HOST_FETCH: Record<string, string> = {
   // weather or quotes), so they require a session. The attention board's rain
   // signal, which runs on the server's schedule without one, asks the
   // provider directly (lib/attention/external-signals.ts).
-  "bring/catalog/route.ts": "web.getbring.com only; the request picks the catalogue's locale",
-  "changelog/route.ts": "api.github.com, the project's own releases; nothing from the request",
-  "version-check/route.ts": "api.github.com, the project's own latest release; nothing from the request",
-  "recipes/search/route.ts": "chefkoch.de only; the request supplies the search text and paging",
+  "bring/catalog/route.ts": { by: "nothing: a fixed host", reason: "web.getbring.com only; the request picks the catalogue's locale" },
+  "changelog/route.ts": { by: "nothing: a fixed host", reason: "api.github.com, the project's own releases; nothing from the request" },
+  "version-check/route.ts": { by: "nothing: a fixed host", reason: "api.github.com, the project's own latest release; nothing from the request" },
+  "recipes/search/route.ts": { by: "nothing: a fixed host", reason: "chefkoch.de only; the request supplies the search text and paging" },
 };
 
 /** `fetch(` as a call of its own or on a global object, not `handler.fetch(`. */
@@ -645,14 +658,14 @@ function unguardedOutbound(): string[] {
  * public in PUBLIC_BY_DESIGN; listed again here because fetching is the
  * further question.
  */
-const PUBLIC_OUTBOUND_BY_PROTOCOL: Record<string, string> = {
+const PUBLIC_OUTBOUND_BY_PROTOCOL: Record<string, Protection> = {
   // A client id may be the URL of the client's metadata document (OAuth
   // client ID metadata documents); the assistant has no session yet. Fetched
   // through safeFetch, bounded in size and time, cached, and rate-limited.
-  "oauth/authorize/route.ts": "fetches an OAuth client's metadata document through safeFetch, before any session can exist",
+  "oauth/authorize/route.ts": { by: "nothing: before any session can exist", reason: "fetches an OAuth client's metadata document through safeFetch, before any session can exist" },
   // Imports lib/oauth/clients.ts to parse a registration; the fetch in that
   // module is resolveClient's, which this route does not call.
-  "oauth/register/route.ts": "imports the OAuth clients module for parsing only; fetches nothing",
+  "oauth/register/route.ts": { by: "nothing: it fetches nothing", reason: "imports the OAuth clients module for parsing only; fetches nothing" },
 };
 
 test("every API route that fetches a non-constant URL requires a session", () => {
@@ -869,4 +882,285 @@ test("every Integration API handler answers only through withIntegrationAuth", (
     if (handlers.length === 0 || handlers.length !== wrapped.length) unwrapped.push(file.slice(v1.length + 1));
   }
   expect(unwrapped).toEqual([]);
+});
+
+/**
+ * Routes the order scan below reaches that the scans above never did: their
+ * files name no privileged helper and fetch nothing themselves, but a
+ * function they call reads the database. Each has its own mechanism or none.
+ */
+const ORDER_ONLY: Record<string, Protection> = {
+  // The route that answers "do I have a session": its check is the session
+  // cookie itself, looked up by checkSession.
+  "session/token/route.ts": {
+    by: "the session cookie, looked up by checkSession",
+    checks: ["checkSession"],
+    reason: "the session check itself; requireSession would answer 401 where it must say \"none\"",
+  },
+  // The MCP endpoint (RFC-010): an assistant's OAuth access token. The gate
+  // before it only refuses, when no family has assistants switched on.
+  "mcp/route.ts": {
+    by: "the assistant's OAuth access token, checked by authenticateMcpRequest",
+    checks: ["authenticateMcpRequest"],
+    before: ["assistantsGate"],
+    reason: "an assistant has no session; its bearer token is the credential",
+  },
+  // RFC-025 §4, §3.5: the desktop app checks the server it is about to join.
+  "desktop/identity/route.ts": {
+    by: "nothing: the server's public key, a signature over the caller's challenge, and its signed addresses",
+    reason: "runs before the app joins; the key is public and a signature over the caller's random bytes reveals nothing",
+  },
+};
+
+const SRC = join(__dirname, "..", "src");
+const ORDER = new RouteAuthOrder({
+  boundaries: AUTH_BOUNDARIES,
+  cronBoundary: true,
+  // The service-role client is built by createAdminClient; using it is the read.
+  clientFactories: ["createAdminClient"],
+  directIo: [...PRIVILEGED.filter((n) => n !== "createAdminClient"), "fetch", "safeFetch"],
+  resolve: (specifier) => {
+    if (!specifier.startsWith("@/")) return null;
+    const base = join(SRC, specifier.slice(2));
+    for (const candidate of [`${base}.ts`, `${base}.tsx`, join(base, "index.ts")]) {
+      try {
+        if (statSync(candidate).isFile()) return candidate;
+      } catch {
+        // not this one
+      }
+    }
+    return null;
+  },
+  moduleIo: (file) => {
+    const source = readFileSync(file, "utf8");
+    return PRIVILEGED.some((needle) => source.includes(needle)) || fetchesOutbound(source, LIB_OUTBOUND_MODULE);
+  },
+});
+
+/** The protection a handler is listed with, if any. */
+function protectionOf(rel: string, method: string): Protection | undefined {
+  const key = `${rel}#${method}`;
+  return (
+    PUBLIC_HANDLERS[key] ??
+    CONDITIONAL_GUARD_BY_DESIGN[key] ??
+    PUBLIC_BY_DESIGN[rel] ??
+    PUBLIC_FIXED_HOST_FETCH[rel] ??
+    PUBLIC_OUTBOUND_BY_PROTOCOL[rel] ??
+    ORDER_ONLY[rel]
+  );
+}
+
+/** Handlers that check after (or never before) reading, fetching or answering, as `route#METHOD: why`. */
+function checkedLate(rel: string, source: string): string[] {
+  const file = join(ROOT, rel);
+  const methods = ORDER.check(source, {}, file).map((h) => h.method);
+  const mechanisms: Record<string, Mechanism> = {};
+  const skip = new Set<string>();
+  for (const m of methods) {
+    const p = protectionOf(rel, m);
+    if (!p) continue;
+    if (!p.checks && !p.publicAnswer) skip.add(m);
+    else mechanisms[m] = p;
+  }
+  return ORDER.check(source, mechanisms, file)
+    .filter((h) => !h.ok && !skip.has(h.method))
+    .map((h) => `${rel}#${h.method}: ${h.why}`);
+}
+
+/** In scope: privileged, fetching, or calling something that reads the database or the network. */
+function inOrderScope(rel: string, source: string): boolean {
+  return PRIVILEGED.some((needle) => source.includes(needle)) || routeFetchesOutbound(source) || ORDER.reaches(source, join(ROOT, rel));
+}
+
+test("every handler checks its caller before it reads, fetches or answers", () => {
+  // The scans above ask whether each handler calls a boundary on every
+  // request. They do not ask WHEN: a handler that returns data, reads the
+  // database or fetches upstream and only then calls requireSession passed
+  // them. Here each handler's statements are walked in order with the
+  // TypeScript parser, and the check (a boundary, the cron secret, or the
+  // route's own listed mechanism) must come first.
+  const files = routeFiles(ROOT).map((f) => f.slice(ROOT.length + 1));
+  const late: string[] = [];
+  let scoped = 0;
+  for (const rel of files) {
+    if (rel.startsWith("integration/v1/")) continue; // every handler is `return withIntegrationAuth(…)`, checked below
+    const source = readFileSync(join(ROOT, rel), "utf8");
+    if (!inOrderScope(rel, source)) continue;
+    scoped++;
+    late.push(...checkedLate(rel, source));
+  }
+  expect(scoped, "the scope has gone vacuous").toBeGreaterThan(150);
+  expect(late).toEqual([]);
+});
+
+test("each listed mechanism names calls its route makes", () => {
+  // An entry whose check was renamed would pass the order scan by checking
+  // nothing: the names must still be called in the file.
+  const wrong: string[] = [];
+  const all: Array<[string, Protection]> = [
+    ...Object.entries(PUBLIC_BY_DESIGN),
+    ...Object.entries(CONDITIONAL_GUARD_BY_DESIGN),
+    ...Object.entries(PUBLIC_HANDLERS),
+    ...Object.entries(PUBLIC_FIXED_HOST_FETCH),
+    ...Object.entries(PUBLIC_OUTBOUND_BY_PROTOCOL),
+    ...Object.entries(ORDER_ONLY),
+  ];
+  for (const [key, p] of all) {
+    const rel = key.split("#")[0];
+    let code: string;
+    try {
+      code = views(readFileSync(join(ROOT, rel), "utf8")).code;
+    } catch {
+      wrong.push(`${key}: no such route`);
+      continue;
+    }
+    if (!p.by.trim()) wrong.push(`${key}: says nothing about what protects it`);
+    for (const name of [...(p.checks ?? []), ...(p.before ?? [])]) {
+      if (!new RegExp(`(?:^|[^\\w$.])${name}\\s*\\(`).test(code)) wrong.push(`${key}: never calls ${name}`);
+    }
+  }
+  expect(wrong).toEqual([]);
+});
+
+test("each order-only entry is needed", () => {
+  // Listed only because the order scan reaches it and it is not behind a boundary.
+  const wrong: string[] = [];
+  for (const rel of Object.keys(ORDER_ONLY)) {
+    const source = readFileSync(join(ROOT, rel), "utf8");
+    if (!inOrderScope(rel, source)) wrong.push(`${rel}: outside the order scan`);
+    const plain = ORDER.check(source, {}, join(ROOT, rel));
+    if (plain.every((h) => h.ok)) wrong.push(`${rel}: already checked first by a boundary`);
+  }
+  expect(wrong).toEqual([]);
+});
+
+test("the order scan fails a handler that answers or reads before its check", () => {
+  const late = (source: string, mechanisms: Record<string, Mechanism> = {}) =>
+    ORDER.check(source, mechanisms).filter((h) => !h.ok).map((h) => h.method);
+  const ok = `
+    import { createAdminClient } from "@/lib/db/server";
+    export async function GET(request: NextRequest) {
+      const id = request.nextUrl.searchParams.get("id");
+      if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+      const supabase = createAdminClient();
+      const auth = await requireSession(request);
+      if (!auth.ok) return auth.response;
+      const { data } = await supabase.from("todos").select("*").eq("family_id", auth.session.familyId);
+      return NextResponse.json(data);
+    }`;
+  expect(late(ok), "validation, building a client, then the check: fine").toEqual([]);
+
+  // 1. An early return of data before the check.
+  const earlyReturn = `
+    export async function GET(request: NextRequest) {
+      const cached = cache.get(request.nextUrl.searchParams.get("family_id"));
+      if (cached) return NextResponse.json(cached);
+      const auth = await requireSession(request);
+      if (!auth.ok) return auth.response;
+      return NextResponse.json(await load(auth.session.familyId));
+    }`;
+  expect(late(earlyReturn)).toEqual(["GET"]);
+  expect(guarded(earlyReturn), "the presence scan above lets it through").toBe(true);
+
+  // 2. A second handler without a check.
+  const secondHandler = `
+    import { createAdminClient } from "@/lib/db/server";
+    export async function GET(request: NextRequest) {
+      const auth = await requireSession(request);
+      if (!auth.ok) return auth.response;
+      return NextResponse.json(1);
+    }
+    export async function DELETE(request: NextRequest) {
+      await createAdminClient().from("families").delete().eq("id", request.nextUrl.searchParams.get("id"));
+      return NextResponse.json({ ok: true });
+    }`;
+  expect(late(secondHandler)).toEqual(["DELETE"]);
+
+  // 3. The check after a database call.
+  const checkAfterRead = `
+    import { createAdminClient } from "@/lib/db/server";
+    export async function POST(request: NextRequest) {
+      const supabase = createAdminClient();
+      const { data } = await supabase.from("settings").select("value").eq("family_id", "x");
+      const auth = await requireSession(request);
+      if (!auth.ok) return auth.response;
+      return NextResponse.json(data);
+    }`;
+  expect(late(checkAfterRead)).toEqual(["POST"]);
+  expect(guarded(checkAfterRead), "the presence scan above lets it through").toBe(true);
+
+  // The same through a helper of the file, an imported read, and an upstream fetch.
+  const viaHelper = `
+    import { createAdminClient } from "@/lib/db/server";
+    async function load(id) { return createAdminClient().from("todos").select("*").eq("family_id", id); }
+    export async function GET(request) {
+      const rows = await load(request.nextUrl.searchParams.get("family_id"));
+      const auth = await requireSession(request);
+      return NextResponse.json(rows);
+    }`;
+  const viaImport = `
+    import { loadCustomFeeds } from "@/lib/news-custom-feeds";
+    export async function GET(request) {
+      const feeds = await loadCustomFeeds(request.nextUrl.searchParams.get("family_id"));
+      await requireSession(request);
+      return NextResponse.json(feeds);
+    }`;
+  const fetchFirst = `
+    export async function GET(request) {
+      const upstream = await fetch(request.nextUrl.searchParams.get("url"));
+      const auth = await requireSession(request);
+      return upstream;
+    }`;
+  const inCallback = `
+    export async function GET(request) {
+      const pages = await Promise.all(urls.map((u) => safeFetch(u)));
+      await requireSession(request);
+      return NextResponse.json(pages.length);
+    }`;
+  for (const [name, source] of Object.entries({ viaHelper, viaImport, fetchFirst, inCallback })) {
+    expect(late(source), name).toEqual(["GET"]);
+  }
+
+  // A check on one branch only does not cover what follows the `if`.
+  const oneBranch = `
+    export async function GET(request) {
+      if (request.headers.get("x")) {
+        const auth = await requireSession(request);
+        if (!auth.ok) return auth.response;
+      }
+      return fetch(request.nextUrl.searchParams.get("url"));
+    }`;
+  expect(late(oneBranch)).toEqual(["GET"]);
+  // Both branches checked first: covered.
+  const bothBranches = `
+    export async function POST(request) {
+      if (hasSessionCookie(request.cookies)) {
+        const auth = await requireSession(request);
+        if (!auth.ok) return auth.response;
+      } else {
+        if (!tokensMatch(a, b)) return NextResponse.json({ error: "no" }, { status: 401 });
+      }
+      return NextResponse.json(await createAdminClient().from("x").select("*"));
+    }`;
+  expect(late(bothBranches, { POST: { checks: ["tokensMatch"] } })).toEqual([]);
+  expect(late(bothBranches), "without its mechanism listed").toEqual(["POST"]);
+
+  // A route's own mechanism, and what may come before it.
+  const feedToken = `
+    export async function GET(request) {
+      const stored = await getStoredSecrets(familyId, "calendar_feed");
+      if (!timingSafeTokenEqual(token, stored.token)) return new NextResponse("Not found", { status: 401 });
+      return new NextResponse(await build(familyId));
+    }`;
+  expect(late(feedToken, { GET: { checks: ["timingSafeTokenEqual"], before: ["getStoredSecrets"] } })).toEqual([]);
+  expect(late(feedToken, { GET: { checks: ["timingSafeTokenEqual"] } }), "the credential read not listed").toEqual(["GET"]);
+
+  // Cron: the call and returning its refusal.
+  const cron = `
+    export async function POST(request) {
+      const denied = await requireCronAuth(request);
+      if (denied) return denied;
+      return NextResponse.json(await createAdminClient().from("x").select("*"));
+    }`;
+  expect(late(cron)).toEqual([]);
 });
