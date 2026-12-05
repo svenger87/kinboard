@@ -12,6 +12,14 @@ const config: Config = {
     "./src/hooks/**/*.{js,ts,jsx,tsx,mdx}",
     // …and lib/palette.ts is where those class names are spelled out.
     "./src/lib/palette.ts",
+    // Plugin pages, drivers and games. Without this a class used only there
+    // (w-0.5, h-[280px], pr-16 in the energy and vehicle drivers) was never
+    // generated and silently did nothing (tailwind-content-coverage.spec).
+    "./src/plugins/**/*.{ts,tsx}",
+    // The Words game's word lists: plain words, no markup ("sepia" is one).
+    "!./src/plugins/games/words/data/**",
+    // The creature drawings write class names too.
+    "./src/lib/**/*.tsx",
   ],
   theme: {
   	container: {
