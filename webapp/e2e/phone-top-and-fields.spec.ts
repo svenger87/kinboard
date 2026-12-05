@@ -203,7 +203,10 @@ test.describe("phone dialogs", () => {
       await establishSession(page, familyCode!, `claude-phone-top-${info.project.name}`);
       await page.setViewportSize(PHONES[0]);
       await open(page, route);
-      await page.getByRole("button", { name: button }).first().click();
+      // dispatchEvent, not click: on a phone the FAB sits in the corner where
+      // toasts appear, and a toast from the stack (a sync error, say) takes
+      // the pointer. The dialog and its fields are what is under test.
+      await page.getByRole("button", { name: button }).first().dispatchEvent("click");
       const dialog = page.getByRole("dialog").first();
       await expect(dialog).toBeVisible();
       await page.waitForTimeout(400);

@@ -25,7 +25,9 @@ test("a long settings page keeps its back button in view while it scrolls", asyn
   const header = page.locator("[data-stuck], h1").first().locator("xpath=ancestor-or-self::*[contains(@class,'sticky')][1]");
   await expect(header).toHaveCount(1);
   const restingTop = (await header.boundingBox())!.y;
-  expect(restingTop).toBeGreaterThan(20);
+  // At rest it sits below the page's own top padding (1rem on a phone since
+  // the phone pt-16 went, #715), clear of the 0 it sticks at.
+  expect(restingTop).toBeGreaterThan(8);
   await expect(header).not.toHaveAttribute("data-stuck");
 
   const scrollable = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
