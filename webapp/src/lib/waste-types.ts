@@ -16,7 +16,7 @@ export const WASTE_TYPES: { id: WasteTypeId; keywords: string[] }[] = [
     id: "rest",
     keywords: [
       // de
-      "restabfall", "restmüll", "restmuell", "schwarze tonne", "graue tonne", "hausmüll",
+      "restabfall", "restmüll", "restmuell", "schwarze tonne", "graue tonne", "hausmüll", "hausmuell",
       // en
       "general waste", "residual waste", "household waste", "black bin", "grey bin", "gray bin", "landfill",
       // fr
@@ -27,7 +27,7 @@ export const WASTE_TYPES: { id: WasteTypeId; keywords: string[] }[] = [
     id: "bio",
     keywords: [
       // de
-      "bioabfall", "biotonne", "biomüll", "biomuell", "grüne tonne", "gruene tonne", "grünabfall",
+      "bioabfall", "biotonne", "biomüll", "biomuell", "grüne tonne", "gruene tonne", "grünabfall", "gruenabfall",
       // en
       "food waste", "organic waste", "garden waste", "green bin", "brown bin", "compost", "caddy",
       // fr
@@ -49,7 +49,8 @@ export const WASTE_TYPES: { id: WasteTypeId; keywords: string[] }[] = [
     id: "recyclable",
     keywords: [
       // de
-      "wertstoff", "gelbe tonne", "gelber sack", "verpackung", "duale system",
+      "wertstoff", "gelbe tonne", "gelber sack", "gelben sack", "gelbe säcke", "gelbe saecke", "gelben säcke", "gelben saecke",
+      "verpackung", "duale system",
       // en
       "recycling", "recyclables", "dry mixed", "yellow bin", "co-mingled", "commingled",
       // fr
