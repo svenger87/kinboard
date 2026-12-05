@@ -42,16 +42,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -73,6 +63,7 @@ import {
 } from "@/hooks";
 import { formatRecipeTime } from "@/lib/recipe-time";
 import type { Recipe, RecipeWithIngredients } from "@/types/database";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 // Type for recipe card that accepts either Recipe or RecipeWithIngredients
 type RecipeCardData = Recipe & { ingredients?: RecipeWithIngredients["ingredients"] };
@@ -556,29 +547,14 @@ export default function RecipesPage() {
         </div>
 
         {/* Delete Confirmation Dialog */}
-        <AlertDialog open={!!deleteRecipeId} onOpenChange={() => setDeleteRecipeId(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t("deleteDescription")}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleDelete}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              >
-                {deleteRecipe.isPending ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  tCommon("delete")
-                )}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmDestructive
+          open={!!deleteRecipeId}
+          onOpenChange={() => setDeleteRecipeId(null)}
+          title={t("deleteTitle")}
+          description={t("deleteDescription")}
+          pending={deleteRecipe.isPending}
+          onConfirm={() => void handleDelete()}
+        />
 
         {/* Mobile FAB */}
         <div className="sm:hidden">

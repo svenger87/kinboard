@@ -11,16 +11,6 @@ import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmente
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import type { PocketMoneyGoal } from "@/types/database";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ReactingCreature } from "@/components/pocket-money/creature-reaction";
@@ -65,12 +55,12 @@ import { nextAllowanceDate, daysUntil } from "@/lib/pocket-money/allowance";
 import { formatCents } from "@/lib/pocket-money/format";
 import { useFestivalLook } from "@/hooks/use-festival";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 type CelebrationKind = "evolution" | "goal-reached" | "interest-pay";
 
 export default function PocketMoneyPage() {
   const t = useTranslations("pocketMoney");
-  const tCommon = useTranslations("common");
   const intlLocale = useIntlLocale();
   const router = useRouter();
   const { data: accounts = [], isPending } = usePocketMoneyAccounts();
@@ -577,28 +567,14 @@ export default function PocketMoneyPage() {
         }}
       />
 
-      <AlertDialog
+      <ConfirmDestructive
         open={goalPendingDelete !== null}
         onOpenChange={(open) => !open && setGoalPendingDelete(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("goalDeleteTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("goalDeleteDescription", { name: goalPendingDelete?.name ?? "" })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={confirmDeleteGoal}
-            >
-              {t("goalDelete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("goalDeleteTitle")}
+        description={t("goalDeleteDescription", { name: goalPendingDelete?.name ?? "" })}
+        confirmLabel={t("goalDelete")}
+        onConfirm={confirmDeleteGoal}
+      />
 
       <AmountDialog
         open={spendDialogOpen}

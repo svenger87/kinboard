@@ -18,17 +18,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -46,6 +35,7 @@ import {
 } from "@/hooks";
 import { isLocalCalendar } from "@/lib/local-calendars";
 import type { Calendar } from "@/types/database";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 // The same swatches as the ICS page, so a household's calendars share one set.
 const PRESET_COLORS = [
@@ -228,33 +218,21 @@ export default function LocalCalendarsSettingsPage() {
                     >
                       <Pencil className="size-4" />
                     </Button>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-destructive hover:text-destructive"
-                          aria-label={t("deleteAria", { name: cal.name })}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
-                          <AlertDialogDescription>{t("deleteDescription")}</AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-                          <AlertDialogAction
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                            onClick={() => handleDelete(cal.id)}
-                          >
-                            {t("deleteConfirm")}
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
+                    <ConfirmDestructive
+                      title={t("deleteTitle")}
+                      description={t("deleteDescription")}
+                      confirmLabel={t("deleteConfirm")}
+                      onConfirm={() => handleDelete(cal.id)}
+                    >
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 text-destructive hover:text-destructive"
+                        aria-label={t("deleteAria", { name: cal.name })}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </ConfirmDestructive>
                   </div>
                 </motion.div>
               ))}

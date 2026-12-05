@@ -15,16 +15,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/page-header";
 import { ScreenPicker, sizeFits, type ScreenChoice } from "@/components/layouts/editor/screen-picker";
 import { useDevices } from "@/hooks/use-supabase-queries";
@@ -43,6 +33,7 @@ import { orientationOf } from "@/lib/layouts/grid";
 import { fallbackAfterDelete, layoutUsage, type LayoutUse } from "@/lib/layouts/usage";
 import type { Layout, LayoutDefaults } from "@/lib/layouts/types";
 import type { Device } from "@/types/database";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 const BUILT_IN = "builtin";
 const NOBODY: LayoutUse<Device> = { assigned: [], viaDefault: [] };
@@ -485,45 +476,36 @@ function DeleteDialog({
   };
 
   return (
-    <AlertDialog open={!!layout} onOpenChange={(next) => !next && onClose()}>
-      <AlertDialogContent data-testid="delete-dialog">
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("title", { name: layout?.name ?? "" })}</AlertDialogTitle>
-          <AlertDialogDescription asChild>
-            <div className="flex flex-col gap-2">
-              <p>{t("description")}</p>
-              {fallbacks.size > 0 && (
-                <div data-testid="delete-devices" className="flex flex-col gap-1">
-                  {[...fallbacks].map(([other, devs]) => (
-                    <p key={other}>
-                      {other
-                        ? t("devicesDefault", { names: names(devs), count: devs.length, layout: other })
-                        : t("devicesBuiltIn", { names: names(devs), count: devs.length })}
-                    </p>
-                  ))}
-                </div>
-              )}
-              {isDefaultFor && (
-                <p data-testid="delete-default">{t("default", { orientation: isDefaultFor })}</p>
-              )}
+    <ConfirmDestructive
+      open={!!layout}
+      onOpenChange={(next) => !next && onClose()}
+      title={t("title", { name: layout?.name ?? "" })}
+      description={
+        <>
+          <p>{t("description")}</p>
+          {fallbacks.size > 0 && (
+            <div data-testid="delete-devices" className="flex flex-col gap-1">
+              {[...fallbacks].map(([other, devs]) => (
+                <p key={other}>
+                  {other
+                    ? t("devicesDefault", { names: names(devs), count: devs.length, layout: other })
+                    : t("devicesBuiltIn", { names: names(devs), count: devs.length })}
+                </p>
+              ))}
             </div>
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>{t("cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            data-testid="delete-confirm"
-            disabled={remove.isPending}
-            onClick={(e) => {
-              e.preventDefault();
-              void confirm();
-            }}
-          >
-            {t("confirm")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+          )}
+          {isDefaultFor && (
+            <p data-testid="delete-default">{t("default", { orientation: isDefaultFor })}</p>
+          )}
+        </>
+      }
+      cancelLabel={t("cancel")}
+      confirmLabel={t("confirm")}
+      pending={remove.isPending}
+      keepOpenOnConfirm
+      onConfirm={() => void confirm()}
+      confirmTestId="delete-confirm"
+      contentTestId="delete-dialog"
+    />
   );
 }

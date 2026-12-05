@@ -8,17 +8,6 @@ import { previewScreensaver } from "@/lib/screensaver-gate";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { ScreensaverDataProvider, useScreensaverDataValue } from "@/components/layouts/screensaver-data-context";
 import { HomeDataProvider } from "@/components/layouts/home-data-context";
 import { useScreensaverData } from "@/hooks/use-screensaver-data";
@@ -44,6 +33,7 @@ import { EditorInspector, type ArrangeCommand } from "./inspector";
 import { withAlign, type Align } from "@/lib/layouts/align";
 import { ScreenPicker, type ScreenChoice } from "./screen-picker";
 import { CopyForSize, readCopyDropped, releaseCopyDropped } from "./copy-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 const LAYOUT_ERRORS: readonly string[] = ["unknown_widget", "out_of_bounds", "below_minimum", "overlap", "duplicate", "bad_text_size", "bad_person"];
 const WIDGET_KEYS = Object.keys(SAVER_WIDGETS) as SaverWidgetKey[];
@@ -611,32 +601,22 @@ export function LayoutEditor({ layout, onReload }: { layout: Layout; onReload: (
             <Redo2 className="size-4" aria-hidden="true" />
             {t("redo")}
           </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2" disabled={!editable} data-testid="editor-reset">
-                <RotateCcw className="size-4" aria-hidden="true" />
-                {t("reset")}
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{t("resetTitle")}</AlertDialogTitle>
-                <AlertDialogDescription>{t(surface === "home" ? "resetDescriptionHome" : "resetDescription")}</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{t("resetCancel")}</AlertDialogCancel>
-                <AlertDialogAction
-                  data-testid="editor-reset-confirm"
-                  onClick={() => {
-                    setSelectedIds([]);
-                    commit(surface === "home" ? builtInHome(homeSize.width, homeSize.height) : builtInScreensaver(layout.width, layout.height));
-                  }}
-                >
-                  {t("resetConfirm")}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <ConfirmDialog
+            title={t("resetTitle")}
+            description={t(surface === "home" ? "resetDescriptionHome" : "resetDescription")}
+            cancelLabel={t("resetCancel")}
+            confirmLabel={t("resetConfirm")}
+            confirmTestId="editor-reset-confirm"
+            onConfirm={() => {
+              setSelectedIds([]);
+              commit(surface === "home" ? builtInHome(homeSize.width, homeSize.height) : builtInScreensaver(layout.width, layout.height));
+            }}
+          >
+            <Button variant="outline" size="sm" className="gap-2" disabled={!editable} data-testid="editor-reset">
+              <RotateCcw className="size-4" aria-hidden="true" />
+              {t("reset")}
+            </Button>
+          </ConfirmDialog>
           <Button size="sm" className="gap-2" onClick={() => void save()} disabled={!dirty || saveLayout.isPending || stale} data-testid="editor-save">
             {saveLayout.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}
             {saveLayout.isPending ? t("saving") : t("save")}

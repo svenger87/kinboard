@@ -31,17 +31,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -63,6 +52,7 @@ import type { DiscoveredCaldavCalendar } from "@/hooks";
 import type { Calendar } from "@/types/database";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { errorMessageKey, RequestError } from "@/lib/user-error";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 /** The discovery failures the page has a sentence for (api/caldav/discover). */
 const CALDAV_DISCOVER_REASONS: Record<string, string> = {
@@ -418,35 +408,21 @@ export default function CaldavSettingsPage() {
                     >
                       <Pencil className="size-4" />
                     </Button>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-destructive hover:text-destructive"
-                          aria-label={t("deleteAria", { name: cal.name })}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            {t("deleteDescription")}
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-                          <AlertDialogAction
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                            onClick={() => handleDelete(cal.id)}
-                          >
-                            {t("deleteConfirm")}
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
+                    <ConfirmDestructive
+                      title={t("deleteTitle")}
+                      description={t("deleteDescription")}
+                      confirmLabel={t("deleteConfirm")}
+                      onConfirm={() => handleDelete(cal.id)}
+                    >
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 text-destructive hover:text-destructive"
+                        aria-label={t("deleteAria", { name: cal.name })}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </ConfirmDestructive>
                   </div>
                 </motion.div>
               ))}

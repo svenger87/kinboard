@@ -8,19 +8,10 @@ import { Check, Clock, Gift, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useRequestRedemption } from "@/hooks/use-point-rewards";
 import { rewardProgress, type PointTotals } from "@/lib/pocket-money/points";
 import type { PointRedemption, PointReward } from "@/types/database";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 /** The reward's emoji, or a gift when it has none. */
 export function RewardIcon({ icon, className = "" }: { icon: string | null; className?: string }) {
@@ -47,7 +38,6 @@ export function RewardsPanel({
   redemptions: PointRedemption[];
 }) {
   const t = useTranslations("pocketMoney");
-  const tCommon = useTranslations("common");
   const request = useRequestRedemption();
   const [confirming, setConfirming] = useState<PointReward | null>(null);
 
@@ -169,27 +159,17 @@ export function RewardsPanel({
         </div>
       )}
 
-      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("redeemConfirmTitle", { title: confirming?.title ?? "" })}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("redeemConfirmDescription", { count: confirming?.cost_points ?? 0 })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (confirming) redeem(confirming);
-                setConfirming(null);
-              }}
-            >
-              {t("redeem")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirming !== null}
+        onOpenChange={(open) => !open && setConfirming(null)}
+        title={t("redeemConfirmTitle", { title: confirming?.title ?? "" })}
+        description={t("redeemConfirmDescription", { count: confirming?.cost_points ?? 0 })}
+        confirmLabel={t("redeem")}
+        onConfirm={() => {
+          if (confirming) redeem(confirming);
+          setConfirming(null);
+        }}
+      />
     </section>
   );
 }

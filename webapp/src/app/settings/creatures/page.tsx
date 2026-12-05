@@ -46,17 +46,8 @@ import { readLook, shopItem } from "@/lib/pocket-money/creatures";
 import { creatureStage } from "@/lib/creatures/stage";
 import { moneyAvailable, type GrowsWith } from "@/lib/creatures/rules";
 import type { Creature, Person, PocketMoneyAccount, PointPurchase } from "@/types/database";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 /**
  * Settings -> Creatures & rewards (RFC-017). A child's creature, switched on
@@ -333,33 +324,23 @@ function ChildCreatureCard({
                 ))}
               </ul>
             )}
-            <AlertDialog open={refunding !== null} onOpenChange={(open) => !open && setRefunding(null)}>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{t("refundConfirmTitle", { item: refunding ? itemName(refunding.item_id) : "" })}</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t("refundConfirmDescription", { name: kid.name, count: refunding?.cost ?? 0 })}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-                  <AlertDialogAction
-                    data-testid="purchase-refund-confirm"
-                    onClick={() => {
-                      const p = refunding;
-                      setRefunding(null);
-                      if (!p) return;
-                      refund
-                        .mutateAsync(p.id)
-                        .then(() => toast.success(t("refundDone", { item: itemName(p.item_id), count: p.cost })))
-                        .catch(fail);
-                    }}
-                  >
-                    {t("refund")}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+              open={refunding !== null}
+              onOpenChange={(open) => !open && setRefunding(null)}
+              title={t("refundConfirmTitle", { item: refunding ? itemName(refunding.item_id) : "" })}
+              description={t("refundConfirmDescription", { name: kid.name, count: refunding?.cost ?? 0 })}
+              confirmLabel={t("refund")}
+              confirmTestId="purchase-refund-confirm"
+              onConfirm={() => {
+                const p = refunding;
+                setRefunding(null);
+                if (!p) return;
+                refund
+                  .mutateAsync(p.id)
+                  .then(() => toast.success(t("refundDone", { item: itemName(p.item_id), count: p.cost })))
+                  .catch(fail);
+              }}
+            />
           </div>
 
           {/* How it is drawn: the child can change it on their own page too,

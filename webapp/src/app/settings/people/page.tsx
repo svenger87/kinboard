@@ -23,23 +23,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import type { Person } from "@/types/database";
 import { usePeople, useCreatePerson, useUpdatePerson, useDeletePerson } from "@/hooks";
 import { ImageCropper } from "@/components/image-cropper";
 import { PageHeader } from "@/components/page-header";
 import { personRoleLabel } from "@/lib/person-role";
 import { personColorKey } from "@/lib/person-color";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 // Preset colors for family members
 const PRESET_COLORS = [
@@ -723,30 +713,17 @@ export default function PeopleSettingsPage() {
                     </Dialog>
 
                     <span className="mx-1 h-6 w-px shrink-0 bg-border" aria-hidden="true" />
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" aria-label={t("deleteAria")}>
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>{t("deleteDialogTitle")}</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            {t("deleteDialogDescription", { name: person.name })}
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>{t("deleteCancel")}</AlertDialogCancel>
-                          <AlertDialogAction
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                            onClick={() => handleDeletePerson(person.id)}
-                          >
-                            {t("deleteConfirm")}
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
+                    <ConfirmDestructive
+                      title={t("deleteDialogTitle")}
+                      description={t("deleteDialogDescription", { name: person.name })}
+                      cancelLabel={t("deleteCancel")}
+                      confirmLabel={t("deleteConfirm")}
+                      onConfirm={() => handleDeletePerson(person.id)}
+                    >
+                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" aria-label={t("deleteAria")}>
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </ConfirmDestructive>
                   </div>
                 </motion.div>
               ))}

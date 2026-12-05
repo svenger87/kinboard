@@ -18,17 +18,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -57,6 +46,7 @@ import { useCreatureBedtime } from "@/hooks/use-creature-mood";
 import { DeviceDisplayPolicy } from "@/components/settings/device-display-policy";
 import { DesktopAppControls } from "@/components/settings/desktop-app-controls";
 import { copyText } from "@/lib/clipboard";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 function getDeviceType(userAgent: string | null): string {
   if (!userAgent) return "display";
@@ -471,35 +461,22 @@ export default function DevicesSettingsPage() {
                         </Button>
 
                         {!isCurrentDevice && (
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="text-destructive hover:text-destructive"
-                                aria-label={t("removeAria", { name: device.name })}
-                              >
-                                <Trash2 className="size-4" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>{t("removeDialogTitle")}</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  {t("removeDialogDescription", { name: device.name })}
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>{t("removeCancel")}</AlertDialogCancel>
-                                <AlertDialogAction
-                                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                  onClick={() => handleDeleteDevice(device.id)}
-                                >
-                                  {t("removeConfirm")}
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
+                          <ConfirmDestructive
+                            title={t("removeDialogTitle")}
+                            description={t("removeDialogDescription", { name: device.name })}
+                            cancelLabel={t("removeCancel")}
+                            confirmLabel={t("removeConfirm")}
+                            onConfirm={() => handleDeleteDevice(device.id)}
+                          >
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-destructive hover:text-destructive"
+                              aria-label={t("removeAria", { name: device.name })}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </ConfirmDestructive>
                         )}
                       </div>
                     )}

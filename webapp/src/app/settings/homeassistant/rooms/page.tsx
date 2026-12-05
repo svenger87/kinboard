@@ -25,17 +25,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import {
   useRooms,
   useCreateRoomRow,
   useUpdateRoomRow,
@@ -45,6 +34,7 @@ import {
 import type { Room } from "@/types/database";
 import type { RoomIcon } from "@/types/home-assistant";
 import { ICON_MAP, iconFor } from "@/components/home-assistant/room-icon";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 // Room icon options for picker — labels come from translations via ICON_LABEL_KEYS
 const ROOM_ICONS: readonly RoomIcon[] = [
@@ -212,7 +202,6 @@ function RoomCard({
   onDelete: () => void;
 }) {
   const t = useTranslations("settings.homeassistantRooms");
-  const tCommon = useTranslations("common");
   const Icon = iconFor(room.icon);
 
   return (
@@ -235,33 +224,20 @@ function RoomCard({
           <Button variant="ghost" size="icon" onClick={onEdit} aria-label={t("editAria")}>
             <Edit className="size-4" />
           </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground hover:text-destructive"
-                aria-label={t("deleteAria")}
-              >
-                <Trash2 className="size-4" />
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{t("deleteDialogTitle")}</AlertDialogTitle>
-                <AlertDialogDescription>{t("deleteKeepsDevices")}</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-                <AlertDialogAction
-                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  onClick={onDelete}
-                >
-                  {tCommon("delete")}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <ConfirmDestructive
+            title={t("deleteDialogTitle")}
+            description={t("deleteKeepsDevices")}
+            onConfirm={onDelete}
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground hover:text-destructive"
+              aria-label={t("deleteAria")}
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          </ConfirmDestructive>
         </div>
       </div>
     </motion.div>

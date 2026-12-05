@@ -12,21 +12,10 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/empty-state";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 export default function VehiclesSettingsPage() {
   const t = useTranslations("settings.vehicles");
-  const tCommon = useTranslations("common");
   const router = useRouter();
   const { data: vehicles = [] } = useVehicles();
   const { mutateAsync: deleteVehicle, isPending: deleting } = useDeleteVehicle();
@@ -88,45 +77,30 @@ export default function VehiclesSettingsPage() {
                             <Pencil className="size-4" />
                           </Link>
                         </Button>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="size-8 text-destructive hover:text-destructive"
-                              aria-label={t("deleteAria")}
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>{t("deleteDialogTitle")}</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                {t("confirmDelete", { name: v.nickname })}
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-                              <AlertDialogAction
-                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                disabled={deleting}
-                                onClick={async () => {
-                                  try {
-                                    await deleteVehicle(v.id);
-                                  } catch {
-                                    // The dialog closes either way, so without
-                                    // this a failed DELETE looked exactly like
-                                    // a successful one.
-                                    toast.error(t("deleteFailed"));
-                                  }
-                                }}
-                              >
-                                {tCommon("delete")}
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
+                        <ConfirmDestructive
+                          title={t("deleteDialogTitle")}
+                          description={t("confirmDelete", { name: v.nickname })}
+                          pending={deleting}
+                          onConfirm={async () => {
+                            try {
+                              await deleteVehicle(v.id);
+                            } catch {
+                              // The dialog closes either way, so without
+                              // this a failed DELETE looked exactly like
+                              // a successful one.
+                              toast.error(t("deleteFailed"));
+                            }
+                          }}
+                        >
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 text-destructive hover:text-destructive"
+                            aria-label={t("deleteAria")}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </ConfirmDestructive>
                       </div>
                     </div>
                   );

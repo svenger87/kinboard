@@ -40,17 +40,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { useKeyboardShortcuts, useSwipeNavigation } from "@/hooks";
@@ -71,6 +60,7 @@ import {
 import { useFamilyStore } from "@/stores/family-store";
 import type { CatalogueItem } from "@/types/database";
 import type { HAEntity } from "@/types/home-assistant";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 /**
  * Names a device the same way `migrations/010_catalogue_items.sql` names one:
@@ -763,33 +753,20 @@ function DeviceRow({
       <Button variant="ghost" size="icon" onClick={onEdit} aria-label={`${tCommon("edit")} ${item.name}`}>
         <Pencil className="size-4" />
       </Button>
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-destructive"
-            aria-label={`${t("remove")} ${item.name}`}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("remove")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("removeConfirm")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={onDelete}
-            >
-              {tCommon("delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructive
+        title={t("remove")}
+        description={t("removeConfirm")}
+        onConfirm={onDelete}
+      >
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-destructive"
+          aria-label={`${t("remove")} ${item.name}`}
+        >
+          <Trash2 className="size-4" />
+        </Button>
+      </ConfirmDestructive>
     </div>
   );
 }

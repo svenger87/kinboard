@@ -9,16 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { SecretField } from "@/components/settings/secret-field";
 import {
   useApiKeys,
@@ -28,6 +18,7 @@ import {
 } from "@/hooks/use-api-keys";
 import type { ApiKeyName, ApiKeyStatus } from "@/lib/api-key-status";
 import { copyText } from "@/lib/clipboard";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 export interface ApiKeyFieldSpec {
   /** The stored field (lib/api-key-status.ts API_KEY_FIELDS). */
@@ -281,20 +272,16 @@ export function ApiKeyCard({ name, title, description, fields, noneNote, footnot
       </div>
 
       {generate && (
-        <AlertDialog open={confirmRegenerate} onOpenChange={setConfirmRegenerate}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("generateConfirmTitle")}</AlertDialogTitle>
-              <AlertDialogDescription>{t("generateConfirmBody")}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-              <AlertDialogAction onClick={onGenerate} data-testid={`api-key-${name}-generate-confirm`}>
-                {t("generate")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmDialog
+          open={confirmRegenerate}
+          onOpenChange={setConfirmRegenerate}
+          title={t("generateConfirmTitle")}
+          description={t("generateConfirmBody")}
+          cancelLabel={t("cancel")}
+          confirmLabel={t("generate")}
+          onConfirm={onGenerate}
+          confirmTestId={`api-key-${name}-generate-confirm`}
+        />
       )}
     </Card>
   );

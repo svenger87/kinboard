@@ -16,16 +16,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -40,6 +30,7 @@ import { drawnStrokesOf, isDrawnNote, notePaperColor, parseNoteDress } from "@/l
 import { NoteView } from "@/components/note-canvas";
 import { formatDistanceToNow } from "date-fns";
 import { useDateFnsLocale } from "@/hooks/use-intl-locale";
+import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 interface NotesWidgetProps {
   maxItems?: number;
@@ -54,7 +45,6 @@ interface NotesWidgetProps {
  */
 export function useNoteActions() {
   const t = useTranslations("notesWidget");
-  const tCommon = useTranslations("common");
   const createNote = useCreateNote();
   const deleteNote = useDeleteNote();
   const [deleteNoteId, setDeleteNoteId] = useState<string | null>(null);
@@ -84,29 +74,14 @@ export function useNoteActions() {
   };
 
   const deleteDialog = (
-    <AlertDialog open={!!deleteNoteId} onOpenChange={(open) => { if (!open) setDeleteNoteId(null); }}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("deleteDialogTitle")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("deleteDialogDescription")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            onClick={handleConfirmDelete}
-            disabled={deleteNote.isPending}
-          >
-            {deleteNote.isPending ? (
-              <Loader2 className="size-4 animate-spin mr-2" />
-            ) : null}
-            {tCommon("delete")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDestructive
+      open={!!deleteNoteId}
+      onOpenChange={(open) => { if (!open) setDeleteNoteId(null); }}
+      title={t("deleteDialogTitle")}
+      description={t("deleteDialogDescription")}
+      pending={deleteNote.isPending}
+      onConfirm={() => void handleConfirmDelete()}
+    />
   );
 
   return { createNote, deleteNote, addNote, deleteNoteId, setDeleteNoteId, deleteDialog };
