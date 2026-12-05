@@ -92,11 +92,13 @@ test.describe("camera credentials", () => {
     expect(pub.cameras[0].url).toBe("rtsp://10.0.0.5/live");
     expect(pub.cameras[1].name).toBe("Garden");
 
+    // Stored by each camera's id, so a password stays with its camera when
+    // the list is reordered or one is removed (camera-merged-secrets.spec.ts).
     expect(secretValue).toEqual({
-      cameras: [
-        { auth: { password: "hunter2" } },
-        { auth: { password: "different" }, webrtc_config: { turn_password: "turnpass" } },
-      ],
+      cameras: {
+        front: { auth: { password: "hunter2" } },
+        garden: { auth: { password: "different" }, webrtc_config: { turn_password: "turnpass" } },
+      },
     });
   });
 
