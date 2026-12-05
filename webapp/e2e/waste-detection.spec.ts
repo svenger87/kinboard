@@ -23,6 +23,20 @@ test.describe("German — what already worked, and must keep working", () => {
     expect(id("Leichtverpackung")).toBe("packaging");
   });
 
+  test("matches the yellow bag in the plural and after a preposition, with and without umlaut (#793)", () => {
+    // "Gelbe Saecke" is verbatim from a council feed: the plural matched
+    // neither "gelber sack" nor anything else, and the collection was dropped.
+    expect(id("Gelbe Säcke")).toBe("recyclable");
+    expect(id("Gelbe Saecke")).toBe("recyclable");
+    expect(id("Abholung der Gelben Säcke")).toBe("recyclable");
+    expect(id("Abfuhr Gelben Sack")).toBe("recyclable");
+  });
+
+  test("a feed that writes ae/ue for umlauts matches every bin, not only some", () => {
+    expect(id("Hausmuell")).toBe("rest");
+    expect(id("Gruenabfall")).toBe("bio");
+  });
+
   test("matches the real-world entry from this household's calendar", () => {
     // Taken verbatim from the calendar this was tested against.
     expect(id("Bioabfallbehaelter")).toBe("bio");
