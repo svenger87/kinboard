@@ -876,7 +876,7 @@ export default function BirthdaysPage() {
                                   </div>
                                 </div>
                                 {/* Actions */}
-                                <div className="flex items-center gap-0.5 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
+                                <div className="flex items-center gap-0.5 opacity-60 can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100 transition-opacity shrink-0">
                                   <Button
                                     variant="ghost"
                                     size="icon"
@@ -1038,7 +1038,7 @@ export default function BirthdaysPage() {
                                     </div>
 
                                     {/* Actions */}
-                                    <div className="flex items-center gap-0.5 shrink-0 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                    <div className="flex items-center gap-0.5 shrink-0 opacity-60 can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100 transition-opacity">
                                       <Button
                                         variant="ghost"
                                         size="icon"

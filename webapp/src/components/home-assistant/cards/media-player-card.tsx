@@ -155,7 +155,7 @@ export function MediaPlayerCard({ card, entity }: MediaPlayerCardProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="size-8"
+            className="hit-44 size-8"
             onClick={handlePrevious}
             disabled={isPending}
             aria-label={t("previousAria")}
@@ -165,7 +165,7 @@ export function MediaPlayerCard({ card, entity }: MediaPlayerCardProps) {
           <Button
             variant="outline"
             size="icon"
-            className="size-10"
+            className="hit-44 size-10"
             onClick={handlePlayPause}
             disabled={isPending}
             aria-label={isPlaying ? t("pauseAria") : t("playAria")}
@@ -181,7 +181,7 @@ export function MediaPlayerCard({ card, entity }: MediaPlayerCardProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="size-8"
+            className="hit-44 size-8"
             onClick={handleNext}
             disabled={isPending}            aria-label={t("nextAria")}
           >
@@ -196,7 +196,7 @@ export function MediaPlayerCard({ card, entity }: MediaPlayerCardProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="size-8 shrink-0"
+            className="hit-44 size-8 shrink-0"
             onClick={handleMuteToggle}
             disabled={isPending}
             aria-label={isMuted ? t("unmuteAria") : t("muteAria")}

@@ -130,11 +130,11 @@ export function SchoolHolidaysCard() {
                     {formatHolidayRange(holiday.starts_on, holiday.ends_on, intlLocale)}
                   </p>
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-4 shrink-0">
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 text-muted-foreground hover:text-foreground"
+                    className="hit-44 size-7 text-muted-foreground hover:text-foreground"
                     onClick={() => openEditHolidayDialog(holiday)}
                     aria-label={t("editHolidayAria", { name: holiday.name })}
                   >
@@ -143,7 +143,7 @@ export function SchoolHolidaysCard() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 text-destructive hover:text-destructive"
+                    className="hit-44 size-7 text-destructive hover:text-destructive"
                     onClick={() => handleDeleteHoliday(holiday.id)}
                     aria-label={t("deleteHolidayAria", { name: holiday.name })}
                   >

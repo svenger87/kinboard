@@ -244,7 +244,7 @@ function RecipeSuggestions({
                   )}
                 </div>
               </div>
-              <ArrowRight className="size-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+              <ArrowRight className="size-4 text-muted-foreground can-hover:opacity-0 can-hover:group-hover:opacity-100 transition-opacity shrink-0" />
             </CardContent>
           </Card>
         ))}
@@ -460,7 +460,7 @@ function MealEntryCard({
             // directly above it. Reserving permanent width for controls that are
             // invisible until hover was the last thing keeping "Bolognese" — a
             // single 74px word — wider than its 61px column (audit KB-03).
-            className="absolute right-0 top-6 z-10 text-muted-foreground/50 hover:text-muted-foreground cursor-grab opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+            className="absolute right-0 top-6 z-10 text-muted-foreground/50 hover:text-muted-foreground cursor-grab opacity-60 transition-opacity can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100"
           >
             <GripVertical className="size-3" />
           </div>
@@ -516,7 +516,7 @@ function MealEntryCard({
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute right-0 top-0 z-10 size-6 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                className="hit-44 absolute right-0 top-0 z-10 size-6 opacity-60 can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100 transition-opacity"
                 aria-label={t("entryOptionsAria")}
               >
                 <MoreVertical className="size-3" />

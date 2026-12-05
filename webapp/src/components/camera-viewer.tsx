@@ -627,7 +627,7 @@ export function CameraViewer({
 
             {/* Fullscreen hint */}
             {showControls && !error && (
-              <div className="absolute bottom-2 right-2 p-1.5 rounded-md bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="absolute bottom-2 right-2 p-1.5 rounded-md bg-black/50 text-white can-hover:opacity-0 can-hover:group-hover:opacity-100 transition-opacity">
                 <Maximize2 className="size-4" />
               </div>
             )}

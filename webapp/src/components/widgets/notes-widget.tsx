@@ -220,13 +220,13 @@ export function NotesWidget({
                 </span>
                 {t("title")}
               </CardTitle>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-5">
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-7"
+                      className="hit-44 size-7"
                       onClick={() => setIsAdding(true)}
                       aria-label={t("newNoteAria")}
                     >
@@ -241,7 +241,7 @@ export function NotesWidget({
                   <TooltipTrigger asChild>
                     <Link
                       href="/notes"
-                      className="p-1 rounded-lg hover:bg-accent/50 transition-colors"
+                      className="hit-44 inline-flex p-1 rounded-lg hover:bg-accent/50 transition-colors"
                     aria-label={t("viewAllAria")}
                     >
                       <ChevronRight className="size-4 text-muted-foreground" />
@@ -264,7 +264,10 @@ export function NotesWidget({
                   exit={{ opacity: 0, height: 0 }}
                   className="mb-3 overflow-hidden"
                 >
-                  <div className="rounded-xl border border-primary/30 bg-primary/5 p-2">
+                  {/* pb-2.5: the save and cancel squares (hit-44) reach 10px below
+                      the buttons, and the overflow-hidden the height animation needs
+                      would clip them at p-2. */}
+                  <div className="rounded-xl border border-primary/30 bg-primary/5 p-2 pb-2.5">
                     <textarea
                       ref={inputRef}
                       value={newContent}
@@ -284,11 +287,11 @@ export function NotesWidget({
                       rows={2}
                       aria-label={t("newNoteInputAria")}
                     />
-                    <div className="flex items-center justify-end gap-1 mt-1">
+                    <div className="flex items-center justify-end gap-5 mt-1">
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="size-6"
+                        className="hit-44 size-6"
                         onClick={() => {
                           setIsAdding(false);
                           setNewContent("");
@@ -300,7 +303,7 @@ export function NotesWidget({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="size-6 text-primary hover:text-primary"
+                        className="hit-44 size-6 text-primary hover:text-primary"
                         onClick={handleAdd}
                         disabled={!newContent.trim() || createNote.isPending}
                         aria-label={t("saveAria")}
@@ -361,7 +364,7 @@ export function NotesWidget({
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-6 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0"
+                      className="hit-44 size-6 opacity-60 can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100 transition-opacity shrink-0"
                       onClick={(e) => { e.stopPropagation(); setDeleteNoteId(note.id); }}
                       aria-label={t("deleteAria")}
                     >
