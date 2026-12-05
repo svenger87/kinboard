@@ -367,6 +367,19 @@ test.describe("when the update takes the config archive (stub harness)", () => {
     }
   });
 
+  test("the config volume mounted only at /tiedenwerk (its name since the rename): archived too", () => {
+    const r = rig();
+    r.setConfig({ mount: { svc: "db", source: "tiedenwerk-config", at: "/tiedenwerk" } });
+    try {
+      const res = r.run();
+      expect(res.status, res.out).toBe(0);
+      expect(res.runs).toContain("-v tiedenwerk-config:/config:ro");
+      expect(res.log).toContain("from tiedenwerk-config, readable by root only");
+    } finally {
+      r.cleanup();
+    }
+  });
+
   test("an archive that cannot be verified stops the update before anything is recreated", () => {
     const r = rig();
     r.setConfig({ dataDir: true, fail: true });

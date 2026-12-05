@@ -252,13 +252,27 @@ test.describe("health wait and rollback", () => {
     }
   });
 
-  test("a smoke check refused for want of CRON_SECRET passes with a warning, never rolls every release back", () => {
+  test("a smoke check refused (401) passes with a warning, never rolls every release back", () => {
     const r = rig({ registry: { [NEXT]: "sha256:web2" } });
     r.setSmoke("sha256:web2", 401, '{"error":"unauthorized"}');
     try {
       const res = r.run();
       expect(res.status, res.out).toBe(0);
-      expect(res.out).toContain("WARN: smoke check refused (HTTP 401");
+      expect(res.out).toContain("WARN: smoke check refused (HTTP 401): the webapp did not accept the cron secret");
+      expect(r.container("webapp")!.id).toBe("sha256:web2");
+    } finally {
+      r.cleanup();
+    }
+  });
+
+  test("no cron secret to send: the smoke check is not run, says so, and the update stands on its health check", () => {
+    const r = rig({ registry: { [NEXT]: "sha256:web2" } });
+    r.setSmoke("sha256:web2", "no-cron-secret", "");
+    try {
+      const res = r.run();
+      expect(res.status, res.out).toBe(0);
+      expect(res.out).toContain("WARN: smoke check not run: no CRON_SECRET in the webapp's environment and no cron_secret in its secrets store");
+      expect(res.out).not.toContain("smoke check passed");
       expect(r.container("webapp")!.id).toBe("sha256:web2");
     } finally {
       r.cleanup();

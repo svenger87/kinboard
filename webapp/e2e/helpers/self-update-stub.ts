@@ -541,8 +541,11 @@ export class Rig {
       `${h.status}|${h.health ?? ""}|${h.restarts ?? 0}|${h.code ?? 0}|${h.policy ?? "unless-stopped"}\n`,
     );
   }
-  /** What `/api/health?deep=1` answers inside a webapp container of this image: HTTP code and body. */
-  setSmoke(id: string, code: number, body: string) {
+  /**
+   * What `/api/health?deep=1` answers inside a webapp container of this image:
+   * HTTP code and body, or "no-cron-secret" where the command found no secret to send.
+   */
+  setSmoke(id: string, code: number | "no-cron-secret", body: string) {
     writeFileSync(join(this.stub, "smoke", esc(id)), `${code}|${body}\n`);
   }
   setVersion(id: string, version: string) {
@@ -553,9 +556,9 @@ export class Rig {
    * `mount` is what a service's container has at /kinboard (a volume name or a
    * host folder); `out` is what the archive step prints; `fail` makes it fail.
    */
-  setConfig(c: { dataDir?: boolean; mount?: { svc: string; source: string }; out?: string; fail?: boolean }) {
+  setConfig(c: { dataDir?: boolean; mount?: { svc: string; source: string; at?: string }; out?: string; fail?: boolean }) {
     if (c.dataDir) writeFileSync(join(this.stub, "config-dir"), "");
-    if (c.mount) this.setMount(c.mount.svc, "/kinboard", c.mount.source);
+    if (c.mount) this.setMount(c.mount.svc, c.mount.at ?? "/kinboard", c.mount.source);
     if (c.out !== undefined) writeFileSync(join(this.stub, "config-out"), c.out);
     if (c.fail) writeFileSync(join(this.stub, "config-fail"), "");
   }

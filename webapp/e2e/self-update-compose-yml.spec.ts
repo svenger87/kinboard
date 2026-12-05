@@ -523,35 +523,9 @@ test.describe("the Diun overlay on compose.yml (RFC-023 §4.11.2)", () => {
   });
 });
 
-test.describe("the smoke check's secret on compose.yml", () => {
-  // The command the script runs inside the webapp container, as written.
-  const line = readFileSync(SCRIPT, "utf8").split("\n").find((l) => l.includes("api/health?deep=1") && l.includes("docker exec"));
-  const inner = line?.match(/sh -c '([^']+)'/)?.[1];
-
-  function bearer(env: Record<string, string>) {
-    const dir = mkdtempSync(join(tmpdir(), "smoke-"));
-    try {
-      // `cat` of the store's file and `curl` stand in for the container's.
-      writeFileSync(join(dir, "cat"), `#!/bin/sh\n[ "$1" = /kinboard/secrets/cron_secret ] && printf from-the-store\n`);
-      writeFileSync(join(dir, "curl"), `#!/bin/sh\nfor a in "$@"; do case "$a" in Authorization:*) echo "$a" ;; esac; done\n`);
-      chmodSync(join(dir, "cat"), 0o755);
-      chmodSync(join(dir, "curl"), 0o755);
-      const { CRON_SECRET: _drop, ...rest } = process.env;
-      return execFileSync("sh", ["-c", inner!], { encoding: "utf8", env: { ...rest, PATH: `${dir}:${process.env.PATH}`, ...env } }).trim();
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  }
-
-  test("no CRON_SECRET in the container's environment: the secrets store's file", () => {
-    expect(inner, "could not find the smoke check's command").toBeTruthy();
-    expect(bearer({})).toBe("Authorization: Bearer from-the-store");
-  });
-
-  test("CRON_SECRET in the environment (a legacy install): that, as before", () => {
-    expect(bearer({ CRON_SECRET: "from-the-env" })).toBe("Authorization: Bearer from-the-env");
-  });
-});
+// The smoke check's secret on compose.yml (the store's cron_secret when the
+// container's environment has none): e2e/self-update-smoke-secret.spec.ts
+// runs that command's real text against folders of its own.
 
 test.describe("which stack, which order, which folder", () => {
   test("init is recreated alone and must have finished before db-init and the webapp start", () => {
