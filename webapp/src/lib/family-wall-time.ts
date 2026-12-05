@@ -14,9 +14,9 @@ import { zonedWallTimeToUtc } from "@/lib/integration-event-input";
  * unchanged. Going back -- a time typed into a dialog, the start of a range to
  * fetch -- is fromFamilyWall.
  *
- * `zone` is the family's time zone, or undefined for "this device's own"
- * (useFamilyDisplayZone: a family that has not picked one keeps exactly what
- * it had), in which case both directions are the identity.
+ * `zone` is the family's time zone (useFamilyDisplayZone: its setting, else
+ * the server's), or undefined for "this device's own" while that loads, in
+ * which case both directions are the identity.
  *
  * One limit, by construction: a wall time that does not exist in the
  * *device's* zone (the hour its clocks skip in spring) moves an hour later

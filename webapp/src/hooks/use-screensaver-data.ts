@@ -53,8 +53,8 @@ export function getDaysUntilBirthday(date: Date, now: Date = new Date()): number
   return differenceInDays(startOfDay(nextBirthday), startOfDay(now));
 }
 
-export function calculateUpcomingAge(birthDate: Date): number {
-  const nextBirthday = getNextBirthday(birthDate);
+export function calculateUpcomingAge(birthDate: Date, now: Date = new Date()): number {
+  const nextBirthday = getNextBirthday(birthDate, now);
   return nextBirthday.getFullYear() - birthDate.getFullYear();
 }
 

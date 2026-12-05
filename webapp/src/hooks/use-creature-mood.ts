@@ -1,34 +1,15 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useFamilyTimeZone } from "@/hooks/use-family-time";
 import { useSetting, useTodos } from "@/hooks/use-supabase-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
-import { isValidTimeZone } from "@/lib/integration-event-input";
 import { creatureMood, readBedtime, type Bedtime, type CreatureMood } from "@/lib/creature-mood";
 import { currentMinute, MINUTE_MS, subscribeMinuteClock } from "@/lib/minute-clock";
 
-/**
- * The family's time zone in the browser, falling back as lib/family-time.ts
- * does on the server: the family's `timezone` setting, else the server's own
- * (/api/time-zone, asked only when the family has none), else -- while that
- * loads -- this device's.
- */
-export function useFamilyTimeZone(): string | undefined {
-  const { data: saved, isSuccess } = useSetting<unknown>(SETTINGS_KEYS.timezone, null);
-  const family = isValidTimeZone(saved) ? saved : null;
-  const { data: server } = useQuery({
-    queryKey: ["server-time-zone"],
-    queryFn: async () => {
-      const res = await fetch("/api/time-zone");
-      if (!res.ok) throw new Error("Failed to load the server's time zone");
-      return ((await res.json()) as { server: string }).server;
-    },
-    staleTime: Infinity,
-    enabled: isSuccess && family === null,
-  });
-  return family ?? (isValidTimeZone(server) ? server : undefined);
-}
+// The family's zone with the server's fallback: one rule for the whole board
+// since #700, defined beside the board's clock.
+export { useFamilyTimeZone };
 
 // On the server, and while hydrating, no time at all: the mood is "normal"
 // until the browser knows its clock, so the two never disagree.

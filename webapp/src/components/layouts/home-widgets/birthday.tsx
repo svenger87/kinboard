@@ -40,7 +40,7 @@ export function BirthdayHomeWidget({ editing }: HomeWidgetProps) {
           <div className="min-w-0 flex-1">
             {/* No birth year stored means no age to announce - see hasBirthYear. */}
             <p className="break-words home-body font-medium leading-snug">
-              {hasBirthYear(b.date) ? t("turnsAge", { name: b.name, age: calculateUpcomingAge(b.date) }) : b.name}
+              {hasBirthYear(b.date) ? t("turnsAge", { name: b.name, age: calculateUpcomingAge(b.date, new Date(today)) }) : b.name}
             </p>
             <p className="home-meta tabular-nums text-muted-foreground">{formatDay(b.date, intlLocale, "dayMonth")}</p>
           </div>

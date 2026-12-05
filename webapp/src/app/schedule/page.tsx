@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { useFamilyDisplayZone } from "@/hooks/use-family-time";
+import { toFamilyWall } from "@/lib/family-wall-time";
 import { motion } from "framer-motion";
 import {
   GraduationCap,
@@ -191,7 +193,10 @@ export default function SchedulePage() {
     t("days.friday"),
   ];
 
-  const [currentTime, setCurrentTime] = useState(new Date());
+  // The family's clock (#700): which day, which week, which lesson is now.
+  const zone = useFamilyDisplayZone();
+  const [tick, setTick] = useState(() => Date.now());
+  const currentTime = useMemo(() => toFamilyWall(tick, zone), [tick, zone]);
   const { data: people, isLoading: loadingPeople } = usePeople();
   const { data: subjects } = useSubjects();
   const { data: packItemsSetting } = useSetting<PackItemConfig[]>("schedule_pack_items", DEFAULT_PACK_ITEMS);
@@ -242,13 +247,13 @@ export default function SchedulePage() {
 
   // Update time every minute
   useEffect(() => {
-    const interval = setInterval(() => setCurrentTime(new Date()), 60000);
+    const interval = setInterval(() => setTick(Date.now()), 60000);
     return () => clearInterval(interval);
   }, []);
 
   // Which days have no school: the same rule (lib/school-day-rule.ts), fed the
   // same rows, as the timetable widget and the server's "school tomorrow".
-  // The device's local date, as the rest of the page uses. The week shown is
+  // The family's date, as the rest of the page uses. The week shown is
   // this one on a weekday and the coming one at the weekend (the one the pack
   // list and the preview already point at), so the breaks start at its Monday
   // and reach as far as the next school day can be.

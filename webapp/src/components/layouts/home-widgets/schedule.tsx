@@ -186,7 +186,7 @@ export function ScheduleHomeWidget({ item, box }: HomeWidgetProps) {
           {step.detail === "compact" && (
             // The subject first: the time gives way to it in a narrow box.
             <span className="ml-auto min-w-0 truncate home-meta tabular-nums text-muted-foreground">
-              {now ? t("remainingMinutes", { minutes: getRemainingMinutes(slot) }) : formatWallClock(slot.start)}
+              {now ? t("remainingMinutes", { minutes: getRemainingMinutes(slot, day.now) }) : formatWallClock(slot.start)}
             </span>
           )}
         </div>
@@ -197,12 +197,12 @@ export function ScheduleHomeWidget({ item, box }: HomeWidgetProps) {
               {now ? `${formatWallClock(slot.start)} - ${formatWallClock(slot.end)}` : formatWallClock(slot.start)}
             </span>
             {slot.room && step.detail === "full" && <span className="truncate">{t("roomLabel", { room: slot.room })}</span>}
-            {now && <span className="ml-auto shrink-0 tabular-nums">{t("remainingMinutes", { minutes: getRemainingMinutes(slot) })}</span>}
+            {now && <span className="ml-auto shrink-0 tabular-nums">{t("remainingMinutes", { minutes: getRemainingMinutes(slot, day.now) })}</span>}
           </div>
         )}
         {now && step.detail !== "compact" && (
           <div className="mt-[0.3em] h-[0.2em] overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-            <div className="h-full rounded-full" style={{ backgroundColor: color, width: `${getPeriodProgress(slot)}%` }} />
+            <div className="h-full rounded-full" style={{ backgroundColor: color, width: `${getPeriodProgress(slot, day.now)}%` }} />
           </div>
         )}
       </div>

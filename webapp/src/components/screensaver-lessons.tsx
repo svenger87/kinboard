@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useFamilyDisplayZone } from "@/hooks/use-family-time";
+import { toFamilyWall } from "@/lib/family-wall-time";
 import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { Backpack, GraduationCap } from "lucide-react";
@@ -16,14 +18,18 @@ import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { DEFAULT_SCHEDULE_WIDGET_SETTINGS, type ScheduleWidgetSettings } from "@/types/widgets";
 import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 
-/** The wall clock, to the minute: which day shows can change at the evening time. */
+/**
+ * The family's wall clock, to the minute (#700): which day shows can change
+ * at the evening time, and that is the family's evening.
+ */
 function useMinute(): Date {
-  const [now, setNow] = useState(() => new Date());
+  const zone = useFamilyDisplayZone();
+  const [tick, setTick] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 60_000);
+    const id = setInterval(() => setTick(Date.now()), 60_000);
     return () => clearInterval(id);
   }, []);
-  return now;
+  return useMemo(() => toFamilyWall(tick, zone), [tick, zone]);
 }
 
 /**
