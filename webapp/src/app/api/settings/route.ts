@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import {
   SECRET_FIELDS,
@@ -123,10 +124,8 @@ export async function GET(request: NextRequest) {
       // the demo overlay.
       return NextResponse.json({ value: null }, { status: 200 });
     }
-    return NextResponse.json(
-      { error: error.message },
-      { status: 500 }
-    );
+    await logApiError("settings GET", error);
+    return apiError("could not load the setting", "internal_error");
   }
 
   if (SECRET_FIELDS[key]) {
@@ -270,10 +269,8 @@ export async function PUT(request: NextRequest) {
     .single();
 
   if (error) {
-    return NextResponse.json(
-      { error: error.message },
-      { status: 500 }
-    );
+    await logApiError("settings PUT", error);
+    return apiError("could not save the setting", "internal_error");
   }
 
   if (SECRET_FIELDS[key]) {
@@ -322,10 +319,8 @@ export async function DELETE(request: NextRequest) {
     .eq("key", key);
 
   if (error) {
-    return NextResponse.json(
-      { error: error.message },
-      { status: 500 }
-    );
+    await logApiError("settings DELETE", error);
+    return apiError("could not delete the setting", "internal_error");
   }
 
   if (SECRET_FIELDS[key]) {

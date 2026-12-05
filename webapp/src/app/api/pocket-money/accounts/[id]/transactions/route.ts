@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import type { PocketMoneyTransactionInsert } from "@/types/database";
 import { familyIdFrom, accountInFamily } from "@/lib/family-scope";
@@ -44,7 +45,10 @@ export async function GET(
     .order("created_at", { ascending: false })
     .limit(limit);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("pocket-money/accounts/[id]/transactions GET", error);
+    return apiError("could not load the transactions", "internal_error");
+  }
   return NextResponse.json({ transactions: data ?? [] });
 }
 
@@ -138,8 +142,8 @@ export async function POST(
     if (booked.error === "not_found") {
       return NextResponse.json({ error: "account not found" }, { status: 404 });
     }
-    console.error("[pocket-money] booking error:", booked.message);
-    return NextResponse.json({ error: booked.message }, { status: 500 });
+    await logApiError("pocket-money/accounts/[id]/transactions POST", booked.message);
+    return apiError("could not book the transaction", "internal_error");
   }
 
   return NextResponse.json(

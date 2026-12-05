@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import type { PocketMoneyWithdrawalRequestInsert } from "@/types/database";
 import type { WithdrawalStatus } from "@/lib/pocket-money/types";
@@ -44,7 +45,10 @@ export async function GET(
   if (status) q = q.eq("status", status as WithdrawalStatus);
   const { data, error } = await q.order("created_at", { ascending: false });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("pocket-money/accounts/[id]/withdrawal-requests GET", error);
+    return apiError("could not load the withdrawal requests", "internal_error");
+  }
   return NextResponse.json({ requests: data ?? [] });
 }
 
@@ -109,6 +113,9 @@ export async function POST(
     .select()
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("pocket-money/accounts/[id]/withdrawal-requests POST", error);
+    return apiError("could not save the withdrawal request", "internal_error");
+  }
   return NextResponse.json({ request: data }, { status: 201 });
 }

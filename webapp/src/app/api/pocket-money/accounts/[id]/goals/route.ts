@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import type { PocketMoneyGoalInsert } from "@/types/database";
 import { familyIdFrom, accountInFamily } from "@/lib/family-scope";
@@ -36,7 +37,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     .is("deleted_at", null)
     .order("position", { ascending: true });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await logApiError("pocket-money/accounts/[id]/goals GET", error);
+    return apiError("could not load the goals", "internal_error");
+  }
   return NextResponse.json({ goals: data ?? [] });
 }
 
@@ -99,8 +103,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq("is_primary", true)
       .not("deleted_at", "is", null);
     if (demoteError) {
-      console.error("[pocket-money] goal demote error:", demoteError);
-      return NextResponse.json({ error: demoteError.message }, { status: 500 });
+      await logApiError("pocket-money/accounts/[id]/goals POST", demoteError);
+      return apiError("could not save the goal", "internal_error");
     }
   }
 
@@ -119,8 +123,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .single();
 
   if (error) {
-    console.error("[pocket-money] goal insert error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await logApiError("pocket-money/accounts/[id]/goals POST", error);
+    return apiError("could not save the goal", "internal_error");
   }
 
   return NextResponse.json({ goal: data }, { status: 201 });
