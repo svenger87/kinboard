@@ -107,13 +107,17 @@ test("retries of one add_pocket_money call arriving together book once", async (
   const ha = await token(["pocket_money:manage"]);
   const before = await bookings();
   const key = `${PREFIX}${STAMP}-same-key`;
+  // "201" for the call that ran, "201 replay" for one that found its stored
+  // answer (it arrived after the first had finished), "409" for one that
+  // found it still running.
   const answers = await Promise.all(Array.from({ length: 8 }, () =>
-    service("add_pocket_money", ha, key, { person_id: childId, amount: 1.5, reason: "dishes" }).then((r) => r.status)));
+    service("add_pocket_money", ha, key, { person_id: childId, amount: 1.5, reason: "dishes" })
+      .then((r) => (r.headers.get("idempotent-replay") === "true" ? `${r.status} replay` : String(r.status)))));
   const after = await bookings();
   expect(after.length - before.length, `answers ${answers.join(",")}`).toBe(1);
-  expect(answers.filter((s) => s === 201)).toHaveLength(1);
-  // The others were told it is running already, and ran nothing.
-  expect(answers.filter((s) => s !== 201).every((s) => s === 409)).toBe(true);
+  expect(answers.filter((s) => s === "201"), `answers ${answers.join(",")}`).toHaveLength(1);
+  // The others were told it is running already, or got its answer back, and ran nothing.
+  expect(answers.filter((s) => s !== "201").every((s) => s === "409" || s === "201 replay"), `answers ${answers.join(",")}`).toBe(true);
   // A later retry gets the stored answer back, and books nothing either.
   const replay = await service("add_pocket_money", ha, key, { person_id: childId, amount: 1.5, reason: "dishes" });
   expect(replay.status).toBe(201);
