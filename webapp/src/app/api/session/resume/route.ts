@@ -6,6 +6,7 @@ import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
 import { reserveAnonymousLimit, reserveLimit, sessionAttemptLimit, clientBucket } from "@/lib/rate-limit";
 import { toClientDevice } from "@/lib/device-columns";
+import { UUID_RE } from "@/lib/uuid";
 
 /**
  * Sign a recognised device back in, without making anyone find the join code.
@@ -29,8 +30,6 @@ import { toClientDevice } from "@/lib/device-columns";
  * An unknown device and a wrong hardware id get the same answer: telling them
  * apart would tell an anonymous caller which device ids exist.
  */
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface ResumeBody {
   device_id?: string;
@@ -73,7 +72,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Not a uuid: no such device, said the same way as any other.
-  if (!UUID.test(deviceId)) {
+  if (!UUID_RE.test(deviceId)) {
     sameSecret(hardwareId, hardwareId);
     return notRecognised();
   }

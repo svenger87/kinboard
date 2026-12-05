@@ -26,6 +26,7 @@ import {
   type EffectPalette,
   type WeatherEffect,
 } from "@/lib/weather-effects";
+import { displayWindToKmh } from "@/lib/weather-units";
 
 /**
  * Weather effects on Home (Settings -> Weather): snow, rain, a storm with
@@ -149,7 +150,7 @@ export function WeatherEffects({
 
   const effects = forced && forced.length > 0 ? forced : preview.length > 0 ? preview : activeEffects(reading, settings, system);
   // How hard the wind blows, against the family's threshold: 1 at it, up to 2.
-  const windKmh = weather ? (system === "imperial" ? weather.windSpeed * 1.609344 : weather.windSpeed) : 0;
+  const windKmh = weather ? displayWindToKmh(weather.windSpeed, system) : 0;
   const gust = effects.includes("wind") ? Math.min(2, Math.max(1, windKmh / Math.max(1, settings.windAtKmh))) : 0;
   // What this screen shows, for the creatures walking below it
   // (stores/home-weather.ts): Home's for Home's floor, the screensaver's for

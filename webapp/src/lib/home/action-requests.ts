@@ -67,6 +67,7 @@ import { decideHomeAction, ENTITY_ID } from "@/lib/home/policy";
 import type { IntegrationScope } from "@/lib/integration-auth";
 import { MAX_ASSISTANT_BOOKING_CENTS, type BookingInput, type BookingResult } from "@/lib/pocket-money/booking";
 import { REWARD_COST_MAX, REWARD_COST_MIN } from "@/lib/pocket-money/points";
+import { UUID_RE } from "@/lib/uuid";
 
 export type ActionStatus = "pending" | "approved" | "denied" | "expired" | "failed" | "done";
 
@@ -137,7 +138,8 @@ export interface ActionResult {
   decided?: "approved" | "declined";
 }
 
-export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The shared row-id check (lib/uuid.ts), under the name this module's importers know it by. */
+export const UUID = UUID_RE;
 
 const MAX_NAME = 200;
 

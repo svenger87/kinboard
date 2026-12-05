@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { safeFetch, BlockedAddressError } from "@/lib/safe-fetch";
 import { hitLimit } from "@/lib/rate-limit";
+import { isUuid } from "@/lib/uuid";
 import { isRemoteImage, keepRemoteImage, KeepImageError, KEEP_IMAGE_USER_AGENT, type KeepImageDeps } from "@/lib/recipe-image-keep";
 
 export const runtime = "nodejs";
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
 
   const body = (await request.json().catch(() => null)) as { id?: unknown; kind?: unknown } | null;
   const recipeId = typeof body?.id === "string" ? body.id : "";
-  if (!/^[0-9a-f-]{36}$/i.test(recipeId)) {
+  if (!isUuid(recipeId)) {
     return NextResponse.json({ error: "id is required" }, { status: 400 });
   }
   const kind: Kind = body?.kind === undefined ? "recipe" : (body.kind as Kind);

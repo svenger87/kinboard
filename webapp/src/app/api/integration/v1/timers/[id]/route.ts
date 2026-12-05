@@ -3,10 +3,9 @@ import { withIntegrationAuth } from "@/lib/integration-route";
 import { destructiveLimitResponse } from "@/lib/integration-limits";
 import { logApiError } from "@/lib/api-error";
 import { stopTimerForAssistant } from "@/lib/timers";
+import { UUID_RE } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * DELETE /api/integration/v1/timers/{id}

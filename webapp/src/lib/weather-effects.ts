@@ -7,7 +7,7 @@
  * switching units never changes what they mean; the settings page shows and
  * takes them in the family's units.
  */
-import type { UnitSystem } from "@/lib/weather-units";
+import { displayTempToCelsius, displayWindToKmh, type UnitSystem } from "@/lib/weather-units";
 
 export const WEATHER_EFFECTS = ["snow", "rain", "storm", "freezing", "wind", "fog", "heat"] as const;
 export type WeatherEffect = (typeof WEATHER_EFFECTS)[number];
@@ -76,10 +76,8 @@ export function normalizeWeatherEffects(value: unknown): WeatherEffectsSettings 
   };
 }
 
-/* Units: the weather arrives in the family's units (°C or °F, km/h or mph). */
-export const toCelsius = (t: number, units: UnitSystem) => (units === "imperial" ? ((t - 32) * 5) / 9 : t);
+/* Units: the weather arrives in the family's units (°C or °F, km/h or mph); lib/weather-units.ts turns it back into metric. */
 export const fromCelsius = (c: number, units: UnitSystem) => (units === "imperial" ? (c * 9) / 5 + 32 : c);
-export const toKmh = (s: number, units: UnitSystem) => (units === "imperial" ? s * 1.609344 : s);
 export const fromKmh = (k: number, units: UnitSystem) => (units === "imperial" ? k / 1.609344 : k);
 
 /** A threshold as the settings page shows it: whole numbers in the family's units (a chance is a percent in any). */
@@ -91,7 +89,7 @@ export function displayThreshold(key: keyof typeof THRESHOLD_BOUNDS, s: WeatherE
 
 /** A threshold typed in the family's units, stored in metric (held to its bounds). */
 export function storedThreshold(key: keyof typeof THRESHOLD_BOUNDS, typed: number, units: UnitSystem): number {
-  const metric = key === "rainChanceAt" ? typed : key === "windAtKmh" ? toKmh(typed, units) : toCelsius(typed, units);
+  const metric = key === "rainChanceAt" ? typed : key === "windAtKmh" ? displayWindToKmh(typed, units) : displayTempToCelsius(typed, units);
   const { min, max } = THRESHOLD_BOUNDS[key];
   return clamp(Math.round(metric * 10) / 10, min, max);
 }
@@ -160,11 +158,11 @@ export function activeEffects(weather: WeatherReading | null | undefined, s: Wea
   if (main === "Mist" || main === "Fog" || main === "Haze") on.add("fog");
   const temp = s.useFeelsLike && finite(weather.feelsLike) ? weather.feelsLike : weather.temp;
   if (finite(temp)) {
-    const c = toCelsius(temp, units);
+    const c = displayTempToCelsius(temp, units);
     if (c <= s.freezingAtC) on.add("freezing");
     if (c >= s.heatAtC) on.add("heat");
   }
-  if (finite(weather.windSpeed) && toKmh(weather.windSpeed, units) >= s.windAtKmh) on.add("wind");
+  if (finite(weather.windSpeed) && displayWindToKmh(weather.windSpeed, units) >= s.windAtKmh) on.add("wind");
   return WEATHER_EFFECTS.filter((e) => on.has(e) && s.effects[e]);
 }
 

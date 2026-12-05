@@ -13,7 +13,7 @@
  * every device (lib/app-start.ts decides what counts as the start).
  */
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { UUID_RE } from "@/lib/uuid";
 
 export type DeviceOwnerPatch = { ok: true; personId: string | null } | { ok: false; error: string };
 
