@@ -6,10 +6,22 @@ import next from "eslint-config-next";
 // memoization across realtime/supabase hooks, etc.) trip these — these are
 // real React anti-patterns but predate React 19 and aren't regressions.
 // The rules below are still off; turning them on, one rule at a time with
-// its violations fixed, is tracked in issue #713.
+// its violations fixed, is tracked in issue #713. Counts when
+// static-components was turned on (December 2026):
+//  - set-state-in-effect: 107 in 83 files. Most are effects that reset or
+//    derive state from props; each fix changes when a component re-renders
+//    and wants its own look and its own specs.
+//  - refs: 17 in 12 files, nearly all the "latest value" ref written during
+//    render (ref.current = value) and read by an effect or a timer. Moving
+//    the write into an effect changes its timing against the effects that
+//    read it.
+//  - preserve-manual-memoization: 14 in 8 files (calendar page, realtime and
+//    presence hooks, pin guard, camera viewer and card, barcode dialog,
+//    birthday ring):
+//    the compiler skips a useMemo/useCallback whose dependencies it cannot
+//    prove; fixing means changing those dependency lists.
 const REACT_19_TODO_RULES = {
   "react-hooks/set-state-in-effect": "off",
-  "react-hooks/static-components": "off",
   "react-hooks/preserve-manual-memoization": "off",
   "react-hooks/refs": "off",
 };

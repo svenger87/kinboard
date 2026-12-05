@@ -67,6 +67,7 @@ const RoomTab = React.memo(function RoomTab({
       }`}
     >
       <div className="relative">
+        {/* eslint-disable-next-line react-hooks/static-components -- iconFor() hands back one of a fixed set of module-level icons, never a new component */}
         <Icon className="size-5" />
         {lightsOn > 0 && (
           <span className="absolute -top-1 -right-1 size-2 bg-state-light rounded-full" />

@@ -259,6 +259,7 @@ export function WeatherModal({ open, onOpenChange }: WeatherModalProps) {
           <div className="flex items-center justify-between">
             <DialogTitle className="flex items-center gap-3">
               <div className="p-2 rounded-xl bg-primary/10">
+                {/* eslint-disable-next-line react-hooks/static-components -- weatherIcon() hands back one of a fixed set of module-level icons, never a new component */}
                 <WeatherIcon className="size-6 text-primary" strokeWidth={1.5} />
               </div>
               <div>
@@ -277,6 +278,7 @@ export function WeatherModal({ open, onOpenChange }: WeatherModalProps) {
               <h3 className="text-sm font-medium text-muted-foreground mb-3">{t("sectionCurrent")}</h3>
               <div className="flex items-center gap-4">
                 <div className="p-3 rounded-xl bg-primary/10">
+                  {/* eslint-disable-next-line react-hooks/static-components -- weatherIcon() hands back one of a fixed set of module-level icons, never a new component */}
                   <WeatherIcon className="size-12 text-primary" strokeWidth={1.5} />
                 </div>
                 <div>

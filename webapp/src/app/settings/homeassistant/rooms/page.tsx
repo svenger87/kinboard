@@ -225,6 +225,7 @@ function RoomCard({
             color: room.color ?? undefined,
           }}
         >
+          {/* eslint-disable-next-line react-hooks/static-components -- iconFor() hands back one of a fixed set of module-level icons, never a new component */}
           <Icon className="size-5" />
         </div>
         <div className="flex-1 min-w-0">

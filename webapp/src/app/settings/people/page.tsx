@@ -234,8 +234,12 @@ export default function PeopleSettingsPage() {
     return "emoji";
   };
 
-  // Avatar picker component
-  const AvatarPicker = () => (
+  // The avatar picker, shared by the add and edit dialogs. Called as a
+  // function, not rendered as a component: one declared inside this
+  // component is a new type on every render, so React remounted it on each
+  // keystroke in the URL field (the field lost focus after every letter)
+  // and put its tabs back to their default.
+  const renderAvatarPicker = () => (
     <div className="flex flex-col gap-3">
       <Label>{t("avatarLabel")}</Label>
       <Tabs defaultValue={getDefaultTab()} className="w-full">
@@ -522,7 +526,7 @@ export default function PeopleSettingsPage() {
                     ))}
                   </div>
                 </div>
-                <AvatarPicker />
+                {renderAvatarPicker()}
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => { setIsAddDialogOpen(false); resetForm(); }} disabled={isSaving}>
@@ -698,7 +702,7 @@ export default function PeopleSettingsPage() {
                               ))}
                             </div>
                           </div>
-                          <AvatarPicker />
+                          {renderAvatarPicker()}
                         </div>
                         <DialogFooter>
                           <Button variant="outline" onClick={() => { setEditingPerson(null); resetForm(); }} disabled={isSaving}>

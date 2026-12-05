@@ -133,6 +133,7 @@ export function SensorDisplayItem({ roomEntity, entity }: SensorDisplayItemProps
           className="p-2 rounded-lg"
           style={{ backgroundColor: `${color}20`, color }}
         >
+          {/* eslint-disable-next-line react-hooks/static-components -- getSensorIcon() hands back one of a fixed set of module-level icons, never a new component */}
           <Icon className="size-4" />
         </div>
 
