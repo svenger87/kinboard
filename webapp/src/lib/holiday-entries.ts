@@ -181,13 +181,15 @@ export function holidayEntries(input: HolidayEntryInput): HolidayEntry[] {
 export function withoutDuplicateHolidays(
   entries: readonly HolidayEntry[],
   events: readonly EventLike[] | null | undefined,
+  // The family's zone (#700); undefined for this device's own.
+  zone?: string,
 ): HolidayEntry[] {
   if (!events || events.length === 0) return [...entries];
   const holidayCalendarDays = new Set<string>();
   const namedDays = new Set<string>();
   for (const event of events) {
-    // An all-day event's own date (#733), else the viewer's day of its start.
-    const day = eventLocalFirstDay(event, undefined);
+    // An all-day event's own date (#733), else the family's day of its start.
+    const day = eventLocalFirstDay(event, zone);
     if (event.calendar?.is_holidays) holidayCalendarDays.add(day);
     namedDays.add(`${day}|${normalizeHolidayName(event.title)}`);
   }

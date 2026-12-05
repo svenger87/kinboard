@@ -20,6 +20,10 @@ import {
 import { useTranslations } from "next-intl";
 import { useTodos, useBirthdays, useSetting, useHolidayEntries } from "@/hooks";
 import { useHomeEvents } from "@/hooks/use-home-data";
+import { useToday } from "@/hooks/use-today";
+import { useFamilyDisplayZone } from "@/hooks/use-family-time";
+import { eventLocalRange } from "@/lib/all-day";
+import { eventCoversDay } from "@/lib/calendar-event";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { toLocalDateKey } from "@/lib/local-date";
 import {
@@ -35,8 +39,8 @@ function parseBirthdayDate(dateStr: string): Date {
   return parseISO(dateStr + "T12:00:00");
 }
 
-function getNextBirthday(date: Date): Date {
-  const today = startOfDay(new Date());
+function getNextBirthday(date: Date, now: Date): Date {
+  const today = startOfDay(now);
   const thisYearBirthday = startOfDay(setYear(date, today.getFullYear()));
   if (differenceInDays(today, thisYearBirthday) > 0) {
     return addYears(thisYearBirthday, 1);
@@ -98,7 +102,10 @@ export function useWeekOverview(shared?: WeekOverviewSource) {
   const dateLocale = useDateFnsLocale();
   const intlLocale = useIntlLocale();
 
-  const today = startOfDay(new Date());
+  // The family's today (#700); every day below is its wall time.
+  const todayMs = useToday();
+  const zone = useFamilyDisplayZone();
+  const today = useMemo(() => new Date(todayMs), [todayMs]);
   const weekEnd = addDays(today, 7);
 
   const startStr = format(today, "yyyy-MM-dd");
@@ -141,17 +148,10 @@ export function useWeekOverview(shared?: WeekOverviewSource) {
     for (let i = 0; i < 7; i++) {
       const day = addDays(today, i);
 
-      // Count events for this day
-      const dayEvents = (events || []).filter((e) => {
-        const eventStart = new Date(e.start_at);
-        const eventEnd = e.end_at ? new Date(e.end_at) : eventStart;
-        // Event spans this day if it starts before end of day and ends after start of day
-        return (
-          isSameDay(eventStart, day) ||
-          isSameDay(eventEnd, day) ||
-          (eventStart < day && eventEnd > day)
-        );
-      });
+      // Count events for this day: the calendar's rule (lib/calendar-event.ts)
+      // on the family's wall time -- an all-day event on its own dates, a
+      // timed one on the family's days, one ending at 00:00 not on the next.
+      const dayEvents = (events || []).filter((e) => eventCoversDay(eventLocalRange(e, zone), day));
 
       // Count todos due this day. A due date is a calendar date and is
       // compared as one: new Date("2026-10-14") is midnight UTC, which west of
@@ -168,7 +168,7 @@ export function useWeekOverview(shared?: WeekOverviewSource) {
       // Check birthdays on this day
       const dayBirthdays = (birthdays || []).filter((b) => {
         if (!b.date) return false;
-        const nextBday = getNextBirthday(parseBirthdayDate(b.date));
+        const nextBday = getNextBirthday(parseBirthdayDate(b.date), today);
         return isSameDay(nextBday, day);
       });
 
@@ -192,7 +192,7 @@ export function useWeekOverview(shared?: WeekOverviewSource) {
       });
     }
     return days;
-  }, [events, todos, birthdays, today, weekEnd, t, dateLocale, tasksAsEvents, holidays]);
+  }, [events, todos, birthdays, today, weekEnd, zone, t, dateLocale, tasksAsEvents, holidays]);
 
   const totalWeekEvents = weekDays.reduce((acc, d) => acc + d.totalItems, 0);
   const weekHasHoliday = holidays.length > 0;

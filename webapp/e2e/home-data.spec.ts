@@ -21,7 +21,7 @@ test("the window is today and the next fourteen days, the Events widget's own", 
   const today = startOfDay(new Date(2026, 10, 23)).getTime();
   // What upcoming-events.tsx computed before it read the shared window: the
   // strings are the query key, so they must not move by a character.
-  expect(homeEventWindow(today)).toEqual({
+  expect(homeEventWindow(today, undefined)).toEqual({
     startDate: new Date(today).toISOString(),
     endDate: endOfDay(addDays(new Date(today), 14)).toISOString(),
   });
@@ -30,12 +30,12 @@ test("the window is today and the next fourteen days, the Events widget's own", 
 
 test("any moment of a day gives the same window, so the key holds all day", () => {
   const morning = new Date(2026, 10, 23, 0, 0, 0, 0);
-  const window = homeEventWindow(morning.getTime());
+  const window = homeEventWindow(morning.getTime(), undefined);
   for (const at of [new Date(2026, 10, 23, 7, 30), new Date(2026, 10, 23, 23, 59, 59, 999)]) {
-    expect(homeEventWindow(at)).toEqual(window);
+    expect(homeEventWindow(at, undefined)).toEqual(window);
   }
   // …and the next day a new one.
-  expect(homeEventWindow(new Date(2026, 10, 24, 0, 0, 0, 1)).startDate).not.toBe(window.startDate);
+  expect(homeEventWindow(new Date(2026, 10, 24, 0, 0, 0, 1), undefined).startDate).not.toBe(window.startDate);
 });
 
 test("a shorter view cut from the fortnight keeps exactly the events that overlap it", () => {
@@ -50,13 +50,13 @@ test("a shorter view cut from the fortnight keeps exactly the events that overla
   ];
   const from = startOfDay(new Date(2026, 10, 23));
   // Same rule as the server's (start <= to, end >= from), boundaries included.
-  expect(eventsOverlapping(events, from, endOfDay(from)).map((e) => e.id)).toEqual(["overnight-into-today", "today", "no-end-today"]);
-  expect(eventsOverlapping(events, from, endOfDay(addDays(from, 7))).map((e) => e.id)).toEqual([
+  expect(eventsOverlapping(events, from, endOfDay(from), undefined).map((e) => e.id)).toEqual(["overnight-into-today", "today", "no-end-today"]);
+  expect(eventsOverlapping(events, from, endOfDay(addDays(from, 7)), undefined).map((e) => e.id)).toEqual([
     "overnight-into-today", "today", "no-end-today", "last-day-of-week",
   ]);
   const touching = [{ id: "ends-at-from", start_at: day(22, 23), end_at: from.toISOString() }];
-  expect(eventsOverlapping(touching, from, endOfDay(from))).toHaveLength(1);
-  expect(eventsOverlapping(null, from, endOfDay(from))).toEqual([]);
+  expect(eventsOverlapping(touching, from, endOfDay(from), undefined)).toHaveLength(1);
+  expect(eventsOverlapping(null, from, endOfDay(from), undefined)).toEqual([]);
 });
 
 test("the built-in Home needs every shared query; a hidden widget's query stays off", () => {
@@ -96,4 +96,20 @@ test("useHomeData reads the widgets' own queries, so it adds no request", () => 
   expect(hook).toContain('useHomeEvents({ enabled: want("events") })');
   // No timers or polling of its own (RFC-022 §6, the Pi).
   expect(hook).not.toMatch(/refetchInterval|setInterval|setTimeout/);
+});
+
+test("on the family's clock (#700): a Berlin family's fortnight and its days, on any device", () => {
+  // The family's today as its wall time: midnight of 4 December on the wall.
+  const today = new Date(2026, 11, 4).getTime();
+  expect(homeEventWindow(today, "Europe/Berlin")).toEqual({
+    startDate: "2026-12-03T23:00:00.000Z",
+    endDate: "2026-12-18T22:59:59.999Z",
+  });
+  // 23:30 on the 3rd and 00:15 on the 4th, Berlin time: only the second is on the 4th.
+  const events = [
+    { id: "late", start_at: "2026-12-03T22:30:00Z", end_at: "2026-12-03T22:50:00Z" },
+    { id: "early", start_at: "2026-12-03T23:15:00Z", end_at: "2026-12-03T23:45:00Z" },
+  ];
+  const from = new Date(today);
+  expect(eventsOverlapping(events, from, endOfDay(from), "Europe/Berlin").map((e) => e.id)).toEqual(["early"]);
 });

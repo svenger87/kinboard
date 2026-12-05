@@ -2,6 +2,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from "@pla
 import { execFileSync } from "node:child_process";
 import { createThrowawayFamily, deleteThrowawayFamily, gotoAfterJoin } from "./throwaway-family";
 import { dbContainer } from "./whole-database";
+import { zonedWallTimeToUtc } from "../src/lib/integration-event-input";
 
 /**
  * The board shows the family's time on every device (#700), against a
@@ -9,8 +10,8 @@ import { dbContainer } from "./whole-database";
  * Berlin, in Los Angeles and in Auckland, must show every event on the same
  * day at the same clock time -- the events at 23:30 and 00:15 Berlin time
  * that change day elsewhere, and one on the morning Berlin moves to summer
- * time -- and the same day as today. A time typed into the event dialog in
- * Los Angeles is Berlin time.
+ * time -- and the same day as today, on the calendar page and on Home. A
+ * time typed into the event dialog in Los Angeles is Berlin time.
  *
  * Needs FAMILY_CODE (a running stack) and a server that lets a new family in
  * (TIEDENWERK_ALLOW_NEW_FAMILIES=true, see throwaway-family.ts).
@@ -81,116 +82,177 @@ async function weekColumnOf(page: Page, element: ReturnType<Page["locator"]>): P
 test.describe("the family's time on every device", () => {
   test.skip(!FAMILY_CODE, "needs a running stack");
   test.use({ serviceWorkers: "block" });
-  test.describe.configure({ timeout: 1_200_000 });
+  // One family for the four tests (made again if a failure restarts the
+  // worker); each can be run alone with -g.
+  test.describe.configure({ timeout: 600_000 });
 
-  test("week and month views, the day panel and the event dialog show Berlin time in Berlin, Los Angeles and Auckland", async ({ page, browser, baseURL }, testInfo) => {
-    const familyName = `probe-family-time-${Date.now()}`;
-    await page.context().addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL ?? "http://localhost:3000" }]);
-    await page.goto("/join", { waitUntil: "domcontentloaded" });
-    const familyId = await createThrowawayFamily(page, familyName);
-    try {
-      psql(`INSERT INTO settings (family_id, key, value) VALUES ('${familyId}', 'timezone', '"${ZONE}"'::jsonb)
-            ON CONFLICT (family_id, key) DO UPDATE SET value = EXCLUDED.value`);
-      const calendarId = psql(`INSERT INTO calendars (family_id, name, color) VALUES ('${familyId}', 'Probe calendar', '#3b82f6') RETURNING id`).split("\n")[0];
-      for (const e of EVENTS) {
-        psql(`INSERT INTO events (calendar_id, title, start_at, end_at, all_day) VALUES ('${calendarId}', '${e.title}', '${e.start}', '${e.end}', false)`);
-      }
-      await gotoAfterJoin(page, "/calendar");
+  let owner: BrowserContext;
+  let ownerPage: Page;
+  let familyId = "";
+  let familyName = "";
+  let calendarId = "";
 
-      const seen: Record<string, string[]> = {};
-      for (const zone of VIEWERS) {
-        const { context, page: p } = await viewer(browser, page.context(), zone, baseURL);
-        const lines: string[] = [];
-        try {
-          // Week view of 3-4 December, and the week of 29 March.
-          for (const date of ["2026-12-03", "2026-03-29"]) {
-            await openCalendar(p, `/calendar?date=${date}`, "Week");
-            for (const e of EVENTS.filter((ev) => ev.start.slice(0, 7) === date.slice(0, 7))) {
-              const block = p.locator(`[aria-label^="${e.title}, "]`).first();
-              await expect(block).toBeVisible({ timeout: 90_000 });
-              // The grid can still be settling (scrolling to the hours, the headers'
-              // layout): ask until the block sits under a day's header.
-              let column = "";
-              await expect.poll(async () => (column = await weekColumnOf(p, block)), { timeout: 20_000 }).not.toMatch(/^(no column|not drawn)$/);
-              lines.push(`week ${e.title}: ${await block.getAttribute("aria-label")} in ${column}`);
-            }
-          }
-          // Month view of December: each event in its own day's cell, and today is the 4th.
-          await openCalendar(p, "/calendar?date=2026-12-03", "Month");
-          for (const e of EVENTS.slice(0, 3)) {
-            const cell = p.locator(`button[aria-label^="${e.day}"]`).locator("xpath=..");
-            await expect(cell.getByText(e.title).first()).toBeVisible({ timeout: 30_000 });
-            lines.push(`month ${e.title}: in ${e.day}`);
-          }
-          for (const day of ["Thursday, December 3rd, 2026", "Friday, December 4th, 2026"]) {
-            const cls = (await p.locator(`button[aria-label^="${day}"]`).locator("xpath=..").getAttribute("class")) ?? "";
-            lines.push(`month today ${day}: ${cls.includes("ring-primary bg-primary") ? "yes" : "no"}`);
-          }
-          // The day panel of the 4th lists the 00:15 and the noon event, not 23:30.
-          await openCalendar(p, "/calendar?date=2026-12-04", "Month");
-          await expect(p.getByText("Probe noon").first()).toBeVisible({ timeout: 30_000 });
-          const panel = p.locator("h2", { hasText: "Friday, December 4" }).locator("xpath=ancestor::div[contains(@class, 'h-full')][1]");
-          await expect(panel.getByText("Probe noon").first()).toBeVisible({ timeout: 30_000 });
-          for (const t of ["Probe late", "Probe early", "Probe noon"]) {
-            lines.push(`panel 4th ${t}: ${(await panel.getByText(t, { exact: true }).count()) > 0 ? "listed" : "absent"}`);
-          }
-          // Whose time it is, on a device whose own clock differs.
-          lines.push(`hint: ${(await p.getByText("Family time: Europe/Berlin").count()) > 0 ? "shown" : "none"}`);
-        } finally {
-          await context.close();
-        }
-        seen[zone] = lines;
-      }
+  test.beforeAll(async ({ browser, baseURL }) => {
+    test.setTimeout(300_000);
+    owner = await browser.newContext({ locale: "en-US", serviceWorkers: "block", baseURL });
+    await owner.addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL ?? "http://localhost:3000" }]);
+    ownerPage = await owner.newPage();
+    familyName = `probe-family-time-${Date.now()}`;
+    await ownerPage.goto("/join", { waitUntil: "domcontentloaded" });
+    familyId = await createThrowawayFamily(ownerPage, familyName);
+    psql(`INSERT INTO settings (family_id, key, value) VALUES ('${familyId}', 'timezone', '"${ZONE}"'::jsonb)
+          ON CONFLICT (family_id, key) DO UPDATE SET value = EXCLUDED.value`);
+    calendarId = psql(`INSERT INTO calendars (family_id, name, color) VALUES ('${familyId}', 'Probe calendar', '#3b82f6') RETURNING id`).split("\n")[0];
+    for (const e of EVENTS) {
+      psql(`INSERT INTO events (calendar_id, title, start_at, end_at, all_day) VALUES ('${calendarId}', '${e.title}', '${e.start}', '${e.end}', false)`);
+    }
+    // For Home and the screensaver, looked at on the real clock: 23:30 today
+    // and 00:15 tomorrow, Berlin time -- two days in Berlin, one afternoon
+    // in Los Angeles, the next late morning in Auckland.
+    const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(Date.now());
+    const todayNumber = Date.parse(`${todayKey}T00:00:00Z`) / 86_400_000;
+    for (const [title, day, minutes] of [["Probe tonight", todayNumber, 23 * 60 + 30], ["Probe after midnight", todayNumber + 1, 15]] as const) {
+      const start = zonedWallTimeToUtc(day, minutes * 60_000, ZONE);
+      psql(`INSERT INTO events (calendar_id, title, start_at, end_at, all_day) VALUES ('${calendarId}', '${title}', '${start.toISOString()}', '${new Date(start.getTime() + 20 * 60_000).toISOString()}', false)`);
+    }
+    await gotoAfterJoin(ownerPage, "/calendar");
+  });
 
-      // Berlin is right...
-      const berlin = seen["Europe/Berlin"];
-      for (const e of EVENTS) expect(berlin).toContain(`week ${e.title}: ${e.title}, ${e.from} - ${e.to} in ${e.day}`);
-      expect(berlin).toContain("month today Friday, December 4th, 2026: yes");
-      expect(berlin).toContain("month today Thursday, December 3rd, 2026: no");
-      expect(berlin).toContain("panel 4th Probe late: absent");
-      expect(berlin).toContain("panel 4th Probe early: listed");
-      expect(berlin).toContain("hint: none");
-      // ... and every other zone shows the same, bar the hint.
-      for (const zone of VIEWERS.slice(1)) {
-        expect(seen[zone].filter((l) => !l.startsWith("hint:")), zone).toEqual(berlin.filter((l) => !l.startsWith("hint:")));
-        expect(seen[zone], zone).toContain("hint: shown");
-      }
+  test.afterAll(async () => {
+    if (familyId) await deleteThrowawayFamily(ownerPage, familyId, familyName);
+    await owner?.close();
+  });
 
-      // Portrait and landscape household screens, seen from Los Angeles, to
-      // look at. On the real clock: a fixed one stops the page's transitions
-      // half-way, and the week of 3-4 December is asked for by date anyway.
-      {
-        const { context, page: shot } = await viewer(browser, page.context(), "America/Los_Angeles", baseURL, false);
-        try {
-          for (const [name, width, height] of [["portrait", 1080, 1920], ["landscape", 1920, 1080]] as const) {
-            await shot.setViewportSize({ width, height });
-            await openCalendar(shot, "/calendar?date=2026-12-03", "Week");
-            await expect(shot.locator('[aria-label^="Probe early, "]').first()).toBeVisible({ timeout: 120_000 });
-            await shot.waitForTimeout(1500);
-            await shot.screenshot({ path: testInfo.outputPath(`calendar-la-${name}.png`) });
-          }
-        } finally {
-          await context.close();
-        }
-      }
-
-      // A time typed in Los Angeles is Berlin time: 23:30 on the family's today, the 4th.
-      const { context, page: la } = await viewer(browser, page.context(), "America/Los_Angeles", baseURL);
+  test("week and month views and the day panel show Berlin time in Berlin, Los Angeles and Auckland", async ({ browser, baseURL }) => {
+    const seen: Record<string, string[]> = {};
+    for (const zone of VIEWERS) {
+      const { context, page: p } = await viewer(browser, owner, zone, baseURL);
+      const lines: string[] = [];
       try {
-        await openCalendar(la, "/calendar", "Week");
-        await la.getByRole("button", { name: "Event", exact: true }).click({ timeout: 60_000 });
-        await la.locator("#title").fill("Probe typed");
-        await la.locator('input[type="time"]').first().fill("23:30");
-        await la.locator('input[type="time"]').nth(1).fill("23:45");
-        await la.getByRole("button", { name: "Create event" }).click({ timeout: 30_000 });
-        await expect(la.getByRole("dialog")).toHaveCount(0, { timeout: 15_000 });
+        // Week view of 3-4 December, and the week of 29 March.
+        for (const date of ["2026-12-03", "2026-03-29"]) {
+          await openCalendar(p, `/calendar?date=${date}`, "Week");
+          for (const e of EVENTS.filter((ev) => ev.start.slice(0, 7) === date.slice(0, 7))) {
+            const block = p.locator(`[aria-label^="${e.title}, "]`).first();
+            await expect(block).toBeVisible({ timeout: 90_000 });
+            // The grid can still be settling (scrolling to the hours, the headers'
+            // layout): ask until the block sits under a day's header.
+            let column = "";
+            await expect.poll(async () => (column = await weekColumnOf(p, block)), { timeout: 20_000 }).not.toMatch(/^(no column|not drawn)$/);
+            lines.push(`week ${e.title}: ${await block.getAttribute("aria-label")} in ${column}`);
+          }
+        }
+        // Month view of December: each event in its own day's cell, and today is the 4th.
+        await openCalendar(p, "/calendar?date=2026-12-03", "Month");
+        for (const e of EVENTS.slice(0, 3)) {
+          const cell = p.locator(`button[aria-label^="${e.day}"]`).locator("xpath=..");
+          await expect(cell.getByText(e.title).first()).toBeVisible({ timeout: 30_000 });
+          lines.push(`month ${e.title}: in ${e.day}`);
+        }
+        for (const day of ["Thursday, December 3rd, 2026", "Friday, December 4th, 2026"]) {
+          const cls = (await p.locator(`button[aria-label^="${day}"]`).locator("xpath=..").getAttribute("class")) ?? "";
+          lines.push(`month today ${day}: ${cls.includes("ring-primary bg-primary") ? "yes" : "no"}`);
+        }
+        // The day panel of the 4th lists the 00:15 and the noon event, not 23:30.
+        await openCalendar(p, "/calendar?date=2026-12-04", "Month");
+        await expect(p.getByText("Probe noon").first()).toBeVisible({ timeout: 30_000 });
+        const panel = p.locator("h2", { hasText: "Friday, December 4" }).locator("xpath=ancestor::div[contains(@class, 'h-full')][1]");
+        await expect(panel.getByText("Probe noon").first()).toBeVisible({ timeout: 30_000 });
+        for (const t of ["Probe late", "Probe early", "Probe noon"]) {
+          lines.push(`panel 4th ${t}: ${(await panel.getByText(t, { exact: true }).count()) > 0 ? "listed" : "absent"}`);
+        }
+        // Whose time it is, on a device whose own clock differs.
+        lines.push(`hint: ${(await p.getByText("Family time: Europe/Berlin").count()) > 0 ? "shown" : "none"}`);
       } finally {
         await context.close();
       }
-      expect(psql(`SELECT to_char(start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI') FROM events WHERE calendar_id = '${calendarId}' AND title = 'Probe typed'`))
-        .toBe("2026-12-04T22:30");
-    } finally {
-      await deleteThrowawayFamily(page, familyId, familyName);
+      seen[zone] = lines;
     }
+
+    // Berlin is right...
+    const berlin = seen["Europe/Berlin"];
+    for (const e of EVENTS) expect(berlin).toContain(`week ${e.title}: ${e.title}, ${e.from} - ${e.to} in ${e.day}`);
+    expect(berlin).toContain("month today Friday, December 4th, 2026: yes");
+    expect(berlin).toContain("month today Thursday, December 3rd, 2026: no");
+    expect(berlin).toContain("panel 4th Probe late: absent");
+    expect(berlin).toContain("panel 4th Probe early: listed");
+    expect(berlin).toContain("hint: none");
+    // ... and every other zone shows the same, bar the hint.
+    for (const zone of VIEWERS.slice(1)) {
+      expect(seen[zone].filter((l) => !l.startsWith("hint:")), zone).toEqual(berlin.filter((l) => !l.startsWith("hint:")));
+      expect(seen[zone], zone).toContain("hint: shown");
+    }
+  });
+
+  test("Home and the screensaver show Berlin's clock, days and times in every zone", async ({ browser, baseURL }) => {
+    // On the real clock: Home's device session does not survive a clock set
+    // back before it was made. The two events of beforeAll are 23:30 today and
+    // 00:15 tomorrow in Berlin; a device's own clock would put both on one
+    // afternoon in Los Angeles (14:30, 15:15) and one late morning in Auckland.
+    const berlinClock = (at: number) => new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+    for (const zone of VIEWERS) {
+      const { context, page: p } = await viewer(browser, owner, zone, baseURL, false);
+      try {
+        await p.goto("/", { waitUntil: "domcontentloaded" });
+        await expect(p.getByText("Probe after midnight").first()).toBeVisible({ timeout: 90_000 });
+        const body = (await p.locator("body").innerText()).replace(/\s+/g, " ");
+        expect(body, `${zone} Home events`).toMatch(/Today 23:30 Probe tonight Tomorrow 00:15 Probe after midnight/i);
+        // The clock's date line: Berlin's day (in Auckland it is often already the next one).
+        const berlinDate = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, weekday: "long", month: "long", day: "numeric" }).format(Date.now());
+        expect(body.toLowerCase(), `${zone} Home date`).toContain(berlinDate.toLowerCase());
+        const before = Date.now();
+        const shown = (await p.locator("time.clock-glow").first().innerText()).replace(/\s+/g, "");
+        expect([berlinClock(before), berlinClock(Date.now())], `${zone} Home clock`).toContain(shown);
+
+        await p.goto("/settings/screensaver", { waitUntil: "domcontentloaded" });
+        await p.locator("#screensaver-preview").click({ timeout: 90_000 });
+        await expect(p.getByText("Probe after midnight").first()).toBeVisible({ timeout: 60_000 });
+        const saverText = (await p.locator("body").innerText()).replace(/\s+/g, " ");
+        expect(saverText, `${zone} screensaver events`).toMatch(/Probe tonight Today, 23:30 Probe after midnight Tomorrow, 00:15/i);
+        expect(saverText.toLowerCase(), `${zone} screensaver date`).toContain(new Intl.DateTimeFormat("en-US", { timeZone: ZONE, weekday: "long", month: "long", day: "numeric" }).format(Date.now()).toLowerCase());
+      } finally {
+        await context.close();
+      }
+    }
+  });
+
+  test("portrait and landscape screens from Los Angeles, to look at", async ({ browser, baseURL }, testInfo) => {
+    // Portrait and landscape household screens, seen from Los Angeles, to
+    // look at. On the real clock: a fixed one stops the page's transitions
+    // half-way, and the week of 3-4 December is asked for by date anyway.
+    const { context, page: shot } = await viewer(browser, owner, "America/Los_Angeles", baseURL, false);
+    try {
+      for (const [name, width, height] of [["portrait", 1080, 1920], ["landscape", 1920, 1080]] as const) {
+        await shot.setViewportSize({ width, height });
+        await openCalendar(shot, "/calendar?date=2026-12-03", "Week");
+        await expect(shot.locator('[aria-label^="Probe early, "]').first()).toBeVisible({ timeout: 120_000 });
+        await shot.waitForTimeout(1500);
+        await shot.screenshot({ path: testInfo.outputPath(`calendar-la-${name}.png`) });
+        await shot.goto("/", { waitUntil: "domcontentloaded" });
+        await expect(shot.getByText("Probe after midnight").first()).toBeVisible({ timeout: 120_000 });
+        await shot.waitForTimeout(1500);
+        await shot.screenshot({ path: testInfo.outputPath(`home-la-${name}.png`) });
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("a time typed in Los Angeles is Berlin time", async ({ browser, baseURL }) => {
+    // A time typed in Los Angeles is Berlin time: 23:30 on the family's today, the 4th.
+    const { context, page: la } = await viewer(browser, owner, "America/Los_Angeles", baseURL);
+    try {
+      await openCalendar(la, "/calendar", "Week");
+      await la.getByRole("button", { name: "Event", exact: true }).click({ timeout: 60_000 });
+      await la.locator("#title").fill("Probe typed");
+      await la.locator('input[type="time"]').first().fill("23:30");
+      await la.locator('input[type="time"]').nth(1).fill("23:45");
+      await la.getByRole("button", { name: "Create event" }).click({ timeout: 30_000 });
+      await expect(la.getByRole("dialog")).toHaveCount(0, { timeout: 15_000 });
+    } finally {
+      await context.close();
+    }
+    expect(psql(`SELECT to_char(start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI') FROM events WHERE calendar_id = '${calendarId}' AND title = 'Probe typed'`))
+      .toBe("2026-12-04T22:30");
   });
 });

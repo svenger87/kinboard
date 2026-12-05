@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import Link from "next/link";
-import { addDays, isSameDay } from "date-fns";
+import { addDays, endOfDay, isSameDay } from "date-fns";
 import { useTranslations } from "next-intl";
 import { Calendar, ChevronRight } from "lucide-react";
 import { ListBox } from "@/components/layouts/list-box";
@@ -18,6 +18,8 @@ import { HOME_TARGET_H, HomeCard, HomeEmptyLine } from "./frame";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
 import { eventLocalRange } from "@/lib/all-day";
+import { familyNow } from "@/lib/family-wall-time";
+import { HOME_EVENT_DAYS } from "@/lib/home-data";
 
 interface Row {
   id: string;
@@ -45,12 +47,15 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
   const tLayouts = useTranslations("components.layouts");
   const intlLocale = useIntlLocale();
   const { formatTime } = useTimeFormat();
-  const { today, eventWindow, events, eventsLoading, eventsError, todos, people } = useHomeDataContext();
-  const { startDate, endDate } = eventWindow;
+  const { today, zone, events, eventsLoading, eventsError, todos, people } = useHomeDataContext();
+  // Home's window as the family's wall time (#700): its today and the end of
+  // the fortnight (lib/home-data.ts).
+  const windowStart = useMemo(() => new Date(today), [today]);
+  const windowEnd = useMemo(() => endOfDay(addDays(windowStart, HOME_EVENT_DAYS)), [windowStart]);
 
   // The same holidays the Events card lists, from the same window.
-  const todayKey = toLocalDateKey(new Date(today));
-  const { entries: holidays } = useHolidayEntries(todayKey, toLocalDateKey(new Date(endDate)), events, { eventList: true });
+  const todayKey = toLocalDateKey(windowStart);
+  const { entries: holidays } = useHolidayEntries(todayKey, toLocalDateKey(windowEnd), events, { eventList: true });
 
   const rows = useMemo<Row[]>(() => {
     const calendarRows = (events || [])
@@ -62,7 +67,7 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
           id: event.id,
           title: event.title,
           // An all-day event on its own date (#733).
-          start: eventLocalRange(event, undefined).start,
+          start: eventLocalRange(event, zone).start,
           color: person?.color || event.calendar?.color || "#3b82f6",
           allDay: event.all_day ?? false,
           holiday: false,
@@ -88,9 +93,10 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
     const taskRows = eventTaskOccurrences(
       todos ?? [],
       people ?? [],
-      new Date(startDate),
-      new Date(endDate),
+      windowStart,
+      windowEnd,
       "hsl(var(--muted-foreground))",
+      familyNow(zone),
     ).map((o) => ({
       id: o.id,
       title: o.personName
@@ -112,7 +118,7 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
           : formatDay(r.start, intlLocale, "longWeekdayDayMonth"),
     );
     return sorted.map((r, i) => ({ ...r, dayLabel: i === 0 || labels[i - 1] !== labels[i] ? labels[i] : null }));
-  }, [events, people, holidays, todos, startDate, endDate, todayKey, t, tCalendar, today, intlLocale]);
+  }, [events, people, holidays, todos, windowStart, windowEnd, zone, todayKey, t, tCalendar, today, intlLocale]);
 
   const moreLabel = useCallback((count: number) => tLayouts("more", { count }), [tLayouts]);
   const renderMore = useCallback(

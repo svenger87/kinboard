@@ -9,7 +9,7 @@ import { nextEventLine } from "@/lib/next-event-line";
 import { isScreensaverNight } from "@/lib/screensaver-night";
 import { useCreatureBedtime, useFamilyTimeZone } from "@/hooks/use-creature-mood";
 import { useFamilyStore } from "@/stores/family-store";
-import { format, differenceInDays, setYear, addYears, isToday, isTomorrow, addDays, startOfDay, endOfDay, parseISO } from "date-fns";
+import { format, differenceInDays, setYear, addYears, isSameDay, addDays, startOfDay, endOfDay, parseISO } from "date-fns";
 import { type Locale } from "date-fns/locale";
 import { entryListDay, HOLIDAY_COLOR, keyToDate } from "@/lib/holiday-entries";
 import { toLocalDateKey } from "@/lib/local-date";
@@ -21,6 +21,8 @@ import { photoTakenDateLabel } from "@/lib/photo-info";
 import { PhotoBlobCache, PhotoRotation, type LoadedPhoto, type PhotoLoader } from "@/lib/screensaver-photo-cache";
 import type { ScreensaverPhoto } from "@/hooks/use-photo-source";
 import { eventLocalRange } from "@/lib/all-day";
+import { useFamilyDisplayZone } from "@/hooks/use-family-time";
+import { fromFamilyWall } from "@/lib/family-wall-time";
 
 /** Delay before cleaning up old blob URLs, allowing animations to finish (ms) */
 const BLOB_CLEANUP_DELAY = 2500;
@@ -64,15 +66,19 @@ export function formatEventTime(
   // Passed in rather than read here: this is a module-level helper, so it
   // can't call the hook that knows the household's 24-hour setting.
   formatTime: (value: Date | string | number) => string,
+  // The family's today (#700): `start` is the family's wall time, and so is this.
+  today: Date,
 ): string {
+  const onToday = (d: Date) => isSameDay(d, today);
+  const onTomorrow = (d: Date) => isSameDay(d, addDays(today, 1));
   if (allDay) {
-    if (isToday(start)) return labels.today;
-    if (isTomorrow(start)) return labels.tomorrow;
+    if (onToday(start)) return labels.today;
+    if (onTomorrow(start)) return labels.tomorrow;
     return format(start, "EEE", { locale: dateLocale });
   }
   const timeStr = formatTime(start);
-  if (isToday(start)) return `${labels.today}, ${timeStr}`;
-  if (isTomorrow(start)) return `${labels.tomorrow}, ${timeStr}`;
+  if (onToday(start)) return `${labels.today}, ${timeStr}`;
+  if (onTomorrow(start)) return `${labels.tomorrow}, ${timeStr}`;
   return `${format(start, "EEE", { locale: dateLocale })}, ${formatTime(start)}`;
 }
 
@@ -177,11 +183,12 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
   // Update clock every 60 seconds - screensaver only shows hours:minutes, not seconds
   // Without the second argument this defaulted to 24-hour, so the screensaver
   // ignored the household's setting entirely (issue #198).
-  const { hours, minutes, date } = useClock(60000, use24Hour);
+  // `date` is the family's wall time (shown), `instant` the moment (compared).
+  const { hours, minutes, date, instant } = useClock(60000, use24Hour);
   // Night (RFC-021 §3.4): during the family's bedtime, a dim clock alone.
   const familyTimeZone = useFamilyTimeZone();
   const bedtime = useCreatureBedtime();
-  const nightNow = isScreensaverNight(screensaverSettings.night, date, familyTimeZone, bedtime);
+  const nightNow = isScreensaverNight(screensaverSettings.night, instant, familyTimeZone, bedtime);
   // The photo on screen and the one fading out, each with the picture and
   // the photo it was loaded for (lib/screensaver-photo-cache.ts), so what
   // the information line says always belongs to what is shown — however
@@ -204,20 +211,22 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
   // follow the day. Nothing unmounts a screensaver, so without this it would
   // still be asking for the week it started in a week later.
   const today = useToday();
+  const displayZone = useFamilyDisplayZone();
 
-  // Get events for the next 7 days
+  // Get events for the next 7 days of the family's (#700): the window's
+  // ends are its wall times, asked for as the instants they name.
   const { startDate, endDate } = useMemo(() => {
     const start = new Date(today); // useToday() is already start-of-day
     return {
-      startDate: start.toISOString(),
-      endDate: endOfDay(addDays(start, 7)).toISOString(),
+      startDate: fromFamilyWall(start, displayZone).toISOString(),
+      endDate: fromFamilyWall(endOfDay(addDays(start, 7)), displayZone).toISOString(),
     };
-  }, [today]);
+  }, [today, displayZone]);
   const { data: events } = useEvents(startDate, endDate);
   // Public and school holidays in the same window, behind the calendar's
   // holiday switch; one a holiday calendar already lists is not listed twice.
   const todayKey = toLocalDateKey(new Date(today));
-  const { entries: holidays } = useHolidayEntries(todayKey, toLocalDateKey(new Date(endDate)), events, { eventList: true });
+  const { entries: holidays } = useHolidayEntries(todayKey, toLocalDateKey(endOfDay(addDays(new Date(today), 7))), events, { eventList: true });
 
   // Fetch photos from configured source (Immich or Unsplash)
   const { photos: sourcePhotos, isLoading: photosLoading } = usePhotoSource();
@@ -503,7 +512,7 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
           id: event.id,
           title: event.title,
           // An all-day event on its own date (#733).
-          start: eventLocalRange(event, undefined).start,
+          start: eventLocalRange(event, displayZone).start,
           allDay: event.all_day ?? false,
           location: event.location,
           color: person?.color || event.calendar?.color || "#3b82f6",
@@ -517,12 +526,13 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
     // Holidays first, so on a tie the sort (stable) keeps them ahead.
     return [...holidayItems, ...eventItems]
       .sort((a, b) => a.start.getTime() - b.start.getTime());
-  }, [events, people, holidays, todayKey, intlLocale]);
+  }, [events, people, holidays, todayKey, intlLocale, displayZone]);
   // The built-in lists the first few; a layout's list as many as fit its box.
   const upcomingEvents = useMemo(() => eventsAhead.slice(0, eventCount), [eventsAhead, eventCount]);
 
   // In the hour before an event that starts at a time, one line under the
-  // date (RFC-021 §3.2). `date` is the clock's, so it moves on the minute.
+  // date (RFC-021 §3.2). `instant` is the clock's, so it moves on the
+  // minute; minutes until a start are the same in every zone.
   const soon = useMemo(() => {
     if (!showNextEvent) return null;
     return nextEventLine(
@@ -532,10 +542,10 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
         allDay: e.all_day ?? false,
         personId: e.person_id || e.calendar?.person_id || null,
       })),
-      date,
+      instant,
       people ?? [],
     );
-  }, [showNextEvent, events, date, people]);
+  }, [showNextEvent, events, instant, people]);
 
   return {
     hours,

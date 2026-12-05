@@ -23,10 +23,10 @@ const keyOf = (e: Entry) => e.id;
 export function WasteCollectionHomeWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("wasteCollectionWidget");
   const { formatTime } = useTimeFormat();
-  const { events, eventsError, today } = useHomeDataContext();
+  const { events, eventsError, today, zone } = useHomeDataContext();
   const labels = useWasteLabels();
   const dayLabel = useWasteDayLabel();
-  const entries = useMemo(() => wasteCollections(events, today), [events, today]);
+  const entries = useMemo(() => wasteCollections(events, today, zone), [events, today, zone]);
 
   const renderItem = (e: Entry) => {
     const presentation = WASTE_PRESENTATION[e.wasteType.id];

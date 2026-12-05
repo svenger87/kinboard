@@ -23,12 +23,12 @@ import type { HomeWidgetProps } from "./shared";
  * instead of asked for again.
  */
 export function HomeFamilyMembersWidget({ box, editing }: HomeWidgetProps) {
-  const { events, today, people } = useHomeDataContext();
+  const { events, today, zone, people } = useHomeDataContext();
   const week = useMemo(() => {
     const start = new Date(today);
     // Always an array: left undefined, FamilyMembers would ask for its own week.
-    return eventsOverlapping(events, start, endOfDay(addDays(start, 7)));
-  }, [events, today]);
+    return eventsOverlapping(events, start, endOfDay(addDays(start, 7)), zone);
+  }, [events, today, zone]);
 
   const root = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);

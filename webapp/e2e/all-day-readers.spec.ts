@@ -72,9 +72,9 @@ test("calendar views, day panel and Home: the event is drawn on its dates on thi
     // Home's window cut: on each covered local day, not on the day after.
     const dayStart = (d: string) => new Date(`${d}T00:00:00`);
     const dayEnd = (d: string) => new Date(`${d}T23:59:59.999`);
-    if (homeEventsOverlapping([c.row], dayStart(c.first), dayEnd(c.first)).length !== 1) wrong.push(`${c.label}: not on its first day`);
-    if (homeEventsOverlapping([c.row], dayStart(addDays(c.last, 1)), dayEnd(addDays(c.last, 1))).length !== 0) wrong.push(`${c.label}: on the day after`);
-    if (homeEventsOverlapping([c.row], dayStart(addDays(c.first, -1)), dayEnd(addDays(c.first, -1))).length !== 0) wrong.push(`${c.label}: on the day before`);
+    if (homeEventsOverlapping([c.row], dayStart(c.first), dayEnd(c.first), undefined).length !== 1) wrong.push(`${c.label}: not on its first day`);
+    if (homeEventsOverlapping([c.row], dayStart(addDays(c.last, 1)), dayEnd(addDays(c.last, 1)), undefined).length !== 0) wrong.push(`${c.label}: on the day after`);
+    if (homeEventsOverlapping([c.row], dayStart(addDays(c.first, -1)), dayEnd(addDays(c.first, -1)), undefined).length !== 0) wrong.push(`${c.label}: on the day before`);
   }
   expect(wrong).toEqual([]);
 });

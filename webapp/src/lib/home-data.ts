@@ -6,6 +6,7 @@
  */
 import { addDays, endOfDay } from "date-fns";
 import { eventLocalRange } from "@/lib/all-day";
+import { fromFamilyWall } from "@/lib/family-wall-time";
 
 /**
  * Days after today that Home's events cover: the Events widget's fortnight,
@@ -16,24 +17,26 @@ import { eventLocalRange } from "@/lib/all-day";
 export const HOME_EVENT_DAYS = 14;
 
 export interface HomeEventWindow {
-  /** Start of the local day, as an ISO instant. */
+  /** Start of the family's day, as an ISO instant. */
   startDate: string;
-  /** End of the local day HOME_EVENT_DAYS later, as an ISO instant. */
+  /** End of the family's day HOME_EVENT_DAYS later, as an ISO instant. */
   endDate: string;
 }
 
 /**
- * The events window for a local day, `today` being any moment of it (a
- * `useToday()` value is its start). The strings are the query key: every Home
- * widget that asks for this window shares one request and one refetch per
- * change, so the strings must come out identical for the whole day.
+ * The events window for the family's day, `today` being any moment of it as
+ * the family's wall time (a `useToday()` value is its start), `zone` the
+ * family's zone or undefined for this device's (lib/family-wall-time.ts). The
+ * strings are the query key: every Home widget that asks for this window
+ * shares one request and one refetch per change, so the strings must come
+ * out identical for the whole day.
  */
-export function homeEventWindow(today: number | Date): HomeEventWindow {
+export function homeEventWindow(today: number | Date, zone: string | undefined): HomeEventWindow {
   const start = new Date(today);
   start.setHours(0, 0, 0, 0);
   return {
-    startDate: start.toISOString(),
-    endDate: endOfDay(addDays(start, HOME_EVENT_DAYS)).toISOString(),
+    startDate: fromFamilyWall(start, zone).toISOString(),
+    endDate: fromFamilyWall(endOfDay(addDays(start, HOME_EVENT_DAYS)), zone).toISOString(),
   };
 }
 
@@ -49,15 +52,22 @@ interface Timed {
  * The events that overlap `[from, to]`, by the rule the events query applies
  * on the server (starts no later than `to`, ends no earlier than `from`), so a
  * widget cutting a shorter window from Home's fortnight gets exactly the rows
- * its own request would have returned. Order is kept.
+ * its own request would have returned. Order is kept. `from` and `to` are the
+ * family's wall time, `zone` its zone (lib/family-wall-time.ts).
  */
-export function eventsOverlapping<T extends Timed>(events: readonly T[] | null | undefined, from: Date, to: Date): T[] {
+export function eventsOverlapping<T extends Timed>(
+  events: readonly T[] | null | undefined,
+  from: Date,
+  to: Date,
+  zone: string | undefined,
+): T[] {
   if (!events) return [];
   const lo = from.getTime();
   const hi = to.getTime();
   return events.filter((event) => {
-    // An all-day event over its own dates, on this screen's days (#733).
-    const range = eventLocalRange(event, undefined);
+    // An all-day event over its own dates (#733), a timed one at the
+    // family's wall time (#700).
+    const range = eventLocalRange(event, zone);
     return range.start.getTime() <= hi && range.end.getTime() >= lo;
   });
 }

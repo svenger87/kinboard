@@ -2,27 +2,31 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { startOfDay, endOfDay, isAfter } from "date-fns";
+import { startOfDay, endOfDay } from "date-fns";
 import { useTranslations } from "next-intl";
 import { AlertCircle } from "lucide-react";
 import { useEvents, usePeople } from "@/hooks";
 import { TodayStripPill } from "@/components/today-strip-pill";
 import { useTimeFormat } from "@/hooks/use-time-format";
+import { useFamilyDisplayZone } from "@/hooks/use-family-time";
+import { fromFamilyWall, toFamilyWall } from "@/lib/family-wall-time";
 
 export function TodayStrip() {
   const { formatTime } = useTimeFormat();
   const t = useTranslations("todayStrip");
 
-  // Recompute "today" every minute so a kiosk display stays correct past midnight
+  // Recompute "today" every minute so a kiosk display stays correct past
+  // midnight -- the family's today (#700), asked for as the instants it spans.
+  const zone = useFamilyDisplayZone();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(id);
   }, []);
 
-  const today = now;
-  const startISO = useMemo(() => startOfDay(today).toISOString(), [today]);
-  const endISO = useMemo(() => endOfDay(today).toISOString(), [today]);
+  const today = useMemo(() => toFamilyWall(now, zone), [now, zone]);
+  const startISO = useMemo(() => fromFamilyWall(startOfDay(today), zone).toISOString(), [today, zone]);
+  const endISO = useMemo(() => fromFamilyWall(endOfDay(today), zone).toISOString(), [today, zone]);
 
   const { data: events, isError, isLoading } = useEvents(startISO, endISO);
   const { data: people } = usePeople();
@@ -33,10 +37,10 @@ export function TodayStrip() {
       (events || [])
         .filter((e) => !e.calendar?.is_waste_collection)
         .filter((e) => {
-          const end = e.end_at ? new Date(e.end_at) : new Date(e.start_at);
-          return isAfter(end, new Date());
+          // Instants: whether it has ended is the same in every zone.
+          return Date.parse(e.end_at ?? e.start_at) > now.getTime();
         }),
-    [events]
+    [events, now]
   );
 
   const colorFor = (e: (typeof todayEvents)[number]) => {
@@ -49,7 +53,7 @@ export function TodayStrip() {
     () =>
       todayEvents
         .filter((e) => !e.all_day)
-        .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()),
+        .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at)),
     [todayEvents]
   );
 
@@ -85,7 +89,7 @@ export function TodayStrip() {
         timedToday.map((e) => (
           <TodayStripPill
             key={e.id}
-            time={formatTime(new Date(e.start_at))}
+            time={formatTime(toFamilyWall(e.start_at, zone))}
             title={e.title}
             color={colorFor(e)}
           />

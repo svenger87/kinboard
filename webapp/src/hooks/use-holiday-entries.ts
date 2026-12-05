@@ -7,6 +7,7 @@ import { useHolidayRegion } from "./use-holiday-region";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { DEFAULT_CALENDAR_DISPLAY, type CalendarDisplaySettings } from "@/lib/calendar-markers";
 import { holidayLabel } from "@/lib/holidays/label";
+import { useFamilyDisplayZone } from "./use-family-time";
 import {
   holidayEntries,
   withoutDuplicateHolidays,
@@ -77,7 +78,9 @@ export function useHolidayEntries(
       }),
     [listed, region, schoolRows, fromKey, toKey, locale, tHolidays],
   );
-  const entries = useMemo(() => withoutDuplicateHolidays(all, events), [all, events]);
+  // An event's day is the family's (#700), as the lists show it.
+  const zone = useFamilyDisplayZone();
+  const entries = useMemo(() => withoutDuplicateHolidays(all, events, zone), [all, events, zone]);
 
   return { enabled: listed, entries };
 }

@@ -23,7 +23,10 @@ export interface ClockNow {
   hours: string;
   minutes: string;
   seconds: string;
+  /** Now on the family's clock, for showing (hooks/use-clock.ts, #700). */
   date: Date;
+  /** Now as an instant, for comparing with other instants. */
+  instant: Date;
   use24Hour: boolean;
 }
 
@@ -43,10 +46,10 @@ interface ClockProviderProps {
 export function ClockProvider({ showSeconds = false, children }: ClockProviderProps) {
   const { use24Hour } = useTimeFormat();
   // Only update every second if showing seconds, otherwise every minute
-  const { hours, minutes, seconds, date } = useClock(showSeconds ? 1000 : 60000, use24Hour);
+  const { hours, minutes, seconds, date, instant } = useClock(showSeconds ? 1000 : 60000, use24Hour);
   const now = useMemo(
-    () => ({ hours, minutes, seconds, date, use24Hour }),
-    [hours, minutes, seconds, date, use24Hour],
+    () => ({ hours, minutes, seconds, date, instant, use24Hour }),
+    [hours, minutes, seconds, date, instant, use24Hour],
   );
   return <ClockContext.Provider value={now}>{children}</ClockContext.Provider>;
 }
@@ -103,7 +106,7 @@ const secondsSizeClasses = {
 function ClockTimeFace({ showSeconds = false, size = "xl", now }: ClockTimeProps & { now: ClockNow }) {
   const t = useTranslations("clock");
   const dateLocale = useDateFnsLocale();
-  const { hours, minutes, seconds, date, use24Hour } = now;
+  const { hours, minutes, seconds, date, instant, use24Hour } = now;
   // Locale-aware: a French install shouldn't be handed an English "PM".
   const meridiem = use24Hour ? null : format(date, "a", { locale: dateLocale });
 
@@ -130,7 +133,7 @@ function ClockTimeFace({ showSeconds = false, size = "xl", now }: ClockTimeProps
           })}
         >
           <time
-            dateTime={date.toISOString()}
+            dateTime={instant.toISOString()}
             className="flex items-baseline clock-glow"
           >
             <span

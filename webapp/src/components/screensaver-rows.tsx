@@ -10,6 +10,7 @@ import { calculateUpcomingAge, formatEventTime } from "@/hooks/use-screensaver-d
 import { PersonAvatar } from "@/components/person-avatar";
 import { hasBirthYear } from "@/lib/birthday";
 import { useTimeFormat } from "@/hooks/use-time-format";
+import { useToday } from "@/hooks/use-today";
 import { LIST_MORE_CLASS } from "@/components/layouts/list-box";
 import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatNumber } from "@/i18n/format-number";
@@ -47,6 +48,8 @@ export function useEventWhen() {
   const t = useTranslations("components.screensaver");
   const dateLocale = useDateFnsLocale();
   const { formatTime } = useTimeFormat();
+  // The family's today (#700); the event's start is the family's wall time too.
+  const today = useToday();
   return useCallback(
     (event: Pick<ScreensaverEvent, "start" | "allDay">) =>
       formatEventTime(
@@ -55,8 +58,9 @@ export function useEventWhen() {
         { today: t("eventToday"), tomorrow: t("eventTomorrow") },
         dateLocale,
         formatTime,
+        new Date(today),
       ),
-    [t, dateLocale, formatTime],
+    [t, dateLocale, formatTime, today],
   );
 }
 

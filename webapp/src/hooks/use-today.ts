@@ -1,13 +1,21 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { startOfDay, addDays } from "date-fns";
+import { useFamilyDisplayZone } from "@/hooks/use-family-time";
+import { familyToday, msUntilFamilyMidnight } from "@/lib/family-wall-time";
 
 /**
- * Returns the start-of-day timestamp (ms) for the local "today" and re-renders
- * the consumer when the calendar day changes — at the next local midnight, and
- * on tab/device wake (`visibilitychange`/`focus`), since a sleeping kiosk or
- * phone won't reliably fire a midnight timer.
+ * The family's today: the start of its current day as a wall time
+ * (lib/family-wall-time.ts) in ms, and a re-render of the consumer when that
+ * day changes -- at the family's next midnight, and on tab/device wake
+ * (`visibilitychange`/`focus`), since a sleeping kiosk or phone won't
+ * reliably fire a midnight timer. Without a family zone (useFamilyDisplayZone)
+ * it is this device's today, as it always was.
+ *
+ * The one source of "today" for Home, the screensaver, the nav badge and the
+ * widgets (#700): a tablet in another zone shows the family's day. Read it
+ * with local getters (`new Date(today)`, toLocalDateKey); to ask the database
+ * for it, turn it back into an instant with fromFamilyWall.
  *
  * Use the returned value in the dependency list of any date-relative
  * computation (`daysUntil`, `isToday`, `isPast`, badge counts) so those values
@@ -15,27 +23,26 @@ import { startOfDay, addDays } from "date-fns";
  * reload. The value only changes across midnight, so it won't cause churn.
  */
 export function useToday(): number {
-  const [day, setDay] = useState(() => startOfDay(new Date()).getTime());
+  const zone = useFamilyDisplayZone();
+  const [day, setDay] = useState(() => familyToday(zone).getTime());
 
   useEffect(() => {
     let timeoutId: ReturnType<typeof setTimeout>;
 
     const sync = () => {
-      const d = startOfDay(new Date()).getTime();
+      const d = familyToday(zone).getTime();
       setDay((prev) => (prev !== d ? d : prev));
     };
 
     const schedule = () => {
-      const now = new Date();
-      // True next local midnight (DST-safe via date-fns, not now + 24h).
-      const next = startOfDay(addDays(now, 1)).getTime();
-      const ms = Math.max(1000, next - now.getTime());
       timeoutId = setTimeout(() => {
         sync();
         schedule();
-      }, ms);
+      }, msUntilFamilyMidnight(zone));
     };
 
+    // The zone arrives after the first render: today may have moved with it.
+    sync();
     schedule();
     document.addEventListener("visibilitychange", sync);
     window.addEventListener("focus", sync);
@@ -44,7 +51,7 @@ export function useToday(): number {
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("focus", sync);
     };
-  }, []);
+  }, [zone]);
 
   return day;
 }
