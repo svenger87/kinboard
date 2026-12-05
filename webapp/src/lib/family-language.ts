@@ -74,7 +74,7 @@ export async function familyContentLanguage(
   familyId: string,
   db: ReturnType<typeof createAdminClient> = createAdminClient(),
 ): Promise<Locale> {
-  const { data, error } = await (db as any)
+  const { data, error } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
@@ -105,7 +105,7 @@ export async function familyContentLanguages(
   const saved = new Map<string, { locale?: unknown; region?: unknown }>();
   for (let i = 0; i < ids.length; i += LANGUAGE_BATCH) {
     const chunk = ids.slice(i, i + LANGUAGE_BATCH);
-    const { data, error } = await (db as any)
+    const { data, error } = await db
       .from("settings")
       .select("family_id, key, value")
       .in("family_id", chunk)

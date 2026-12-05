@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/db/server";
+import { asJson } from "@/lib/db/json";
 
 /**
  * CalDAV username/password storage.
@@ -35,7 +36,7 @@ export async function getCaldavCredentials(
 ): Promise<CaldavCredentials | null> {
   const supabase = createAdminClient();
 
-  const { data } = await (supabase as any)
+  const { data } = await supabase
     .from("integration_secrets")
     .select("value")
     .eq("family_id", familyId)
@@ -54,11 +55,11 @@ export async function saveCaldavCredentials(
 ): Promise<void> {
   const supabase = createAdminClient();
 
-  const { error } = await (supabase as any).from("integration_secrets").upsert(
+  const { error } = await supabase.from("integration_secrets").upsert(
     {
       family_id: familyId,
       key: caldavSecretKey(calendarId),
-      value: credentials,
+      value: asJson(credentials),
       updated_at: new Date().toISOString(),
     },
     { onConflict: "family_id,key" },
@@ -79,7 +80,7 @@ export async function deleteCaldavCredentials(
 ): Promise<void> {
   const supabase = createAdminClient();
 
-  const { error } = await (supabase as any)
+  const { error } = await supabase
     .from("integration_secrets")
     .delete()
     .eq("family_id", familyId)

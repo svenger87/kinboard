@@ -64,7 +64,7 @@ export async function requestServerLocale(
   let region: string | null = null;
   if (familyId) {
     try {
-      const { data, error } = await (db as any)
+      const { data, error } = await db
         .from("settings")
         .select("key, value")
         .eq("family_id", familyId)

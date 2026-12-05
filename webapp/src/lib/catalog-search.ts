@@ -221,7 +221,7 @@ export async function searchCatalog({
 
       // Search family-specific and global items
        
-      const { data: localItems, error } = await (supabase as any)
+      const { data: localItems, error } = await supabase
         .from("item_catalog")
         .select("*")
         .or(`family_id.eq.${familyId},family_id.is.null`)

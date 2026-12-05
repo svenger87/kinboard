@@ -80,7 +80,7 @@ export async function collectSignals(
 async function familyTimeZone(familyId: string): Promise<string | null> {
   try {
     const supabase = createAdminClient();
-    const { data } = await (supabase as any)
+    const { data } = await supabase
       .from("settings")
       .select("value")
       .eq("family_id", familyId)
@@ -103,7 +103,7 @@ async function familyTimeZone(familyId: string): Promise<string | null> {
 async function fetchEvents(familyId: string, now: Date): Promise<SignalEvent[]> {
   const supabase = createAdminClient();
 
-  const { data: calendars } = await (supabase as any)
+  const { data: calendars } = await supabase
     .from("calendars")
     .select("id")
     .eq("family_id", familyId)
@@ -117,7 +117,7 @@ async function fetchEvents(familyId: string, now: Date): Promise<SignalEvent[]> 
   const from = new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString();
   const to = new Date(now.getTime() + 2 * DAY_MS).toISOString();
 
-  const { data } = await (supabase as any)
+  const { data } = await supabase
     .from("events")
     .select("id, title, start_at, end_at, all_day, location, person_id")
     .in("calendar_id", calendarIds)
@@ -143,7 +143,7 @@ async function fetchEvents(familyId: string, now: Date): Promise<SignalEvent[]> 
 
 async function fetchTodos(familyId: string): Promise<SignalTodo[]> {
   const supabase = createAdminClient();
-  const { data } = await (supabase as any)
+  const { data } = await supabase
     .from("todos")
     .select("id, title, due_date, completed, person_id")
     .eq("family_id", familyId)
@@ -231,14 +231,16 @@ async function fetchLessons(familyId: string): Promise<SignalLesson[]> {
 async function fetchPackItems(familyId: string): Promise<PackItemConfig[]> {
   try {
     const supabase = createAdminClient();
-    const { data } = await (supabase as any)
+    const { data } = await supabase
       .from("settings")
       .select("value")
       .eq("family_id", familyId)
       .eq("key", PACK_ITEMS_SETTING_KEY)
       .maybeSingle();
     const value = data?.value;
-    return Array.isArray(value) && value.length > 0 ? value : DEFAULT_PACK_ITEMS;
+    // The settings page writes this list in PackItemConfig's shape; it is
+    // read back as written, unvalidated, as it always was.
+    return Array.isArray(value) && value.length > 0 ? (value as unknown as PackItemConfig[]) : DEFAULT_PACK_ITEMS;
   } catch {
     return DEFAULT_PACK_ITEMS;
   }
@@ -247,7 +249,7 @@ async function fetchPackItems(familyId: string): Promise<PackItemConfig[]> {
 async function fetchMeals(familyId: string, now: Date): Promise<SignalMeal[]> {
   const supabase = createAdminClient();
 
-  const { data: plans } = await (supabase as any)
+  const { data: plans } = await supabase
     .from("meal_plans")
     .select("id")
     .eq("family_id", familyId);
@@ -257,7 +259,7 @@ async function fetchMeals(familyId: string, now: Date): Promise<SignalMeal[]> {
   const from = new Date(now.getTime() - DAY_MS).toISOString().slice(0, 10);
   const to = new Date(now.getTime() + 3 * DAY_MS).toISOString().slice(0, 10);
 
-  const { data } = await (supabase as any)
+  const { data } = await supabase
     .from("meal_plan_entries")
     .select("date, meal_type, note, recipe_id, recipes(title)")
     .in("meal_plan_id", planIds)
@@ -280,7 +282,7 @@ async function fetchBirthdays(
   timeZone: string
 ): Promise<SignalBirthday[]> {
   const supabase = createAdminClient();
-  const { data } = await (supabase as any)
+  const { data } = await supabase
     .from("birthdays")
     .select("id, name, date")
     .eq("family_id", familyId)
@@ -318,7 +320,7 @@ function localDate(instant: Date, timeZone: string): Date {
 
 async function fetchShoppingCount(familyId: string): Promise<number> {
   const supabase = createAdminClient();
-  const { count } = await (supabase as any)
+  const { count } = await supabase
     .from("shopping_items")
     .select("id", { head: true, count: "exact" })
     .eq("family_id", familyId)
@@ -336,7 +338,7 @@ async function peopleNames(familyId: string): Promise<Map<string, string>> {
   if (cached) return cached;
 
   const supabase = createAdminClient();
-  const { data } = await (supabase as any)
+  const { data } = await supabase
     .from("people")
     .select("id, name")
     .eq("family_id", familyId);
