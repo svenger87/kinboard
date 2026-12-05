@@ -36,14 +36,15 @@ export async function PUT(request: NextRequest) {
   const standard = after.every((v, i) => v === TIER_THRESHOLDS_POINTS[i]);
 
   const familyId = auth.session.familyId;
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   try {
     const before = await growthPointsFor(db, familyId);
     const [{ data: creatures, error: cErr }, { data: accounts, error: aErr }] = await Promise.all([
       db.from("creatures").select("person_id, grows_with, best_tier").eq("family_id", familyId),
       db.from("pocket_money_accounts").select("person_id, balance_cents").eq("family_id", familyId),
     ]);
-    if (cErr || aErr) throw new Error((cErr ?? aErr).message);
+    const readError = cErr ?? aErr;
+    if (readError) throw new Error(readError.message);
     const growing: GrowingCreature[] = [];
     for (const c of (creatures ?? []) as Array<{ person_id: string; grows_with: string; best_tier: number | null }>) {
       const { data: totals, error } = await db.rpc("point_person_totals", { p_family_id: familyId, p_person_id: c.person_id });

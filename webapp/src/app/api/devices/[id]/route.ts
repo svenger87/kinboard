@@ -45,7 +45,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!UUID.test(id)) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   const familyId = auth.session.familyId;
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
 
   if (parsed.personId !== null) {
     const { data: person, error: personErr } = await db
@@ -102,7 +102,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
 
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const self = auth.session.deviceId !== null && auth.session.deviceId.toLowerCase() === id.toLowerCase();
   let needsPin = !self;
   if (self) {

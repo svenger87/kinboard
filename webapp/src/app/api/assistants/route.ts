@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     const locked = await requireSettingsUnlock(auth.session);
     if (locked) return locked;
 
-    const supabase = createAdminClient() as any;
+    const supabase = createAdminClient();
     const { error } = await supabase.from("settings").upsert(
       { family_id: familyId, key: SETTINGS_KEYS.assistantsEnabled, value: enabled, updated_at: new Date().toISOString() },
       { onConflict: "family_id,key" },

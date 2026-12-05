@@ -36,7 +36,7 @@ export async function DELETE(request: NextRequest) {
   const supabase = createAdminClient();
 
 
-  const { data: family, error: fetchError } = await (supabase as any)
+  const { data: family, error: fetchError } = await supabase
     .from("families")
     .select("id, name")
     .eq("id", family_id)

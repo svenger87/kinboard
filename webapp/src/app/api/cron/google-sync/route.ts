@@ -105,7 +105,7 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
         expiry_date: newTokens.expiry_date,
       });
 
-      await (supabase as any)
+      await supabase
         .from("settings")
         .update({
           value: refreshedPublicValue,
@@ -127,7 +127,7 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
         needs_reauth: invalidGrant ? true : (settings.needs_reauth ?? false),
       });
 
-      await (supabase as any)
+      await supabase
         .from("settings")
         .update({
           value: refreshFailedPublicValue,
@@ -162,7 +162,7 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
       needs_reauth: false,
     });
 
-    await (supabase as any)
+    await supabase
       .from("settings")
       .update({
         value: syncedPublicValue,
@@ -191,7 +191,7 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
       auto_sync_error: errorMessage,
     });
 
-    await (supabase as any)
+    await supabase
       .from("settings")
       .update({
         value: errorPublicValue,
@@ -216,7 +216,7 @@ export async function POST(request: NextRequest) {
 
   // Get all families with auto_sync enabled
    
-  const { data: settingsRows, error } = await (supabase as any)
+  const { data: settingsRows, error } = await supabase
     .from("settings")
     .select("family_id, value")
     .eq("key", "google_calendar");
@@ -231,8 +231,8 @@ export async function POST(request: NextRequest) {
   // access-token presence check happens per-family in syncFamilyCalendar
   // (via getMergedSetting) — families with no stored token still show up
   // here but fail fast there with "No access token".
-  const familiesToSync = (settingsRows || []).filter((row: { value: GoogleCalendarSettings }) => {
-    const settings = row.value as GoogleCalendarSettings;
+  const familiesToSync = (settingsRows || []).filter((row) => {
+    const settings = row.value as GoogleCalendarSettings | null;
     return settings?.auto_sync === true;
   });
 

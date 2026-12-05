@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     // "Today" for a picked-weekday task is the family's day: its timezone
     // setting when it has one (as the attention engine reads it), else the
     // server's own clock.
-    const { data: timeZoneSetting } = await (supabase as any)
+    const { data: timeZoneSetting } = await supabase
       .from("settings")
       .select("value")
       .eq("family_id", familyId)

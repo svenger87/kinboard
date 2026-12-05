@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("camera_takeovers")
     .select("family_id, camera_id, device_ids, started_at, ends_at")
     .eq("family_id", familyId)

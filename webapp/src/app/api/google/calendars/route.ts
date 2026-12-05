@@ -54,7 +54,7 @@ async function getOAuth2Client(familyId: string) {
 
       const supabase = createAdminClient();
 
-      await (supabase as any)
+      await supabase
         .from("settings")
         .update({
           value: publicValue,
@@ -151,7 +151,7 @@ export async function POST(request: NextRequest) {
 
   // Get current settings - use type assertion to bypass Supabase's strict typing
    
-  const { data: settings } = await (supabase as any)
+  const { data: settings } = await supabase
     .from("settings")
     .select("value")
     .eq("family_id", family_id)
@@ -167,7 +167,7 @@ export async function POST(request: NextRequest) {
 
   // Update enabled calendars
    
-  const { error } = await (supabase as any)
+  const { error } = await supabase
     .from("settings")
     .update({
       value: {
