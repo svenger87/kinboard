@@ -1,4 +1,5 @@
 import type { EventWithCalendar } from "@/hooks/use-supabase-queries";
+import { eventLocalRange } from "@/lib/all-day";
 
 /**
  * An event as the calendar draws it: the Calendar page and the Calendar
@@ -38,11 +39,15 @@ export function toCalendarEvent(
 ): CalendarEvent {
   const personId = event.person_id || event.calendar?.person_id;
   const person = personId ? people?.find((p) => p.id === personId) : undefined;
+  // An all-day event is drawn on its own dates (#733): the viewer's midnight
+  // of the first day to the end of the last, so every local-day rule below
+  // lands on those dates on any screen in any zone.
+  const range = eventLocalRange(event);
   return {
     id: event.id,
     title: event.title,
-    start: new Date(event.start_at),
-    end: new Date(event.end_at),
+    start: range.start,
+    end: range.end,
     allDay: event.all_day ?? false,
     color: person?.color || event.calendar?.color || "#3b82f6",
     location: event.location || undefined,

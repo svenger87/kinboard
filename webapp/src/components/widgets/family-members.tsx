@@ -41,6 +41,7 @@ import { toLocalDateKey } from "@/lib/local-date";
 import { useFestivalLook } from "@/hooks/use-festival";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
+import { eventLocalRange } from "@/lib/all-day";
 
 /** An events row as the events query returns it, with its calendar. */
 type EventWithCalendar = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
@@ -133,7 +134,8 @@ export function FamilyMembers({ className = "", events: givenEvents, variant = "
 
   // Filter to only show events that haven't ended yet
   const upcomingEvents = events?.filter((e) => {
-    const eventEnd = e.end_at ? new Date(e.end_at) : new Date(e.start_at);
+    // An all-day event lasts to the end of its last date (#733).
+    const eventEnd = eventLocalRange(e).end;
     return isAfter(eventEnd, new Date());
   });
 

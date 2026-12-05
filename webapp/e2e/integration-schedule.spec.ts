@@ -18,6 +18,7 @@ import {
 import { familyDays } from "../src/lib/family-time";
 import { readSchedule } from "../src/lib/integration-schedule";
 import { codeOnly } from "./source-helpers";
+import { seedStoredDays } from "./helpers/stored-days";
 
 /**
  * RFC-012 task 6: the school timetable for assistants, and the summary's
@@ -44,6 +45,8 @@ type Row = Record<string, unknown>;
 type Filter = [op: "eq" | "in" | "isnull" | "lte" | "gte" | "or", column: string, value?: unknown];
 
 function fakeDb(tables: Record<string, Row[]>) {
+  // As the database stores them: every all-day row with its dates (#733).
+  seedStoredDays(tables.events, TZ);
   const queries: Array<{ table: string; filters: Filter[] }> = [];
   let failOn: string | null = null;
 

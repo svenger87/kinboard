@@ -20,6 +20,7 @@ import { formatDay } from "@/lib/format-day";
 import { photoTakenDateLabel } from "@/lib/photo-info";
 import { PhotoBlobCache, PhotoRotation, type LoadedPhoto, type PhotoLoader } from "@/lib/screensaver-photo-cache";
 import type { ScreensaverPhoto } from "@/hooks/use-photo-source";
+import { eventLocalRange } from "@/lib/all-day";
 
 /** Delay before cleaning up old blob URLs, allowing animations to finish (ms) */
 const BLOB_CLEANUP_DELAY = 2500;
@@ -501,7 +502,8 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
         return {
           id: event.id,
           title: event.title,
-          start: new Date(event.start_at),
+          // An all-day event on its own date (#733).
+          start: eventLocalRange(event).start,
           allDay: event.all_day ?? false,
           location: event.location,
           color: person?.color || event.calendar?.color || "#3b82f6",

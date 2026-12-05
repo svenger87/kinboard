@@ -5,6 +5,7 @@
  * `hooks/use-home-data.ts` runs the queries; this file decides them.
  */
 import { addDays, endOfDay } from "date-fns";
+import { eventLocalRange } from "@/lib/all-day";
 
 /**
  * Days after today that Home's events cover: the Events widget's fortnight,
@@ -39,6 +40,9 @@ export function homeEventWindow(today: number | Date): HomeEventWindow {
 interface Timed {
   start_at: string;
   end_at?: string | null;
+  all_day?: boolean | null;
+  starts_on?: string | null;
+  ends_on?: string | null;
 }
 
 /**
@@ -52,9 +56,9 @@ export function eventsOverlapping<T extends Timed>(events: readonly T[] | null |
   const lo = from.getTime();
   const hi = to.getTime();
   return events.filter((event) => {
-    const start = new Date(event.start_at).getTime();
-    const end = new Date(event.end_at ?? event.start_at).getTime();
-    return start <= hi && end >= lo;
+    // An all-day event over its own dates, on this screen's days (#733).
+    const range = eventLocalRange(event);
+    return range.start.getTime() <= hi && range.end.getTime() >= lo;
   });
 }
 

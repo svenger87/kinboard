@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** What the response shows: the same shape POST answers with. */
-const RESPONSE_COLUMNS = ["id", "calendar_id", "title", "description", "start_at", "end_at", "all_day", "location", "person_id"] as const;
+const RESPONSE_COLUMNS = ["id", "calendar_id", "title", "description", "start_at", "end_at", "all_day", "starts_on", "ends_on", "location", "person_id"] as const;
 
 /**
  * PATCH/DELETE /api/integration/v1/calendar/events/{id}

@@ -62,6 +62,8 @@ interface EventRow {
   start_at: string;
   end_at: string;
   all_day: boolean;
+  starts_on: string | null;
+  ends_on: string | null;
   caldav_href: string | null;
   caldav_etag: string | null;
 }
@@ -75,6 +77,8 @@ function toExportEvent(row: EventRow): ExportEvent {
     start_at: row.start_at,
     end_at: row.end_at,
     all_day: row.all_day,
+    starts_on: row.starts_on,
+    ends_on: row.ends_on,
   };
 }
 
@@ -151,7 +155,7 @@ function errorResponse(err: unknown, operation: string): NextResponse {
 }
 
 const EVENT_COLUMNS =
-  "id, calendar_id, google_event_id, title, description, location, start_at, end_at, all_day, caldav_href, caldav_etag";
+  "id, calendar_id, google_event_id, title, description, location, start_at, end_at, all_day, starts_on, ends_on, caldav_href, caldav_etag";
 
 /**
  * PUT a brand-new resource for an event that has no server-side identity

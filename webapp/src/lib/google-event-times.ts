@@ -27,13 +27,21 @@ export interface GoogleEventTime {
  * (lib/ics-export.ts). Taking the UTC date instead put every all-day event
  * written from a board east of UTC on the day before.
  */
-export function googleEventStart(startAt: string, allDay: boolean, timeZone: string): GoogleEventTime {
-  return allDay ? { date: allDayStartDate(startAt, timeZone) } : { dateTime: startAt, timeZone };
+export function googleEventStart(startAt: string, allDay: boolean, timeZone: string, startsOn?: unknown): GoogleEventTime {
+  if (!allDay) return { dateTime: startAt, timeZone };
+  // The event's own first day when the caller has it (#733); the instant,
+  // read in the family's zone, only for a caller that does not send it.
+  return { date: isDay(startsOn) ? startsOn : allDayStartDate(startAt, timeZone) };
 }
 
 /** The `end` Google gets for a stored `end_at`: for an all-day event the day after the last. */
-export function googleEventEnd(endAt: string, allDay: boolean, timeZone: string): GoogleEventTime {
-  return allDay ? { date: allDayEndExclusiveDate(endAt, timeZone) } : { dateTime: endAt, timeZone };
+export function googleEventEnd(endAt: string, allDay: boolean, timeZone: string, endsOn?: unknown): GoogleEventTime {
+  if (!allDay) return { dateTime: endAt, timeZone };
+  return { date: isDay(endsOn) ? addDays(endsOn, 1) : allDayEndExclusiveDate(endAt, timeZone) };
+}
+
+function isDay(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
 /**

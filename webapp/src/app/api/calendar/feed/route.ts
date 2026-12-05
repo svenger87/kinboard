@@ -59,6 +59,8 @@ export async function GET(request: NextRequest) {
     start_at: row.start_at as string,
     end_at: row.end_at as string,
     all_day: !!row.all_day,
+    starts_on: (row.starts_on as string | null) ?? null,
+    ends_on: (row.ends_on as string | null) ?? null,
   }));
 
   // The family's zone: an all-day event's dates are the family's, not the

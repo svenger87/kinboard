@@ -79,7 +79,7 @@ test.afterAll(async () => {
 const START = new Date("2026-11-01T00:00:00Z");
 const END = new Date("2026-11-03T00:00:00Z");
 const titles = async (query: string) =>
-  (await searchEvents(db, [calendarId], query, START, END)).map((e) => e.title as string).sort();
+  (await searchEvents(db, [calendarId], query, START, END, "Europe/Berlin")).map((e) => e.title as string).sort();
 
 test("each literal query finds exactly its own event, not the look-alikes", async () => {
   for (const [title, query] of PROBES) {

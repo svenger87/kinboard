@@ -30,6 +30,9 @@ export interface CreatedCalendarEvent {
   start_at: string;
   end_at: string;
   all_day: boolean;
+  /** An all-day event's first and last day (#733); what CalDAV is sent. */
+  starts_on?: string | null;
+  ends_on?: string | null;
   /**
    * Who the event is for, as Google should store it. Google sync reads the
    * assignee back from the event's private extended property `person_id`

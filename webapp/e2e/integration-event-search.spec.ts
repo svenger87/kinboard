@@ -21,6 +21,7 @@ import {
   type WriteThroughDeps,
 } from "../src/lib/calendar-write-through";
 import { codeOnly } from "./source-helpers";
+import { ALL_DAY_PAD_MS } from "../src/lib/all-day";
 
 /**
  * RFC-012 task 5: finding an appointment by name, and saying who it is for.
@@ -122,26 +123,27 @@ test.describe("the query is text, never filter syntax", () => {
     const rows = [ev("Dentist"), ev("Swimming", { location: "Pool" }), ev("Piano", { description: "bring notes" })];
     for (const q of hostile) {
       const { db } = fakeEvents(rows);
-      expect(await searchEvents(db, [CAL], q, WINDOW.start, WINDOW.end), q).toEqual([]);
+      expect(await searchEvents(db, [CAL], q, WINDOW.start, WINDOW.end, "Europe/Berlin"), q).toEqual([]);
     }
     const literal = ev("Sale: 50% off (a_b*) x),id.not.is.null \\ [a-z] a|b");
     const { db } = fakeEvents([...rows, literal]);
     for (const q of hostile.filter((h) => !["x),id.not.is.null,title.imatch.(", ".*", "^", "$"].includes(h))) {
-      expect((await searchEvents(db, [CAL], q, WINDOW.start, WINDOW.end)).map((e) => e.id), q).toEqual([literal.id]);
+      expect((await searchEvents(db, [CAL], q, WINDOW.start, WINDOW.end, "Europe/Berlin")).map((e) => e.id), q).toEqual([literal.id]);
     }
   });
 
   test("one imatch per column, each a single filter value, no .or()", async () => {
     const { db, calls } = fakeEvents([]);
-    await searchEvents(db, [CAL], "a,b", WINDOW.start, WINDOW.end);
+    await searchEvents(db, [CAL], "a,b", WINDOW.start, WINDOW.end, "Europe/Berlin");
     expect(calls).toHaveLength(SEARCH_COLUMNS.length);
     expect(calls.map((ops) => ops.find(([op]) => op === "imatch"))).toEqual(
       SEARCH_COLUMNS.map((column) => ["imatch", column, "a\\,b"]),
     );
     for (const ops of calls) {
       expect(ops).toContainEqual(["in", "calendar_id", [CAL]]);
-      expect(ops).toContainEqual(["lt", "start_at", WINDOW.end.toISOString()]);
-      expect(ops).toContainEqual(["gt", "end_at", WINDOW.start.toISOString()]);
+      // Widened by ALL_DAY_PAD_MS: an all-day event is then kept by its days (#733).
+      expect(ops).toContainEqual(["lt", "start_at", new Date(WINDOW.end.getTime() + ALL_DAY_PAD_MS).toISOString()]);
+      expect(ops).toContainEqual(["gt", "end_at", new Date(WINDOW.start.getTime() - ALL_DAY_PAD_MS).toISOString()]);
       expect(ops).toContainEqual(["limit", SEARCH_LIMIT]);
     }
   });
@@ -163,7 +165,7 @@ test.describe("what a search finds", () => {
     const tooLate = ev("Dentist", { start_at: "2028-01-01T08:00:00.000Z", end_at: "2028-01-01T09:00:00.000Z" });
     const unrelated = ev("Swimming");
     const { db } = fakeEvents([byTitle, byLocation, byDescription, elsewhere, tooLate, unrelated]);
-    const found = await searchEvents(db, [CAL], "dentist", WINDOW.start, WINDOW.end);
+    const found = await searchEvents(db, [CAL], "dentist", WINDOW.start, WINDOW.end, "Europe/Berlin");
     // byLocation starts a day earlier; the other two start together and
     // fall back to id order.
     expect(found.map((e) => e.id)).toEqual([byLocation.id, byTitle.id, byDescription.id]);
@@ -176,7 +178,7 @@ test.describe("what a search finds", () => {
       end_at: new Date(Date.UTC(2026, 10, 1) + i * 3_600_000 + 1_800_000).toISOString(),
     }));
     const { db } = fakeEvents([...many.slice().reverse(), both]);
-    const found = await searchEvents(db, [CAL], "dentist", WINDOW.start, WINDOW.end);
+    const found = await searchEvents(db, [CAL], "dentist", WINDOW.start, WINDOW.end, "Europe/Berlin");
     expect(found).toHaveLength(SEARCH_LIMIT);
     expect(found.filter((e) => e.id === both.id)).toHaveLength(1);
     expect(found[0].id).toBe(both.id);
@@ -190,7 +192,7 @@ test.describe("what a search finds", () => {
     }));
     // Stored newest id first, so storage order is the wrong answer.
     const { db, calls } = fakeEvents(tied.slice().reverse());
-    const found = await searchEvents(db, [CAL], "dentist", WINDOW.start, WINDOW.end);
+    const found = await searchEvents(db, [CAL], "dentist", WINDOW.start, WINDOW.end, "Europe/Berlin");
     expect(found.map((e) => e.id)).toEqual(tied.slice(0, SEARCH_LIMIT).map((e) => e.id));
     for (const ops of calls) {
       expect(ops.filter(([op]) => op === "order")).toEqual([
@@ -207,7 +209,7 @@ test.describe("what a search finds", () => {
 
   test("no calendars, no query", async () => {
     const { db, calls } = fakeEvents([ev("Dentist")]);
-    expect(await searchEvents(db, [], "dentist", WINDOW.start, WINDOW.end)).toEqual([]);
+    expect(await searchEvents(db, [], "dentist", WINDOW.start, WINDOW.end, "Europe/Berlin")).toEqual([]);
     expect(calls).toEqual([]);
   });
 });

@@ -143,6 +143,7 @@ import {
   type CalendarDisplaySettings,
 } from "@/lib/calendar-markers";
 import { toLocalDateKey } from "@/lib/local-date";
+import { eventLocalRange } from "@/lib/all-day";
 import type { DayStatus } from "@/lib/todo-turns";
 import { useTodoHistory } from "@/hooks/use-todo-history";
 import { schoolBreaks, schoolBreaksOn, schoolBreakText } from "@/lib/calendar-school-breaks";
@@ -588,7 +589,7 @@ export default function CalendarPage() {
     eventParamConsumedRef.current = true;
     if (deepLinkEventData) {
       isDeepLinkEventRef.current = true;
-      selectDate(new Date(deepLinkEventData.start_at));
+      selectDate(eventLocalRange(deepLinkEventData).start);
       setSelectedEvent(toCalendarEvent(deepLinkEventData));
     } else {
       toast.error(t("eventNotFound"));
@@ -1150,7 +1151,7 @@ export default function CalendarPage() {
                         className="flex items-center gap-3 w-full text-left px-3 py-2 rounded-lg hover:bg-accent/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <span className="text-xs text-muted-foreground tabular-nums w-16 shrink-0">
-                          {format(new Date(row.start_at), "d MMM", { locale: dateLocale })}
+                          {format(eventLocalRange(row).start, "d MMM", { locale: dateLocale })}
                         </span>
                         {person && (
                           <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: person.color }} />

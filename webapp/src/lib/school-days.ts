@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/db/server";
 import { VISIBLE_CALENDARS } from "@/lib/google-calendar-reconcile";
+import { overlapFilter } from "@/lib/all-day";
 import type { SignalSchoolBreak } from "@/lib/attention/types";
 import { timetabledChildren } from "@/lib/timetabled-children";
 import { addDays } from "@/lib/family-time";
@@ -81,14 +82,14 @@ export async function fetchSchoolBreaks(
       .gte("ends_on", from),
     (db as any)
       .from("events")
-      .select("title, start_at, end_at, all_day, calendars!inner(family_id, is_holidays)")
+      .select("title, start_at, end_at, all_day, starts_on, ends_on, calendars!inner(family_id, is_holidays)")
       .eq("calendars.family_id", familyId)
       .eq("calendars.is_holidays", true)
       // An unticked Google holiday calendar decides nothing, even in the
       // moment before its events are deleted (lib/google-calendar-reconcile.ts).
       .or(VISIBLE_CALENDARS, { referencedTable: "calendars" })
-      .lte("start_at", `${to}T23:59:59Z`)
-      .gte("end_at", `${from}T00:00:00Z`),
+      // All-day events by their dates (#733), others by their instants.
+      .or(overlapFilter({ firstDay: from, lastDay: to, start: `${from}T00:00:00Z`, end: `${to}T23:59:59Z` })),
     (db as any)
       .from("settings")
       .select("key, value")
