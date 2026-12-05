@@ -1,6 +1,7 @@
 import { ownStorageObject } from "@/lib/backup/archive";
 import { withSourceAddresses } from "@/lib/recipe-image-keep";
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { SECRET_FIELDS, splitSecrets } from "@/lib/integration-secrets";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
@@ -139,10 +140,8 @@ export async function GET(request: NextRequest) {
       .maybeSingle();
 
     if (familyError) {
-      return NextResponse.json(
-        { error: familyError.message },
-        { status: 500 }
-      );
+      await logApiError("export", familyError);
+      return apiError("could not export the family", "internal_error");
     }
     if (!family) {
       return NextResponse.json({ error: "Family not found" }, { status: 404 });
@@ -427,11 +426,8 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (err) {
-    console.error("export: failed:", err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Export failed" },
-      { status: 500 }
-    );
+    await logApiError("export", err);
+    return apiError("Export failed", "internal_error");
   }
 }
 

@@ -247,7 +247,11 @@ export default function JoinPage() {
         // which left a family that had just lost its data guessing (#458).
         // A refusal (no new families here, plain http from the internet)
         // carries a sentence for a person in `message`; prefer it to the code.
-        const reason = [body?.message ?? body?.error, body?.table && `(${body.table})`].filter(Boolean).join(" ");
+        // A table that would not go in also carries the correlation id of
+        // the server log line that says why.
+        const reason = [body?.message ?? body?.error, body?.table && `(${body.table})`, body?.correlationId && `[${body.correlationId}]`]
+          .filter(Boolean)
+          .join(" ");
         throw new RestoreError(reason || `HTTP ${status}`);
       }
       const result = body as unknown as {

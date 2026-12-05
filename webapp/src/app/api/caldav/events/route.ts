@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import {
@@ -141,17 +142,23 @@ async function connect(ctx: CalendarContext) {
   });
 }
 
-/** Map a thrown CalDAV error onto a status the client can branch on. */
-function errorResponse(err: unknown, operation: string): NextResponse {
+/**
+ * Map a thrown CalDAV error onto a status the client can branch on. The
+ * server's own answer (or the network library's) goes to the log under the
+ * correlation id, not to the client.
+ */
+async function errorResponse(err: unknown, operation: string): Promise<NextResponse> {
   if (err instanceof CaldavConflictError) {
-    return NextResponse.json({ error: err.message, conflict: true }, { status: 409 });
+    return NextResponse.json(
+      { error: `CalDAV ${operation} rejected: the event changed on the server since the last sync`, conflict: true },
+      { status: 409 },
+    );
   }
   if (err instanceof CaldavAuthError) {
-    return NextResponse.json({ error: err.message }, { status: 401 });
+    return NextResponse.json({ error: "CalDAV authentication failed — check the username and password" }, { status: 401 });
   }
-  const message = err instanceof Error ? err.message : `CalDAV ${operation} failed`;
-  console.error(`[caldav-events] ${operation} failed: ${message}`);
-  return NextResponse.json({ error: message }, { status: 502 });
+  await logApiError(`caldav/events ${operation}`, err);
+  return apiError(`the CalDAV server did not accept the ${operation}`, "upstream_unavailable");
 }
 
 const EVENT_COLUMNS =
