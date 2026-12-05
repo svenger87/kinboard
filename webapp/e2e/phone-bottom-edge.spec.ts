@@ -62,10 +62,15 @@ function measure(page: Page) {
     let box: HTMLElement | null = button.parentElement;
     while (box && !box.className.toString().includes("border-t")) box = box.parentElement;
     const bar = box!.getBoundingClientRect();
+    // The navigation along the screen's bottom edge: a fixed nav on screen
+    // that reaches the bottom. Others (one off screen, one at the top) are
+    // not it; counting them measured 293px and 524px with the bar visibly on it.
     const navs = Array.from(document.querySelectorAll<HTMLElement>("nav")).filter((n) => {
       const cs = getComputedStyle(n);
-      return cs.position === "fixed" && cs.display !== "none" && n.getBoundingClientRect().height > 0;
+      const r = n.getBoundingClientRect();
+      return cs.position === "fixed" && cs.display !== "none" && r.height > 0 && r.top < innerHeight && r.bottom >= innerHeight - 1;
     });
+    if (navs.length === 0) throw new Error("no navigation along the bottom edge");
     const navTop = Math.min(...navs.map((n) => n.getBoundingClientRect().top));
     // The page's cards (ui/card: rounded-2xl, elev-md); the bar is none of them.
     const cards = Array.from(document.querySelectorAll<HTMLElement>("#main-content .rounded-2xl.elev-md"));

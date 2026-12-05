@@ -84,6 +84,27 @@ raised, or joins start answering 429. For `next dev` both go in
 the stack specs, in the order and with the settings they need. It is the
 reference when a stack spec behaves differently on your machine.
 
+Which specs it runs is worked out, not listed (`e2e/ci-stack.ts`,
+`scripts/ci-stack-specs.mjs`), in two tiers. **Blocking** ("Boot stack +
+smoke", "Boot stack + WebKit layout"): the specs these jobs ran by hand
+before December 2026, proven on CI's production-build stack; first, one at
+a time, its `*-migration` specs. **Extended** ("Stack specs, extended",
+two halves, reports only): every other spec that needs a stack, phone-only
+specs in `mobile` among them. It never fails the run; its failed and flaky
+tests are listed in the job summary and the Playwright report is uploaded.
+A new spec lands in the extended tier without being registered, and moves
+to blocking after 10 consecutive green extended runs on main, by adding its
+name to `BLOCKING_CHROMIUM`.
+
+One that needs something the CI stack doesn't have (a real Home Assistant,
+a dev server, a database it may empty) goes into `NOT_ON_THE_CI_STACK` with
+the reason; `ci-stack.spec.ts` fails on a stack spec that is in no tier or
+in two, and on a spec named in the workflow by hand. A single test that is
+known broken on the CI stack (a product problem, or one not understood yet)
+goes into `QUARANTINE` there, with what it showed and "tracked in #711";
+both tiers set `E2E_QUARANTINE=1` and leave it out, a local run keeps it.
+It comes off the list with the fix.
+
 ## Writing a spec
 
 - **Prefer calling a function over reading source text.** A spec that imports

@@ -244,8 +244,8 @@ jobs:
     defaults:
       run:
         working-directory: webapp
-    # 40 of the 43 spec files never touch a browser or a running stack — they
-    # assert on pure functions and on the source itself. They were written,
+    # Most spec files never touch a browser or a running stack — they assert
+    # on pure functions and on the source itself. They were written,
     # reviewed and merged, and then only ever ran if somebody ran them by hand:
     # e2e.yml executes two files, and every security spec written for the
     # pentest (rest-gate, rate-limit, security-headers, family-scope) sat
@@ -275,9 +275,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # The six that need a running instance, and why — kept as an explicit
+      # The five that need a running instance, and why — kept as an explicit
       # list because it has to be read, not inferred:
-      #   smoke, secrets, setup  - take Playwright's page/request fixture
+      #   smoke, secrets         - take Playwright's page/request fixture
       #   restore                - drives /api/export and /api/import over HTTP.
       #                            Its test.skip() guard runs *after* the first
       #                            request, so with no server it fails rather
@@ -285,16 +285,17 @@ jobs:
       #   health-endpoint        - asserts what /api/health reports about the
       #                            database, realtime and the worker, which
       #                            only means anything against a live stack.
-      #   visual-audit           - a manual screenshot tool that throws at
-      #                            import unless FAMILY_CODE is set
-      # e2e.yml boots the stack and covers those. Everything else is pure
+      #   visual-audit           - a manual screenshot tool for the wiki,
+      #                            which needs FAMILY_CODE
+      # e2e.yml boots a stack and runs the first four, with every other spec
+      # that needs one (scripts/ci-stack-specs.mjs). Everything else is pure
       # functions and source assertions, and runs here in seconds.
       #
       # No --project on purpose: that is all four. The specs that never open a
       # browser run once, in `unit`; desktop, mobile and webkit get the ones
       # that do, which skip here without a stack (e2e/spec-projects.ts).
       - name: Run the stack-free specs
-        run: npx playwright test $(ls e2e/*.spec.ts | grep -vE '/(smoke|secrets|setup|restore|health-endpoint|visual-audit)\.spec\.ts$' | tr '\n' ' ')
+        run: npx playwright test $(ls e2e/*.spec.ts | grep -vE '/(smoke|secrets|restore|health-endpoint|visual-audit)\.spec\.ts$' | tr '\n' ' ')
       # Built-in holidays are local calendar days (RFC-014 §4.6). The runner is
       # UTC, where a day read through an instant cannot slip; west and far east
       # of it, it would. One project is enough: these are pure functions.

@@ -585,7 +585,7 @@ test("a file under another family's key in a hand-made archive is not placed", a
   }
 });
 
-test("an all-day event's dates travel through the backup, the archive and the restore (#733)", async () => {
+test("an all-day event's dates travel through the backup and its restore (#733)", async () => {
   const [calendar] = await rows("calendars", "family_id", source.id, "id");
   const [event] = await insert("events", {
     calendar_id: calendar.id, title: "claude-backup-holiday", all_day: true,
@@ -606,10 +606,6 @@ test("an all-day event's dates travel through the backup, the archive and the re
     expect(fromJson.status, JSON.stringify(fromJson.json)).toBe(200);
     expect(await restoredDays(fromJson.json.family_id)).toMatchObject({ starts_on: "2026-12-24", ends_on: "2026-12-26" });
 
-    const fromArchive = await restoreArchive(await archiveBytes(source.cookie), source.cookie);
-    expect(fromArchive.status, JSON.stringify(fromArchive.json)).toBe(200);
-    expect(await restoredDays(fromArchive.json.family_id)).toMatchObject({ starts_on: "2026-12-24", ends_on: "2026-12-26" });
-
     // A backup made before the dates existed: the database reads them from
     // the instants it carries (migrations/120), here the family's midnights.
     const old = structuredClone(document);
@@ -617,6 +613,29 @@ test("an all-day event's dates travel through the backup, the archive and the re
     const fromOld = await restore(old);
     expect(fromOld.status, JSON.stringify(fromOld.json)).toBe(200);
     expect(await restoredDays(fromOld.json.family_id)).toMatchObject({ starts_on: "2026-12-24", ends_on: "2026-12-26" });
+  } finally {
+    await db.from("events").delete().eq("id", event.id);
+  }
+});
+
+test("an all-day event's dates travel through the archive and its restore (#733)", async () => {
+  // The archive route keeps its files under FILES_DIR, in this process.
+  test.skip(!ROOT, "needs FILES_DIR for the archive");
+  const [calendar] = await rows("calendars", "family_id", source.id, "id");
+  const [event] = await insert("events", {
+    calendar_id: calendar.id, title: "claude-backup-holiday", all_day: true,
+    starts_on: "2026-12-24", ends_on: "2026-12-26",
+    start_at: "2026-12-24T12:00:00Z", end_at: "2026-12-26T12:00:00Z",
+  });
+  const restoredDays = async (familyId: string) => {
+    const [restoredCalendar] = await rows("calendars", "family_id", familyId, "id");
+    const found = await rows("events", "calendar_id", restoredCalendar.id, "title, starts_on, ends_on");
+    return found.find((e) => e.title === "claude-backup-holiday");
+  };
+  try {
+    const fromArchive = await restoreArchive(await archiveBytes(source.cookie), source.cookie);
+    expect(fromArchive.status, JSON.stringify(fromArchive.json)).toBe(200);
+    expect(await restoredDays(fromArchive.json.family_id)).toMatchObject({ starts_on: "2026-12-24", ends_on: "2026-12-26" });
   } finally {
     await db.from("events").delete().eq("id", event.id);
   }

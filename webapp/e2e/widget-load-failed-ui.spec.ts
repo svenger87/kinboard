@@ -123,7 +123,13 @@ test("designed Home boxes: failed widgets say so instead of showing nothing", as
   const hits = await failData(page);
   await establishSession(page, JOIN_CODE, DEVICE);
   await page.goto("/dev/home-rest-widgets?size=large", { waitUntil: "domcontentloaded" });
-  await expect(page.getByTestId("home-rest-grid")).toBeVisible({ timeout: 90_000 });
+  // A production build (CI's stack) draws its 404 page for /dev pages, and
+  // with a status of 200: the page has started streaming when notFound() runs.
+  const grid = page.getByTestId("home-rest-grid");
+  const notFound = page.getByText("404", { exact: true });
+  await expect(grid.or(notFound)).toBeVisible({ timeout: 90_000 });
+  test.skip(await notFound.isVisible(), "/dev/home-rest-widgets is served by `next dev` only; this server is a production build");
+  await expect(grid).toBeVisible();
 
   for (const id of ["home-week-overview", "home-schedule", "home-stonks", "home-photos"]) {
     await expect(page.getByTestId(id), id).toContainText("Failed to load", { timeout: 90_000 });
