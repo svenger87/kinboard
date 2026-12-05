@@ -6,6 +6,7 @@ import { UUID } from "@/lib/home/action-requests";
 import { LAYOUT_GRID, orientationOf } from "@/lib/layouts/grid";
 import { DEFAULTS_KEY, fail, gridChanged, readJson } from "@/lib/layouts/server";
 import type { LayoutDefaults } from "@/lib/layouts/types";
+import { asJson } from "@/lib/db/json";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ export async function PUT(request: NextRequest) {
   }
 
   const familyId = auth.session.familyId;
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   for (const slot of slots) {
     const id = defaults[slot];
     if (id === null) continue;
@@ -60,7 +61,7 @@ export async function PUT(request: NextRequest) {
   const { error } = await db
     .from("settings")
     .upsert(
-      { family_id: familyId, key: DEFAULTS_KEY, value: defaults, updated_at: new Date().toISOString() },
+      { family_id: familyId, key: DEFAULTS_KEY, value: asJson(defaults), updated_at: new Date().toISOString() },
       { onConflict: "family_id,key" },
     );
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

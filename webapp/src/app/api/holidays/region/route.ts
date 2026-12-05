@@ -8,6 +8,7 @@ import { liveSchoolSyncDeps } from "@/lib/school-sync/live";
 import { fetchIfReady, reconcileOnRegionPick, type RouteSyncOutcome } from "@/lib/school-sync/reconcile";
 import { INTERNAL_SYNC_ERROR, type SchoolSyncSetting } from "@/lib/school-sync/sync";
 import { syncLimited } from "@/lib/school-sync/limit";
+import { asJson } from "@/lib/db/json";
 
 export const dynamic = "force-dynamic";
 
@@ -33,9 +34,9 @@ export async function PUT(request: NextRequest) {
   const previous = await deps.store.holidayRegion(familyId).catch(() => null);
 
   const region: HolidayRegionSetting = { code: resolved.code, chosen: true };
-  const { error } = await (createAdminClient() as any)
+  const { error } = await createAdminClient()
     .from("settings")
-    .upsert({ family_id: familyId, key: SETTINGS_KEYS.holidayRegion, value: region }, { onConflict: "family_id,key" });
+    .upsert({ family_id: familyId, key: SETTINGS_KEYS.holidayRegion, value: asJson(region) }, { onConflict: "family_id,key" });
   if (error) {
     await logApiError("holidays/region", error);
     return NextResponse.json({ error: "could not save the region" }, { status: 500 });

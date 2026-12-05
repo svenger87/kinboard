@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   return withIntegrationAuth(request, "family:read", async (context) => {
     try {
-      const { data, error } = await (createAdminClient() as any)
+      const { data, error } = await createAdminClient()
         .from("calendars")
         .select("id, name, person_id, google_calendar_id, ics_url, caldav_url, caldav_server_url, caldav_read_only")
         .eq("family_id", context.familyId)

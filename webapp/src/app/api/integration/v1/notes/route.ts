@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   return withIntegrationAuth(request, "notes:read", async (context) => {
     try {
       const supabase = createAdminClient();
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("notes")
         .select("id, content, kind, pinned, person_id, created_at, updated_at")
         .eq("family_id", context.familyId)

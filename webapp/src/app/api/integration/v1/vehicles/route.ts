@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 const liveVehicleDeps: VehicleDeps = {
   loadVehicles: async (familyId) => {
-    const { data, error } = await (createAdminClient() as any)
+    const { data, error } = await createAdminClient()
       .from("vehicles")
       .select("id, family_id, vendor, nickname, config")
       .eq("family_id", familyId)

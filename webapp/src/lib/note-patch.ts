@@ -16,9 +16,12 @@
 
 const MAX_CONTENT = 2000;
 
+/** The two columns a note PATCH may write. */
+export type NoteChange = { content?: string; pinned?: boolean };
+
 export interface NotePatchOk {
   ok: true;
-  patch: Record<string, unknown>;
+  patch: NoteChange;
 }
 
 export interface NotePatchError {
@@ -27,7 +30,7 @@ export interface NotePatchError {
 }
 
 export function notePatch(body: Record<string, unknown>): NotePatchOk | NotePatchError {
-  const patch: Record<string, unknown> = {};
+  const patch: NoteChange = {};
 
   if ("content" in body) {
     const value = body.content;

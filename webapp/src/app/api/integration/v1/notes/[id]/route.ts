@@ -80,7 +80,7 @@ export async function PATCH(
       // `content` looks at the note's kind first. A missing or binned note
       // still answers 404, below or here.
       if ("content" in result.patch) {
-        const { data: current, error: readErr } = await (supabase as any)
+        const { data: current, error: readErr } = await supabase
           .from("notes")
           .select("kind")
           .eq("id", id)
@@ -97,7 +97,7 @@ export async function PATCH(
         }
       }
 
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("notes")
         .update(result.patch)
         .eq("id", id)
@@ -137,7 +137,7 @@ export async function DELETE(
       // See the file-level note: a DELETE's own RETURNING clause cannot
       // distinguish "soft-deleted successfully" from "matched nothing", so
       // existence is confirmed here first.
-      const { data: existing, error: selectErr } = await (supabase as any)
+      const { data: existing, error: selectErr } = await supabase
         .from("notes")
         .select("id")
         .eq("id", id)
@@ -149,7 +149,7 @@ export async function DELETE(
         return NextResponse.json({ error: "no such note", code: "not_found" }, { status: 404 });
       }
 
-      const { error: deleteErr } = await (supabase as any)
+      const { error: deleteErr } = await supabase
         .from("notes")
         .delete()
         .eq("id", id)

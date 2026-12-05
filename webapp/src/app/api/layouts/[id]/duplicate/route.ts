@@ -28,7 +28,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!name) return fail("bad_name");
 
   const familyId = auth.session.familyId;
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const { data: src, error: srcErr } = await db
     .from("layouts")
     .select("width, height, grid, home, screensaver")

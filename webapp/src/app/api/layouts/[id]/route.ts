@@ -7,6 +7,7 @@ import { validateItems } from "@/lib/layouts/validate";
 import { LAYOUT_GRID } from "@/lib/layouts/grid";
 import { homeArea } from "@/lib/layouts/home-area";
 import { DEFAULTS_KEY, checkHomePeople, fail, gridChanged, gridOk, notFound, parseName, readDefaults, readJson } from "@/lib/layouts/server";
+import type { TableUpdate } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (typeof body.updated_at !== "string" || Number.isNaN(Date.parse(body.updated_at))) return fail("bad_body");
 
   const familyId = auth.session.familyId;
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const { data: row, error: rowErr } = await db
     .from("layouts")
     .select("id, width, height, grid")
@@ -57,7 +58,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!row) return notFound();
   if (row.grid !== LAYOUT_GRID) return gridChanged();
 
-  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  const patch: TableUpdate<"layouts"> = { updated_at: new Date().toISOString() };
   if (body.name !== undefined) {
     const name = parseName(body.name);
     if (!name) return fail("bad_name");
@@ -120,7 +121,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (!UUID.test(id)) return notFound();
 
   const familyId = auth.session.familyId;
-  const db = createAdminClient() as any;
+  const db = createAdminClient();
   const { data: gone, error } = await db
     .from("layouts")
     .delete()

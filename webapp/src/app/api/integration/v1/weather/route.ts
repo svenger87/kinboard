@@ -12,7 +12,7 @@ function liveWeatherIo(familyId: string): WeatherIo {
   const db = createAdminClient();
   return {
     setting: async (key) => {
-      const { data, error } = await (db as any)
+      const { data, error } = await db
         .from("settings")
         .select("value")
         .eq("family_id", familyId)

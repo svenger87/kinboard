@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
       const limited = destructiveLimitResponse(context);
       if (limited) return limited;
 
-      const db = createAdminClient() as any;
+      const db = createAdminClient();
       const result = await requestReward({ familyId: context.familyId, body }, { db, notifier: liveRewardNotifier(db) });
       if (result.status === 201) {
         await storeResult({

@@ -31,7 +31,7 @@ export const dynamic = "force-dynamic";
  */
 
 async function settingsOf(familyId: string) {
-  const { data, error } = await (createAdminClient() as any)
+  const { data, error } = await createAdminClient()
     .from("settings")
     .select("key, value")
     .eq("family_id", familyId)
