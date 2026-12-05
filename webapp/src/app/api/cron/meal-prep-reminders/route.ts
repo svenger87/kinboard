@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { addDays, familyDateKey, familyReminderSlot, familyTimeZone } from "@/lib/family-time";
 
 export const dynamic = "force-dynamic";
 
@@ -14,44 +15,13 @@ interface MealPlanEntryRow {
   meal_plan: { id: string; family_id: string } | null;
 }
 
-interface HouseholdDate {
-  year: number;
-  month: number; // 1-12
-  day: number;
-}
-
 // Deterministic ordering for same-day entries — matches the meal-planner
 // UI's MEAL_TYPES order (src/hooks/use-meal-planner.ts), not Postgres's
 // default alphabetical text sort ("breakfast" < "dinner" < "lunch" < "snack").
 const MEAL_TYPE_ORDER = ["breakfast", "lunch", "dinner", "snack"] as const;
 
-function householdTimeZone(): string {
-  // Same household-TZ model as src/app/api/cron/birthday-reminders — the
-  // container's TZ env var is the single source of truth for "today"
-  // across every family (there's one deployment per household/cluster,
-  // not per-family timezones).
-  return process.env.TZ || "Europe/Berlin";
-}
-
-function formatInTimeZone(date: Date, timeZone: string): HouseholdDate {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-  return { year: Number(map.year), month: Number(map.month), day: Number(map.day) };
-}
-
-function dateKey(d: HouseholdDate): string {
-  return `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`;
-}
-
-function addDays(d: HouseholdDate, days: number): HouseholdDate {
-  const utc = new Date(Date.UTC(d.year, d.month - 1, d.day) + days * 86400000);
-  return { year: utc.getUTCFullYear(), month: utc.getUTCMonth() + 1, day: utc.getUTCDate() };
-}
+/** The family's clock hour the meal-prep reminder is meant for. */
+const SEND_HOUR = 18;
 
 function entryTitle(entry: MealPlanEntryRow): string {
   return entry.recipe?.title || entry.note || "";
@@ -59,25 +29,27 @@ function entryTitle(entry: MealPlanEntryRow): string {
 
 /**
  * POST /api/cron/meal-prep-reminders
- * Runs once daily via Ofelia (18:00 household time). For every family with
- * meal-plan entries dated tomorrow, enqueues ONE meal_prep_reminder row into
- * scheduled_notifications listing tomorrow's planned meals. process-notifications
- * then delivers it, honoring quiet hours and the per-device meal_prep_reminders
- * preference.
+ * Runs once daily (18:00 UTC, lib/schedule/jobs.ts). For every family with
+ * meal-plan entries dated the family's tomorrow, enqueues ONE
+ * meal_prep_reminder row into scheduled_notifications listing those meals,
+ * queued for 18:00 on the family's clock (familyReminderSlot: the family's
+ * day whose 18:00 is next, in the family's time zone; now if it has just
+ * passed). process-notifications then delivers it, honoring quiet hours and
+ * the per-device meal_prep_reminders preference.
  *
- * Idempotent — skips a family if a meal_prep_reminder was already enqueued
- * today, regardless of processed state (guards against a manual re-trigger
- * double-firing even after today's row was already delivered).
+ * Idempotent — skips a family if a meal_prep_reminder is already queued for
+ * that family day, regardless of processed state (guards against a manual
+ * re-trigger double-firing even after the row was already delivered).
  */
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
 
   const supabase = createAdminClient();
-  const timeZone = householdTimeZone();
-  const today = formatInTimeZone(new Date(), timeZone);
-  const todayKey = dateKey(today);
-  const tomorrowKey = dateKey(addDays(today, 1));
+  const now = new Date();
+  // Every family's "tomorrow" is one of these days, whatever its zone
+  // (UTC-12 to UTC+14 around the UTC date); each family's own is picked below.
+  const utcToday = now.toISOString().slice(0, 10);
 
   const { data: entriesData, error: entriesError } = await supabase
     .from("meal_plan_entries")
@@ -92,7 +64,8 @@ export async function POST(request: NextRequest) {
       meal_plan:meal_plans!inner(id, family_id)
     `
     )
-    .eq("date", tomorrowKey)
+    .gte("date", addDays(utcToday, -1))
+    .lte("date", addDays(utcToday, 2))
     // The service role sees the recycle bin too; a binned entry is gone.
     .is("deleted_at", null);
 
@@ -107,11 +80,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ scheduled: 0, skipped: 0 });
   }
 
-  // Group tomorrow's entries by family
+  // Each family's own zone (Settings → Language), else the server's, and
+  // from it the family's day this reminder is for.
+  const slots = new Map<string, { day: string; at: Date; timeZone: string }>();
+  for (const familyId of new Set(entries.map((e) => e.meal_plan?.family_id).filter((id): id is string => !!id))) {
+    const timeZone = await familyTimeZone(familyId, supabase);
+    slots.set(familyId, { ...familyReminderSlot(now, timeZone, SEND_HOUR), timeZone });
+  }
+
+  // Group the entries dated each family's tomorrow by family
   const byFamily = new Map<string, { mealPlanId: string; entries: MealPlanEntryRow[] }>();
   for (const entry of entries) {
     const familyId = entry.meal_plan?.family_id;
     if (!familyId) continue;
+    const slot = slots.get(familyId);
+    if (!slot || entry.date.slice(0, 10) !== addDays(slot.day, 1)) continue;
     let group = byFamily.get(familyId);
     if (!group) {
       group = { mealPlanId: entry.meal_plan!.id, entries: [] };
@@ -136,8 +119,8 @@ export async function POST(request: NextRequest) {
 
     if (titles.length === 0) continue;
 
-    // Dedup: skip if a meal_prep_reminder for this family was already
-    // enqueued today, regardless of processed state — a manual re-run/restart
+    // Dedup: skip if a meal_prep_reminder for this family is already
+    // queued for this family day, regardless of processed state — a manual re-run/restart
     // after today's row was already processed must not double-send. A
     // previous day's row falls on a different calendar day so it never
     // blocks today's reminder.
@@ -147,10 +130,10 @@ export async function POST(request: NextRequest) {
       .eq("notification_type", "meal_prep_reminder")
       .eq("family_id", familyId);
 
-    const alreadyScheduledToday = (existingRows || []).some((row) => {
-      const scheduledDate = formatInTimeZone(new Date(row.scheduled_for), timeZone);
-      return dateKey(scheduledDate) === todayKey;
-    });
+    const slot = slots.get(familyId)!;
+    const alreadyScheduledToday = (existingRows || []).some(
+      (row) => familyDateKey(new Date(row.scheduled_for), slot.timeZone) === slot.day,
+    );
 
     if (alreadyScheduledToday) {
       totalSkipped++;
@@ -162,7 +145,7 @@ export async function POST(request: NextRequest) {
       .insert({
         family_id: familyId,
         notification_type: "meal_prep_reminder",
-        scheduled_for: new Date().toISOString(),
+        scheduled_for: slot.at.toISOString(),
         title: "Tomorrow's meals",
         body: null,
         data: {

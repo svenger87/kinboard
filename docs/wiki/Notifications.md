@@ -45,7 +45,7 @@ Plus **Quiet hours** — a daily window during which no push is delivered (you s
 
 ## Birthday reminders
 
-Per-device toggle in **Settings → Notifications**. When enabled, Tiedenwerk sends a push notification ahead of each tracked birthday, timed by a **per-birthday lead time** (the "notify N days before" field on the birthday entry itself, not a single global setting) — so you can get a week's notice for a birthday that needs gift shopping and a same-day nudge for one that doesn't. Respects quiet hours like every other push type. See [Birthdays → Reminders](Birthdays#reminders).
+Per-device toggle in **Settings → Notifications**. When enabled, Tiedenwerk sends a push notification ahead of each tracked birthday, timed by a **per-birthday lead time** (the "notify N days before" field on the birthday entry itself, not a single global setting) — so you can get a week's notice for a birthday that needs gift shopping and a same-day nudge for one that doesn't. It arrives at about 07:00 in the family's time zone (Settings → Language). Respects quiet hours like every other push type. See [Birthdays → Reminders](Birthdays#reminders).
 
 ## Installing as a PWA
 
@@ -202,7 +202,7 @@ Reminders that aren't event-triggered (the daily todo digest at 08:00 UTC, calen
 
 - **A one-file install** (`compose.yml`) **and the all-in-one image**: the webapp runs the same jobs itself (`TIEDENWERK_SCHEDULER=internal`); there is no `cron` container.
 
-Fixed times are UTC in both, whatever `TZ` says. Each job calls its `/api/cron/*` route, which only answers a request carrying the install's `CRON_SECRET` (`Authorization: Bearer …`), so nothing outside the install can set one off.
+Fixed times are UTC in both, whatever `TZ` says. The birthday (07:00 UTC) and meal-prep (18:00 UTC) jobs then queue each family's reminder for 07:00 and 18:00 on the family's own clock, in the time zone set under Settings → Language (the server's when none is set), and about the family's own today and tomorrow. Each job calls its `/api/cron/*` route, which only answers a request carrying the install's `CRON_SECRET` (`Authorization: Bearer …`), so nothing outside the install can set one off.
 
 ## iOS quirks (recap)
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { familyDateKey, familyReminderSlot, familyTimeZone } from "@/lib/family-time";
 
 export const dynamic = "force-dynamic";
 
@@ -18,27 +19,12 @@ interface HouseholdDate {
   day: number;
 }
 
-function householdTimeZone(): string {
-  // Same household-TZ model as src/lib/notifications/format.ts — the
-  // container's TZ env var is the single source of truth for "today"
-  // across every family (there's one deployment per household/cluster,
-  // not per-family timezones).
-  return process.env.TZ || "Europe/Berlin";
-}
+/** The family's clock hour a birthday reminder is meant for. */
+const SEND_HOUR = 7;
 
-function formatInTimeZone(date: Date, timeZone: string): HouseholdDate {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-  return { year: Number(map.year), month: Number(map.month), day: Number(map.day) };
-}
-
-function dateKey(d: HouseholdDate): string {
-  return `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`;
+function householdDate(day: string): HouseholdDate {
+  const [year, month, date] = day.split("-").map(Number);
+  return { year, month, day: date };
 }
 
 function isLeapYear(year: number): boolean {
@@ -75,25 +61,33 @@ function daysUntilNextOccurrence(month: number, day: number, today: HouseholdDat
 
 /**
  * POST /api/cron/birthday-reminders
- * Runs once daily via Ofelia (~07:00). For every saved birthday, checks
- * whether today is exactly `notify_days_before` days ahead of this year's
- * (or next year's, if already passed) occurrence and enqueues a row into
- * scheduled_notifications. process-notifications then delivers it,
- * honoring quiet hours and the per-device birthday_reminders preference.
+ * Runs once daily (07:00 UTC, lib/schedule/jobs.ts). For every saved
+ * birthday, checks whether the family's day (familyReminderSlot: the day
+ * whose 07:00 on the family's clock is next, in the family's time zone) is
+ * exactly `notify_days_before` days ahead of this year's (or next year's, if
+ * already passed) occurrence and enqueues a row into scheduled_notifications
+ * for 07:00 that day, or now if that has passed. process-notifications then
+ * delivers it, honoring quiet hours and the per-device birthday_reminders
+ * preference.
  *
- * Idempotent — skips a birthday if a reminder for it was already enqueued
- * today, regardless of processed state (guards against a manual re-trigger
- * double-firing even after today's row was already delivered; the following
- * year's match is a separate calendar day so it isn't blocked).
+ * Idempotent — skips a birthday if a reminder for it is already queued for
+ * that family day, regardless of processed state (guards against a manual
+ * re-trigger double-firing even after the row was already delivered; the
+ * following year's match is a separate calendar day so it isn't blocked).
  */
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
 
   const supabase = createAdminClient();
-  const timeZone = householdTimeZone();
-  const today = formatInTimeZone(new Date(), timeZone);
-  const todayKey = dateKey(today);
+  const now = new Date();
+  // Each family's own zone (Settings → Language), else the server's.
+  const zones = new Map<string, Promise<string>>();
+  const zoneOf = (familyId: string) => {
+    let zone = zones.get(familyId);
+    if (!zone) zones.set(familyId, (zone = familyTimeZone(familyId, supabase)));
+    return zone;
+  };
 
   const { data: birthdaysData, error: birthdaysError } = await supabase
     .from("birthdays")
@@ -126,13 +120,15 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    const daysUntil = daysUntilNextOccurrence(month, day, today);
+    const timeZone = await zoneOf(birthday.family_id);
+    const slot = familyReminderSlot(now, timeZone, SEND_HOUR);
+    const daysUntil = daysUntilNextOccurrence(month, day, householdDate(slot.day));
     if (daysUntil !== notifyDaysBefore) {
       continue;
     }
 
-    // Dedup: skip if a reminder for this birthday was already enqueued
-    // today, regardless of processed state — a manual re-run/restart after
+    // Dedup: skip if a reminder for this birthday is already queued for
+    // this family day, regardless of processed state — a manual re-run/restart after
     // today's row was already processed must not double-send. A previous
     // year's row falls on a different calendar day so it never blocks this
     // year's reminder.
@@ -142,10 +138,9 @@ export async function POST(request: NextRequest) {
       .eq("notification_type", "birthday_reminder")
       .eq("related_entity_id", birthday.id);
 
-    const alreadyScheduledToday = (existingRows || []).some((row) => {
-      const scheduledDate = formatInTimeZone(new Date(row.scheduled_for), timeZone);
-      return dateKey(scheduledDate) === todayKey;
-    });
+    const alreadyScheduledToday = (existingRows || []).some(
+      (row) => familyDateKey(new Date(row.scheduled_for), timeZone) === slot.day,
+    );
 
     if (alreadyScheduledToday) {
       totalSkipped++;
@@ -157,7 +152,7 @@ export async function POST(request: NextRequest) {
       .insert({
         family_id: birthday.family_id,
         notification_type: "birthday_reminder",
-        scheduled_for: new Date().toISOString(),
+        scheduled_for: slot.at.toISOString(),
         title: birthday.name,
         body: null,
         data: {
