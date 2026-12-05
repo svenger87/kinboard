@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomString } from "@/lib/secure-random";
 import sharp from "sharp";
-import { putObject, removeObjects } from "@/lib/files/store";
+import { filesRoot, putObject, removeObjects } from "@/lib/files/store";
+import { claimStoredFile } from "@/lib/files/sweep";
 import { publicStorageUrl } from "@/lib/db/public-url";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
@@ -50,6 +51,21 @@ const base: Omit<KeepImageDeps, "store" | "urlFor"> = {
     ),
   stamp: () => `${Date.now()}-${randomString(6)}`,
 };
+
+/** The key of a kept copy from its stored URL. */
+function keyOf(bucket: string, local: string): string {
+  return decodeURI(local.slice(local.indexOf(`/${bucket}/`) + bucket.length + 2));
+}
+
+async function claimKeptCopy(bucket: (typeof KINDS)[Kind]["bucket"], local: string): Promise<boolean> {
+  const root = filesRoot();
+  if (!root) return false;
+  try {
+    return await claimStoredFile(bucket, keyOf(bucket, local), root);
+  } catch {
+    return false;
+  }
+}
 
 /** A source that would not give its picture is not asked again for a while. */
 const failedUntil = new Map<string, number>();
@@ -122,6 +138,14 @@ export async function POST(request: NextRequest) {
     work = (async () => {
       const known = `${bucket}|${familyId}|${remote}`;
       let local = keptAs.get(known);
+      // A copy is shared by every row that shows the same picture, and the
+      // nightly sweep removes it once no row names it (lib/files/sweep.ts).
+      // Before another row is pointed at it: is it still there, and mark it
+      // used, so the sweep leaves it alone until this row is written.
+      if (local && !(await claimKeptCopy(bucket, local))) {
+        keptAs.delete(known);
+        local = undefined;
+      }
       if (!local) {
         local = await keepRemoteImage(remote, familyId, deps, edge);
         // Where it came from, written BEFORE any row is pointed at the copy
@@ -132,8 +156,7 @@ export async function POST(request: NextRequest) {
           .from("kept_images")
           .upsert({ family_id: familyId, local_url: local, source_url: remote }, { onConflict: "family_id,local_url" });
         if (recordError) {
-          const key = local.slice(local.indexOf(`/${bucket}/`) + bucket.length + 2);
-          await removeObjects(bucket, [decodeURI(key)]).catch(() => {});
+          await removeObjects(bucket, [keyOf(bucket, local)]).catch(() => {});
           throw new KeepImageError("storage", `kept_images: ${recordError.message}`);
         }
         if (keptAs.size > 5000) keptAs.clear();

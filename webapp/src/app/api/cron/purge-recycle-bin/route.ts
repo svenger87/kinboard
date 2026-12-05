@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { sweepFilesNow } from "@/lib/files/sweep-db";
 
 export const dynamic = "force-dynamic";
 
@@ -44,5 +45,25 @@ export async function POST(request: NextRequest) {
   if (purgedEvents > 0) {
     console.log(`[purge-recycle-bin] purged ${purgedEvents} task log entr${purgedEvents === 1 ? "y" : "ies"}`);
   }
-  return NextResponse.json({ purged, purged_task_log: purgedEvents });
+
+  // Stored files no row names any more (#705): after the purge, so a picture
+  // whose row has just left the bin goes the same night. Logged, not fatal,
+  // like the task log; a run that fails removes nothing it was unsure of.
+  let filesRemoved = 0;
+  try {
+    const swept = await sweepFilesNow();
+    if (swept) {
+      filesRemoved = swept.removed;
+      if (swept.firstRun) {
+        console.log(`[purge-recycle-bin] file sweep: first run, ${swept.fromBefore} unreferenced file(s) from before recorded and left alone`);
+      } else if (swept.removed > 0 || swept.fromBefore > 0) {
+        console.log(
+          `[purge-recycle-bin] file sweep: removed ${swept.removed} unreferenced file(s); ${swept.recent} too recent, ${swept.fromBefore} from before the first sweep left alone`,
+        );
+      }
+    }
+  } catch (err) {
+    console.error("[purge-recycle-bin] file sweep failed:", err);
+  }
+  return NextResponse.json({ purged, purged_task_log: purgedEvents, files_removed: filesRemoved });
 }
